@@ -467,8 +467,8 @@
     "construct": "user",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/user/api.yml",
-    "core": true,
-    "extension": true
+    "core": false,
+    "extension": false
   },
   {
     "construct": "view",
