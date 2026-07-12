@@ -4,7 +4,6 @@ export const addTagTypes = [
   "Console_API_Console",
   "Evaluation_Evaluation",
   "Registry_Registry",
-  "Session_API_Sessions",
   "System_API_System",
   "credential_credentials",
   "Key_users",
@@ -37,11 +36,7 @@ const injectedRtkApi = api
         UpdateControllersDefaultConfigApiResponse,
         UpdateControllersDefaultConfigApiArg
       >({
-        query: (queryArg) => ({
-          url: `/api/system/controllers/config`,
-          method: "PUT",
-          body: queryArg.mesheryControllersConfigurationMesheryControllersConfigPayload,
-        }),
+        query: (queryArg) => ({ url: `/api/system/controllers/config`, method: "PUT", body: queryArg.body }),
         invalidatesTags: ["Meshery_Controllers_Configuration_controllers"],
       }),
       getConnectionControllersConfig: build.query<
@@ -58,51 +53,9 @@ const injectedRtkApi = api
         query: (queryArg) => ({
           url: `/api/integrations/connections/${queryArg.connectionId}/controllers/config`,
           method: "PUT",
-          body: queryArg.mesheryControllersConfigurationMesheryControllersConfigPayload,
+          body: queryArg.body,
         }),
         invalidatesTags: ["Meshery_Controllers_Configuration_controllers"],
-      }),
-      getConsoleCapabilities: build.query<GetConsoleCapabilitiesApiResponse, GetConsoleCapabilitiesApiArg>({
-        query: (queryArg) => ({
-          url: `/api/integrations/connections/${queryArg.connectionId}/console/capabilities`,
-          params: {
-            resource: queryArg?.resource,
-            name: queryArg?.name,
-            namespace: queryArg?.["namespace"],
-            container: queryArg?.container,
-          },
-        }),
-        providesTags: ["Console_API_Console"],
-      }),
-      openTerminalConsole: build.query<OpenTerminalConsoleApiResponse, OpenTerminalConsoleApiArg>({
-        query: (queryArg) => ({
-          url: `/api/integrations/connections/${queryArg.connectionId}/console/terminal`,
-          params: {
-            resource: queryArg?.resource,
-            name: queryArg?.name,
-            namespace: queryArg?.["namespace"],
-            container: queryArg?.container,
-            command: queryArg?.command,
-          },
-        }),
-        providesTags: ["Console_API_Console"],
-      }),
-      openLogConsole: build.query<OpenLogConsoleApiResponse, OpenLogConsoleApiArg>({
-        query: (queryArg) => ({
-          url: `/api/integrations/connections/${queryArg.connectionId}/console/logs`,
-          params: {
-            resource: queryArg?.resource,
-            name: queryArg?.name,
-            namespace: queryArg?.["namespace"],
-            container: queryArg?.container,
-            follow: queryArg?.follow,
-            previous: queryArg?.previous,
-            timestamps: queryArg?.timestamps,
-            tailLines: queryArg?.tailLines,
-            sinceSeconds: queryArg?.sinceSeconds,
-          },
-        }),
-        providesTags: ["Console_API_Console"],
       }),
       evaluateRelationships: build.mutation<EvaluateRelationshipsApiResponse, EvaluateRelationshipsApiArg>({
         query: (queryArg) => ({ url: `/api/registry/relationships/evaluate`, method: "POST", body: queryArg.body }),
@@ -518,9 +471,9 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["Registry_Registry"],
       }),
-      getSessionCapabilities: build.query<GetSessionCapabilitiesApiResponse, GetSessionCapabilitiesApiArg>({
+      getConsoleCapabilities: build.query<GetConsoleCapabilitiesApiResponse, GetConsoleCapabilitiesApiArg>({
         query: (queryArg) => ({
-          url: `/api/integrations/connections/${queryArg.connectionId}/sessions/capabilities`,
+          url: `/api/integrations/connections/${queryArg.connectionId}/console/capabilities`,
           params: {
             resource: queryArg?.resource,
             name: queryArg?.name,
@@ -528,11 +481,11 @@ const injectedRtkApi = api
             container: queryArg?.container,
           },
         }),
-        providesTags: ["Session_API_Sessions"],
+        providesTags: ["Console_API_Console"],
       }),
-      openTerminalSession: build.query<OpenTerminalSessionApiResponse, OpenTerminalSessionApiArg>({
+      openTerminalConsole: build.query<OpenTerminalConsoleApiResponse, OpenTerminalConsoleApiArg>({
         query: (queryArg) => ({
-          url: `/api/integrations/connections/${queryArg.connectionId}/sessions/terminal`,
+          url: `/api/integrations/connections/${queryArg.connectionId}/console/terminal`,
           params: {
             resource: queryArg?.resource,
             name: queryArg?.name,
@@ -541,11 +494,11 @@ const injectedRtkApi = api
             command: queryArg?.command,
           },
         }),
-        providesTags: ["Session_API_Sessions"],
+        providesTags: ["Console_API_Console"],
       }),
-      openLogSession: build.query<OpenLogSessionApiResponse, OpenLogSessionApiArg>({
+      openLogConsole: build.query<OpenLogConsoleApiResponse, OpenLogConsoleApiArg>({
         query: (queryArg) => ({
-          url: `/api/integrations/connections/${queryArg.connectionId}/sessions/logs`,
+          url: `/api/integrations/connections/${queryArg.connectionId}/console/logs`,
           params: {
             resource: queryArg?.resource,
             name: queryArg?.name,
@@ -558,7 +511,11 @@ const injectedRtkApi = api
             sinceSeconds: queryArg?.sinceSeconds,
           },
         }),
-        providesTags: ["Session_API_Sessions"],
+        providesTags: ["Console_API_Console"],
+      }),
+      evaluateRelationships: build.mutation<EvaluateRelationshipsApiResponse, EvaluateRelationshipsApiArg>({
+        query: (queryArg) => ({ url: `/api/meshmodels/relationships/evaluate`, method: "POST", body: queryArg.body }),
+        invalidatesTags: ["Evaluation_Evaluation"],
       }),
       getSystemDatabase: build.query<GetSystemDatabaseApiResponse, GetSystemDatabaseApiArg>({
         query: (queryArg) => ({
@@ -659,9 +616,6 @@ const injectedRtkApi = api
       getUserCredentials: build.query<GetUserCredentialsApiResponse, GetUserCredentialsApiArg>({
         query: (queryArg) => ({
           url: `/api/integrations/credentials`,
-          headers: {
-            "X-Current-Orgid": queryArg["X-Current-Orgid"],
-          },
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
@@ -708,9 +662,6 @@ const injectedRtkApi = api
       getOrgs: build.query<GetOrgsApiResponse, GetOrgsApiArg>({
         query: (queryArg) => ({
           url: `/api/identity/orgs`,
-          headers: {
-            "X-Current-Orgid": queryArg["X-Current-Orgid"],
-          },
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
@@ -746,38 +697,9 @@ const injectedRtkApi = api
         query: (queryArg) => ({ url: `/api/identity/orgs/${queryArg.orgId}`, method: "PUT", body: queryArg.body }),
         invalidatesTags: ["Organization_Organizations"],
       }),
-      getChildOrgs: build.query<GetChildOrgsApiResponse, GetChildOrgsApiArg>({
-        query: (queryArg) => ({
-          url: `/api/identity/orgs/${queryArg.orgId}/children`,
-          params: {
-            page: queryArg?.page,
-            pageSize: queryArg?.pageSize,
-          },
-        }),
-        providesTags: ["Organization_Organizations"],
-      }),
-      createChildOrg: build.mutation<CreateChildOrgApiResponse, CreateChildOrgApiArg>({
-        query: (queryArg) => ({
-          url: `/api/identity/orgs/${queryArg.orgId}/children`,
-          method: "POST",
-          body: queryArg.body,
-        }),
-        invalidatesTags: ["Organization_Organizations"],
-      }),
       getOrgPreferences: build.query<GetOrgPreferencesApiResponse, GetOrgPreferencesApiArg>({
         query: (queryArg) => ({ url: `/api/identity/orgs/${queryArg.orgId}/preferences` }),
         providesTags: ["Organization_Organizations"],
-      }),
-      patchOrgPreferences: build.mutation<PatchOrgPreferencesApiResponse, PatchOrgPreferencesApiArg>({
-        query: (queryArg) => ({
-          url: `/api/identity/orgs/${queryArg.orgId}/preferences`,
-          method: "PATCH",
-          body: queryArg.body,
-          headers: {
-            "If-Match": queryArg["If-Match"],
-          },
-        }),
-        invalidatesTags: ["Organization_Organizations"],
       }),
       addTeamToOrg: build.mutation<AddTeamToOrgApiResponse, AddTeamToOrgApiArg>({
         query: (queryArg) => ({
@@ -824,12 +746,7 @@ const injectedRtkApi = api
         providesTags: ["User_users"],
       }),
       getUser: build.query<GetUserApiResponse, GetUserApiArg>({
-        query: (queryArg) => ({
-          url: `/api/identity/users/profile`,
-          headers: {
-            "X-Current-Orgid": queryArg["X-Current-Orgid"],
-          },
-        }),
+        query: () => ({ url: `/api/identity/users/profile` }),
         providesTags: ["User_users"],
       }),
       getUserEmailAddresses: build.query<GetUserEmailAddressesApiResponse, GetUserEmailAddressesApiArg>({
@@ -839,9 +756,6 @@ const injectedRtkApi = api
       getConnections: build.query<GetConnectionsApiResponse, GetConnectionsApiArg>({
         query: (queryArg) => ({
           url: `/api/integrations/connections`,
-          headers: {
-            "X-Current-Orgid": queryArg["X-Current-Orgid"],
-          },
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
@@ -858,14 +772,7 @@ const injectedRtkApi = api
         providesTags: ["Connection_API_Connections"],
       }),
       registerConnection: build.mutation<RegisterConnectionApiResponse, RegisterConnectionApiArg>({
-        query: (queryArg) => ({
-          url: `/api/integrations/connections`,
-          method: "POST",
-          body: queryArg.body,
-          headers: {
-            "X-Current-Orgid": queryArg["X-Current-Orgid"],
-          },
-        }),
+        query: (queryArg) => ({ url: `/api/integrations/connections`, method: "POST", body: queryArg.body }),
         invalidatesTags: ["Connection_API_Connections"],
       }),
       processConnectionRegistration: build.mutation<
@@ -1001,7 +908,6 @@ const injectedRtkApi = api
             pageSize: queryArg?.pageSize,
             pagesize: queryArg?.pagesize,
             orgId: queryArg?.orgId,
-            purpose: queryArg?.purpose,
           },
         }),
         providesTags: ["Environment_environments"],
@@ -1042,34 +948,23 @@ const injectedRtkApi = api
         providesTags: ["Environment_environments"],
       }),
       deleteEvent: build.mutation<DeleteEventApiResponse, DeleteEventApiArg>({
-        query: (queryArg) => ({ url: `/api/events/${queryArg.eventId}`, method: "DELETE" }),
-        invalidatesTags: ["Events_events"],
-      }),
-      bulkDeleteEvents: build.mutation<BulkDeleteEventsApiResponse, BulkDeleteEventsApiArg>({
-        query: (queryArg) => ({ url: `/api/events/delete`, method: "POST", body: queryArg.body }),
-        invalidatesTags: ["Events_events"],
-      }),
-      markAllEventsRead: build.mutation<MarkAllEventsReadApiResponse, MarkAllEventsReadApiArg>({
-        query: () => ({ url: `/api/events/mark-all-read`, method: "POST" }),
-        invalidatesTags: ["Events_events"],
-      }),
-      bulkUpdateEventStatus: build.mutation<BulkUpdateEventStatusApiResponse, BulkUpdateEventStatusApiArg>({
-        query: (queryArg) => ({ url: `/api/events/status`, method: "PUT", body: queryArg.body }),
-        invalidatesTags: ["Events_events"],
-      }),
-      updateEventStatus: build.mutation<UpdateEventStatusApiResponse, UpdateEventStatusApiArg>({
-        query: (queryArg) => ({ url: `/api/events/${queryArg.eventId}/status`, method: "PUT", body: queryArg.body }),
+        query: (queryArg) => ({ url: `/events/${queryArg.eventId}`, method: "DELETE" }),
         invalidatesTags: ["Events_events"],
       }),
       createEvent: build.mutation<CreateEventApiResponse, CreateEventApiArg>({
-        query: (queryArg) => ({
-          url: `/api/events`,
-          method: "POST",
-          body: queryArg.body,
-          headers: {
-            "X-Current-Orgid": queryArg["X-Current-Orgid"],
-          },
-        }),
+        query: (queryArg) => ({ url: `/events`, method: "POST", body: queryArg.body }),
+        invalidatesTags: ["Events_events"],
+      }),
+      bulkDeleteEvents: build.mutation<BulkDeleteEventsApiResponse, BulkDeleteEventsApiArg>({
+        query: (queryArg) => ({ url: `/events/delete`, method: "POST", body: queryArg.body }),
+        invalidatesTags: ["Events_events"],
+      }),
+      bulkUpdateEventStatus: build.mutation<BulkUpdateEventStatusApiResponse, BulkUpdateEventStatusApiArg>({
+        query: (queryArg) => ({ url: `/events/status`, method: "PUT", body: queryArg.body }),
+        invalidatesTags: ["Events_events"],
+      }),
+      updateEventStatus: build.mutation<UpdateEventStatusApiResponse, UpdateEventStatusApiArg>({
+        query: (queryArg) => ({ url: `/events/${queryArg.eventId}/status`, method: "PUT", body: queryArg.body }),
         invalidatesTags: ["Events_events"],
       }),
       getPerformanceProfiles: build.query<GetPerformanceProfilesApiResponse, GetPerformanceProfilesApiArg>({
@@ -1162,9 +1057,6 @@ const injectedRtkApi = api
       getWorkspaces: build.query<GetWorkspacesApiResponse, GetWorkspacesApiArg>({
         query: (queryArg) => ({
           url: `/api/workspaces`,
-          headers: {
-            "X-Current-Orgid": queryArg["X-Current-Orgid"],
-          },
           params: {
             orgId: queryArg?.orgId,
             search: queryArg?.search,
@@ -1182,12 +1074,7 @@ const injectedRtkApi = api
         invalidatesTags: ["Workspace_workspaces"],
       }),
       getWorkspaceById: build.query<GetWorkspaceByIdApiResponse, GetWorkspaceByIdApiArg>({
-        query: (queryArg) => ({
-          url: `/api/workspaces/${queryArg.workspaceId}`,
-          headers: {
-            "X-Current-Orgid": queryArg["X-Current-Orgid"],
-          },
-        }),
+        query: (queryArg) => ({ url: `/api/workspaces/${queryArg.workspaceId}` }),
         providesTags: ["Workspace_workspaces"],
       }),
       updateWorkspace: build.mutation<UpdateWorkspaceApiResponse, UpdateWorkspaceApiArg>({
@@ -1323,28 +1210,646 @@ const injectedRtkApi = api
     overrideExisting: false,
   });
 export { injectedRtkApi as mesheryApi, injectedRtkApi };
-export type GetControllersDefaultConfigApiResponse =
-  /** status 200 Server-wide controllers configuration defaults */ MesheryControllersConfig;
+export type GetControllersDefaultConfigApiResponse = /** status 200 Server-wide controllers configuration defaults */ {
+  /** Specifies the version of the schema used for this configuration document. */
+  schemaVersion: string;
+  /** Configuration for the Meshery Operator on the managed cluster. */
+  operator?: {
+    /** How MeshSync is deployed for the connection. "operator" installs Meshery Operator into the cluster, which runs MeshSync and Meshery Broker there; "embedded" runs MeshSync in-process inside Meshery Server and installs nothing into the cluster. */
+    deploymentMode?: "operator" | "embedded";
+    /** Meshery Operator Helm chart version to deploy. When absent, the operator version tracks the Meshery Server release. */
+    version?: string;
+  };
+  /** Configuration for the MeshSync agent on the managed cluster. */
+  meshsync?: {
+    /** MeshSync image tag to run (for example "v1.0.2" or "stable-latest"). Applies to operator deployment mode only; in embedded mode MeshSync runs at the version compiled into Meshery Server. Secret redaction and broker content deduplication require MeshSync v1.0.2 or newer. */
+    version?: string;
+    /** Number of MeshSync replicas (MeshSync custom resource spec.size). Applies to operator deployment mode only. */
+    replicas?: number;
+    /** Discovery scope for MeshSync, as a whitelist or a blacklist of Kubernetes resource types. */
+    watchList?: {
+      /** Resource types MeshSync watches, each with the event types to subscribe to. Mutually exclusive with blacklist. */
+      whitelist?: {
+        /** Resource key in "<plural>.<version>.<group>" form (for example "pods.v1." for core-group pods or "deployments.v1.apps"). */
+        resource: string;
+        /** Event types to subscribe to for this resource. Empty or absent subscribes to all event types. */
+        events?: ("ADDED" | "MODIFIED" | "DELETED")[];
+      }[];
+      /** Resource types excluded from MeshSync's default discovery scope, in "<plural>.<version>.<group>" form (for example "pods.v1." or "deployments.v1.apps"). Mutually exclusive with whitelist. */
+      blacklist?: string[];
+    };
+    /** Namespaces whose resources MeshSync publishes. Empty or absent publishes resources from all namespaces. Discovery scope is unaffected; this filters only what is published. */
+    outputNamespaces?: string[];
+    /** Resource types MeshSync publishes (lowercase Kubernetes kinds, for example "pod" or "deployment"). Empty or absent publishes all discovered resource types. Discovery scope is unaffected; this filters only what is published. */
+    outputResources?: string[];
+    /** When true, MeshSync redacts Kubernetes Secret data values (keys are preserved) before publishing. Requires MeshSync v1.0.2 or newer. Off by default; enabling is recommended when Secrets are within the discovery scope. */
+    redactSecrets?: boolean;
+    /** When true, MeshSync suppresses byte-identical republishes of a resource to the broker. Requires MeshSync v1.0.2 or newer. Off by default. */
+    brokerContentDedup?: boolean;
+    /** When true, MeshSync runs with debug-level logging (DEBUG environment variable). */
+    debugLogging?: boolean;
+  };
+  /** Configuration for the Meshery Broker (NATS) on the managed cluster. */
+  broker?: {
+    /** NATS server image tag to run (Broker custom resource spec.version). When absent, the operator's bundled default NATS version is used. */
+    version?: string;
+    /** Number of NATS server replicas (Broker custom resource spec.size). */
+    replicas?: number;
+    /** How the broker is exposed on the network. Service changes reconcile in place without restarting broker pods. */
+    service?: {
+      /** Kubernetes Service type for client access. When absent the broker stays cluster-internal (ClusterIP). LoadBalancer acquires a cloud load-balancer address; NodePort exposes the broker on node IPs. */
+      type?: "ClusterIP" | "NodePort" | "LoadBalancer";
+      /** Annotations merged onto the client Service (cloud load-balancer hints, MetalLB address pools, internal-LB switches). */
+      annotations?: {
+        [key: string]: string;
+      };
+      /** Load-balancer implementation to use. Valid only when type is LoadBalancer. */
+      loadBalancerClass?: string;
+      /** CIDR ranges allowed to reach the broker. Valid only when type is LoadBalancer. */
+      loadBalancerSourceRanges?: string[];
+      /** Pins the advertised external broker endpoint as "host:port" when auto-derivation is undesirable: an ingress or gateway in front of the broker, an air-gapped topology, or NAT. The nats:// scheme is added by consumers. */
+      externalEndpointOverride?: string;
+    };
+  };
+};
 export type GetControllersDefaultConfigApiArg = void;
 export type UpdateControllersDefaultConfigApiResponse =
-  /** status 200 Persisted server-wide controllers configuration defaults */ MesheryControllersConfig;
+  /** status 200 Persisted server-wide controllers configuration defaults */ {
+    /** Specifies the version of the schema used for this configuration document. */
+    schemaVersion: string;
+    /** Configuration for the Meshery Operator on the managed cluster. */
+    operator?: {
+      /** How MeshSync is deployed for the connection. "operator" installs Meshery Operator into the cluster, which runs MeshSync and Meshery Broker there; "embedded" runs MeshSync in-process inside Meshery Server and installs nothing into the cluster. */
+      deploymentMode?: "operator" | "embedded";
+      /** Meshery Operator Helm chart version to deploy. When absent, the operator version tracks the Meshery Server release. */
+      version?: string;
+    };
+    /** Configuration for the MeshSync agent on the managed cluster. */
+    meshsync?: {
+      /** MeshSync image tag to run (for example "v1.0.2" or "stable-latest"). Applies to operator deployment mode only; in embedded mode MeshSync runs at the version compiled into Meshery Server. Secret redaction and broker content deduplication require MeshSync v1.0.2 or newer. */
+      version?: string;
+      /** Number of MeshSync replicas (MeshSync custom resource spec.size). Applies to operator deployment mode only. */
+      replicas?: number;
+      /** Discovery scope for MeshSync, as a whitelist or a blacklist of Kubernetes resource types. */
+      watchList?: {
+        /** Resource types MeshSync watches, each with the event types to subscribe to. Mutually exclusive with blacklist. */
+        whitelist?: {
+          /** Resource key in "<plural>.<version>.<group>" form (for example "pods.v1." for core-group pods or "deployments.v1.apps"). */
+          resource: string;
+          /** Event types to subscribe to for this resource. Empty or absent subscribes to all event types. */
+          events?: ("ADDED" | "MODIFIED" | "DELETED")[];
+        }[];
+        /** Resource types excluded from MeshSync's default discovery scope, in "<plural>.<version>.<group>" form (for example "pods.v1." or "deployments.v1.apps"). Mutually exclusive with whitelist. */
+        blacklist?: string[];
+      };
+      /** Namespaces whose resources MeshSync publishes. Empty or absent publishes resources from all namespaces. Discovery scope is unaffected; this filters only what is published. */
+      outputNamespaces?: string[];
+      /** Resource types MeshSync publishes (lowercase Kubernetes kinds, for example "pod" or "deployment"). Empty or absent publishes all discovered resource types. Discovery scope is unaffected; this filters only what is published. */
+      outputResources?: string[];
+      /** When true, MeshSync redacts Kubernetes Secret data values (keys are preserved) before publishing. Requires MeshSync v1.0.2 or newer. Off by default; enabling is recommended when Secrets are within the discovery scope. */
+      redactSecrets?: boolean;
+      /** When true, MeshSync suppresses byte-identical republishes of a resource to the broker. Requires MeshSync v1.0.2 or newer. Off by default. */
+      brokerContentDedup?: boolean;
+      /** When true, MeshSync runs with debug-level logging (DEBUG environment variable). */
+      debugLogging?: boolean;
+    };
+    /** Configuration for the Meshery Broker (NATS) on the managed cluster. */
+    broker?: {
+      /** NATS server image tag to run (Broker custom resource spec.version). When absent, the operator's bundled default NATS version is used. */
+      version?: string;
+      /** Number of NATS server replicas (Broker custom resource spec.size). */
+      replicas?: number;
+      /** How the broker is exposed on the network. Service changes reconcile in place without restarting broker pods. */
+      service?: {
+        /** Kubernetes Service type for client access. When absent the broker stays cluster-internal (ClusterIP). LoadBalancer acquires a cloud load-balancer address; NodePort exposes the broker on node IPs. */
+        type?: "ClusterIP" | "NodePort" | "LoadBalancer";
+        /** Annotations merged onto the client Service (cloud load-balancer hints, MetalLB address pools, internal-LB switches). */
+        annotations?: {
+          [key: string]: string;
+        };
+        /** Load-balancer implementation to use. Valid only when type is LoadBalancer. */
+        loadBalancerClass?: string;
+        /** CIDR ranges allowed to reach the broker. Valid only when type is LoadBalancer. */
+        loadBalancerSourceRanges?: string[];
+        /** Pins the advertised external broker endpoint as "host:port" when auto-derivation is undesirable: an ingress or gateway in front of the broker, an air-gapped topology, or NAT. The nats:// scheme is added by consumers. */
+        externalEndpointOverride?: string;
+      };
+    };
+  };
 export type UpdateControllersDefaultConfigApiArg = {
   /** Controllers configuration document. Absent fields inherit from the next precedence layer. */
-  mesheryControllersConfigurationMesheryControllersConfigPayload: MesheryControllersConfigurationMesheryControllersConfigPayload;
+  body: {
+    /** Configuration for the Meshery Operator on the managed cluster. */
+    operator?: {
+      /** How MeshSync is deployed for the connection. "operator" installs Meshery Operator into the cluster, which runs MeshSync and Meshery Broker there; "embedded" runs MeshSync in-process inside Meshery Server and installs nothing into the cluster. */
+      deploymentMode?: "operator" | "embedded";
+      /** Meshery Operator Helm chart version to deploy. When absent, the operator version tracks the Meshery Server release. */
+      version?: string;
+    };
+    /** Configuration for the MeshSync agent on the managed cluster. */
+    meshsync?: {
+      /** MeshSync image tag to run (for example "v1.0.2" or "stable-latest"). Applies to operator deployment mode only; in embedded mode MeshSync runs at the version compiled into Meshery Server. Secret redaction and broker content deduplication require MeshSync v1.0.2 or newer. */
+      version?: string;
+      /** Number of MeshSync replicas (MeshSync custom resource spec.size). Applies to operator deployment mode only. */
+      replicas?: number;
+      /** Discovery scope for MeshSync, as a whitelist or a blacklist of Kubernetes resource types. */
+      watchList?: {
+        /** Resource types MeshSync watches, each with the event types to subscribe to. Mutually exclusive with blacklist. */
+        whitelist?: {
+          /** Resource key in "<plural>.<version>.<group>" form (for example "pods.v1." for core-group pods or "deployments.v1.apps"). */
+          resource: string;
+          /** Event types to subscribe to for this resource. Empty or absent subscribes to all event types. */
+          events?: ("ADDED" | "MODIFIED" | "DELETED")[];
+        }[];
+        /** Resource types excluded from MeshSync's default discovery scope, in "<plural>.<version>.<group>" form (for example "pods.v1." or "deployments.v1.apps"). Mutually exclusive with whitelist. */
+        blacklist?: string[];
+      };
+      /** Namespaces whose resources MeshSync publishes. Empty or absent publishes resources from all namespaces. Discovery scope is unaffected; this filters only what is published. */
+      outputNamespaces?: string[];
+      /** Resource types MeshSync publishes (lowercase Kubernetes kinds, for example "pod" or "deployment"). Empty or absent publishes all discovered resource types. Discovery scope is unaffected; this filters only what is published. */
+      outputResources?: string[];
+      /** When true, MeshSync redacts Kubernetes Secret data values (keys are preserved) before publishing. Requires MeshSync v1.0.2 or newer. Off by default; enabling is recommended when Secrets are within the discovery scope. */
+      redactSecrets?: boolean;
+      /** When true, MeshSync suppresses byte-identical republishes of a resource to the broker. Requires MeshSync v1.0.2 or newer. Off by default. */
+      brokerContentDedup?: boolean;
+      /** When true, MeshSync runs with debug-level logging (DEBUG environment variable). */
+      debugLogging?: boolean;
+    };
+    /** Configuration for the Meshery Broker (NATS) on the managed cluster. */
+    broker?: {
+      /** NATS server image tag to run (Broker custom resource spec.version). When absent, the operator's bundled default NATS version is used. */
+      version?: string;
+      /** Number of NATS server replicas (Broker custom resource spec.size). */
+      replicas?: number;
+      /** How the broker is exposed on the network. Service changes reconcile in place without restarting broker pods. */
+      service?: {
+        /** Kubernetes Service type for client access. When absent the broker stays cluster-internal (ClusterIP). LoadBalancer acquires a cloud load-balancer address; NodePort exposes the broker on node IPs. */
+        type?: "ClusterIP" | "NodePort" | "LoadBalancer";
+        /** Annotations merged onto the client Service (cloud load-balancer hints, MetalLB address pools, internal-LB switches). */
+        annotations?: {
+          [key: string]: string;
+        };
+        /** Load-balancer implementation to use. Valid only when type is LoadBalancer. */
+        loadBalancerClass?: string;
+        /** CIDR ranges allowed to reach the broker. Valid only when type is LoadBalancer. */
+        loadBalancerSourceRanges?: string[];
+        /** Pins the advertised external broker endpoint as "host:port" when auto-derivation is undesirable: an ingress or gateway in front of the broker, an air-gapped topology, or NAT. The nats:// scheme is added by consumers. */
+        externalEndpointOverride?: string;
+      };
+    };
+  };
 };
-export type GetConnectionControllersConfigApiResponse =
-  /** status 200 Controllers configuration for the connection */ MesheryControllersConfigurationConnectionControllersConfig;
+export type GetConnectionControllersConfigApiResponse = /** status 200 Controllers configuration for the connection */ {
+  /** Deployment and runtime configuration for the Meshery controllers that manage a Kubernetes connection: Meshery Operator, MeshSync, and Meshery Broker. The same document shape is used at two layers. As a server-wide default it declares how Meshery Server deploys and configures the controllers for every managed cluster. As a per-connection override, stored in the connection's metadata, it overrides the server-wide default for a single connection. Every configuration field is optional: an absent field inherits the value from the next layer (per-connection override, then server-wide default, then built-in default). The only required field is the server-stamped schemaVersion discriminator, which identifies the document revision for future migrations. Learn more at https://docs.meshery.io/concepts/architecture */
+  override?: {
+    /** Specifies the version of the schema used for this configuration document. */
+    schemaVersion: string;
+    /** Configuration for the Meshery Operator on the managed cluster. */
+    operator?: {
+      /** How MeshSync is deployed for the connection. "operator" installs Meshery Operator into the cluster, which runs MeshSync and Meshery Broker there; "embedded" runs MeshSync in-process inside Meshery Server and installs nothing into the cluster. */
+      deploymentMode?: "operator" | "embedded";
+      /** Meshery Operator Helm chart version to deploy. When absent, the operator version tracks the Meshery Server release. */
+      version?: string;
+    };
+    /** Configuration for the MeshSync agent on the managed cluster. */
+    meshsync?: {
+      /** MeshSync image tag to run (for example "v1.0.2" or "stable-latest"). Applies to operator deployment mode only; in embedded mode MeshSync runs at the version compiled into Meshery Server. Secret redaction and broker content deduplication require MeshSync v1.0.2 or newer. */
+      version?: string;
+      /** Number of MeshSync replicas (MeshSync custom resource spec.size). Applies to operator deployment mode only. */
+      replicas?: number;
+      /** Discovery scope for MeshSync, as a whitelist or a blacklist of Kubernetes resource types. */
+      watchList?: {
+        /** Resource types MeshSync watches, each with the event types to subscribe to. Mutually exclusive with blacklist. */
+        whitelist?: {
+          /** Resource key in "<plural>.<version>.<group>" form (for example "pods.v1." for core-group pods or "deployments.v1.apps"). */
+          resource: string;
+          /** Event types to subscribe to for this resource. Empty or absent subscribes to all event types. */
+          events?: ("ADDED" | "MODIFIED" | "DELETED")[];
+        }[];
+        /** Resource types excluded from MeshSync's default discovery scope, in "<plural>.<version>.<group>" form (for example "pods.v1." or "deployments.v1.apps"). Mutually exclusive with whitelist. */
+        blacklist?: string[];
+      };
+      /** Namespaces whose resources MeshSync publishes. Empty or absent publishes resources from all namespaces. Discovery scope is unaffected; this filters only what is published. */
+      outputNamespaces?: string[];
+      /** Resource types MeshSync publishes (lowercase Kubernetes kinds, for example "pod" or "deployment"). Empty or absent publishes all discovered resource types. Discovery scope is unaffected; this filters only what is published. */
+      outputResources?: string[];
+      /** When true, MeshSync redacts Kubernetes Secret data values (keys are preserved) before publishing. Requires MeshSync v1.0.2 or newer. Off by default; enabling is recommended when Secrets are within the discovery scope. */
+      redactSecrets?: boolean;
+      /** When true, MeshSync suppresses byte-identical republishes of a resource to the broker. Requires MeshSync v1.0.2 or newer. Off by default. */
+      brokerContentDedup?: boolean;
+      /** When true, MeshSync runs with debug-level logging (DEBUG environment variable). */
+      debugLogging?: boolean;
+    };
+    /** Configuration for the Meshery Broker (NATS) on the managed cluster. */
+    broker?: {
+      /** NATS server image tag to run (Broker custom resource spec.version). When absent, the operator's bundled default NATS version is used. */
+      version?: string;
+      /** Number of NATS server replicas (Broker custom resource spec.size). */
+      replicas?: number;
+      /** How the broker is exposed on the network. Service changes reconcile in place without restarting broker pods. */
+      service?: {
+        /** Kubernetes Service type for client access. When absent the broker stays cluster-internal (ClusterIP). LoadBalancer acquires a cloud load-balancer address; NodePort exposes the broker on node IPs. */
+        type?: "ClusterIP" | "NodePort" | "LoadBalancer";
+        /** Annotations merged onto the client Service (cloud load-balancer hints, MetalLB address pools, internal-LB switches). */
+        annotations?: {
+          [key: string]: string;
+        };
+        /** Load-balancer implementation to use. Valid only when type is LoadBalancer. */
+        loadBalancerClass?: string;
+        /** CIDR ranges allowed to reach the broker. Valid only when type is LoadBalancer. */
+        loadBalancerSourceRanges?: string[];
+        /** Pins the advertised external broker endpoint as "host:port" when auto-derivation is undesirable: an ingress or gateway in front of the broker, an air-gapped topology, or NAT. The nats:// scheme is added by consumers. */
+        externalEndpointOverride?: string;
+      };
+    };
+  };
+  /** Deployment and runtime configuration for the Meshery controllers that manage a Kubernetes connection: Meshery Operator, MeshSync, and Meshery Broker. The same document shape is used at two layers. As a server-wide default it declares how Meshery Server deploys and configures the controllers for every managed cluster. As a per-connection override, stored in the connection's metadata, it overrides the server-wide default for a single connection. Every configuration field is optional: an absent field inherits the value from the next layer (per-connection override, then server-wide default, then built-in default). The only required field is the server-stamped schemaVersion discriminator, which identifies the document revision for future migrations. Learn more at https://docs.meshery.io/concepts/architecture */
+  default?: {
+    /** Specifies the version of the schema used for this configuration document. */
+    schemaVersion: string;
+    /** Configuration for the Meshery Operator on the managed cluster. */
+    operator?: {
+      /** How MeshSync is deployed for the connection. "operator" installs Meshery Operator into the cluster, which runs MeshSync and Meshery Broker there; "embedded" runs MeshSync in-process inside Meshery Server and installs nothing into the cluster. */
+      deploymentMode?: "operator" | "embedded";
+      /** Meshery Operator Helm chart version to deploy. When absent, the operator version tracks the Meshery Server release. */
+      version?: string;
+    };
+    /** Configuration for the MeshSync agent on the managed cluster. */
+    meshsync?: {
+      /** MeshSync image tag to run (for example "v1.0.2" or "stable-latest"). Applies to operator deployment mode only; in embedded mode MeshSync runs at the version compiled into Meshery Server. Secret redaction and broker content deduplication require MeshSync v1.0.2 or newer. */
+      version?: string;
+      /** Number of MeshSync replicas (MeshSync custom resource spec.size). Applies to operator deployment mode only. */
+      replicas?: number;
+      /** Discovery scope for MeshSync, as a whitelist or a blacklist of Kubernetes resource types. */
+      watchList?: {
+        /** Resource types MeshSync watches, each with the event types to subscribe to. Mutually exclusive with blacklist. */
+        whitelist?: {
+          /** Resource key in "<plural>.<version>.<group>" form (for example "pods.v1." for core-group pods or "deployments.v1.apps"). */
+          resource: string;
+          /** Event types to subscribe to for this resource. Empty or absent subscribes to all event types. */
+          events?: ("ADDED" | "MODIFIED" | "DELETED")[];
+        }[];
+        /** Resource types excluded from MeshSync's default discovery scope, in "<plural>.<version>.<group>" form (for example "pods.v1." or "deployments.v1.apps"). Mutually exclusive with whitelist. */
+        blacklist?: string[];
+      };
+      /** Namespaces whose resources MeshSync publishes. Empty or absent publishes resources from all namespaces. Discovery scope is unaffected; this filters only what is published. */
+      outputNamespaces?: string[];
+      /** Resource types MeshSync publishes (lowercase Kubernetes kinds, for example "pod" or "deployment"). Empty or absent publishes all discovered resource types. Discovery scope is unaffected; this filters only what is published. */
+      outputResources?: string[];
+      /** When true, MeshSync redacts Kubernetes Secret data values (keys are preserved) before publishing. Requires MeshSync v1.0.2 or newer. Off by default; enabling is recommended when Secrets are within the discovery scope. */
+      redactSecrets?: boolean;
+      /** When true, MeshSync suppresses byte-identical republishes of a resource to the broker. Requires MeshSync v1.0.2 or newer. Off by default. */
+      brokerContentDedup?: boolean;
+      /** When true, MeshSync runs with debug-level logging (DEBUG environment variable). */
+      debugLogging?: boolean;
+    };
+    /** Configuration for the Meshery Broker (NATS) on the managed cluster. */
+    broker?: {
+      /** NATS server image tag to run (Broker custom resource spec.version). When absent, the operator's bundled default NATS version is used. */
+      version?: string;
+      /** Number of NATS server replicas (Broker custom resource spec.size). */
+      replicas?: number;
+      /** How the broker is exposed on the network. Service changes reconcile in place without restarting broker pods. */
+      service?: {
+        /** Kubernetes Service type for client access. When absent the broker stays cluster-internal (ClusterIP). LoadBalancer acquires a cloud load-balancer address; NodePort exposes the broker on node IPs. */
+        type?: "ClusterIP" | "NodePort" | "LoadBalancer";
+        /** Annotations merged onto the client Service (cloud load-balancer hints, MetalLB address pools, internal-LB switches). */
+        annotations?: {
+          [key: string]: string;
+        };
+        /** Load-balancer implementation to use. Valid only when type is LoadBalancer. */
+        loadBalancerClass?: string;
+        /** CIDR ranges allowed to reach the broker. Valid only when type is LoadBalancer. */
+        loadBalancerSourceRanges?: string[];
+        /** Pins the advertised external broker endpoint as "host:port" when auto-derivation is undesirable: an ingress or gateway in front of the broker, an air-gapped topology, or NAT. The nats:// scheme is added by consumers. */
+        externalEndpointOverride?: string;
+      };
+    };
+  };
+  /** Deployment and runtime configuration for the Meshery controllers that manage a Kubernetes connection: Meshery Operator, MeshSync, and Meshery Broker. The same document shape is used at two layers. As a server-wide default it declares how Meshery Server deploys and configures the controllers for every managed cluster. As a per-connection override, stored in the connection's metadata, it overrides the server-wide default for a single connection. Every configuration field is optional: an absent field inherits the value from the next layer (per-connection override, then server-wide default, then built-in default). The only required field is the server-stamped schemaVersion discriminator, which identifies the document revision for future migrations. Learn more at https://docs.meshery.io/concepts/architecture */
+  effective: {
+    /** Specifies the version of the schema used for this configuration document. */
+    schemaVersion: string;
+    /** Configuration for the Meshery Operator on the managed cluster. */
+    operator?: {
+      /** How MeshSync is deployed for the connection. "operator" installs Meshery Operator into the cluster, which runs MeshSync and Meshery Broker there; "embedded" runs MeshSync in-process inside Meshery Server and installs nothing into the cluster. */
+      deploymentMode?: "operator" | "embedded";
+      /** Meshery Operator Helm chart version to deploy. When absent, the operator version tracks the Meshery Server release. */
+      version?: string;
+    };
+    /** Configuration for the MeshSync agent on the managed cluster. */
+    meshsync?: {
+      /** MeshSync image tag to run (for example "v1.0.2" or "stable-latest"). Applies to operator deployment mode only; in embedded mode MeshSync runs at the version compiled into Meshery Server. Secret redaction and broker content deduplication require MeshSync v1.0.2 or newer. */
+      version?: string;
+      /** Number of MeshSync replicas (MeshSync custom resource spec.size). Applies to operator deployment mode only. */
+      replicas?: number;
+      /** Discovery scope for MeshSync, as a whitelist or a blacklist of Kubernetes resource types. */
+      watchList?: {
+        /** Resource types MeshSync watches, each with the event types to subscribe to. Mutually exclusive with blacklist. */
+        whitelist?: {
+          /** Resource key in "<plural>.<version>.<group>" form (for example "pods.v1." for core-group pods or "deployments.v1.apps"). */
+          resource: string;
+          /** Event types to subscribe to for this resource. Empty or absent subscribes to all event types. */
+          events?: ("ADDED" | "MODIFIED" | "DELETED")[];
+        }[];
+        /** Resource types excluded from MeshSync's default discovery scope, in "<plural>.<version>.<group>" form (for example "pods.v1." or "deployments.v1.apps"). Mutually exclusive with whitelist. */
+        blacklist?: string[];
+      };
+      /** Namespaces whose resources MeshSync publishes. Empty or absent publishes resources from all namespaces. Discovery scope is unaffected; this filters only what is published. */
+      outputNamespaces?: string[];
+      /** Resource types MeshSync publishes (lowercase Kubernetes kinds, for example "pod" or "deployment"). Empty or absent publishes all discovered resource types. Discovery scope is unaffected; this filters only what is published. */
+      outputResources?: string[];
+      /** When true, MeshSync redacts Kubernetes Secret data values (keys are preserved) before publishing. Requires MeshSync v1.0.2 or newer. Off by default; enabling is recommended when Secrets are within the discovery scope. */
+      redactSecrets?: boolean;
+      /** When true, MeshSync suppresses byte-identical republishes of a resource to the broker. Requires MeshSync v1.0.2 or newer. Off by default. */
+      brokerContentDedup?: boolean;
+      /** When true, MeshSync runs with debug-level logging (DEBUG environment variable). */
+      debugLogging?: boolean;
+    };
+    /** Configuration for the Meshery Broker (NATS) on the managed cluster. */
+    broker?: {
+      /** NATS server image tag to run (Broker custom resource spec.version). When absent, the operator's bundled default NATS version is used. */
+      version?: string;
+      /** Number of NATS server replicas (Broker custom resource spec.size). */
+      replicas?: number;
+      /** How the broker is exposed on the network. Service changes reconcile in place without restarting broker pods. */
+      service?: {
+        /** Kubernetes Service type for client access. When absent the broker stays cluster-internal (ClusterIP). LoadBalancer acquires a cloud load-balancer address; NodePort exposes the broker on node IPs. */
+        type?: "ClusterIP" | "NodePort" | "LoadBalancer";
+        /** Annotations merged onto the client Service (cloud load-balancer hints, MetalLB address pools, internal-LB switches). */
+        annotations?: {
+          [key: string]: string;
+        };
+        /** Load-balancer implementation to use. Valid only when type is LoadBalancer. */
+        loadBalancerClass?: string;
+        /** CIDR ranges allowed to reach the broker. Valid only when type is LoadBalancer. */
+        loadBalancerSourceRanges?: string[];
+        /** Pins the advertised external broker endpoint as "host:port" when auto-derivation is undesirable: an ingress or gateway in front of the broker, an air-gapped topology, or NAT. The nats:// scheme is added by consumers. */
+        externalEndpointOverride?: string;
+      };
+    };
+  };
+};
 export type GetConnectionControllersConfigApiArg = {
   /** Kubernetes connection ID. */
   connectionId: string;
 };
 export type UpdateConnectionControllersConfigApiResponse =
-  /** status 200 Updated controllers configuration for the connection */ MesheryControllersConfigurationConnectionControllersConfig;
+  /** status 200 Updated controllers configuration for the connection */ {
+    /** Deployment and runtime configuration for the Meshery controllers that manage a Kubernetes connection: Meshery Operator, MeshSync, and Meshery Broker. The same document shape is used at two layers. As a server-wide default it declares how Meshery Server deploys and configures the controllers for every managed cluster. As a per-connection override, stored in the connection's metadata, it overrides the server-wide default for a single connection. Every configuration field is optional: an absent field inherits the value from the next layer (per-connection override, then server-wide default, then built-in default). The only required field is the server-stamped schemaVersion discriminator, which identifies the document revision for future migrations. Learn more at https://docs.meshery.io/concepts/architecture */
+    override?: {
+      /** Specifies the version of the schema used for this configuration document. */
+      schemaVersion: string;
+      /** Configuration for the Meshery Operator on the managed cluster. */
+      operator?: {
+        /** How MeshSync is deployed for the connection. "operator" installs Meshery Operator into the cluster, which runs MeshSync and Meshery Broker there; "embedded" runs MeshSync in-process inside Meshery Server and installs nothing into the cluster. */
+        deploymentMode?: "operator" | "embedded";
+        /** Meshery Operator Helm chart version to deploy. When absent, the operator version tracks the Meshery Server release. */
+        version?: string;
+      };
+      /** Configuration for the MeshSync agent on the managed cluster. */
+      meshsync?: {
+        /** MeshSync image tag to run (for example "v1.0.2" or "stable-latest"). Applies to operator deployment mode only; in embedded mode MeshSync runs at the version compiled into Meshery Server. Secret redaction and broker content deduplication require MeshSync v1.0.2 or newer. */
+        version?: string;
+        /** Number of MeshSync replicas (MeshSync custom resource spec.size). Applies to operator deployment mode only. */
+        replicas?: number;
+        /** Discovery scope for MeshSync, as a whitelist or a blacklist of Kubernetes resource types. */
+        watchList?: {
+          /** Resource types MeshSync watches, each with the event types to subscribe to. Mutually exclusive with blacklist. */
+          whitelist?: {
+            /** Resource key in "<plural>.<version>.<group>" form (for example "pods.v1." for core-group pods or "deployments.v1.apps"). */
+            resource: string;
+            /** Event types to subscribe to for this resource. Empty or absent subscribes to all event types. */
+            events?: ("ADDED" | "MODIFIED" | "DELETED")[];
+          }[];
+          /** Resource types excluded from MeshSync's default discovery scope, in "<plural>.<version>.<group>" form (for example "pods.v1." or "deployments.v1.apps"). Mutually exclusive with whitelist. */
+          blacklist?: string[];
+        };
+        /** Namespaces whose resources MeshSync publishes. Empty or absent publishes resources from all namespaces. Discovery scope is unaffected; this filters only what is published. */
+        outputNamespaces?: string[];
+        /** Resource types MeshSync publishes (lowercase Kubernetes kinds, for example "pod" or "deployment"). Empty or absent publishes all discovered resource types. Discovery scope is unaffected; this filters only what is published. */
+        outputResources?: string[];
+        /** When true, MeshSync redacts Kubernetes Secret data values (keys are preserved) before publishing. Requires MeshSync v1.0.2 or newer. Off by default; enabling is recommended when Secrets are within the discovery scope. */
+        redactSecrets?: boolean;
+        /** When true, MeshSync suppresses byte-identical republishes of a resource to the broker. Requires MeshSync v1.0.2 or newer. Off by default. */
+        brokerContentDedup?: boolean;
+        /** When true, MeshSync runs with debug-level logging (DEBUG environment variable). */
+        debugLogging?: boolean;
+      };
+      /** Configuration for the Meshery Broker (NATS) on the managed cluster. */
+      broker?: {
+        /** NATS server image tag to run (Broker custom resource spec.version). When absent, the operator's bundled default NATS version is used. */
+        version?: string;
+        /** Number of NATS server replicas (Broker custom resource spec.size). */
+        replicas?: number;
+        /** How the broker is exposed on the network. Service changes reconcile in place without restarting broker pods. */
+        service?: {
+          /** Kubernetes Service type for client access. When absent the broker stays cluster-internal (ClusterIP). LoadBalancer acquires a cloud load-balancer address; NodePort exposes the broker on node IPs. */
+          type?: "ClusterIP" | "NodePort" | "LoadBalancer";
+          /** Annotations merged onto the client Service (cloud load-balancer hints, MetalLB address pools, internal-LB switches). */
+          annotations?: {
+            [key: string]: string;
+          };
+          /** Load-balancer implementation to use. Valid only when type is LoadBalancer. */
+          loadBalancerClass?: string;
+          /** CIDR ranges allowed to reach the broker. Valid only when type is LoadBalancer. */
+          loadBalancerSourceRanges?: string[];
+          /** Pins the advertised external broker endpoint as "host:port" when auto-derivation is undesirable: an ingress or gateway in front of the broker, an air-gapped topology, or NAT. The nats:// scheme is added by consumers. */
+          externalEndpointOverride?: string;
+        };
+      };
+    };
+    /** Deployment and runtime configuration for the Meshery controllers that manage a Kubernetes connection: Meshery Operator, MeshSync, and Meshery Broker. The same document shape is used at two layers. As a server-wide default it declares how Meshery Server deploys and configures the controllers for every managed cluster. As a per-connection override, stored in the connection's metadata, it overrides the server-wide default for a single connection. Every configuration field is optional: an absent field inherits the value from the next layer (per-connection override, then server-wide default, then built-in default). The only required field is the server-stamped schemaVersion discriminator, which identifies the document revision for future migrations. Learn more at https://docs.meshery.io/concepts/architecture */
+    default?: {
+      /** Specifies the version of the schema used for this configuration document. */
+      schemaVersion: string;
+      /** Configuration for the Meshery Operator on the managed cluster. */
+      operator?: {
+        /** How MeshSync is deployed for the connection. "operator" installs Meshery Operator into the cluster, which runs MeshSync and Meshery Broker there; "embedded" runs MeshSync in-process inside Meshery Server and installs nothing into the cluster. */
+        deploymentMode?: "operator" | "embedded";
+        /** Meshery Operator Helm chart version to deploy. When absent, the operator version tracks the Meshery Server release. */
+        version?: string;
+      };
+      /** Configuration for the MeshSync agent on the managed cluster. */
+      meshsync?: {
+        /** MeshSync image tag to run (for example "v1.0.2" or "stable-latest"). Applies to operator deployment mode only; in embedded mode MeshSync runs at the version compiled into Meshery Server. Secret redaction and broker content deduplication require MeshSync v1.0.2 or newer. */
+        version?: string;
+        /** Number of MeshSync replicas (MeshSync custom resource spec.size). Applies to operator deployment mode only. */
+        replicas?: number;
+        /** Discovery scope for MeshSync, as a whitelist or a blacklist of Kubernetes resource types. */
+        watchList?: {
+          /** Resource types MeshSync watches, each with the event types to subscribe to. Mutually exclusive with blacklist. */
+          whitelist?: {
+            /** Resource key in "<plural>.<version>.<group>" form (for example "pods.v1." for core-group pods or "deployments.v1.apps"). */
+            resource: string;
+            /** Event types to subscribe to for this resource. Empty or absent subscribes to all event types. */
+            events?: ("ADDED" | "MODIFIED" | "DELETED")[];
+          }[];
+          /** Resource types excluded from MeshSync's default discovery scope, in "<plural>.<version>.<group>" form (for example "pods.v1." or "deployments.v1.apps"). Mutually exclusive with whitelist. */
+          blacklist?: string[];
+        };
+        /** Namespaces whose resources MeshSync publishes. Empty or absent publishes resources from all namespaces. Discovery scope is unaffected; this filters only what is published. */
+        outputNamespaces?: string[];
+        /** Resource types MeshSync publishes (lowercase Kubernetes kinds, for example "pod" or "deployment"). Empty or absent publishes all discovered resource types. Discovery scope is unaffected; this filters only what is published. */
+        outputResources?: string[];
+        /** When true, MeshSync redacts Kubernetes Secret data values (keys are preserved) before publishing. Requires MeshSync v1.0.2 or newer. Off by default; enabling is recommended when Secrets are within the discovery scope. */
+        redactSecrets?: boolean;
+        /** When true, MeshSync suppresses byte-identical republishes of a resource to the broker. Requires MeshSync v1.0.2 or newer. Off by default. */
+        brokerContentDedup?: boolean;
+        /** When true, MeshSync runs with debug-level logging (DEBUG environment variable). */
+        debugLogging?: boolean;
+      };
+      /** Configuration for the Meshery Broker (NATS) on the managed cluster. */
+      broker?: {
+        /** NATS server image tag to run (Broker custom resource spec.version). When absent, the operator's bundled default NATS version is used. */
+        version?: string;
+        /** Number of NATS server replicas (Broker custom resource spec.size). */
+        replicas?: number;
+        /** How the broker is exposed on the network. Service changes reconcile in place without restarting broker pods. */
+        service?: {
+          /** Kubernetes Service type for client access. When absent the broker stays cluster-internal (ClusterIP). LoadBalancer acquires a cloud load-balancer address; NodePort exposes the broker on node IPs. */
+          type?: "ClusterIP" | "NodePort" | "LoadBalancer";
+          /** Annotations merged onto the client Service (cloud load-balancer hints, MetalLB address pools, internal-LB switches). */
+          annotations?: {
+            [key: string]: string;
+          };
+          /** Load-balancer implementation to use. Valid only when type is LoadBalancer. */
+          loadBalancerClass?: string;
+          /** CIDR ranges allowed to reach the broker. Valid only when type is LoadBalancer. */
+          loadBalancerSourceRanges?: string[];
+          /** Pins the advertised external broker endpoint as "host:port" when auto-derivation is undesirable: an ingress or gateway in front of the broker, an air-gapped topology, or NAT. The nats:// scheme is added by consumers. */
+          externalEndpointOverride?: string;
+        };
+      };
+    };
+    /** Deployment and runtime configuration for the Meshery controllers that manage a Kubernetes connection: Meshery Operator, MeshSync, and Meshery Broker. The same document shape is used at two layers. As a server-wide default it declares how Meshery Server deploys and configures the controllers for every managed cluster. As a per-connection override, stored in the connection's metadata, it overrides the server-wide default for a single connection. Every configuration field is optional: an absent field inherits the value from the next layer (per-connection override, then server-wide default, then built-in default). The only required field is the server-stamped schemaVersion discriminator, which identifies the document revision for future migrations. Learn more at https://docs.meshery.io/concepts/architecture */
+    effective: {
+      /** Specifies the version of the schema used for this configuration document. */
+      schemaVersion: string;
+      /** Configuration for the Meshery Operator on the managed cluster. */
+      operator?: {
+        /** How MeshSync is deployed for the connection. "operator" installs Meshery Operator into the cluster, which runs MeshSync and Meshery Broker there; "embedded" runs MeshSync in-process inside Meshery Server and installs nothing into the cluster. */
+        deploymentMode?: "operator" | "embedded";
+        /** Meshery Operator Helm chart version to deploy. When absent, the operator version tracks the Meshery Server release. */
+        version?: string;
+      };
+      /** Configuration for the MeshSync agent on the managed cluster. */
+      meshsync?: {
+        /** MeshSync image tag to run (for example "v1.0.2" or "stable-latest"). Applies to operator deployment mode only; in embedded mode MeshSync runs at the version compiled into Meshery Server. Secret redaction and broker content deduplication require MeshSync v1.0.2 or newer. */
+        version?: string;
+        /** Number of MeshSync replicas (MeshSync custom resource spec.size). Applies to operator deployment mode only. */
+        replicas?: number;
+        /** Discovery scope for MeshSync, as a whitelist or a blacklist of Kubernetes resource types. */
+        watchList?: {
+          /** Resource types MeshSync watches, each with the event types to subscribe to. Mutually exclusive with blacklist. */
+          whitelist?: {
+            /** Resource key in "<plural>.<version>.<group>" form (for example "pods.v1." for core-group pods or "deployments.v1.apps"). */
+            resource: string;
+            /** Event types to subscribe to for this resource. Empty or absent subscribes to all event types. */
+            events?: ("ADDED" | "MODIFIED" | "DELETED")[];
+          }[];
+          /** Resource types excluded from MeshSync's default discovery scope, in "<plural>.<version>.<group>" form (for example "pods.v1." or "deployments.v1.apps"). Mutually exclusive with whitelist. */
+          blacklist?: string[];
+        };
+        /** Namespaces whose resources MeshSync publishes. Empty or absent publishes resources from all namespaces. Discovery scope is unaffected; this filters only what is published. */
+        outputNamespaces?: string[];
+        /** Resource types MeshSync publishes (lowercase Kubernetes kinds, for example "pod" or "deployment"). Empty or absent publishes all discovered resource types. Discovery scope is unaffected; this filters only what is published. */
+        outputResources?: string[];
+        /** When true, MeshSync redacts Kubernetes Secret data values (keys are preserved) before publishing. Requires MeshSync v1.0.2 or newer. Off by default; enabling is recommended when Secrets are within the discovery scope. */
+        redactSecrets?: boolean;
+        /** When true, MeshSync suppresses byte-identical republishes of a resource to the broker. Requires MeshSync v1.0.2 or newer. Off by default. */
+        brokerContentDedup?: boolean;
+        /** When true, MeshSync runs with debug-level logging (DEBUG environment variable). */
+        debugLogging?: boolean;
+      };
+      /** Configuration for the Meshery Broker (NATS) on the managed cluster. */
+      broker?: {
+        /** NATS server image tag to run (Broker custom resource spec.version). When absent, the operator's bundled default NATS version is used. */
+        version?: string;
+        /** Number of NATS server replicas (Broker custom resource spec.size). */
+        replicas?: number;
+        /** How the broker is exposed on the network. Service changes reconcile in place without restarting broker pods. */
+        service?: {
+          /** Kubernetes Service type for client access. When absent the broker stays cluster-internal (ClusterIP). LoadBalancer acquires a cloud load-balancer address; NodePort exposes the broker on node IPs. */
+          type?: "ClusterIP" | "NodePort" | "LoadBalancer";
+          /** Annotations merged onto the client Service (cloud load-balancer hints, MetalLB address pools, internal-LB switches). */
+          annotations?: {
+            [key: string]: string;
+          };
+          /** Load-balancer implementation to use. Valid only when type is LoadBalancer. */
+          loadBalancerClass?: string;
+          /** CIDR ranges allowed to reach the broker. Valid only when type is LoadBalancer. */
+          loadBalancerSourceRanges?: string[];
+          /** Pins the advertised external broker endpoint as "host:port" when auto-derivation is undesirable: an ingress or gateway in front of the broker, an air-gapped topology, or NAT. The nats:// scheme is added by consumers. */
+          externalEndpointOverride?: string;
+        };
+      };
+    };
+  };
 export type UpdateConnectionControllersConfigApiArg = {
   /** Kubernetes connection ID. */
   connectionId: string;
   /** Controllers configuration document. Absent fields inherit from the next precedence layer. */
-  mesheryControllersConfigurationMesheryControllersConfigPayload: MesheryControllersConfigurationMesheryControllersConfigPayload;
+  body: {
+    /** Configuration for the Meshery Operator on the managed cluster. */
+    operator?: {
+      /** How MeshSync is deployed for the connection. "operator" installs Meshery Operator into the cluster, which runs MeshSync and Meshery Broker there; "embedded" runs MeshSync in-process inside Meshery Server and installs nothing into the cluster. */
+      deploymentMode?: "operator" | "embedded";
+      /** Meshery Operator Helm chart version to deploy. When absent, the operator version tracks the Meshery Server release. */
+      version?: string;
+    };
+    /** Configuration for the MeshSync agent on the managed cluster. */
+    meshsync?: {
+      /** MeshSync image tag to run (for example "v1.0.2" or "stable-latest"). Applies to operator deployment mode only; in embedded mode MeshSync runs at the version compiled into Meshery Server. Secret redaction and broker content deduplication require MeshSync v1.0.2 or newer. */
+      version?: string;
+      /** Number of MeshSync replicas (MeshSync custom resource spec.size). Applies to operator deployment mode only. */
+      replicas?: number;
+      /** Discovery scope for MeshSync, as a whitelist or a blacklist of Kubernetes resource types. */
+      watchList?: {
+        /** Resource types MeshSync watches, each with the event types to subscribe to. Mutually exclusive with blacklist. */
+        whitelist?: {
+          /** Resource key in "<plural>.<version>.<group>" form (for example "pods.v1." for core-group pods or "deployments.v1.apps"). */
+          resource: string;
+          /** Event types to subscribe to for this resource. Empty or absent subscribes to all event types. */
+          events?: ("ADDED" | "MODIFIED" | "DELETED")[];
+        }[];
+        /** Resource types excluded from MeshSync's default discovery scope, in "<plural>.<version>.<group>" form (for example "pods.v1." or "deployments.v1.apps"). Mutually exclusive with whitelist. */
+        blacklist?: string[];
+      };
+      /** Namespaces whose resources MeshSync publishes. Empty or absent publishes resources from all namespaces. Discovery scope is unaffected; this filters only what is published. */
+      outputNamespaces?: string[];
+      /** Resource types MeshSync publishes (lowercase Kubernetes kinds, for example "pod" or "deployment"). Empty or absent publishes all discovered resource types. Discovery scope is unaffected; this filters only what is published. */
+      outputResources?: string[];
+      /** When true, MeshSync redacts Kubernetes Secret data values (keys are preserved) before publishing. Requires MeshSync v1.0.2 or newer. Off by default; enabling is recommended when Secrets are within the discovery scope. */
+      redactSecrets?: boolean;
+      /** When true, MeshSync suppresses byte-identical republishes of a resource to the broker. Requires MeshSync v1.0.2 or newer. Off by default. */
+      brokerContentDedup?: boolean;
+      /** When true, MeshSync runs with debug-level logging (DEBUG environment variable). */
+      debugLogging?: boolean;
+    };
+    /** Configuration for the Meshery Broker (NATS) on the managed cluster. */
+    broker?: {
+      /** NATS server image tag to run (Broker custom resource spec.version). When absent, the operator's bundled default NATS version is used. */
+      version?: string;
+      /** Number of NATS server replicas (Broker custom resource spec.size). */
+      replicas?: number;
+      /** How the broker is exposed on the network. Service changes reconcile in place without restarting broker pods. */
+      service?: {
+        /** Kubernetes Service type for client access. When absent the broker stays cluster-internal (ClusterIP). LoadBalancer acquires a cloud load-balancer address; NodePort exposes the broker on node IPs. */
+        type?: "ClusterIP" | "NodePort" | "LoadBalancer";
+        /** Annotations merged onto the client Service (cloud load-balancer hints, MetalLB address pools, internal-LB switches). */
+        annotations?: {
+          [key: string]: string;
+        };
+        /** Load-balancer implementation to use. Valid only when type is LoadBalancer. */
+        loadBalancerClass?: string;
+        /** CIDR ranges allowed to reach the broker. Valid only when type is LoadBalancer. */
+        loadBalancerSourceRanges?: string[];
+        /** Pins the advertised external broker endpoint as "host:port" when auto-derivation is undesirable: an ingress or gateway in front of the broker, an air-gapped topology, or NAT. The nats:// scheme is added by consumers. */
+        externalEndpointOverride?: string;
+      };
+    };
+  };
 };
 export type GetConsoleCapabilitiesApiResponse = /** status 200 The console kinds the target admits. */ {
   /** Whether an interactive terminal can be opened. */
@@ -1506,8 +2011,6 @@ export type EvaluateRelationshipsApiResponse = /** status 200 Successful evaluat
           updated_at?: string;
           /** SQL null Timestamp to handle null values of time. */
           deleted_at?: string;
-          /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-          organizationId?: string;
           /** Associated environments for this connection */
           environments?: {
             /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
@@ -1686,9 +2189,9 @@ export type EvaluateRelationshipsApiResponse = /** status 200 Successful evaluat
           version: string;
         };
         /** The relationships of the model. */
-        relationships: any[];
+        relationships: any;
         /** The components of the model. */
-        components: any[];
+        components: any;
         /** Number of components associated with the model. */
         componentsCount: number;
         /** Number of relationships associated with the model. */
@@ -2504,8 +3007,6 @@ export type EvaluateRelationshipsApiArg = {
             updated_at?: string;
             /** SQL null Timestamp to handle null values of time. */
             deleted_at?: string;
-            /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-            organizationId?: string;
             /** Associated environments for this connection */
             environments?: {
               /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
@@ -2684,9 +3185,9 @@ export type EvaluateRelationshipsApiArg = {
             version: string;
           };
           /** The relationships of the model. */
-          relationships: any[];
+          relationships: any;
           /** The components of the model. */
-          components: any[];
+          components: any;
           /** Number of components associated with the model. */
           componentsCount: number;
           /** Number of relationships associated with the model. */
@@ -3433,205 +3934,16 @@ export type GetRegistryModelsApiResponse = /** status 200 Paginated list of regi
       id: string;
       /** Connection Name */
       name: string;
-      /** Human-readable description of the connection and its purpose. */
-      description?: string;
-      /** URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL). */
-      url?: string;
       /** Associated Credential ID */
       credentialId?: string;
       /** Connection Type (platform, telemetry, collaboration) */
       type: string;
       /** Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
       subType: string;
-      /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
+      /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
       kind: string;
-      /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
-      modelReference?: {
-        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-        id: string;
-        /** The unique name for the model within the scope of a registrant. */
-        name: string;
-        /** Version of the model definition. */
-        version: string;
-        /** Human-readable name for the model. */
-        displayName: string;
-        /** Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
-        model: {
-          /** Version of the model as defined by the registrant. */
-          version: string;
-        };
-        registrant: {
-          /** Kind of the registrant. */
-          kind: string;
-        };
-      };
       /** Additional connection metadata */
       metadata?: object;
-      /** Schema for the credential Associated with the connection */
-      credentialSchema?: object;
-      /** Schema for the connection */
-      connectionSchema?: object;
-      /** Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
-      styles?: {
-        /** Primary color of the component used for UI representation. */
-        primaryColor: string;
-        /** Secondary color of the entity used for UI representation. */
-        secondaryColor?: string;
-        /** White SVG of the entity used for UI representation on dark background. */
-        svgWhite: string;
-        /** Colored SVG of the entity used for UI representation on light background. */
-        svgColor: string;
-        /** Complete SVG of the entity used for UI representation, often inclusive of background. */
-        svgComplete: string;
-        /** The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
-        color?: string;
-        /** The opacity of the label text, including its outline. */
-        textOpacity?: number;
-        /** A comma-separated list of font names to use on the label text. */
-        fontFamily?: string;
-        /** The size of the label text. */
-        fontSize?: string;
-        /** A CSS font style to be applied to the label text. */
-        fontStyle?: string;
-        /** A CSS font weight to be applied to the label text. */
-        fontWeight?: string;
-        /** A transformation to apply to the label text */
-        textTransform?: "none" | "uppercase" | "lowercase";
-        /** The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
-        opacity?: number;
-        /** An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
-        zIndex?: number;
-        /** The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
-        label?: string;
-        /** The animation to apply to the element. example ripple,bounce,etc */
-        animation?: object;
-        [key: string]: any;
-      } & {
-        /** The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes) */
-        shape:
-          | "ellipse"
-          | "triangle"
-          | "round-triangle"
-          | "rectangle"
-          | "round-rectangle"
-          | "bottom-round-rectangle"
-          | "cut-rectangle"
-          | "barrel"
-          | "rhomboid"
-          | "diamond"
-          | "round-diamond"
-          | "pentagon"
-          | "round-pentagon"
-          | "hexagon"
-          | "round-hexagon"
-          | "concave-hexagon"
-          | "heptagon"
-          | "round-heptagon"
-          | "octagon"
-          | "round-octagon"
-          | "star"
-          | "tag"
-          | "round-tag"
-          | "vee"
-          | "polygon";
-        /** The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
-        position?: {
-          /** The x-coordinate of the node. */
-          x: number;
-          /** The y-coordinate of the node. */
-          y: number;
-        };
-        /** The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
-        bodyText?: string;
-        /** How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'. */
-        bodyTextWrap?: "none" | "wrap" | "ellipsis";
-        /** The maximum width for wrapping text in the node. */
-        bodyTextMaxWidth?: string;
-        /** The opacity of the node's body text, including its outline. */
-        bodyTextOpacity?: number;
-        /** The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
-        bodyTextBackgroundColor?: string;
-        /** The size of the node's body text. */
-        bodyTextFontSize?: number;
-        /** The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
-        bodyTextColor?: string;
-        /** A CSS font weight to be applied to the node's body text. */
-        bodyTextFontWeight?: string;
-        /** A CSS horizontal alignment to be applied to the node's body text. */
-        bodyTextHorizontalAlign?: string;
-        /** A CSS text decoration to be applied to the node's body text. */
-        bodyTextDecoration?: string;
-        /** A CSS vertical alignment to be applied to the node's body text. */
-        bodyTextVerticalAlign?: string;
-        /** The width of the node's body or the width of an edge's line. */
-        width?: number;
-        /** The height of the node's body */
-        height?: number;
-        /** The URL that points to the image to show in the node. */
-        backgroundImage?: string;
-        /** The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
-        backgroundColor?: string;
-        /** Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
-        backgroundBlacken?: number;
-        /** The opacity level of the node's background colour */
-        backgroundOpacity?: number;
-        /** The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-        backgroundPositionX?: string;
-        /** The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-        backgroundPositionY?: string;
-        /** The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-        backgroundOffsetX?: string;
-        /** The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-        backgroundOffsetY?: string;
-        /** How the background image is fit to the node. Can be 'none', 'contain', or 'cover'. */
-        backgroundFit?: "none" | "contain" | "cover";
-        /** How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'. */
-        backgroundClip?: "none" | "node" | "node-border";
-        /** How the background image's width is determined. Can be 'none', 'inner', or 'outer'. */
-        backgroundWidthRelativeTo?: "none" | "inner" | "outer";
-        /** How the background image's height is determined. Can be 'none', 'inner', or 'outer'. */
-        backgroundHeightRelativeTo?: "none" | "inner" | "outer";
-        /** The size of the node's border. */
-        borderWidth?: number;
-        /** The style of the node's border */
-        borderStyle?: "solid" | "dotted" | "dashed" | "double";
-        /** The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
-        borderColor?: string;
-        /** The opacity of the node's border */
-        borderOpacity?: number;
-        /** The amount of padding around all sides of the node. */
-        padding?: number;
-        /** The horizontal alignment of a node's label */
-        textHalign?: "left" | "center" | "right";
-        /** The vertical alignment of a node's label */
-        textValign?: "top" | "center" | "bottom";
-        /** Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset. */
-        ghost?: "yes" | "no";
-        /** The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-        activeBgColor?: string;
-        /** The opacity of the active background indicator. Selector needs to be *core*. */
-        activeBgOpacity?: string;
-        /** The opacity of the active background indicator. Selector needs to be *core*. */
-        activeBgSize?: string;
-        /** The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-        selectionBoxColor?: string;
-        /** The size of the border on the selection box. Selector needs to be *core* */
-        selectionBoxBorderWidth?: number;
-        /** The opacity of the selection box. Selector needs to be *core* */
-        selectionBoxOpacity?: number;
-        /** The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-        outsideTextureBgColor?: string;
-        /** The opacity of the area outside the viewport texture. Selector needs to be *core* */
-        outsideTextureBgOpacity?: number;
-        /** An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
-        shapePolygonPoints?: string;
-        /** The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-        menuBackgroundColor?: string;
-        /** The opacity of the background of the component menu. */
-        menuBackgroundOpacity?: number;
-        /** The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-        menuForgroundColor?: string;
-      };
       /** Connection Status */
       status:
         | "discovered"
@@ -3642,34 +3954,12 @@ export type GetRegistryModelsApiResponse = /** status 200 Paginated list of regi
         | "disconnected"
         | "deleted"
         | "not found";
-      /** Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
-      transitionMap?: {
-        [key: string]: {
-          /** The connection state reachable from the current state. */
-          nextState:
-            | "discovered"
-            | "registered"
-            | "connected"
-            | "ignored"
-            | "maintenance"
-            | "disconnected"
-            | "deleted"
-            | "not found";
-          /** Human-readable explanation of when or why this transition occurs. */
-          description?: string;
-        }[];
-      };
       /** User ID who owns this connection */
-      owner?: string;
-      /** Timestamp when the connection was created. */
-      createdAt?: string;
-      /** Timestamp when the connection was last updated. */
-      updatedAt?: string;
-      /** Timestamp when the connection was soft-deleted, if applicable. */
-      deletedAt?: string | null;
-      /** The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.
-       */
-      organizationId: string;
+      user_id?: string;
+      created_at?: string;
+      updated_at?: string;
+      /** SQL null Timestamp to handle null values of time. */
+      deleted_at?: string;
       /** Associated environments for this connection */
       environments?: {
         /** ID */
@@ -3681,27 +3971,17 @@ export type GetRegistryModelsApiResponse = /** status 200 Paginated list of regi
         /** Environment description */
         description: string;
         /** Environment organization ID */
-        organizationId: string;
+        organization_id: string;
         /** Environment owner */
         owner?: string;
-        /** Timestamp when the environment was created. */
-        createdAt?: string;
+        /** Timestamp when the resource was created. */
+        created_at?: string;
         /** Additional metadata associated with the environment. */
         metadata?: object;
-        /** Timestamp when the environment was last updated. */
-        updatedAt?: string;
+        /** Timestamp when the resource was updated. */
+        updated_at?: string;
         /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
-        deletedAt?: string | null;
-        /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
-                
-                Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
-                
-                At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
-                
-                Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
-                
-                The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-        purpose?: "user" | "administrative";
+        deleted_at?: string | null;
       }[];
       /** Specifies the version of the schema used for the definition. */
       schemaVersion: string;
@@ -3823,7 +4103,7 @@ export type GetRegistryModelsApiResponse = /** status 200 Paginated list of regi
       svgColor: string;
       /** SVG representation of the complete model. */
       svgComplete?: string;
-      /** The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes) */
+      /** Visual shape used to render the model's entities in design canvases. */
       shape?:
         | "ellipse"
         | "triangle"
@@ -3858,9 +4138,9 @@ export type GetRegistryModelsApiResponse = /** status 200 Paginated list of regi
       version: string;
     };
     /** The relationships of the model. */
-    relationships: any[];
+    relationships: any;
     /** The components of the model. */
-    components: any[];
+    components: any;
     /** Number of components associated with the model. */
     componentsCount: number;
     /** Number of relationships associated with the model. */
@@ -3940,205 +4220,16 @@ export type GetRegistryModelsByNameApiResponse = /** status 200 Paginated list o
       id: string;
       /** Connection Name */
       name: string;
-      /** Human-readable description of the connection and its purpose. */
-      description?: string;
-      /** URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL). */
-      url?: string;
       /** Associated Credential ID */
       credentialId?: string;
       /** Connection Type (platform, telemetry, collaboration) */
       type: string;
       /** Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
       subType: string;
-      /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
+      /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
       kind: string;
-      /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
-      modelReference?: {
-        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-        id: string;
-        /** The unique name for the model within the scope of a registrant. */
-        name: string;
-        /** Version of the model definition. */
-        version: string;
-        /** Human-readable name for the model. */
-        displayName: string;
-        /** Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
-        model: {
-          /** Version of the model as defined by the registrant. */
-          version: string;
-        };
-        registrant: {
-          /** Kind of the registrant. */
-          kind: string;
-        };
-      };
       /** Additional connection metadata */
       metadata?: object;
-      /** Schema for the credential Associated with the connection */
-      credentialSchema?: object;
-      /** Schema for the connection */
-      connectionSchema?: object;
-      /** Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
-      styles?: {
-        /** Primary color of the component used for UI representation. */
-        primaryColor: string;
-        /** Secondary color of the entity used for UI representation. */
-        secondaryColor?: string;
-        /** White SVG of the entity used for UI representation on dark background. */
-        svgWhite: string;
-        /** Colored SVG of the entity used for UI representation on light background. */
-        svgColor: string;
-        /** Complete SVG of the entity used for UI representation, often inclusive of background. */
-        svgComplete: string;
-        /** The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
-        color?: string;
-        /** The opacity of the label text, including its outline. */
-        textOpacity?: number;
-        /** A comma-separated list of font names to use on the label text. */
-        fontFamily?: string;
-        /** The size of the label text. */
-        fontSize?: string;
-        /** A CSS font style to be applied to the label text. */
-        fontStyle?: string;
-        /** A CSS font weight to be applied to the label text. */
-        fontWeight?: string;
-        /** A transformation to apply to the label text */
-        textTransform?: "none" | "uppercase" | "lowercase";
-        /** The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
-        opacity?: number;
-        /** An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
-        zIndex?: number;
-        /** The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
-        label?: string;
-        /** The animation to apply to the element. example ripple,bounce,etc */
-        animation?: object;
-        [key: string]: any;
-      } & {
-        /** The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes) */
-        shape:
-          | "ellipse"
-          | "triangle"
-          | "round-triangle"
-          | "rectangle"
-          | "round-rectangle"
-          | "bottom-round-rectangle"
-          | "cut-rectangle"
-          | "barrel"
-          | "rhomboid"
-          | "diamond"
-          | "round-diamond"
-          | "pentagon"
-          | "round-pentagon"
-          | "hexagon"
-          | "round-hexagon"
-          | "concave-hexagon"
-          | "heptagon"
-          | "round-heptagon"
-          | "octagon"
-          | "round-octagon"
-          | "star"
-          | "tag"
-          | "round-tag"
-          | "vee"
-          | "polygon";
-        /** The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
-        position?: {
-          /** The x-coordinate of the node. */
-          x: number;
-          /** The y-coordinate of the node. */
-          y: number;
-        };
-        /** The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
-        bodyText?: string;
-        /** How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'. */
-        bodyTextWrap?: "none" | "wrap" | "ellipsis";
-        /** The maximum width for wrapping text in the node. */
-        bodyTextMaxWidth?: string;
-        /** The opacity of the node's body text, including its outline. */
-        bodyTextOpacity?: number;
-        /** The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
-        bodyTextBackgroundColor?: string;
-        /** The size of the node's body text. */
-        bodyTextFontSize?: number;
-        /** The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
-        bodyTextColor?: string;
-        /** A CSS font weight to be applied to the node's body text. */
-        bodyTextFontWeight?: string;
-        /** A CSS horizontal alignment to be applied to the node's body text. */
-        bodyTextHorizontalAlign?: string;
-        /** A CSS text decoration to be applied to the node's body text. */
-        bodyTextDecoration?: string;
-        /** A CSS vertical alignment to be applied to the node's body text. */
-        bodyTextVerticalAlign?: string;
-        /** The width of the node's body or the width of an edge's line. */
-        width?: number;
-        /** The height of the node's body */
-        height?: number;
-        /** The URL that points to the image to show in the node. */
-        backgroundImage?: string;
-        /** The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
-        backgroundColor?: string;
-        /** Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
-        backgroundBlacken?: number;
-        /** The opacity level of the node's background colour */
-        backgroundOpacity?: number;
-        /** The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-        backgroundPositionX?: string;
-        /** The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-        backgroundPositionY?: string;
-        /** The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-        backgroundOffsetX?: string;
-        /** The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-        backgroundOffsetY?: string;
-        /** How the background image is fit to the node. Can be 'none', 'contain', or 'cover'. */
-        backgroundFit?: "none" | "contain" | "cover";
-        /** How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'. */
-        backgroundClip?: "none" | "node" | "node-border";
-        /** How the background image's width is determined. Can be 'none', 'inner', or 'outer'. */
-        backgroundWidthRelativeTo?: "none" | "inner" | "outer";
-        /** How the background image's height is determined. Can be 'none', 'inner', or 'outer'. */
-        backgroundHeightRelativeTo?: "none" | "inner" | "outer";
-        /** The size of the node's border. */
-        borderWidth?: number;
-        /** The style of the node's border */
-        borderStyle?: "solid" | "dotted" | "dashed" | "double";
-        /** The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
-        borderColor?: string;
-        /** The opacity of the node's border */
-        borderOpacity?: number;
-        /** The amount of padding around all sides of the node. */
-        padding?: number;
-        /** The horizontal alignment of a node's label */
-        textHalign?: "left" | "center" | "right";
-        /** The vertical alignment of a node's label */
-        textValign?: "top" | "center" | "bottom";
-        /** Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset. */
-        ghost?: "yes" | "no";
-        /** The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-        activeBgColor?: string;
-        /** The opacity of the active background indicator. Selector needs to be *core*. */
-        activeBgOpacity?: string;
-        /** The opacity of the active background indicator. Selector needs to be *core*. */
-        activeBgSize?: string;
-        /** The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-        selectionBoxColor?: string;
-        /** The size of the border on the selection box. Selector needs to be *core* */
-        selectionBoxBorderWidth?: number;
-        /** The opacity of the selection box. Selector needs to be *core* */
-        selectionBoxOpacity?: number;
-        /** The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-        outsideTextureBgColor?: string;
-        /** The opacity of the area outside the viewport texture. Selector needs to be *core* */
-        outsideTextureBgOpacity?: number;
-        /** An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
-        shapePolygonPoints?: string;
-        /** The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-        menuBackgroundColor?: string;
-        /** The opacity of the background of the component menu. */
-        menuBackgroundOpacity?: number;
-        /** The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-        menuForgroundColor?: string;
-      };
       /** Connection Status */
       status:
         | "discovered"
@@ -4149,34 +4240,12 @@ export type GetRegistryModelsByNameApiResponse = /** status 200 Paginated list o
         | "disconnected"
         | "deleted"
         | "not found";
-      /** Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
-      transitionMap?: {
-        [key: string]: {
-          /** The connection state reachable from the current state. */
-          nextState:
-            | "discovered"
-            | "registered"
-            | "connected"
-            | "ignored"
-            | "maintenance"
-            | "disconnected"
-            | "deleted"
-            | "not found";
-          /** Human-readable explanation of when or why this transition occurs. */
-          description?: string;
-        }[];
-      };
       /** User ID who owns this connection */
-      owner?: string;
-      /** Timestamp when the connection was created. */
-      createdAt?: string;
-      /** Timestamp when the connection was last updated. */
-      updatedAt?: string;
-      /** Timestamp when the connection was soft-deleted, if applicable. */
-      deletedAt?: string | null;
-      /** The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.
-       */
-      organizationId: string;
+      user_id?: string;
+      created_at?: string;
+      updated_at?: string;
+      /** SQL null Timestamp to handle null values of time. */
+      deleted_at?: string;
       /** Associated environments for this connection */
       environments?: {
         /** ID */
@@ -4188,27 +4257,17 @@ export type GetRegistryModelsByNameApiResponse = /** status 200 Paginated list o
         /** Environment description */
         description: string;
         /** Environment organization ID */
-        organizationId: string;
+        organization_id: string;
         /** Environment owner */
         owner?: string;
-        /** Timestamp when the environment was created. */
-        createdAt?: string;
+        /** Timestamp when the resource was created. */
+        created_at?: string;
         /** Additional metadata associated with the environment. */
         metadata?: object;
-        /** Timestamp when the environment was last updated. */
-        updatedAt?: string;
+        /** Timestamp when the resource was updated. */
+        updated_at?: string;
         /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
-        deletedAt?: string | null;
-        /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
-                
-                Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
-                
-                At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
-                
-                Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
-                
-                The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-        purpose?: "user" | "administrative";
+        deleted_at?: string | null;
       }[];
       /** Specifies the version of the schema used for the definition. */
       schemaVersion: string;
@@ -4330,7 +4389,7 @@ export type GetRegistryModelsByNameApiResponse = /** status 200 Paginated list o
       svgColor: string;
       /** SVG representation of the complete model. */
       svgComplete?: string;
-      /** The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes) */
+      /** Visual shape used to render the model's entities in design canvases. */
       shape?:
         | "ellipse"
         | "triangle"
@@ -4365,9 +4424,9 @@ export type GetRegistryModelsByNameApiResponse = /** status 200 Paginated list o
       version: string;
     };
     /** The relationships of the model. */
-    relationships: any[];
+    relationships: any;
     /** The components of the model. */
-    components: any[];
+    components: any;
     /** Number of components associated with the model. */
     componentsCount: number;
     /** Number of relationships associated with the model. */
@@ -4455,211 +4514,22 @@ export type GetRegistryComponentsByModelApiResponse =
             - enabled: model is available for use for all users of this Meshery Server.
             - ignored: model is unavailable for use for all users of this Meshery Server. */
         status: "ignored" | "enabled" | "duplicate";
-        /** Connection identifying the entity that registered this model. */
+        /** Meshery Connections are managed and unmanaged resources that either through discovery or manual entry are tracked by Meshery. Learn more at https://docs.meshery.io/concepts/logical/connections */
         registrant: {
           /** Connection ID */
           id: string;
           /** Connection Name */
           name: string;
-          /** Human-readable description of the connection and its purpose. */
-          description?: string;
-          /** URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL). */
-          url?: string;
           /** Associated Credential ID */
           credentialId?: string;
           /** Connection Type (platform, telemetry, collaboration) */
           type: string;
           /** Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
           subType: string;
-          /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
+          /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
           kind: string;
-          /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
-          modelReference?: {
-            /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-            id: string;
-            /** The unique name for the model within the scope of a registrant. */
-            name: string;
-            /** Version of the model definition. */
-            version: string;
-            /** Human-readable name for the model. */
-            displayName: string;
-            /** Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
-            model: {
-              /** Version of the model as defined by the registrant. */
-              version: string;
-            };
-            registrant: {
-              /** Kind of the registrant. */
-              kind: string;
-            };
-          };
           /** Additional connection metadata */
           metadata?: object;
-          /** Schema for the credential Associated with the connection */
-          credentialSchema?: object;
-          /** Schema for the connection */
-          connectionSchema?: object;
-          /** Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
-          styles?: {
-            /** Primary color of the component used for UI representation. */
-            primaryColor: string;
-            /** Secondary color of the entity used for UI representation. */
-            secondaryColor?: string;
-            /** White SVG of the entity used for UI representation on dark background. */
-            svgWhite: string;
-            /** Colored SVG of the entity used for UI representation on light background. */
-            svgColor: string;
-            /** Complete SVG of the entity used for UI representation, often inclusive of background. */
-            svgComplete: string;
-            /** The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
-            color?: string;
-            /** The opacity of the label text, including its outline. */
-            textOpacity?: number;
-            /** A comma-separated list of font names to use on the label text. */
-            fontFamily?: string;
-            /** The size of the label text. */
-            fontSize?: string;
-            /** A CSS font style to be applied to the label text. */
-            fontStyle?: string;
-            /** A CSS font weight to be applied to the label text. */
-            fontWeight?: string;
-            /** A transformation to apply to the label text */
-            textTransform?: "none" | "uppercase" | "lowercase";
-            /** The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
-            opacity?: number;
-            /** An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
-            zIndex?: number;
-            /** The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
-            label?: string;
-            /** The animation to apply to the element. example ripple,bounce,etc */
-            animation?: object;
-            [key: string]: any;
-          } & {
-            /** The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes) */
-            shape:
-              | "ellipse"
-              | "triangle"
-              | "round-triangle"
-              | "rectangle"
-              | "round-rectangle"
-              | "bottom-round-rectangle"
-              | "cut-rectangle"
-              | "barrel"
-              | "rhomboid"
-              | "diamond"
-              | "round-diamond"
-              | "pentagon"
-              | "round-pentagon"
-              | "hexagon"
-              | "round-hexagon"
-              | "concave-hexagon"
-              | "heptagon"
-              | "round-heptagon"
-              | "octagon"
-              | "round-octagon"
-              | "star"
-              | "tag"
-              | "round-tag"
-              | "vee"
-              | "polygon";
-            /** The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
-            position?: {
-              /** The x-coordinate of the node. */
-              x: number;
-              /** The y-coordinate of the node. */
-              y: number;
-            };
-            /** The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
-            bodyText?: string;
-            /** How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'. */
-            bodyTextWrap?: "none" | "wrap" | "ellipsis";
-            /** The maximum width for wrapping text in the node. */
-            bodyTextMaxWidth?: string;
-            /** The opacity of the node's body text, including its outline. */
-            bodyTextOpacity?: number;
-            /** The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
-            bodyTextBackgroundColor?: string;
-            /** The size of the node's body text. */
-            bodyTextFontSize?: number;
-            /** The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
-            bodyTextColor?: string;
-            /** A CSS font weight to be applied to the node's body text. */
-            bodyTextFontWeight?: string;
-            /** A CSS horizontal alignment to be applied to the node's body text. */
-            bodyTextHorizontalAlign?: string;
-            /** A CSS text decoration to be applied to the node's body text. */
-            bodyTextDecoration?: string;
-            /** A CSS vertical alignment to be applied to the node's body text. */
-            bodyTextVerticalAlign?: string;
-            /** The width of the node's body or the width of an edge's line. */
-            width?: number;
-            /** The height of the node's body */
-            height?: number;
-            /** The URL that points to the image to show in the node. */
-            backgroundImage?: string;
-            /** The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
-            backgroundColor?: string;
-            /** Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
-            backgroundBlacken?: number;
-            /** The opacity level of the node's background colour */
-            backgroundOpacity?: number;
-            /** The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-            backgroundPositionX?: string;
-            /** The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-            backgroundPositionY?: string;
-            /** The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-            backgroundOffsetX?: string;
-            /** The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-            backgroundOffsetY?: string;
-            /** How the background image is fit to the node. Can be 'none', 'contain', or 'cover'. */
-            backgroundFit?: "none" | "contain" | "cover";
-            /** How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'. */
-            backgroundClip?: "none" | "node" | "node-border";
-            /** How the background image's width is determined. Can be 'none', 'inner', or 'outer'. */
-            backgroundWidthRelativeTo?: "none" | "inner" | "outer";
-            /** How the background image's height is determined. Can be 'none', 'inner', or 'outer'. */
-            backgroundHeightRelativeTo?: "none" | "inner" | "outer";
-            /** The size of the node's border. */
-            borderWidth?: number;
-            /** The style of the node's border */
-            borderStyle?: "solid" | "dotted" | "dashed" | "double";
-            /** The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
-            borderColor?: string;
-            /** The opacity of the node's border */
-            borderOpacity?: number;
-            /** The amount of padding around all sides of the node. */
-            padding?: number;
-            /** The horizontal alignment of a node's label */
-            textHalign?: "left" | "center" | "right";
-            /** The vertical alignment of a node's label */
-            textValign?: "top" | "center" | "bottom";
-            /** Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset. */
-            ghost?: "yes" | "no";
-            /** The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-            activeBgColor?: string;
-            /** The opacity of the active background indicator. Selector needs to be *core*. */
-            activeBgOpacity?: string;
-            /** The opacity of the active background indicator. Selector needs to be *core*. */
-            activeBgSize?: string;
-            /** The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-            selectionBoxColor?: string;
-            /** The size of the border on the selection box. Selector needs to be *core* */
-            selectionBoxBorderWidth?: number;
-            /** The opacity of the selection box. Selector needs to be *core* */
-            selectionBoxOpacity?: number;
-            /** The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-            outsideTextureBgColor?: string;
-            /** The opacity of the area outside the viewport texture. Selector needs to be *core* */
-            outsideTextureBgOpacity?: number;
-            /** An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
-            shapePolygonPoints?: string;
-            /** The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-            menuBackgroundColor?: string;
-            /** The opacity of the background of the component menu. */
-            menuBackgroundOpacity?: number;
-            /** The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-            menuForgroundColor?: string;
-          };
           /** Connection Status */
           status:
             | "discovered"
@@ -4670,34 +4540,12 @@ export type GetRegistryComponentsByModelApiResponse =
             | "disconnected"
             | "deleted"
             | "not found";
-          /** Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
-          transitionMap?: {
-            [key: string]: {
-              /** The connection state reachable from the current state. */
-              nextState:
-                | "discovered"
-                | "registered"
-                | "connected"
-                | "ignored"
-                | "maintenance"
-                | "disconnected"
-                | "deleted"
-                | "not found";
-              /** Human-readable explanation of when or why this transition occurs. */
-              description?: string;
-            }[];
-          };
           /** User ID who owns this connection */
-          owner?: string;
-          /** Timestamp when the connection was created. */
-          createdAt?: string;
-          /** Timestamp when the connection was last updated. */
-          updatedAt?: string;
-          /** Timestamp when the connection was soft-deleted, if applicable. */
-          deletedAt?: string | null;
-          /** The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.
-           */
-          organizationId: string;
+          user_id?: string;
+          created_at?: string;
+          updated_at?: string;
+          /** SQL null Timestamp to handle null values of time. */
+          deleted_at?: string;
           /** Associated environments for this connection */
           environments?: {
             /** ID */
@@ -4709,27 +4557,17 @@ export type GetRegistryComponentsByModelApiResponse =
             /** Environment description */
             description: string;
             /** Environment organization ID */
-            organizationId: string;
+            organization_id: string;
             /** Environment owner */
             owner?: string;
-            /** Timestamp when the environment was created. */
-            createdAt?: string;
+            /** Timestamp when the resource was created. */
+            created_at?: string;
             /** Additional metadata associated with the environment. */
             metadata?: object;
-            /** Timestamp when the environment was last updated. */
-            updatedAt?: string;
+            /** Timestamp when the resource was updated. */
+            updated_at?: string;
             /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
-            deletedAt?: string | null;
-            /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
-                    
-                    Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
-                    
-                    At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
-                    
-                    Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
-                    
-                    The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-            purpose?: "user" | "administrative";
+            deleted_at?: string | null;
           }[];
           /** Specifies the version of the schema used for the definition. */
           schemaVersion: string;
@@ -4738,7 +4576,7 @@ export type GetRegistryComponentsByModelApiResponse =
         registrantId: string;
         /** ID of the category. */
         categoryId: string;
-        /** Category the model belongs to. */
+        /** Category of the model. */
         category: {
           /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
           id: string;
@@ -4762,7 +4600,7 @@ export type GetRegistryComponentsByModelApiResponse =
           /** Additional metadata associated with the category. */
           metadata: object;
         };
-        /** Sub-category the model belongs to. */
+        /** Sub category of the model determines the secondary grouping. */
         subCategory:
           | "API Gateway"
           | "API Integration"
@@ -4880,23 +4718,23 @@ export type GetRegistryComponentsByModelApiResponse =
             | "polygon";
           [key: string]: any;
         };
-        /** Registrant-defined data associated with the model. */
+        /** Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
         model: {
           /** Version of the model as defined by the registrant. */
           version: string;
         };
         /** The relationships of the model. */
-        relationships: any[];
+        relationships: any;
         /** The components of the model. */
-        components: any[];
+        components: any;
         /** Number of components associated with the model. */
         componentsCount: number;
         /** Number of relationships associated with the model. */
         relationshipsCount: number;
-        /** Timestamp when the model was created. */
-        createdAt?: string;
-        /** Timestamp when the model was last updated. */
-        updatedAt?: string;
+        /** Timestamp when the resource was created. */
+        created_at?: string;
+        /** Timestamp when the resource was updated. */
+        updated_at?: string;
       };
       /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
       modelReference: {
@@ -5220,211 +5058,22 @@ export type GetRegistryComponentsByModelAndNameApiResponse = /** status 200 Pagi
             - enabled: model is available for use for all users of this Meshery Server.
             - ignored: model is unavailable for use for all users of this Meshery Server. */
       status: "ignored" | "enabled" | "duplicate";
-      /** Connection identifying the entity that registered this model. */
+      /** Meshery Connections are managed and unmanaged resources that either through discovery or manual entry are tracked by Meshery. Learn more at https://docs.meshery.io/concepts/logical/connections */
       registrant: {
         /** Connection ID */
         id: string;
         /** Connection Name */
         name: string;
-        /** Human-readable description of the connection and its purpose. */
-        description?: string;
-        /** URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL). */
-        url?: string;
         /** Associated Credential ID */
         credentialId?: string;
         /** Connection Type (platform, telemetry, collaboration) */
         type: string;
         /** Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
         subType: string;
-        /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
+        /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
         kind: string;
-        /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
-        modelReference?: {
-          /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-          id: string;
-          /** The unique name for the model within the scope of a registrant. */
-          name: string;
-          /** Version of the model definition. */
-          version: string;
-          /** Human-readable name for the model. */
-          displayName: string;
-          /** Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
-          model: {
-            /** Version of the model as defined by the registrant. */
-            version: string;
-          };
-          registrant: {
-            /** Kind of the registrant. */
-            kind: string;
-          };
-        };
         /** Additional connection metadata */
         metadata?: object;
-        /** Schema for the credential Associated with the connection */
-        credentialSchema?: object;
-        /** Schema for the connection */
-        connectionSchema?: object;
-        /** Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
-        styles?: {
-          /** Primary color of the component used for UI representation. */
-          primaryColor: string;
-          /** Secondary color of the entity used for UI representation. */
-          secondaryColor?: string;
-          /** White SVG of the entity used for UI representation on dark background. */
-          svgWhite: string;
-          /** Colored SVG of the entity used for UI representation on light background. */
-          svgColor: string;
-          /** Complete SVG of the entity used for UI representation, often inclusive of background. */
-          svgComplete: string;
-          /** The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
-          color?: string;
-          /** The opacity of the label text, including its outline. */
-          textOpacity?: number;
-          /** A comma-separated list of font names to use on the label text. */
-          fontFamily?: string;
-          /** The size of the label text. */
-          fontSize?: string;
-          /** A CSS font style to be applied to the label text. */
-          fontStyle?: string;
-          /** A CSS font weight to be applied to the label text. */
-          fontWeight?: string;
-          /** A transformation to apply to the label text */
-          textTransform?: "none" | "uppercase" | "lowercase";
-          /** The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
-          opacity?: number;
-          /** An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
-          zIndex?: number;
-          /** The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
-          label?: string;
-          /** The animation to apply to the element. example ripple,bounce,etc */
-          animation?: object;
-          [key: string]: any;
-        } & {
-          /** The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes) */
-          shape:
-            | "ellipse"
-            | "triangle"
-            | "round-triangle"
-            | "rectangle"
-            | "round-rectangle"
-            | "bottom-round-rectangle"
-            | "cut-rectangle"
-            | "barrel"
-            | "rhomboid"
-            | "diamond"
-            | "round-diamond"
-            | "pentagon"
-            | "round-pentagon"
-            | "hexagon"
-            | "round-hexagon"
-            | "concave-hexagon"
-            | "heptagon"
-            | "round-heptagon"
-            | "octagon"
-            | "round-octagon"
-            | "star"
-            | "tag"
-            | "round-tag"
-            | "vee"
-            | "polygon";
-          /** The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
-          position?: {
-            /** The x-coordinate of the node. */
-            x: number;
-            /** The y-coordinate of the node. */
-            y: number;
-          };
-          /** The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
-          bodyText?: string;
-          /** How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'. */
-          bodyTextWrap?: "none" | "wrap" | "ellipsis";
-          /** The maximum width for wrapping text in the node. */
-          bodyTextMaxWidth?: string;
-          /** The opacity of the node's body text, including its outline. */
-          bodyTextOpacity?: number;
-          /** The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
-          bodyTextBackgroundColor?: string;
-          /** The size of the node's body text. */
-          bodyTextFontSize?: number;
-          /** The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
-          bodyTextColor?: string;
-          /** A CSS font weight to be applied to the node's body text. */
-          bodyTextFontWeight?: string;
-          /** A CSS horizontal alignment to be applied to the node's body text. */
-          bodyTextHorizontalAlign?: string;
-          /** A CSS text decoration to be applied to the node's body text. */
-          bodyTextDecoration?: string;
-          /** A CSS vertical alignment to be applied to the node's body text. */
-          bodyTextVerticalAlign?: string;
-          /** The width of the node's body or the width of an edge's line. */
-          width?: number;
-          /** The height of the node's body */
-          height?: number;
-          /** The URL that points to the image to show in the node. */
-          backgroundImage?: string;
-          /** The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
-          backgroundColor?: string;
-          /** Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
-          backgroundBlacken?: number;
-          /** The opacity level of the node's background colour */
-          backgroundOpacity?: number;
-          /** The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-          backgroundPositionX?: string;
-          /** The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-          backgroundPositionY?: string;
-          /** The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-          backgroundOffsetX?: string;
-          /** The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-          backgroundOffsetY?: string;
-          /** How the background image is fit to the node. Can be 'none', 'contain', or 'cover'. */
-          backgroundFit?: "none" | "contain" | "cover";
-          /** How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'. */
-          backgroundClip?: "none" | "node" | "node-border";
-          /** How the background image's width is determined. Can be 'none', 'inner', or 'outer'. */
-          backgroundWidthRelativeTo?: "none" | "inner" | "outer";
-          /** How the background image's height is determined. Can be 'none', 'inner', or 'outer'. */
-          backgroundHeightRelativeTo?: "none" | "inner" | "outer";
-          /** The size of the node's border. */
-          borderWidth?: number;
-          /** The style of the node's border */
-          borderStyle?: "solid" | "dotted" | "dashed" | "double";
-          /** The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
-          borderColor?: string;
-          /** The opacity of the node's border */
-          borderOpacity?: number;
-          /** The amount of padding around all sides of the node. */
-          padding?: number;
-          /** The horizontal alignment of a node's label */
-          textHalign?: "left" | "center" | "right";
-          /** The vertical alignment of a node's label */
-          textValign?: "top" | "center" | "bottom";
-          /** Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset. */
-          ghost?: "yes" | "no";
-          /** The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-          activeBgColor?: string;
-          /** The opacity of the active background indicator. Selector needs to be *core*. */
-          activeBgOpacity?: string;
-          /** The opacity of the active background indicator. Selector needs to be *core*. */
-          activeBgSize?: string;
-          /** The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-          selectionBoxColor?: string;
-          /** The size of the border on the selection box. Selector needs to be *core* */
-          selectionBoxBorderWidth?: number;
-          /** The opacity of the selection box. Selector needs to be *core* */
-          selectionBoxOpacity?: number;
-          /** The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-          outsideTextureBgColor?: string;
-          /** The opacity of the area outside the viewport texture. Selector needs to be *core* */
-          outsideTextureBgOpacity?: number;
-          /** An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
-          shapePolygonPoints?: string;
-          /** The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-          menuBackgroundColor?: string;
-          /** The opacity of the background of the component menu. */
-          menuBackgroundOpacity?: number;
-          /** The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-          menuForgroundColor?: string;
-        };
         /** Connection Status */
         status:
           | "discovered"
@@ -5435,34 +5084,12 @@ export type GetRegistryComponentsByModelAndNameApiResponse = /** status 200 Pagi
           | "disconnected"
           | "deleted"
           | "not found";
-        /** Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
-        transitionMap?: {
-          [key: string]: {
-            /** The connection state reachable from the current state. */
-            nextState:
-              | "discovered"
-              | "registered"
-              | "connected"
-              | "ignored"
-              | "maintenance"
-              | "disconnected"
-              | "deleted"
-              | "not found";
-            /** Human-readable explanation of when or why this transition occurs. */
-            description?: string;
-          }[];
-        };
         /** User ID who owns this connection */
-        owner?: string;
-        /** Timestamp when the connection was created. */
-        createdAt?: string;
-        /** Timestamp when the connection was last updated. */
-        updatedAt?: string;
-        /** Timestamp when the connection was soft-deleted, if applicable. */
-        deletedAt?: string | null;
-        /** The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.
-         */
-        organizationId: string;
+        user_id?: string;
+        created_at?: string;
+        updated_at?: string;
+        /** SQL null Timestamp to handle null values of time. */
+        deleted_at?: string;
         /** Associated environments for this connection */
         environments?: {
           /** ID */
@@ -5474,27 +5101,17 @@ export type GetRegistryComponentsByModelAndNameApiResponse = /** status 200 Pagi
           /** Environment description */
           description: string;
           /** Environment organization ID */
-          organizationId: string;
+          organization_id: string;
           /** Environment owner */
           owner?: string;
-          /** Timestamp when the environment was created. */
-          createdAt?: string;
+          /** Timestamp when the resource was created. */
+          created_at?: string;
           /** Additional metadata associated with the environment. */
           metadata?: object;
-          /** Timestamp when the environment was last updated. */
-          updatedAt?: string;
+          /** Timestamp when the resource was updated. */
+          updated_at?: string;
           /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
-          deletedAt?: string | null;
-          /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
-                    
-                    Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
-                    
-                    At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
-                    
-                    Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
-                    
-                    The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-          purpose?: "user" | "administrative";
+          deleted_at?: string | null;
         }[];
         /** Specifies the version of the schema used for the definition. */
         schemaVersion: string;
@@ -5503,7 +5120,7 @@ export type GetRegistryComponentsByModelAndNameApiResponse = /** status 200 Pagi
       registrantId: string;
       /** ID of the category. */
       categoryId: string;
-      /** Category the model belongs to. */
+      /** Category of the model. */
       category: {
         /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
         id: string;
@@ -5527,7 +5144,7 @@ export type GetRegistryComponentsByModelAndNameApiResponse = /** status 200 Pagi
         /** Additional metadata associated with the category. */
         metadata: object;
       };
-      /** Sub-category the model belongs to. */
+      /** Sub category of the model determines the secondary grouping. */
       subCategory:
         | "API Gateway"
         | "API Integration"
@@ -5645,23 +5262,23 @@ export type GetRegistryComponentsByModelAndNameApiResponse = /** status 200 Pagi
           | "polygon";
         [key: string]: any;
       };
-      /** Registrant-defined data associated with the model. */
+      /** Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
       model: {
         /** Version of the model as defined by the registrant. */
         version: string;
       };
       /** The relationships of the model. */
-      relationships: any[];
+      relationships: any;
       /** The components of the model. */
-      components: any[];
+      components: any;
       /** Number of components associated with the model. */
       componentsCount: number;
       /** Number of relationships associated with the model. */
       relationshipsCount: number;
-      /** Timestamp when the model was created. */
-      createdAt?: string;
-      /** Timestamp when the model was last updated. */
-      updatedAt?: string;
+      /** Timestamp when the resource was created. */
+      created_at?: string;
+      /** Timestamp when the resource was updated. */
+      updated_at?: string;
     };
     /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
     modelReference: {
@@ -6210,205 +5827,16 @@ export type GetRegistryModelsByCategoryApiResponse = /** status 200 Paginated li
       id: string;
       /** Connection Name */
       name: string;
-      /** Human-readable description of the connection and its purpose. */
-      description?: string;
-      /** URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL). */
-      url?: string;
       /** Associated Credential ID */
       credentialId?: string;
       /** Connection Type (platform, telemetry, collaboration) */
       type: string;
       /** Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
       subType: string;
-      /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
+      /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
       kind: string;
-      /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
-      modelReference?: {
-        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-        id: string;
-        /** The unique name for the model within the scope of a registrant. */
-        name: string;
-        /** Version of the model definition. */
-        version: string;
-        /** Human-readable name for the model. */
-        displayName: string;
-        /** Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
-        model: {
-          /** Version of the model as defined by the registrant. */
-          version: string;
-        };
-        registrant: {
-          /** Kind of the registrant. */
-          kind: string;
-        };
-      };
       /** Additional connection metadata */
       metadata?: object;
-      /** Schema for the credential Associated with the connection */
-      credentialSchema?: object;
-      /** Schema for the connection */
-      connectionSchema?: object;
-      /** Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
-      styles?: {
-        /** Primary color of the component used for UI representation. */
-        primaryColor: string;
-        /** Secondary color of the entity used for UI representation. */
-        secondaryColor?: string;
-        /** White SVG of the entity used for UI representation on dark background. */
-        svgWhite: string;
-        /** Colored SVG of the entity used for UI representation on light background. */
-        svgColor: string;
-        /** Complete SVG of the entity used for UI representation, often inclusive of background. */
-        svgComplete: string;
-        /** The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
-        color?: string;
-        /** The opacity of the label text, including its outline. */
-        textOpacity?: number;
-        /** A comma-separated list of font names to use on the label text. */
-        fontFamily?: string;
-        /** The size of the label text. */
-        fontSize?: string;
-        /** A CSS font style to be applied to the label text. */
-        fontStyle?: string;
-        /** A CSS font weight to be applied to the label text. */
-        fontWeight?: string;
-        /** A transformation to apply to the label text */
-        textTransform?: "none" | "uppercase" | "lowercase";
-        /** The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
-        opacity?: number;
-        /** An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
-        zIndex?: number;
-        /** The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
-        label?: string;
-        /** The animation to apply to the element. example ripple,bounce,etc */
-        animation?: object;
-        [key: string]: any;
-      } & {
-        /** The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes) */
-        shape:
-          | "ellipse"
-          | "triangle"
-          | "round-triangle"
-          | "rectangle"
-          | "round-rectangle"
-          | "bottom-round-rectangle"
-          | "cut-rectangle"
-          | "barrel"
-          | "rhomboid"
-          | "diamond"
-          | "round-diamond"
-          | "pentagon"
-          | "round-pentagon"
-          | "hexagon"
-          | "round-hexagon"
-          | "concave-hexagon"
-          | "heptagon"
-          | "round-heptagon"
-          | "octagon"
-          | "round-octagon"
-          | "star"
-          | "tag"
-          | "round-tag"
-          | "vee"
-          | "polygon";
-        /** The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
-        position?: {
-          /** The x-coordinate of the node. */
-          x: number;
-          /** The y-coordinate of the node. */
-          y: number;
-        };
-        /** The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
-        bodyText?: string;
-        /** How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'. */
-        bodyTextWrap?: "none" | "wrap" | "ellipsis";
-        /** The maximum width for wrapping text in the node. */
-        bodyTextMaxWidth?: string;
-        /** The opacity of the node's body text, including its outline. */
-        bodyTextOpacity?: number;
-        /** The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
-        bodyTextBackgroundColor?: string;
-        /** The size of the node's body text. */
-        bodyTextFontSize?: number;
-        /** The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
-        bodyTextColor?: string;
-        /** A CSS font weight to be applied to the node's body text. */
-        bodyTextFontWeight?: string;
-        /** A CSS horizontal alignment to be applied to the node's body text. */
-        bodyTextHorizontalAlign?: string;
-        /** A CSS text decoration to be applied to the node's body text. */
-        bodyTextDecoration?: string;
-        /** A CSS vertical alignment to be applied to the node's body text. */
-        bodyTextVerticalAlign?: string;
-        /** The width of the node's body or the width of an edge's line. */
-        width?: number;
-        /** The height of the node's body */
-        height?: number;
-        /** The URL that points to the image to show in the node. */
-        backgroundImage?: string;
-        /** The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
-        backgroundColor?: string;
-        /** Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
-        backgroundBlacken?: number;
-        /** The opacity level of the node's background colour */
-        backgroundOpacity?: number;
-        /** The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-        backgroundPositionX?: string;
-        /** The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-        backgroundPositionY?: string;
-        /** The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-        backgroundOffsetX?: string;
-        /** The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-        backgroundOffsetY?: string;
-        /** How the background image is fit to the node. Can be 'none', 'contain', or 'cover'. */
-        backgroundFit?: "none" | "contain" | "cover";
-        /** How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'. */
-        backgroundClip?: "none" | "node" | "node-border";
-        /** How the background image's width is determined. Can be 'none', 'inner', or 'outer'. */
-        backgroundWidthRelativeTo?: "none" | "inner" | "outer";
-        /** How the background image's height is determined. Can be 'none', 'inner', or 'outer'. */
-        backgroundHeightRelativeTo?: "none" | "inner" | "outer";
-        /** The size of the node's border. */
-        borderWidth?: number;
-        /** The style of the node's border */
-        borderStyle?: "solid" | "dotted" | "dashed" | "double";
-        /** The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
-        borderColor?: string;
-        /** The opacity of the node's border */
-        borderOpacity?: number;
-        /** The amount of padding around all sides of the node. */
-        padding?: number;
-        /** The horizontal alignment of a node's label */
-        textHalign?: "left" | "center" | "right";
-        /** The vertical alignment of a node's label */
-        textValign?: "top" | "center" | "bottom";
-        /** Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset. */
-        ghost?: "yes" | "no";
-        /** The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-        activeBgColor?: string;
-        /** The opacity of the active background indicator. Selector needs to be *core*. */
-        activeBgOpacity?: string;
-        /** The opacity of the active background indicator. Selector needs to be *core*. */
-        activeBgSize?: string;
-        /** The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-        selectionBoxColor?: string;
-        /** The size of the border on the selection box. Selector needs to be *core* */
-        selectionBoxBorderWidth?: number;
-        /** The opacity of the selection box. Selector needs to be *core* */
-        selectionBoxOpacity?: number;
-        /** The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-        outsideTextureBgColor?: string;
-        /** The opacity of the area outside the viewport texture. Selector needs to be *core* */
-        outsideTextureBgOpacity?: number;
-        /** An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
-        shapePolygonPoints?: string;
-        /** The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-        menuBackgroundColor?: string;
-        /** The opacity of the background of the component menu. */
-        menuBackgroundOpacity?: number;
-        /** The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-        menuForgroundColor?: string;
-      };
       /** Connection Status */
       status:
         | "discovered"
@@ -6419,34 +5847,12 @@ export type GetRegistryModelsByCategoryApiResponse = /** status 200 Paginated li
         | "disconnected"
         | "deleted"
         | "not found";
-      /** Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
-      transitionMap?: {
-        [key: string]: {
-          /** The connection state reachable from the current state. */
-          nextState:
-            | "discovered"
-            | "registered"
-            | "connected"
-            | "ignored"
-            | "maintenance"
-            | "disconnected"
-            | "deleted"
-            | "not found";
-          /** Human-readable explanation of when or why this transition occurs. */
-          description?: string;
-        }[];
-      };
       /** User ID who owns this connection */
-      owner?: string;
-      /** Timestamp when the connection was created. */
-      createdAt?: string;
-      /** Timestamp when the connection was last updated. */
-      updatedAt?: string;
-      /** Timestamp when the connection was soft-deleted, if applicable. */
-      deletedAt?: string | null;
-      /** The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.
-       */
-      organizationId: string;
+      user_id?: string;
+      created_at?: string;
+      updated_at?: string;
+      /** SQL null Timestamp to handle null values of time. */
+      deleted_at?: string;
       /** Associated environments for this connection */
       environments?: {
         /** ID */
@@ -6458,27 +5864,17 @@ export type GetRegistryModelsByCategoryApiResponse = /** status 200 Paginated li
         /** Environment description */
         description: string;
         /** Environment organization ID */
-        organizationId: string;
+        organization_id: string;
         /** Environment owner */
         owner?: string;
-        /** Timestamp when the environment was created. */
-        createdAt?: string;
+        /** Timestamp when the resource was created. */
+        created_at?: string;
         /** Additional metadata associated with the environment. */
         metadata?: object;
-        /** Timestamp when the environment was last updated. */
-        updatedAt?: string;
+        /** Timestamp when the resource was updated. */
+        updated_at?: string;
         /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
-        deletedAt?: string | null;
-        /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
-                
-                Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
-                
-                At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
-                
-                Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
-                
-                The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-        purpose?: "user" | "administrative";
+        deleted_at?: string | null;
       }[];
       /** Specifies the version of the schema used for the definition. */
       schemaVersion: string;
@@ -6600,7 +5996,7 @@ export type GetRegistryModelsByCategoryApiResponse = /** status 200 Paginated li
       svgColor: string;
       /** SVG representation of the complete model. */
       svgComplete?: string;
-      /** The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes) */
+      /** Visual shape used to render the model's entities in design canvases. */
       shape?:
         | "ellipse"
         | "triangle"
@@ -6635,9 +6031,9 @@ export type GetRegistryModelsByCategoryApiResponse = /** status 200 Paginated li
       version: string;
     };
     /** The relationships of the model. */
-    relationships: any[];
+    relationships: any;
     /** The components of the model. */
-    components: any[];
+    components: any;
     /** Number of components associated with the model. */
     componentsCount: number;
     /** Number of relationships associated with the model. */
@@ -6712,205 +6108,16 @@ export type GetRegistryModelsByCategoryAndModelApiResponse =
         id: string;
         /** Connection Name */
         name: string;
-        /** Human-readable description of the connection and its purpose. */
-        description?: string;
-        /** URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL). */
-        url?: string;
         /** Associated Credential ID */
         credentialId?: string;
         /** Connection Type (platform, telemetry, collaboration) */
         type: string;
         /** Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
         subType: string;
-        /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
+        /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
         kind: string;
-        /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
-        modelReference?: {
-          /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-          id: string;
-          /** The unique name for the model within the scope of a registrant. */
-          name: string;
-          /** Version of the model definition. */
-          version: string;
-          /** Human-readable name for the model. */
-          displayName: string;
-          /** Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
-          model: {
-            /** Version of the model as defined by the registrant. */
-            version: string;
-          };
-          registrant: {
-            /** Kind of the registrant. */
-            kind: string;
-          };
-        };
         /** Additional connection metadata */
         metadata?: object;
-        /** Schema for the credential Associated with the connection */
-        credentialSchema?: object;
-        /** Schema for the connection */
-        connectionSchema?: object;
-        /** Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
-        styles?: {
-          /** Primary color of the component used for UI representation. */
-          primaryColor: string;
-          /** Secondary color of the entity used for UI representation. */
-          secondaryColor?: string;
-          /** White SVG of the entity used for UI representation on dark background. */
-          svgWhite: string;
-          /** Colored SVG of the entity used for UI representation on light background. */
-          svgColor: string;
-          /** Complete SVG of the entity used for UI representation, often inclusive of background. */
-          svgComplete: string;
-          /** The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
-          color?: string;
-          /** The opacity of the label text, including its outline. */
-          textOpacity?: number;
-          /** A comma-separated list of font names to use on the label text. */
-          fontFamily?: string;
-          /** The size of the label text. */
-          fontSize?: string;
-          /** A CSS font style to be applied to the label text. */
-          fontStyle?: string;
-          /** A CSS font weight to be applied to the label text. */
-          fontWeight?: string;
-          /** A transformation to apply to the label text */
-          textTransform?: "none" | "uppercase" | "lowercase";
-          /** The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
-          opacity?: number;
-          /** An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
-          zIndex?: number;
-          /** The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
-          label?: string;
-          /** The animation to apply to the element. example ripple,bounce,etc */
-          animation?: object;
-          [key: string]: any;
-        } & {
-          /** The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes) */
-          shape:
-            | "ellipse"
-            | "triangle"
-            | "round-triangle"
-            | "rectangle"
-            | "round-rectangle"
-            | "bottom-round-rectangle"
-            | "cut-rectangle"
-            | "barrel"
-            | "rhomboid"
-            | "diamond"
-            | "round-diamond"
-            | "pentagon"
-            | "round-pentagon"
-            | "hexagon"
-            | "round-hexagon"
-            | "concave-hexagon"
-            | "heptagon"
-            | "round-heptagon"
-            | "octagon"
-            | "round-octagon"
-            | "star"
-            | "tag"
-            | "round-tag"
-            | "vee"
-            | "polygon";
-          /** The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
-          position?: {
-            /** The x-coordinate of the node. */
-            x: number;
-            /** The y-coordinate of the node. */
-            y: number;
-          };
-          /** The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
-          bodyText?: string;
-          /** How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'. */
-          bodyTextWrap?: "none" | "wrap" | "ellipsis";
-          /** The maximum width for wrapping text in the node. */
-          bodyTextMaxWidth?: string;
-          /** The opacity of the node's body text, including its outline. */
-          bodyTextOpacity?: number;
-          /** The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
-          bodyTextBackgroundColor?: string;
-          /** The size of the node's body text. */
-          bodyTextFontSize?: number;
-          /** The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
-          bodyTextColor?: string;
-          /** A CSS font weight to be applied to the node's body text. */
-          bodyTextFontWeight?: string;
-          /** A CSS horizontal alignment to be applied to the node's body text. */
-          bodyTextHorizontalAlign?: string;
-          /** A CSS text decoration to be applied to the node's body text. */
-          bodyTextDecoration?: string;
-          /** A CSS vertical alignment to be applied to the node's body text. */
-          bodyTextVerticalAlign?: string;
-          /** The width of the node's body or the width of an edge's line. */
-          width?: number;
-          /** The height of the node's body */
-          height?: number;
-          /** The URL that points to the image to show in the node. */
-          backgroundImage?: string;
-          /** The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
-          backgroundColor?: string;
-          /** Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
-          backgroundBlacken?: number;
-          /** The opacity level of the node's background colour */
-          backgroundOpacity?: number;
-          /** The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-          backgroundPositionX?: string;
-          /** The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-          backgroundPositionY?: string;
-          /** The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-          backgroundOffsetX?: string;
-          /** The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-          backgroundOffsetY?: string;
-          /** How the background image is fit to the node. Can be 'none', 'contain', or 'cover'. */
-          backgroundFit?: "none" | "contain" | "cover";
-          /** How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'. */
-          backgroundClip?: "none" | "node" | "node-border";
-          /** How the background image's width is determined. Can be 'none', 'inner', or 'outer'. */
-          backgroundWidthRelativeTo?: "none" | "inner" | "outer";
-          /** How the background image's height is determined. Can be 'none', 'inner', or 'outer'. */
-          backgroundHeightRelativeTo?: "none" | "inner" | "outer";
-          /** The size of the node's border. */
-          borderWidth?: number;
-          /** The style of the node's border */
-          borderStyle?: "solid" | "dotted" | "dashed" | "double";
-          /** The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
-          borderColor?: string;
-          /** The opacity of the node's border */
-          borderOpacity?: number;
-          /** The amount of padding around all sides of the node. */
-          padding?: number;
-          /** The horizontal alignment of a node's label */
-          textHalign?: "left" | "center" | "right";
-          /** The vertical alignment of a node's label */
-          textValign?: "top" | "center" | "bottom";
-          /** Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset. */
-          ghost?: "yes" | "no";
-          /** The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-          activeBgColor?: string;
-          /** The opacity of the active background indicator. Selector needs to be *core*. */
-          activeBgOpacity?: string;
-          /** The opacity of the active background indicator. Selector needs to be *core*. */
-          activeBgSize?: string;
-          /** The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-          selectionBoxColor?: string;
-          /** The size of the border on the selection box. Selector needs to be *core* */
-          selectionBoxBorderWidth?: number;
-          /** The opacity of the selection box. Selector needs to be *core* */
-          selectionBoxOpacity?: number;
-          /** The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-          outsideTextureBgColor?: string;
-          /** The opacity of the area outside the viewport texture. Selector needs to be *core* */
-          outsideTextureBgOpacity?: number;
-          /** An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
-          shapePolygonPoints?: string;
-          /** The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-          menuBackgroundColor?: string;
-          /** The opacity of the background of the component menu. */
-          menuBackgroundOpacity?: number;
-          /** The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-          menuForgroundColor?: string;
-        };
         /** Connection Status */
         status:
           | "discovered"
@@ -6921,34 +6128,12 @@ export type GetRegistryModelsByCategoryAndModelApiResponse =
           | "disconnected"
           | "deleted"
           | "not found";
-        /** Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
-        transitionMap?: {
-          [key: string]: {
-            /** The connection state reachable from the current state. */
-            nextState:
-              | "discovered"
-              | "registered"
-              | "connected"
-              | "ignored"
-              | "maintenance"
-              | "disconnected"
-              | "deleted"
-              | "not found";
-            /** Human-readable explanation of when or why this transition occurs. */
-            description?: string;
-          }[];
-        };
         /** User ID who owns this connection */
-        owner?: string;
-        /** Timestamp when the connection was created. */
-        createdAt?: string;
-        /** Timestamp when the connection was last updated. */
-        updatedAt?: string;
-        /** Timestamp when the connection was soft-deleted, if applicable. */
-        deletedAt?: string | null;
-        /** The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.
-         */
-        organizationId: string;
+        user_id?: string;
+        created_at?: string;
+        updated_at?: string;
+        /** SQL null Timestamp to handle null values of time. */
+        deleted_at?: string;
         /** Associated environments for this connection */
         environments?: {
           /** ID */
@@ -6960,27 +6145,17 @@ export type GetRegistryModelsByCategoryAndModelApiResponse =
           /** Environment description */
           description: string;
           /** Environment organization ID */
-          organizationId: string;
+          organization_id: string;
           /** Environment owner */
           owner?: string;
-          /** Timestamp when the environment was created. */
-          createdAt?: string;
+          /** Timestamp when the resource was created. */
+          created_at?: string;
           /** Additional metadata associated with the environment. */
           metadata?: object;
-          /** Timestamp when the environment was last updated. */
-          updatedAt?: string;
+          /** Timestamp when the resource was updated. */
+          updated_at?: string;
           /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
-          deletedAt?: string | null;
-          /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
-                
-                Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
-                
-                At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
-                
-                Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
-                
-                The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-          purpose?: "user" | "administrative";
+          deleted_at?: string | null;
         }[];
         /** Specifies the version of the schema used for the definition. */
         schemaVersion: string;
@@ -7102,7 +6277,7 @@ export type GetRegistryModelsByCategoryAndModelApiResponse =
         svgColor: string;
         /** SVG representation of the complete model. */
         svgComplete?: string;
-        /** The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes) */
+        /** Visual shape used to render the model's entities in design canvases. */
         shape?:
           | "ellipse"
           | "triangle"
@@ -7137,9 +6312,9 @@ export type GetRegistryModelsByCategoryAndModelApiResponse =
         version: string;
       };
       /** The relationships of the model. */
-      relationships: any[];
+      relationships: any;
       /** The components of the model. */
-      components: any[];
+      components: any;
       /** Number of components associated with the model. */
       componentsCount: number;
       /** Number of relationships associated with the model. */
@@ -7223,211 +6398,22 @@ export type GetRegistryComponentsByCategoryAndModelApiResponse = /** status 200 
             - enabled: model is available for use for all users of this Meshery Server.
             - ignored: model is unavailable for use for all users of this Meshery Server. */
       status: "ignored" | "enabled" | "duplicate";
-      /** Connection identifying the entity that registered this model. */
+      /** Meshery Connections are managed and unmanaged resources that either through discovery or manual entry are tracked by Meshery. Learn more at https://docs.meshery.io/concepts/logical/connections */
       registrant: {
         /** Connection ID */
         id: string;
         /** Connection Name */
         name: string;
-        /** Human-readable description of the connection and its purpose. */
-        description?: string;
-        /** URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL). */
-        url?: string;
         /** Associated Credential ID */
         credentialId?: string;
         /** Connection Type (platform, telemetry, collaboration) */
         type: string;
         /** Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
         subType: string;
-        /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
+        /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
         kind: string;
-        /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
-        modelReference?: {
-          /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-          id: string;
-          /** The unique name for the model within the scope of a registrant. */
-          name: string;
-          /** Version of the model definition. */
-          version: string;
-          /** Human-readable name for the model. */
-          displayName: string;
-          /** Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
-          model: {
-            /** Version of the model as defined by the registrant. */
-            version: string;
-          };
-          registrant: {
-            /** Kind of the registrant. */
-            kind: string;
-          };
-        };
         /** Additional connection metadata */
         metadata?: object;
-        /** Schema for the credential Associated with the connection */
-        credentialSchema?: object;
-        /** Schema for the connection */
-        connectionSchema?: object;
-        /** Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
-        styles?: {
-          /** Primary color of the component used for UI representation. */
-          primaryColor: string;
-          /** Secondary color of the entity used for UI representation. */
-          secondaryColor?: string;
-          /** White SVG of the entity used for UI representation on dark background. */
-          svgWhite: string;
-          /** Colored SVG of the entity used for UI representation on light background. */
-          svgColor: string;
-          /** Complete SVG of the entity used for UI representation, often inclusive of background. */
-          svgComplete: string;
-          /** The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
-          color?: string;
-          /** The opacity of the label text, including its outline. */
-          textOpacity?: number;
-          /** A comma-separated list of font names to use on the label text. */
-          fontFamily?: string;
-          /** The size of the label text. */
-          fontSize?: string;
-          /** A CSS font style to be applied to the label text. */
-          fontStyle?: string;
-          /** A CSS font weight to be applied to the label text. */
-          fontWeight?: string;
-          /** A transformation to apply to the label text */
-          textTransform?: "none" | "uppercase" | "lowercase";
-          /** The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
-          opacity?: number;
-          /** An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
-          zIndex?: number;
-          /** The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
-          label?: string;
-          /** The animation to apply to the element. example ripple,bounce,etc */
-          animation?: object;
-          [key: string]: any;
-        } & {
-          /** The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes) */
-          shape:
-            | "ellipse"
-            | "triangle"
-            | "round-triangle"
-            | "rectangle"
-            | "round-rectangle"
-            | "bottom-round-rectangle"
-            | "cut-rectangle"
-            | "barrel"
-            | "rhomboid"
-            | "diamond"
-            | "round-diamond"
-            | "pentagon"
-            | "round-pentagon"
-            | "hexagon"
-            | "round-hexagon"
-            | "concave-hexagon"
-            | "heptagon"
-            | "round-heptagon"
-            | "octagon"
-            | "round-octagon"
-            | "star"
-            | "tag"
-            | "round-tag"
-            | "vee"
-            | "polygon";
-          /** The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
-          position?: {
-            /** The x-coordinate of the node. */
-            x: number;
-            /** The y-coordinate of the node. */
-            y: number;
-          };
-          /** The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
-          bodyText?: string;
-          /** How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'. */
-          bodyTextWrap?: "none" | "wrap" | "ellipsis";
-          /** The maximum width for wrapping text in the node. */
-          bodyTextMaxWidth?: string;
-          /** The opacity of the node's body text, including its outline. */
-          bodyTextOpacity?: number;
-          /** The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
-          bodyTextBackgroundColor?: string;
-          /** The size of the node's body text. */
-          bodyTextFontSize?: number;
-          /** The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
-          bodyTextColor?: string;
-          /** A CSS font weight to be applied to the node's body text. */
-          bodyTextFontWeight?: string;
-          /** A CSS horizontal alignment to be applied to the node's body text. */
-          bodyTextHorizontalAlign?: string;
-          /** A CSS text decoration to be applied to the node's body text. */
-          bodyTextDecoration?: string;
-          /** A CSS vertical alignment to be applied to the node's body text. */
-          bodyTextVerticalAlign?: string;
-          /** The width of the node's body or the width of an edge's line. */
-          width?: number;
-          /** The height of the node's body */
-          height?: number;
-          /** The URL that points to the image to show in the node. */
-          backgroundImage?: string;
-          /** The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
-          backgroundColor?: string;
-          /** Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
-          backgroundBlacken?: number;
-          /** The opacity level of the node's background colour */
-          backgroundOpacity?: number;
-          /** The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-          backgroundPositionX?: string;
-          /** The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-          backgroundPositionY?: string;
-          /** The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-          backgroundOffsetX?: string;
-          /** The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-          backgroundOffsetY?: string;
-          /** How the background image is fit to the node. Can be 'none', 'contain', or 'cover'. */
-          backgroundFit?: "none" | "contain" | "cover";
-          /** How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'. */
-          backgroundClip?: "none" | "node" | "node-border";
-          /** How the background image's width is determined. Can be 'none', 'inner', or 'outer'. */
-          backgroundWidthRelativeTo?: "none" | "inner" | "outer";
-          /** How the background image's height is determined. Can be 'none', 'inner', or 'outer'. */
-          backgroundHeightRelativeTo?: "none" | "inner" | "outer";
-          /** The size of the node's border. */
-          borderWidth?: number;
-          /** The style of the node's border */
-          borderStyle?: "solid" | "dotted" | "dashed" | "double";
-          /** The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
-          borderColor?: string;
-          /** The opacity of the node's border */
-          borderOpacity?: number;
-          /** The amount of padding around all sides of the node. */
-          padding?: number;
-          /** The horizontal alignment of a node's label */
-          textHalign?: "left" | "center" | "right";
-          /** The vertical alignment of a node's label */
-          textValign?: "top" | "center" | "bottom";
-          /** Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset. */
-          ghost?: "yes" | "no";
-          /** The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-          activeBgColor?: string;
-          /** The opacity of the active background indicator. Selector needs to be *core*. */
-          activeBgOpacity?: string;
-          /** The opacity of the active background indicator. Selector needs to be *core*. */
-          activeBgSize?: string;
-          /** The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-          selectionBoxColor?: string;
-          /** The size of the border on the selection box. Selector needs to be *core* */
-          selectionBoxBorderWidth?: number;
-          /** The opacity of the selection box. Selector needs to be *core* */
-          selectionBoxOpacity?: number;
-          /** The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-          outsideTextureBgColor?: string;
-          /** The opacity of the area outside the viewport texture. Selector needs to be *core* */
-          outsideTextureBgOpacity?: number;
-          /** An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
-          shapePolygonPoints?: string;
-          /** The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-          menuBackgroundColor?: string;
-          /** The opacity of the background of the component menu. */
-          menuBackgroundOpacity?: number;
-          /** The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-          menuForgroundColor?: string;
-        };
         /** Connection Status */
         status:
           | "discovered"
@@ -7438,34 +6424,12 @@ export type GetRegistryComponentsByCategoryAndModelApiResponse = /** status 200 
           | "disconnected"
           | "deleted"
           | "not found";
-        /** Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
-        transitionMap?: {
-          [key: string]: {
-            /** The connection state reachable from the current state. */
-            nextState:
-              | "discovered"
-              | "registered"
-              | "connected"
-              | "ignored"
-              | "maintenance"
-              | "disconnected"
-              | "deleted"
-              | "not found";
-            /** Human-readable explanation of when or why this transition occurs. */
-            description?: string;
-          }[];
-        };
         /** User ID who owns this connection */
-        owner?: string;
-        /** Timestamp when the connection was created. */
-        createdAt?: string;
-        /** Timestamp when the connection was last updated. */
-        updatedAt?: string;
-        /** Timestamp when the connection was soft-deleted, if applicable. */
-        deletedAt?: string | null;
-        /** The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.
-         */
-        organizationId: string;
+        user_id?: string;
+        created_at?: string;
+        updated_at?: string;
+        /** SQL null Timestamp to handle null values of time. */
+        deleted_at?: string;
         /** Associated environments for this connection */
         environments?: {
           /** ID */
@@ -7477,27 +6441,17 @@ export type GetRegistryComponentsByCategoryAndModelApiResponse = /** status 200 
           /** Environment description */
           description: string;
           /** Environment organization ID */
-          organizationId: string;
+          organization_id: string;
           /** Environment owner */
           owner?: string;
-          /** Timestamp when the environment was created. */
-          createdAt?: string;
+          /** Timestamp when the resource was created. */
+          created_at?: string;
           /** Additional metadata associated with the environment. */
           metadata?: object;
-          /** Timestamp when the environment was last updated. */
-          updatedAt?: string;
+          /** Timestamp when the resource was updated. */
+          updated_at?: string;
           /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
-          deletedAt?: string | null;
-          /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
-                    
-                    Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
-                    
-                    At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
-                    
-                    Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
-                    
-                    The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-          purpose?: "user" | "administrative";
+          deleted_at?: string | null;
         }[];
         /** Specifies the version of the schema used for the definition. */
         schemaVersion: string;
@@ -7506,7 +6460,7 @@ export type GetRegistryComponentsByCategoryAndModelApiResponse = /** status 200 
       registrantId: string;
       /** ID of the category. */
       categoryId: string;
-      /** Category the model belongs to. */
+      /** Category of the model. */
       category: {
         /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
         id: string;
@@ -7530,7 +6484,7 @@ export type GetRegistryComponentsByCategoryAndModelApiResponse = /** status 200 
         /** Additional metadata associated with the category. */
         metadata: object;
       };
-      /** Sub-category the model belongs to. */
+      /** Sub category of the model determines the secondary grouping. */
       subCategory:
         | "API Gateway"
         | "API Integration"
@@ -7648,23 +6602,23 @@ export type GetRegistryComponentsByCategoryAndModelApiResponse = /** status 200 
           | "polygon";
         [key: string]: any;
       };
-      /** Registrant-defined data associated with the model. */
+      /** Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
       model: {
         /** Version of the model as defined by the registrant. */
         version: string;
       };
       /** The relationships of the model. */
-      relationships: any[];
+      relationships: any;
       /** The components of the model. */
-      components: any[];
+      components: any;
       /** Number of components associated with the model. */
       componentsCount: number;
       /** Number of relationships associated with the model. */
       relationshipsCount: number;
-      /** Timestamp when the model was created. */
-      createdAt?: string;
-      /** Timestamp when the model was last updated. */
-      updatedAt?: string;
+      /** Timestamp when the resource was created. */
+      created_at?: string;
+      /** Timestamp when the resource was updated. */
+      updated_at?: string;
     };
     /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
     modelReference: {
@@ -7991,211 +6945,22 @@ export type GetRegistryComponentsByCategoryAndModelAndNameApiResponse =
             - enabled: model is available for use for all users of this Meshery Server.
             - ignored: model is unavailable for use for all users of this Meshery Server. */
         status: "ignored" | "enabled" | "duplicate";
-        /** Connection identifying the entity that registered this model. */
+        /** Meshery Connections are managed and unmanaged resources that either through discovery or manual entry are tracked by Meshery. Learn more at https://docs.meshery.io/concepts/logical/connections */
         registrant: {
           /** Connection ID */
           id: string;
           /** Connection Name */
           name: string;
-          /** Human-readable description of the connection and its purpose. */
-          description?: string;
-          /** URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL). */
-          url?: string;
           /** Associated Credential ID */
           credentialId?: string;
           /** Connection Type (platform, telemetry, collaboration) */
           type: string;
           /** Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
           subType: string;
-          /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
+          /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
           kind: string;
-          /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
-          modelReference?: {
-            /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-            id: string;
-            /** The unique name for the model within the scope of a registrant. */
-            name: string;
-            /** Version of the model definition. */
-            version: string;
-            /** Human-readable name for the model. */
-            displayName: string;
-            /** Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
-            model: {
-              /** Version of the model as defined by the registrant. */
-              version: string;
-            };
-            registrant: {
-              /** Kind of the registrant. */
-              kind: string;
-            };
-          };
           /** Additional connection metadata */
           metadata?: object;
-          /** Schema for the credential Associated with the connection */
-          credentialSchema?: object;
-          /** Schema for the connection */
-          connectionSchema?: object;
-          /** Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
-          styles?: {
-            /** Primary color of the component used for UI representation. */
-            primaryColor: string;
-            /** Secondary color of the entity used for UI representation. */
-            secondaryColor?: string;
-            /** White SVG of the entity used for UI representation on dark background. */
-            svgWhite: string;
-            /** Colored SVG of the entity used for UI representation on light background. */
-            svgColor: string;
-            /** Complete SVG of the entity used for UI representation, often inclusive of background. */
-            svgComplete: string;
-            /** The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
-            color?: string;
-            /** The opacity of the label text, including its outline. */
-            textOpacity?: number;
-            /** A comma-separated list of font names to use on the label text. */
-            fontFamily?: string;
-            /** The size of the label text. */
-            fontSize?: string;
-            /** A CSS font style to be applied to the label text. */
-            fontStyle?: string;
-            /** A CSS font weight to be applied to the label text. */
-            fontWeight?: string;
-            /** A transformation to apply to the label text */
-            textTransform?: "none" | "uppercase" | "lowercase";
-            /** The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
-            opacity?: number;
-            /** An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
-            zIndex?: number;
-            /** The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
-            label?: string;
-            /** The animation to apply to the element. example ripple,bounce,etc */
-            animation?: object;
-            [key: string]: any;
-          } & {
-            /** The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes) */
-            shape:
-              | "ellipse"
-              | "triangle"
-              | "round-triangle"
-              | "rectangle"
-              | "round-rectangle"
-              | "bottom-round-rectangle"
-              | "cut-rectangle"
-              | "barrel"
-              | "rhomboid"
-              | "diamond"
-              | "round-diamond"
-              | "pentagon"
-              | "round-pentagon"
-              | "hexagon"
-              | "round-hexagon"
-              | "concave-hexagon"
-              | "heptagon"
-              | "round-heptagon"
-              | "octagon"
-              | "round-octagon"
-              | "star"
-              | "tag"
-              | "round-tag"
-              | "vee"
-              | "polygon";
-            /** The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
-            position?: {
-              /** The x-coordinate of the node. */
-              x: number;
-              /** The y-coordinate of the node. */
-              y: number;
-            };
-            /** The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
-            bodyText?: string;
-            /** How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'. */
-            bodyTextWrap?: "none" | "wrap" | "ellipsis";
-            /** The maximum width for wrapping text in the node. */
-            bodyTextMaxWidth?: string;
-            /** The opacity of the node's body text, including its outline. */
-            bodyTextOpacity?: number;
-            /** The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
-            bodyTextBackgroundColor?: string;
-            /** The size of the node's body text. */
-            bodyTextFontSize?: number;
-            /** The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
-            bodyTextColor?: string;
-            /** A CSS font weight to be applied to the node's body text. */
-            bodyTextFontWeight?: string;
-            /** A CSS horizontal alignment to be applied to the node's body text. */
-            bodyTextHorizontalAlign?: string;
-            /** A CSS text decoration to be applied to the node's body text. */
-            bodyTextDecoration?: string;
-            /** A CSS vertical alignment to be applied to the node's body text. */
-            bodyTextVerticalAlign?: string;
-            /** The width of the node's body or the width of an edge's line. */
-            width?: number;
-            /** The height of the node's body */
-            height?: number;
-            /** The URL that points to the image to show in the node. */
-            backgroundImage?: string;
-            /** The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
-            backgroundColor?: string;
-            /** Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
-            backgroundBlacken?: number;
-            /** The opacity level of the node's background colour */
-            backgroundOpacity?: number;
-            /** The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-            backgroundPositionX?: string;
-            /** The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-            backgroundPositionY?: string;
-            /** The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-            backgroundOffsetX?: string;
-            /** The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-            backgroundOffsetY?: string;
-            /** How the background image is fit to the node. Can be 'none', 'contain', or 'cover'. */
-            backgroundFit?: "none" | "contain" | "cover";
-            /** How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'. */
-            backgroundClip?: "none" | "node" | "node-border";
-            /** How the background image's width is determined. Can be 'none', 'inner', or 'outer'. */
-            backgroundWidthRelativeTo?: "none" | "inner" | "outer";
-            /** How the background image's height is determined. Can be 'none', 'inner', or 'outer'. */
-            backgroundHeightRelativeTo?: "none" | "inner" | "outer";
-            /** The size of the node's border. */
-            borderWidth?: number;
-            /** The style of the node's border */
-            borderStyle?: "solid" | "dotted" | "dashed" | "double";
-            /** The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
-            borderColor?: string;
-            /** The opacity of the node's border */
-            borderOpacity?: number;
-            /** The amount of padding around all sides of the node. */
-            padding?: number;
-            /** The horizontal alignment of a node's label */
-            textHalign?: "left" | "center" | "right";
-            /** The vertical alignment of a node's label */
-            textValign?: "top" | "center" | "bottom";
-            /** Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset. */
-            ghost?: "yes" | "no";
-            /** The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-            activeBgColor?: string;
-            /** The opacity of the active background indicator. Selector needs to be *core*. */
-            activeBgOpacity?: string;
-            /** The opacity of the active background indicator. Selector needs to be *core*. */
-            activeBgSize?: string;
-            /** The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-            selectionBoxColor?: string;
-            /** The size of the border on the selection box. Selector needs to be *core* */
-            selectionBoxBorderWidth?: number;
-            /** The opacity of the selection box. Selector needs to be *core* */
-            selectionBoxOpacity?: number;
-            /** The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-            outsideTextureBgColor?: string;
-            /** The opacity of the area outside the viewport texture. Selector needs to be *core* */
-            outsideTextureBgOpacity?: number;
-            /** An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
-            shapePolygonPoints?: string;
-            /** The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-            menuBackgroundColor?: string;
-            /** The opacity of the background of the component menu. */
-            menuBackgroundOpacity?: number;
-            /** The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-            menuForgroundColor?: string;
-          };
           /** Connection Status */
           status:
             | "discovered"
@@ -8206,34 +6971,12 @@ export type GetRegistryComponentsByCategoryAndModelAndNameApiResponse =
             | "disconnected"
             | "deleted"
             | "not found";
-          /** Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
-          transitionMap?: {
-            [key: string]: {
-              /** The connection state reachable from the current state. */
-              nextState:
-                | "discovered"
-                | "registered"
-                | "connected"
-                | "ignored"
-                | "maintenance"
-                | "disconnected"
-                | "deleted"
-                | "not found";
-              /** Human-readable explanation of when or why this transition occurs. */
-              description?: string;
-            }[];
-          };
           /** User ID who owns this connection */
-          owner?: string;
-          /** Timestamp when the connection was created. */
-          createdAt?: string;
-          /** Timestamp when the connection was last updated. */
-          updatedAt?: string;
-          /** Timestamp when the connection was soft-deleted, if applicable. */
-          deletedAt?: string | null;
-          /** The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.
-           */
-          organizationId: string;
+          user_id?: string;
+          created_at?: string;
+          updated_at?: string;
+          /** SQL null Timestamp to handle null values of time. */
+          deleted_at?: string;
           /** Associated environments for this connection */
           environments?: {
             /** ID */
@@ -8245,27 +6988,17 @@ export type GetRegistryComponentsByCategoryAndModelAndNameApiResponse =
             /** Environment description */
             description: string;
             /** Environment organization ID */
-            organizationId: string;
+            organization_id: string;
             /** Environment owner */
             owner?: string;
-            /** Timestamp when the environment was created. */
-            createdAt?: string;
+            /** Timestamp when the resource was created. */
+            created_at?: string;
             /** Additional metadata associated with the environment. */
             metadata?: object;
-            /** Timestamp when the environment was last updated. */
-            updatedAt?: string;
+            /** Timestamp when the resource was updated. */
+            updated_at?: string;
             /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
-            deletedAt?: string | null;
-            /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
-                    
-                    Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
-                    
-                    At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
-                    
-                    Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
-                    
-                    The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-            purpose?: "user" | "administrative";
+            deleted_at?: string | null;
           }[];
           /** Specifies the version of the schema used for the definition. */
           schemaVersion: string;
@@ -8274,7 +7007,7 @@ export type GetRegistryComponentsByCategoryAndModelAndNameApiResponse =
         registrantId: string;
         /** ID of the category. */
         categoryId: string;
-        /** Category the model belongs to. */
+        /** Category of the model. */
         category: {
           /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
           id: string;
@@ -8298,7 +7031,7 @@ export type GetRegistryComponentsByCategoryAndModelAndNameApiResponse =
           /** Additional metadata associated with the category. */
           metadata: object;
         };
-        /** Sub-category the model belongs to. */
+        /** Sub category of the model determines the secondary grouping. */
         subCategory:
           | "API Gateway"
           | "API Integration"
@@ -8416,23 +7149,23 @@ export type GetRegistryComponentsByCategoryAndModelAndNameApiResponse =
             | "polygon";
           [key: string]: any;
         };
-        /** Registrant-defined data associated with the model. */
+        /** Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
         model: {
           /** Version of the model as defined by the registrant. */
           version: string;
         };
         /** The relationships of the model. */
-        relationships: any[];
+        relationships: any;
         /** The components of the model. */
-        components: any[];
+        components: any;
         /** Number of components associated with the model. */
         componentsCount: number;
         /** Number of relationships associated with the model. */
         relationshipsCount: number;
-        /** Timestamp when the model was created. */
-        createdAt?: string;
-        /** Timestamp when the model was last updated. */
-        updatedAt?: string;
+        /** Timestamp when the resource was created. */
+        created_at?: string;
+        /** Timestamp when the resource was updated. */
+        updated_at?: string;
       };
       /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
       modelReference: {
@@ -8761,211 +7494,22 @@ export type GetRegistryComponentsByCategoryApiResponse =
             - enabled: model is available for use for all users of this Meshery Server.
             - ignored: model is unavailable for use for all users of this Meshery Server. */
         status: "ignored" | "enabled" | "duplicate";
-        /** Connection identifying the entity that registered this model. */
+        /** Meshery Connections are managed and unmanaged resources that either through discovery or manual entry are tracked by Meshery. Learn more at https://docs.meshery.io/concepts/logical/connections */
         registrant: {
           /** Connection ID */
           id: string;
           /** Connection Name */
           name: string;
-          /** Human-readable description of the connection and its purpose. */
-          description?: string;
-          /** URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL). */
-          url?: string;
           /** Associated Credential ID */
           credentialId?: string;
           /** Connection Type (platform, telemetry, collaboration) */
           type: string;
           /** Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
           subType: string;
-          /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
+          /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
           kind: string;
-          /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
-          modelReference?: {
-            /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-            id: string;
-            /** The unique name for the model within the scope of a registrant. */
-            name: string;
-            /** Version of the model definition. */
-            version: string;
-            /** Human-readable name for the model. */
-            displayName: string;
-            /** Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
-            model: {
-              /** Version of the model as defined by the registrant. */
-              version: string;
-            };
-            registrant: {
-              /** Kind of the registrant. */
-              kind: string;
-            };
-          };
           /** Additional connection metadata */
           metadata?: object;
-          /** Schema for the credential Associated with the connection */
-          credentialSchema?: object;
-          /** Schema for the connection */
-          connectionSchema?: object;
-          /** Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
-          styles?: {
-            /** Primary color of the component used for UI representation. */
-            primaryColor: string;
-            /** Secondary color of the entity used for UI representation. */
-            secondaryColor?: string;
-            /** White SVG of the entity used for UI representation on dark background. */
-            svgWhite: string;
-            /** Colored SVG of the entity used for UI representation on light background. */
-            svgColor: string;
-            /** Complete SVG of the entity used for UI representation, often inclusive of background. */
-            svgComplete: string;
-            /** The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
-            color?: string;
-            /** The opacity of the label text, including its outline. */
-            textOpacity?: number;
-            /** A comma-separated list of font names to use on the label text. */
-            fontFamily?: string;
-            /** The size of the label text. */
-            fontSize?: string;
-            /** A CSS font style to be applied to the label text. */
-            fontStyle?: string;
-            /** A CSS font weight to be applied to the label text. */
-            fontWeight?: string;
-            /** A transformation to apply to the label text */
-            textTransform?: "none" | "uppercase" | "lowercase";
-            /** The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
-            opacity?: number;
-            /** An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
-            zIndex?: number;
-            /** The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
-            label?: string;
-            /** The animation to apply to the element. example ripple,bounce,etc */
-            animation?: object;
-            [key: string]: any;
-          } & {
-            /** The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes) */
-            shape:
-              | "ellipse"
-              | "triangle"
-              | "round-triangle"
-              | "rectangle"
-              | "round-rectangle"
-              | "bottom-round-rectangle"
-              | "cut-rectangle"
-              | "barrel"
-              | "rhomboid"
-              | "diamond"
-              | "round-diamond"
-              | "pentagon"
-              | "round-pentagon"
-              | "hexagon"
-              | "round-hexagon"
-              | "concave-hexagon"
-              | "heptagon"
-              | "round-heptagon"
-              | "octagon"
-              | "round-octagon"
-              | "star"
-              | "tag"
-              | "round-tag"
-              | "vee"
-              | "polygon";
-            /** The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
-            position?: {
-              /** The x-coordinate of the node. */
-              x: number;
-              /** The y-coordinate of the node. */
-              y: number;
-            };
-            /** The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
-            bodyText?: string;
-            /** How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'. */
-            bodyTextWrap?: "none" | "wrap" | "ellipsis";
-            /** The maximum width for wrapping text in the node. */
-            bodyTextMaxWidth?: string;
-            /** The opacity of the node's body text, including its outline. */
-            bodyTextOpacity?: number;
-            /** The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
-            bodyTextBackgroundColor?: string;
-            /** The size of the node's body text. */
-            bodyTextFontSize?: number;
-            /** The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
-            bodyTextColor?: string;
-            /** A CSS font weight to be applied to the node's body text. */
-            bodyTextFontWeight?: string;
-            /** A CSS horizontal alignment to be applied to the node's body text. */
-            bodyTextHorizontalAlign?: string;
-            /** A CSS text decoration to be applied to the node's body text. */
-            bodyTextDecoration?: string;
-            /** A CSS vertical alignment to be applied to the node's body text. */
-            bodyTextVerticalAlign?: string;
-            /** The width of the node's body or the width of an edge's line. */
-            width?: number;
-            /** The height of the node's body */
-            height?: number;
-            /** The URL that points to the image to show in the node. */
-            backgroundImage?: string;
-            /** The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
-            backgroundColor?: string;
-            /** Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
-            backgroundBlacken?: number;
-            /** The opacity level of the node's background colour */
-            backgroundOpacity?: number;
-            /** The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-            backgroundPositionX?: string;
-            /** The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-            backgroundPositionY?: string;
-            /** The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-            backgroundOffsetX?: string;
-            /** The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-            backgroundOffsetY?: string;
-            /** How the background image is fit to the node. Can be 'none', 'contain', or 'cover'. */
-            backgroundFit?: "none" | "contain" | "cover";
-            /** How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'. */
-            backgroundClip?: "none" | "node" | "node-border";
-            /** How the background image's width is determined. Can be 'none', 'inner', or 'outer'. */
-            backgroundWidthRelativeTo?: "none" | "inner" | "outer";
-            /** How the background image's height is determined. Can be 'none', 'inner', or 'outer'. */
-            backgroundHeightRelativeTo?: "none" | "inner" | "outer";
-            /** The size of the node's border. */
-            borderWidth?: number;
-            /** The style of the node's border */
-            borderStyle?: "solid" | "dotted" | "dashed" | "double";
-            /** The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
-            borderColor?: string;
-            /** The opacity of the node's border */
-            borderOpacity?: number;
-            /** The amount of padding around all sides of the node. */
-            padding?: number;
-            /** The horizontal alignment of a node's label */
-            textHalign?: "left" | "center" | "right";
-            /** The vertical alignment of a node's label */
-            textValign?: "top" | "center" | "bottom";
-            /** Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset. */
-            ghost?: "yes" | "no";
-            /** The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-            activeBgColor?: string;
-            /** The opacity of the active background indicator. Selector needs to be *core*. */
-            activeBgOpacity?: string;
-            /** The opacity of the active background indicator. Selector needs to be *core*. */
-            activeBgSize?: string;
-            /** The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-            selectionBoxColor?: string;
-            /** The size of the border on the selection box. Selector needs to be *core* */
-            selectionBoxBorderWidth?: number;
-            /** The opacity of the selection box. Selector needs to be *core* */
-            selectionBoxOpacity?: number;
-            /** The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-            outsideTextureBgColor?: string;
-            /** The opacity of the area outside the viewport texture. Selector needs to be *core* */
-            outsideTextureBgOpacity?: number;
-            /** An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
-            shapePolygonPoints?: string;
-            /** The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-            menuBackgroundColor?: string;
-            /** The opacity of the background of the component menu. */
-            menuBackgroundOpacity?: number;
-            /** The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-            menuForgroundColor?: string;
-          };
           /** Connection Status */
           status:
             | "discovered"
@@ -8976,34 +7520,12 @@ export type GetRegistryComponentsByCategoryApiResponse =
             | "disconnected"
             | "deleted"
             | "not found";
-          /** Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
-          transitionMap?: {
-            [key: string]: {
-              /** The connection state reachable from the current state. */
-              nextState:
-                | "discovered"
-                | "registered"
-                | "connected"
-                | "ignored"
-                | "maintenance"
-                | "disconnected"
-                | "deleted"
-                | "not found";
-              /** Human-readable explanation of when or why this transition occurs. */
-              description?: string;
-            }[];
-          };
           /** User ID who owns this connection */
-          owner?: string;
-          /** Timestamp when the connection was created. */
-          createdAt?: string;
-          /** Timestamp when the connection was last updated. */
-          updatedAt?: string;
-          /** Timestamp when the connection was soft-deleted, if applicable. */
-          deletedAt?: string | null;
-          /** The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.
-           */
-          organizationId: string;
+          user_id?: string;
+          created_at?: string;
+          updated_at?: string;
+          /** SQL null Timestamp to handle null values of time. */
+          deleted_at?: string;
           /** Associated environments for this connection */
           environments?: {
             /** ID */
@@ -9015,27 +7537,17 @@ export type GetRegistryComponentsByCategoryApiResponse =
             /** Environment description */
             description: string;
             /** Environment organization ID */
-            organizationId: string;
+            organization_id: string;
             /** Environment owner */
             owner?: string;
-            /** Timestamp when the environment was created. */
-            createdAt?: string;
+            /** Timestamp when the resource was created. */
+            created_at?: string;
             /** Additional metadata associated with the environment. */
             metadata?: object;
-            /** Timestamp when the environment was last updated. */
-            updatedAt?: string;
+            /** Timestamp when the resource was updated. */
+            updated_at?: string;
             /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
-            deletedAt?: string | null;
-            /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
-                    
-                    Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
-                    
-                    At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
-                    
-                    Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
-                    
-                    The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-            purpose?: "user" | "administrative";
+            deleted_at?: string | null;
           }[];
           /** Specifies the version of the schema used for the definition. */
           schemaVersion: string;
@@ -9044,7 +7556,7 @@ export type GetRegistryComponentsByCategoryApiResponse =
         registrantId: string;
         /** ID of the category. */
         categoryId: string;
-        /** Category the model belongs to. */
+        /** Category of the model. */
         category: {
           /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
           id: string;
@@ -9068,7 +7580,7 @@ export type GetRegistryComponentsByCategoryApiResponse =
           /** Additional metadata associated with the category. */
           metadata: object;
         };
-        /** Sub-category the model belongs to. */
+        /** Sub category of the model determines the secondary grouping. */
         subCategory:
           | "API Gateway"
           | "API Integration"
@@ -9186,23 +7698,23 @@ export type GetRegistryComponentsByCategoryApiResponse =
             | "polygon";
           [key: string]: any;
         };
-        /** Registrant-defined data associated with the model. */
+        /** Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
         model: {
           /** Version of the model as defined by the registrant. */
           version: string;
         };
         /** The relationships of the model. */
-        relationships: any[];
+        relationships: any;
         /** The components of the model. */
-        components: any[];
+        components: any;
         /** Number of components associated with the model. */
         componentsCount: number;
         /** Number of relationships associated with the model. */
         relationshipsCount: number;
-        /** Timestamp when the model was created. */
-        createdAt?: string;
-        /** Timestamp when the model was last updated. */
-        updatedAt?: string;
+        /** Timestamp when the resource was created. */
+        created_at?: string;
+        /** Timestamp when the resource was updated. */
+        updated_at?: string;
       };
       /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
       modelReference: {
@@ -9527,211 +8039,22 @@ export type GetRegistryComponentsByCategoryAndNameApiResponse =
             - enabled: model is available for use for all users of this Meshery Server.
             - ignored: model is unavailable for use for all users of this Meshery Server. */
         status: "ignored" | "enabled" | "duplicate";
-        /** Connection identifying the entity that registered this model. */
+        /** Meshery Connections are managed and unmanaged resources that either through discovery or manual entry are tracked by Meshery. Learn more at https://docs.meshery.io/concepts/logical/connections */
         registrant: {
           /** Connection ID */
           id: string;
           /** Connection Name */
           name: string;
-          /** Human-readable description of the connection and its purpose. */
-          description?: string;
-          /** URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL). */
-          url?: string;
           /** Associated Credential ID */
           credentialId?: string;
           /** Connection Type (platform, telemetry, collaboration) */
           type: string;
           /** Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
           subType: string;
-          /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
+          /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
           kind: string;
-          /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
-          modelReference?: {
-            /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-            id: string;
-            /** The unique name for the model within the scope of a registrant. */
-            name: string;
-            /** Version of the model definition. */
-            version: string;
-            /** Human-readable name for the model. */
-            displayName: string;
-            /** Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
-            model: {
-              /** Version of the model as defined by the registrant. */
-              version: string;
-            };
-            registrant: {
-              /** Kind of the registrant. */
-              kind: string;
-            };
-          };
           /** Additional connection metadata */
           metadata?: object;
-          /** Schema for the credential Associated with the connection */
-          credentialSchema?: object;
-          /** Schema for the connection */
-          connectionSchema?: object;
-          /** Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
-          styles?: {
-            /** Primary color of the component used for UI representation. */
-            primaryColor: string;
-            /** Secondary color of the entity used for UI representation. */
-            secondaryColor?: string;
-            /** White SVG of the entity used for UI representation on dark background. */
-            svgWhite: string;
-            /** Colored SVG of the entity used for UI representation on light background. */
-            svgColor: string;
-            /** Complete SVG of the entity used for UI representation, often inclusive of background. */
-            svgComplete: string;
-            /** The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
-            color?: string;
-            /** The opacity of the label text, including its outline. */
-            textOpacity?: number;
-            /** A comma-separated list of font names to use on the label text. */
-            fontFamily?: string;
-            /** The size of the label text. */
-            fontSize?: string;
-            /** A CSS font style to be applied to the label text. */
-            fontStyle?: string;
-            /** A CSS font weight to be applied to the label text. */
-            fontWeight?: string;
-            /** A transformation to apply to the label text */
-            textTransform?: "none" | "uppercase" | "lowercase";
-            /** The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
-            opacity?: number;
-            /** An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
-            zIndex?: number;
-            /** The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
-            label?: string;
-            /** The animation to apply to the element. example ripple,bounce,etc */
-            animation?: object;
-            [key: string]: any;
-          } & {
-            /** The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes) */
-            shape:
-              | "ellipse"
-              | "triangle"
-              | "round-triangle"
-              | "rectangle"
-              | "round-rectangle"
-              | "bottom-round-rectangle"
-              | "cut-rectangle"
-              | "barrel"
-              | "rhomboid"
-              | "diamond"
-              | "round-diamond"
-              | "pentagon"
-              | "round-pentagon"
-              | "hexagon"
-              | "round-hexagon"
-              | "concave-hexagon"
-              | "heptagon"
-              | "round-heptagon"
-              | "octagon"
-              | "round-octagon"
-              | "star"
-              | "tag"
-              | "round-tag"
-              | "vee"
-              | "polygon";
-            /** The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
-            position?: {
-              /** The x-coordinate of the node. */
-              x: number;
-              /** The y-coordinate of the node. */
-              y: number;
-            };
-            /** The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
-            bodyText?: string;
-            /** How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'. */
-            bodyTextWrap?: "none" | "wrap" | "ellipsis";
-            /** The maximum width for wrapping text in the node. */
-            bodyTextMaxWidth?: string;
-            /** The opacity of the node's body text, including its outline. */
-            bodyTextOpacity?: number;
-            /** The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
-            bodyTextBackgroundColor?: string;
-            /** The size of the node's body text. */
-            bodyTextFontSize?: number;
-            /** The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
-            bodyTextColor?: string;
-            /** A CSS font weight to be applied to the node's body text. */
-            bodyTextFontWeight?: string;
-            /** A CSS horizontal alignment to be applied to the node's body text. */
-            bodyTextHorizontalAlign?: string;
-            /** A CSS text decoration to be applied to the node's body text. */
-            bodyTextDecoration?: string;
-            /** A CSS vertical alignment to be applied to the node's body text. */
-            bodyTextVerticalAlign?: string;
-            /** The width of the node's body or the width of an edge's line. */
-            width?: number;
-            /** The height of the node's body */
-            height?: number;
-            /** The URL that points to the image to show in the node. */
-            backgroundImage?: string;
-            /** The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
-            backgroundColor?: string;
-            /** Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
-            backgroundBlacken?: number;
-            /** The opacity level of the node's background colour */
-            backgroundOpacity?: number;
-            /** The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-            backgroundPositionX?: string;
-            /** The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-            backgroundPositionY?: string;
-            /** The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-            backgroundOffsetX?: string;
-            /** The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-            backgroundOffsetY?: string;
-            /** How the background image is fit to the node. Can be 'none', 'contain', or 'cover'. */
-            backgroundFit?: "none" | "contain" | "cover";
-            /** How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'. */
-            backgroundClip?: "none" | "node" | "node-border";
-            /** How the background image's width is determined. Can be 'none', 'inner', or 'outer'. */
-            backgroundWidthRelativeTo?: "none" | "inner" | "outer";
-            /** How the background image's height is determined. Can be 'none', 'inner', or 'outer'. */
-            backgroundHeightRelativeTo?: "none" | "inner" | "outer";
-            /** The size of the node's border. */
-            borderWidth?: number;
-            /** The style of the node's border */
-            borderStyle?: "solid" | "dotted" | "dashed" | "double";
-            /** The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
-            borderColor?: string;
-            /** The opacity of the node's border */
-            borderOpacity?: number;
-            /** The amount of padding around all sides of the node. */
-            padding?: number;
-            /** The horizontal alignment of a node's label */
-            textHalign?: "left" | "center" | "right";
-            /** The vertical alignment of a node's label */
-            textValign?: "top" | "center" | "bottom";
-            /** Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset. */
-            ghost?: "yes" | "no";
-            /** The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-            activeBgColor?: string;
-            /** The opacity of the active background indicator. Selector needs to be *core*. */
-            activeBgOpacity?: string;
-            /** The opacity of the active background indicator. Selector needs to be *core*. */
-            activeBgSize?: string;
-            /** The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-            selectionBoxColor?: string;
-            /** The size of the border on the selection box. Selector needs to be *core* */
-            selectionBoxBorderWidth?: number;
-            /** The opacity of the selection box. Selector needs to be *core* */
-            selectionBoxOpacity?: number;
-            /** The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-            outsideTextureBgColor?: string;
-            /** The opacity of the area outside the viewport texture. Selector needs to be *core* */
-            outsideTextureBgOpacity?: number;
-            /** An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
-            shapePolygonPoints?: string;
-            /** The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-            menuBackgroundColor?: string;
-            /** The opacity of the background of the component menu. */
-            menuBackgroundOpacity?: number;
-            /** The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-            menuForgroundColor?: string;
-          };
           /** Connection Status */
           status:
             | "discovered"
@@ -9742,34 +8065,12 @@ export type GetRegistryComponentsByCategoryAndNameApiResponse =
             | "disconnected"
             | "deleted"
             | "not found";
-          /** Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
-          transitionMap?: {
-            [key: string]: {
-              /** The connection state reachable from the current state. */
-              nextState:
-                | "discovered"
-                | "registered"
-                | "connected"
-                | "ignored"
-                | "maintenance"
-                | "disconnected"
-                | "deleted"
-                | "not found";
-              /** Human-readable explanation of when or why this transition occurs. */
-              description?: string;
-            }[];
-          };
           /** User ID who owns this connection */
-          owner?: string;
-          /** Timestamp when the connection was created. */
-          createdAt?: string;
-          /** Timestamp when the connection was last updated. */
-          updatedAt?: string;
-          /** Timestamp when the connection was soft-deleted, if applicable. */
-          deletedAt?: string | null;
-          /** The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.
-           */
-          organizationId: string;
+          user_id?: string;
+          created_at?: string;
+          updated_at?: string;
+          /** SQL null Timestamp to handle null values of time. */
+          deleted_at?: string;
           /** Associated environments for this connection */
           environments?: {
             /** ID */
@@ -9781,27 +8082,17 @@ export type GetRegistryComponentsByCategoryAndNameApiResponse =
             /** Environment description */
             description: string;
             /** Environment organization ID */
-            organizationId: string;
+            organization_id: string;
             /** Environment owner */
             owner?: string;
-            /** Timestamp when the environment was created. */
-            createdAt?: string;
+            /** Timestamp when the resource was created. */
+            created_at?: string;
             /** Additional metadata associated with the environment. */
             metadata?: object;
-            /** Timestamp when the environment was last updated. */
-            updatedAt?: string;
+            /** Timestamp when the resource was updated. */
+            updated_at?: string;
             /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
-            deletedAt?: string | null;
-            /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
-                    
-                    Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
-                    
-                    At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
-                    
-                    Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
-                    
-                    The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-            purpose?: "user" | "administrative";
+            deleted_at?: string | null;
           }[];
           /** Specifies the version of the schema used for the definition. */
           schemaVersion: string;
@@ -9810,7 +8101,7 @@ export type GetRegistryComponentsByCategoryAndNameApiResponse =
         registrantId: string;
         /** ID of the category. */
         categoryId: string;
-        /** Category the model belongs to. */
+        /** Category of the model. */
         category: {
           /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
           id: string;
@@ -9834,7 +8125,7 @@ export type GetRegistryComponentsByCategoryAndNameApiResponse =
           /** Additional metadata associated with the category. */
           metadata: object;
         };
-        /** Sub-category the model belongs to. */
+        /** Sub category of the model determines the secondary grouping. */
         subCategory:
           | "API Gateway"
           | "API Integration"
@@ -9952,23 +8243,23 @@ export type GetRegistryComponentsByCategoryAndNameApiResponse =
             | "polygon";
           [key: string]: any;
         };
-        /** Registrant-defined data associated with the model. */
+        /** Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
         model: {
           /** Version of the model as defined by the registrant. */
           version: string;
         };
         /** The relationships of the model. */
-        relationships: any[];
+        relationships: any;
         /** The components of the model. */
-        components: any[];
+        components: any;
         /** Number of components associated with the model. */
         componentsCount: number;
         /** Number of relationships associated with the model. */
         relationshipsCount: number;
-        /** Timestamp when the model was created. */
-        createdAt?: string;
-        /** Timestamp when the model was last updated. */
-        updatedAt?: string;
+        /** Timestamp when the resource was created. */
+        created_at?: string;
+        /** Timestamp when the resource was updated. */
+        updated_at?: string;
       };
       /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
       modelReference: {
@@ -10294,211 +8585,22 @@ export type GetRegistryComponentsApiResponse = /** status 200 Paginated list of 
             - enabled: model is available for use for all users of this Meshery Server.
             - ignored: model is unavailable for use for all users of this Meshery Server. */
       status: "ignored" | "enabled" | "duplicate";
-      /** Connection identifying the entity that registered this model. */
+      /** Meshery Connections are managed and unmanaged resources that either through discovery or manual entry are tracked by Meshery. Learn more at https://docs.meshery.io/concepts/logical/connections */
       registrant: {
         /** Connection ID */
         id: string;
         /** Connection Name */
         name: string;
-        /** Human-readable description of the connection and its purpose. */
-        description?: string;
-        /** URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL). */
-        url?: string;
         /** Associated Credential ID */
         credentialId?: string;
         /** Connection Type (platform, telemetry, collaboration) */
         type: string;
         /** Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
         subType: string;
-        /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
+        /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
         kind: string;
-        /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
-        modelReference?: {
-          /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-          id: string;
-          /** The unique name for the model within the scope of a registrant. */
-          name: string;
-          /** Version of the model definition. */
-          version: string;
-          /** Human-readable name for the model. */
-          displayName: string;
-          /** Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
-          model: {
-            /** Version of the model as defined by the registrant. */
-            version: string;
-          };
-          registrant: {
-            /** Kind of the registrant. */
-            kind: string;
-          };
-        };
         /** Additional connection metadata */
         metadata?: object;
-        /** Schema for the credential Associated with the connection */
-        credentialSchema?: object;
-        /** Schema for the connection */
-        connectionSchema?: object;
-        /** Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
-        styles?: {
-          /** Primary color of the component used for UI representation. */
-          primaryColor: string;
-          /** Secondary color of the entity used for UI representation. */
-          secondaryColor?: string;
-          /** White SVG of the entity used for UI representation on dark background. */
-          svgWhite: string;
-          /** Colored SVG of the entity used for UI representation on light background. */
-          svgColor: string;
-          /** Complete SVG of the entity used for UI representation, often inclusive of background. */
-          svgComplete: string;
-          /** The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
-          color?: string;
-          /** The opacity of the label text, including its outline. */
-          textOpacity?: number;
-          /** A comma-separated list of font names to use on the label text. */
-          fontFamily?: string;
-          /** The size of the label text. */
-          fontSize?: string;
-          /** A CSS font style to be applied to the label text. */
-          fontStyle?: string;
-          /** A CSS font weight to be applied to the label text. */
-          fontWeight?: string;
-          /** A transformation to apply to the label text */
-          textTransform?: "none" | "uppercase" | "lowercase";
-          /** The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
-          opacity?: number;
-          /** An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
-          zIndex?: number;
-          /** The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
-          label?: string;
-          /** The animation to apply to the element. example ripple,bounce,etc */
-          animation?: object;
-          [key: string]: any;
-        } & {
-          /** The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes) */
-          shape:
-            | "ellipse"
-            | "triangle"
-            | "round-triangle"
-            | "rectangle"
-            | "round-rectangle"
-            | "bottom-round-rectangle"
-            | "cut-rectangle"
-            | "barrel"
-            | "rhomboid"
-            | "diamond"
-            | "round-diamond"
-            | "pentagon"
-            | "round-pentagon"
-            | "hexagon"
-            | "round-hexagon"
-            | "concave-hexagon"
-            | "heptagon"
-            | "round-heptagon"
-            | "octagon"
-            | "round-octagon"
-            | "star"
-            | "tag"
-            | "round-tag"
-            | "vee"
-            | "polygon";
-          /** The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
-          position?: {
-            /** The x-coordinate of the node. */
-            x: number;
-            /** The y-coordinate of the node. */
-            y: number;
-          };
-          /** The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
-          bodyText?: string;
-          /** How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'. */
-          bodyTextWrap?: "none" | "wrap" | "ellipsis";
-          /** The maximum width for wrapping text in the node. */
-          bodyTextMaxWidth?: string;
-          /** The opacity of the node's body text, including its outline. */
-          bodyTextOpacity?: number;
-          /** The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
-          bodyTextBackgroundColor?: string;
-          /** The size of the node's body text. */
-          bodyTextFontSize?: number;
-          /** The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
-          bodyTextColor?: string;
-          /** A CSS font weight to be applied to the node's body text. */
-          bodyTextFontWeight?: string;
-          /** A CSS horizontal alignment to be applied to the node's body text. */
-          bodyTextHorizontalAlign?: string;
-          /** A CSS text decoration to be applied to the node's body text. */
-          bodyTextDecoration?: string;
-          /** A CSS vertical alignment to be applied to the node's body text. */
-          bodyTextVerticalAlign?: string;
-          /** The width of the node's body or the width of an edge's line. */
-          width?: number;
-          /** The height of the node's body */
-          height?: number;
-          /** The URL that points to the image to show in the node. */
-          backgroundImage?: string;
-          /** The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
-          backgroundColor?: string;
-          /** Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
-          backgroundBlacken?: number;
-          /** The opacity level of the node's background colour */
-          backgroundOpacity?: number;
-          /** The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-          backgroundPositionX?: string;
-          /** The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-          backgroundPositionY?: string;
-          /** The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-          backgroundOffsetX?: string;
-          /** The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-          backgroundOffsetY?: string;
-          /** How the background image is fit to the node. Can be 'none', 'contain', or 'cover'. */
-          backgroundFit?: "none" | "contain" | "cover";
-          /** How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'. */
-          backgroundClip?: "none" | "node" | "node-border";
-          /** How the background image's width is determined. Can be 'none', 'inner', or 'outer'. */
-          backgroundWidthRelativeTo?: "none" | "inner" | "outer";
-          /** How the background image's height is determined. Can be 'none', 'inner', or 'outer'. */
-          backgroundHeightRelativeTo?: "none" | "inner" | "outer";
-          /** The size of the node's border. */
-          borderWidth?: number;
-          /** The style of the node's border */
-          borderStyle?: "solid" | "dotted" | "dashed" | "double";
-          /** The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
-          borderColor?: string;
-          /** The opacity of the node's border */
-          borderOpacity?: number;
-          /** The amount of padding around all sides of the node. */
-          padding?: number;
-          /** The horizontal alignment of a node's label */
-          textHalign?: "left" | "center" | "right";
-          /** The vertical alignment of a node's label */
-          textValign?: "top" | "center" | "bottom";
-          /** Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset. */
-          ghost?: "yes" | "no";
-          /** The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-          activeBgColor?: string;
-          /** The opacity of the active background indicator. Selector needs to be *core*. */
-          activeBgOpacity?: string;
-          /** The opacity of the active background indicator. Selector needs to be *core*. */
-          activeBgSize?: string;
-          /** The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-          selectionBoxColor?: string;
-          /** The size of the border on the selection box. Selector needs to be *core* */
-          selectionBoxBorderWidth?: number;
-          /** The opacity of the selection box. Selector needs to be *core* */
-          selectionBoxOpacity?: number;
-          /** The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-          outsideTextureBgColor?: string;
-          /** The opacity of the area outside the viewport texture. Selector needs to be *core* */
-          outsideTextureBgOpacity?: number;
-          /** An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
-          shapePolygonPoints?: string;
-          /** The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-          menuBackgroundColor?: string;
-          /** The opacity of the background of the component menu. */
-          menuBackgroundOpacity?: number;
-          /** The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-          menuForgroundColor?: string;
-        };
         /** Connection Status */
         status:
           | "discovered"
@@ -10509,34 +8611,12 @@ export type GetRegistryComponentsApiResponse = /** status 200 Paginated list of 
           | "disconnected"
           | "deleted"
           | "not found";
-        /** Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
-        transitionMap?: {
-          [key: string]: {
-            /** The connection state reachable from the current state. */
-            nextState:
-              | "discovered"
-              | "registered"
-              | "connected"
-              | "ignored"
-              | "maintenance"
-              | "disconnected"
-              | "deleted"
-              | "not found";
-            /** Human-readable explanation of when or why this transition occurs. */
-            description?: string;
-          }[];
-        };
         /** User ID who owns this connection */
-        owner?: string;
-        /** Timestamp when the connection was created. */
-        createdAt?: string;
-        /** Timestamp when the connection was last updated. */
-        updatedAt?: string;
-        /** Timestamp when the connection was soft-deleted, if applicable. */
-        deletedAt?: string | null;
-        /** The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.
-         */
-        organizationId: string;
+        user_id?: string;
+        created_at?: string;
+        updated_at?: string;
+        /** SQL null Timestamp to handle null values of time. */
+        deleted_at?: string;
         /** Associated environments for this connection */
         environments?: {
           /** ID */
@@ -10548,27 +8628,17 @@ export type GetRegistryComponentsApiResponse = /** status 200 Paginated list of 
           /** Environment description */
           description: string;
           /** Environment organization ID */
-          organizationId: string;
+          organization_id: string;
           /** Environment owner */
           owner?: string;
-          /** Timestamp when the environment was created. */
-          createdAt?: string;
+          /** Timestamp when the resource was created. */
+          created_at?: string;
           /** Additional metadata associated with the environment. */
           metadata?: object;
-          /** Timestamp when the environment was last updated. */
-          updatedAt?: string;
+          /** Timestamp when the resource was updated. */
+          updated_at?: string;
           /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
-          deletedAt?: string | null;
-          /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
-                    
-                    Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
-                    
-                    At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
-                    
-                    Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
-                    
-                    The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-          purpose?: "user" | "administrative";
+          deleted_at?: string | null;
         }[];
         /** Specifies the version of the schema used for the definition. */
         schemaVersion: string;
@@ -10577,7 +8647,7 @@ export type GetRegistryComponentsApiResponse = /** status 200 Paginated list of 
       registrantId: string;
       /** ID of the category. */
       categoryId: string;
-      /** Category the model belongs to. */
+      /** Category of the model. */
       category: {
         /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
         id: string;
@@ -10601,7 +8671,7 @@ export type GetRegistryComponentsApiResponse = /** status 200 Paginated list of 
         /** Additional metadata associated with the category. */
         metadata: object;
       };
-      /** Sub-category the model belongs to. */
+      /** Sub category of the model determines the secondary grouping. */
       subCategory:
         | "API Gateway"
         | "API Integration"
@@ -10719,23 +8789,23 @@ export type GetRegistryComponentsApiResponse = /** status 200 Paginated list of 
           | "polygon";
         [key: string]: any;
       };
-      /** Registrant-defined data associated with the model. */
+      /** Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
       model: {
         /** Version of the model as defined by the registrant. */
         version: string;
       };
       /** The relationships of the model. */
-      relationships: any[];
+      relationships: any;
       /** The components of the model. */
-      components: any[];
+      components: any;
       /** Number of components associated with the model. */
       componentsCount: number;
       /** Number of relationships associated with the model. */
       relationshipsCount: number;
-      /** Timestamp when the model was created. */
-      createdAt?: string;
-      /** Timestamp when the model was last updated. */
-      updatedAt?: string;
+      /** Timestamp when the resource was created. */
+      created_at?: string;
+      /** Timestamp when the resource was updated. */
+      updated_at?: string;
     };
     /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
     modelReference: {
@@ -11030,7 +9100,7 @@ export type RegisterRegistryComponentApiArg = {
       type: string;
       /** Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
       subType: string;
-      /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
+      /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
       kind: string;
       /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
       modelReference?: {
@@ -11254,9 +9324,6 @@ export type RegisterRegistryComponentApiArg = {
       updatedAt?: string;
       /** Timestamp when the connection was soft-deleted, if applicable. */
       deletedAt?: string | null;
-      /** The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.
-       */
-      organizationId: string;
       /** Associated environments for this connection */
       environments?: {
         /** ID */
@@ -11279,16 +9346,6 @@ export type RegisterRegistryComponentApiArg = {
         updatedAt?: string;
         /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
         deletedAt?: string | null;
-        /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
-                
-                Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
-                
-                At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
-                
-                Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
-                
-                The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-        purpose?: "user" | "administrative";
       }[];
       /** Specifies the version of the schema used for the definition. */
       schemaVersion: string;
@@ -11345,211 +9402,22 @@ export type GetRegistryComponentsByNameApiResponse = /** status 200 Paginated li
             - enabled: model is available for use for all users of this Meshery Server.
             - ignored: model is unavailable for use for all users of this Meshery Server. */
       status: "ignored" | "enabled" | "duplicate";
-      /** Connection identifying the entity that registered this model. */
+      /** Meshery Connections are managed and unmanaged resources that either through discovery or manual entry are tracked by Meshery. Learn more at https://docs.meshery.io/concepts/logical/connections */
       registrant: {
         /** Connection ID */
         id: string;
         /** Connection Name */
         name: string;
-        /** Human-readable description of the connection and its purpose. */
-        description?: string;
-        /** URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL). */
-        url?: string;
         /** Associated Credential ID */
         credentialId?: string;
         /** Connection Type (platform, telemetry, collaboration) */
         type: string;
         /** Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
         subType: string;
-        /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
+        /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
         kind: string;
-        /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
-        modelReference?: {
-          /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-          id: string;
-          /** The unique name for the model within the scope of a registrant. */
-          name: string;
-          /** Version of the model definition. */
-          version: string;
-          /** Human-readable name for the model. */
-          displayName: string;
-          /** Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
-          model: {
-            /** Version of the model as defined by the registrant. */
-            version: string;
-          };
-          registrant: {
-            /** Kind of the registrant. */
-            kind: string;
-          };
-        };
         /** Additional connection metadata */
         metadata?: object;
-        /** Schema for the credential Associated with the connection */
-        credentialSchema?: object;
-        /** Schema for the connection */
-        connectionSchema?: object;
-        /** Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
-        styles?: {
-          /** Primary color of the component used for UI representation. */
-          primaryColor: string;
-          /** Secondary color of the entity used for UI representation. */
-          secondaryColor?: string;
-          /** White SVG of the entity used for UI representation on dark background. */
-          svgWhite: string;
-          /** Colored SVG of the entity used for UI representation on light background. */
-          svgColor: string;
-          /** Complete SVG of the entity used for UI representation, often inclusive of background. */
-          svgComplete: string;
-          /** The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
-          color?: string;
-          /** The opacity of the label text, including its outline. */
-          textOpacity?: number;
-          /** A comma-separated list of font names to use on the label text. */
-          fontFamily?: string;
-          /** The size of the label text. */
-          fontSize?: string;
-          /** A CSS font style to be applied to the label text. */
-          fontStyle?: string;
-          /** A CSS font weight to be applied to the label text. */
-          fontWeight?: string;
-          /** A transformation to apply to the label text */
-          textTransform?: "none" | "uppercase" | "lowercase";
-          /** The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
-          opacity?: number;
-          /** An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
-          zIndex?: number;
-          /** The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
-          label?: string;
-          /** The animation to apply to the element. example ripple,bounce,etc */
-          animation?: object;
-          [key: string]: any;
-        } & {
-          /** The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes) */
-          shape:
-            | "ellipse"
-            | "triangle"
-            | "round-triangle"
-            | "rectangle"
-            | "round-rectangle"
-            | "bottom-round-rectangle"
-            | "cut-rectangle"
-            | "barrel"
-            | "rhomboid"
-            | "diamond"
-            | "round-diamond"
-            | "pentagon"
-            | "round-pentagon"
-            | "hexagon"
-            | "round-hexagon"
-            | "concave-hexagon"
-            | "heptagon"
-            | "round-heptagon"
-            | "octagon"
-            | "round-octagon"
-            | "star"
-            | "tag"
-            | "round-tag"
-            | "vee"
-            | "polygon";
-          /** The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
-          position?: {
-            /** The x-coordinate of the node. */
-            x: number;
-            /** The y-coordinate of the node. */
-            y: number;
-          };
-          /** The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
-          bodyText?: string;
-          /** How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'. */
-          bodyTextWrap?: "none" | "wrap" | "ellipsis";
-          /** The maximum width for wrapping text in the node. */
-          bodyTextMaxWidth?: string;
-          /** The opacity of the node's body text, including its outline. */
-          bodyTextOpacity?: number;
-          /** The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
-          bodyTextBackgroundColor?: string;
-          /** The size of the node's body text. */
-          bodyTextFontSize?: number;
-          /** The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
-          bodyTextColor?: string;
-          /** A CSS font weight to be applied to the node's body text. */
-          bodyTextFontWeight?: string;
-          /** A CSS horizontal alignment to be applied to the node's body text. */
-          bodyTextHorizontalAlign?: string;
-          /** A CSS text decoration to be applied to the node's body text. */
-          bodyTextDecoration?: string;
-          /** A CSS vertical alignment to be applied to the node's body text. */
-          bodyTextVerticalAlign?: string;
-          /** The width of the node's body or the width of an edge's line. */
-          width?: number;
-          /** The height of the node's body */
-          height?: number;
-          /** The URL that points to the image to show in the node. */
-          backgroundImage?: string;
-          /** The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
-          backgroundColor?: string;
-          /** Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
-          backgroundBlacken?: number;
-          /** The opacity level of the node's background colour */
-          backgroundOpacity?: number;
-          /** The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-          backgroundPositionX?: string;
-          /** The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-          backgroundPositionY?: string;
-          /** The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-          backgroundOffsetX?: string;
-          /** The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-          backgroundOffsetY?: string;
-          /** How the background image is fit to the node. Can be 'none', 'contain', or 'cover'. */
-          backgroundFit?: "none" | "contain" | "cover";
-          /** How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'. */
-          backgroundClip?: "none" | "node" | "node-border";
-          /** How the background image's width is determined. Can be 'none', 'inner', or 'outer'. */
-          backgroundWidthRelativeTo?: "none" | "inner" | "outer";
-          /** How the background image's height is determined. Can be 'none', 'inner', or 'outer'. */
-          backgroundHeightRelativeTo?: "none" | "inner" | "outer";
-          /** The size of the node's border. */
-          borderWidth?: number;
-          /** The style of the node's border */
-          borderStyle?: "solid" | "dotted" | "dashed" | "double";
-          /** The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
-          borderColor?: string;
-          /** The opacity of the node's border */
-          borderOpacity?: number;
-          /** The amount of padding around all sides of the node. */
-          padding?: number;
-          /** The horizontal alignment of a node's label */
-          textHalign?: "left" | "center" | "right";
-          /** The vertical alignment of a node's label */
-          textValign?: "top" | "center" | "bottom";
-          /** Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset. */
-          ghost?: "yes" | "no";
-          /** The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-          activeBgColor?: string;
-          /** The opacity of the active background indicator. Selector needs to be *core*. */
-          activeBgOpacity?: string;
-          /** The opacity of the active background indicator. Selector needs to be *core*. */
-          activeBgSize?: string;
-          /** The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-          selectionBoxColor?: string;
-          /** The size of the border on the selection box. Selector needs to be *core* */
-          selectionBoxBorderWidth?: number;
-          /** The opacity of the selection box. Selector needs to be *core* */
-          selectionBoxOpacity?: number;
-          /** The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-          outsideTextureBgColor?: string;
-          /** The opacity of the area outside the viewport texture. Selector needs to be *core* */
-          outsideTextureBgOpacity?: number;
-          /** An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
-          shapePolygonPoints?: string;
-          /** The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-          menuBackgroundColor?: string;
-          /** The opacity of the background of the component menu. */
-          menuBackgroundOpacity?: number;
-          /** The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-          menuForgroundColor?: string;
-        };
         /** Connection Status */
         status:
           | "discovered"
@@ -11560,34 +9428,12 @@ export type GetRegistryComponentsByNameApiResponse = /** status 200 Paginated li
           | "disconnected"
           | "deleted"
           | "not found";
-        /** Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
-        transitionMap?: {
-          [key: string]: {
-            /** The connection state reachable from the current state. */
-            nextState:
-              | "discovered"
-              | "registered"
-              | "connected"
-              | "ignored"
-              | "maintenance"
-              | "disconnected"
-              | "deleted"
-              | "not found";
-            /** Human-readable explanation of when or why this transition occurs. */
-            description?: string;
-          }[];
-        };
         /** User ID who owns this connection */
-        owner?: string;
-        /** Timestamp when the connection was created. */
-        createdAt?: string;
-        /** Timestamp when the connection was last updated. */
-        updatedAt?: string;
-        /** Timestamp when the connection was soft-deleted, if applicable. */
-        deletedAt?: string | null;
-        /** The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.
-         */
-        organizationId: string;
+        user_id?: string;
+        created_at?: string;
+        updated_at?: string;
+        /** SQL null Timestamp to handle null values of time. */
+        deleted_at?: string;
         /** Associated environments for this connection */
         environments?: {
           /** ID */
@@ -11599,27 +9445,17 @@ export type GetRegistryComponentsByNameApiResponse = /** status 200 Paginated li
           /** Environment description */
           description: string;
           /** Environment organization ID */
-          organizationId: string;
+          organization_id: string;
           /** Environment owner */
           owner?: string;
-          /** Timestamp when the environment was created. */
-          createdAt?: string;
+          /** Timestamp when the resource was created. */
+          created_at?: string;
           /** Additional metadata associated with the environment. */
           metadata?: object;
-          /** Timestamp when the environment was last updated. */
-          updatedAt?: string;
+          /** Timestamp when the resource was updated. */
+          updated_at?: string;
           /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
-          deletedAt?: string | null;
-          /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
-                    
-                    Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
-                    
-                    At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
-                    
-                    Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
-                    
-                    The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-          purpose?: "user" | "administrative";
+          deleted_at?: string | null;
         }[];
         /** Specifies the version of the schema used for the definition. */
         schemaVersion: string;
@@ -11628,7 +9464,7 @@ export type GetRegistryComponentsByNameApiResponse = /** status 200 Paginated li
       registrantId: string;
       /** ID of the category. */
       categoryId: string;
-      /** Category the model belongs to. */
+      /** Category of the model. */
       category: {
         /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
         id: string;
@@ -11652,7 +9488,7 @@ export type GetRegistryComponentsByNameApiResponse = /** status 200 Paginated li
         /** Additional metadata associated with the category. */
         metadata: object;
       };
-      /** Sub-category the model belongs to. */
+      /** Sub category of the model determines the secondary grouping. */
       subCategory:
         | "API Gateway"
         | "API Integration"
@@ -11770,23 +9606,23 @@ export type GetRegistryComponentsByNameApiResponse = /** status 200 Paginated li
           | "polygon";
         [key: string]: any;
       };
-      /** Registrant-defined data associated with the model. */
+      /** Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
       model: {
         /** Version of the model as defined by the registrant. */
         version: string;
       };
       /** The relationships of the model. */
-      relationships: any[];
+      relationships: any;
       /** The components of the model. */
-      components: any[];
+      components: any;
       /** Number of components associated with the model. */
       componentsCount: number;
       /** Number of relationships associated with the model. */
       relationshipsCount: number;
-      /** Timestamp when the model was created. */
-      createdAt?: string;
-      /** Timestamp when the model was last updated. */
-      updatedAt?: string;
+      /** Timestamp when the resource was created. */
+      created_at?: string;
+      /** Timestamp when the resource was updated. */
+      updated_at?: string;
     };
     /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
     modelReference: {
@@ -12112,7 +9948,7 @@ export type RegisterRegistryRelationshipApiArg = {
       type: string;
       /** Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
       subType: string;
-      /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
+      /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
       kind: string;
       /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
       modelReference?: {
@@ -12336,9 +10172,6 @@ export type RegisterRegistryRelationshipApiArg = {
       updatedAt?: string;
       /** Timestamp when the connection was soft-deleted, if applicable. */
       deletedAt?: string | null;
-      /** The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.
-       */
-      organizationId: string;
       /** Associated environments for this connection */
       environments?: {
         /** ID */
@@ -12361,16 +10194,6 @@ export type RegisterRegistryRelationshipApiArg = {
         updatedAt?: string;
         /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
         deletedAt?: string | null;
-        /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
-                
-                Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
-                
-                At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
-                
-                Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
-                
-                The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-        purpose?: "user" | "administrative";
       }[];
       /** Specifies the version of the schema used for the definition. */
       schemaVersion: string;
@@ -12395,11 +10218,11 @@ export type GetRegistryRegistrantsApiResponse = /** status 200 Paginated list of
 } & {
   /** The registrants matching the query. */
   registrants?: ({
-    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    /** Connection ID */
     id: string;
     /** Connection Name */
     name: string;
-    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    /** Associated Credential ID */
     credentialId?: string;
     /** Connection Type (platform, telemetry, collaboration) */
     type: string;
@@ -12419,17 +10242,15 @@ export type GetRegistryRegistrantsApiResponse = /** status 200 Paginated list of
       | "disconnected"
       | "deleted"
       | "not found";
-    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    /** User ID who owns this connection */
     user_id?: string;
     created_at?: string;
     updated_at?: string;
     /** SQL null Timestamp to handle null values of time. */
     deleted_at?: string;
-    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-    organizationId?: string;
     /** Associated environments for this connection */
     environments?: {
-      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      /** ID */
       id: string;
       /** Specifies the version of the schema to which the environment conforms. */
       schemaVersion: string;
@@ -12437,9 +10258,9 @@ export type GetRegistryRegistrantsApiResponse = /** status 200 Paginated list of
       name: string;
       /** Environment description */
       description: string;
-      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      /** Environment organization ID */
       organization_id: string;
-      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      /** Environment owner */
       owner?: string;
       /** Timestamp when the resource was created. */
       created_at?: string;
@@ -12588,211 +10409,22 @@ export type GenerateRegistryComponentsApiResponse =
             - enabled: model is available for use for all users of this Meshery Server.
             - ignored: model is unavailable for use for all users of this Meshery Server. */
         status: "ignored" | "enabled" | "duplicate";
-        /** Connection identifying the entity that registered this model. */
+        /** Meshery Connections are managed and unmanaged resources that either through discovery or manual entry are tracked by Meshery. Learn more at https://docs.meshery.io/concepts/logical/connections */
         registrant: {
           /** Connection ID */
           id: string;
           /** Connection Name */
           name: string;
-          /** Human-readable description of the connection and its purpose. */
-          description?: string;
-          /** URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL). */
-          url?: string;
           /** Associated Credential ID */
           credentialId?: string;
           /** Connection Type (platform, telemetry, collaboration) */
           type: string;
           /** Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
           subType: string;
-          /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
+          /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
           kind: string;
-          /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
-          modelReference?: {
-            /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-            id: string;
-            /** The unique name for the model within the scope of a registrant. */
-            name: string;
-            /** Version of the model definition. */
-            version: string;
-            /** Human-readable name for the model. */
-            displayName: string;
-            /** Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
-            model: {
-              /** Version of the model as defined by the registrant. */
-              version: string;
-            };
-            registrant: {
-              /** Kind of the registrant. */
-              kind: string;
-            };
-          };
           /** Additional connection metadata */
           metadata?: object;
-          /** Schema for the credential Associated with the connection */
-          credentialSchema?: object;
-          /** Schema for the connection */
-          connectionSchema?: object;
-          /** Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
-          styles?: {
-            /** Primary color of the component used for UI representation. */
-            primaryColor: string;
-            /** Secondary color of the entity used for UI representation. */
-            secondaryColor?: string;
-            /** White SVG of the entity used for UI representation on dark background. */
-            svgWhite: string;
-            /** Colored SVG of the entity used for UI representation on light background. */
-            svgColor: string;
-            /** Complete SVG of the entity used for UI representation, often inclusive of background. */
-            svgComplete: string;
-            /** The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
-            color?: string;
-            /** The opacity of the label text, including its outline. */
-            textOpacity?: number;
-            /** A comma-separated list of font names to use on the label text. */
-            fontFamily?: string;
-            /** The size of the label text. */
-            fontSize?: string;
-            /** A CSS font style to be applied to the label text. */
-            fontStyle?: string;
-            /** A CSS font weight to be applied to the label text. */
-            fontWeight?: string;
-            /** A transformation to apply to the label text */
-            textTransform?: "none" | "uppercase" | "lowercase";
-            /** The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
-            opacity?: number;
-            /** An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
-            zIndex?: number;
-            /** The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
-            label?: string;
-            /** The animation to apply to the element. example ripple,bounce,etc */
-            animation?: object;
-            [key: string]: any;
-          } & {
-            /** The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes) */
-            shape:
-              | "ellipse"
-              | "triangle"
-              | "round-triangle"
-              | "rectangle"
-              | "round-rectangle"
-              | "bottom-round-rectangle"
-              | "cut-rectangle"
-              | "barrel"
-              | "rhomboid"
-              | "diamond"
-              | "round-diamond"
-              | "pentagon"
-              | "round-pentagon"
-              | "hexagon"
-              | "round-hexagon"
-              | "concave-hexagon"
-              | "heptagon"
-              | "round-heptagon"
-              | "octagon"
-              | "round-octagon"
-              | "star"
-              | "tag"
-              | "round-tag"
-              | "vee"
-              | "polygon";
-            /** The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
-            position?: {
-              /** The x-coordinate of the node. */
-              x: number;
-              /** The y-coordinate of the node. */
-              y: number;
-            };
-            /** The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
-            bodyText?: string;
-            /** How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'. */
-            bodyTextWrap?: "none" | "wrap" | "ellipsis";
-            /** The maximum width for wrapping text in the node. */
-            bodyTextMaxWidth?: string;
-            /** The opacity of the node's body text, including its outline. */
-            bodyTextOpacity?: number;
-            /** The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
-            bodyTextBackgroundColor?: string;
-            /** The size of the node's body text. */
-            bodyTextFontSize?: number;
-            /** The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
-            bodyTextColor?: string;
-            /** A CSS font weight to be applied to the node's body text. */
-            bodyTextFontWeight?: string;
-            /** A CSS horizontal alignment to be applied to the node's body text. */
-            bodyTextHorizontalAlign?: string;
-            /** A CSS text decoration to be applied to the node's body text. */
-            bodyTextDecoration?: string;
-            /** A CSS vertical alignment to be applied to the node's body text. */
-            bodyTextVerticalAlign?: string;
-            /** The width of the node's body or the width of an edge's line. */
-            width?: number;
-            /** The height of the node's body */
-            height?: number;
-            /** The URL that points to the image to show in the node. */
-            backgroundImage?: string;
-            /** The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
-            backgroundColor?: string;
-            /** Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
-            backgroundBlacken?: number;
-            /** The opacity level of the node's background colour */
-            backgroundOpacity?: number;
-            /** The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-            backgroundPositionX?: string;
-            /** The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-            backgroundPositionY?: string;
-            /** The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-            backgroundOffsetX?: string;
-            /** The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-            backgroundOffsetY?: string;
-            /** How the background image is fit to the node. Can be 'none', 'contain', or 'cover'. */
-            backgroundFit?: "none" | "contain" | "cover";
-            /** How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'. */
-            backgroundClip?: "none" | "node" | "node-border";
-            /** How the background image's width is determined. Can be 'none', 'inner', or 'outer'. */
-            backgroundWidthRelativeTo?: "none" | "inner" | "outer";
-            /** How the background image's height is determined. Can be 'none', 'inner', or 'outer'. */
-            backgroundHeightRelativeTo?: "none" | "inner" | "outer";
-            /** The size of the node's border. */
-            borderWidth?: number;
-            /** The style of the node's border */
-            borderStyle?: "solid" | "dotted" | "dashed" | "double";
-            /** The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
-            borderColor?: string;
-            /** The opacity of the node's border */
-            borderOpacity?: number;
-            /** The amount of padding around all sides of the node. */
-            padding?: number;
-            /** The horizontal alignment of a node's label */
-            textHalign?: "left" | "center" | "right";
-            /** The vertical alignment of a node's label */
-            textValign?: "top" | "center" | "bottom";
-            /** Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset. */
-            ghost?: "yes" | "no";
-            /** The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-            activeBgColor?: string;
-            /** The opacity of the active background indicator. Selector needs to be *core*. */
-            activeBgOpacity?: string;
-            /** The opacity of the active background indicator. Selector needs to be *core*. */
-            activeBgSize?: string;
-            /** The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-            selectionBoxColor?: string;
-            /** The size of the border on the selection box. Selector needs to be *core* */
-            selectionBoxBorderWidth?: number;
-            /** The opacity of the selection box. Selector needs to be *core* */
-            selectionBoxOpacity?: number;
-            /** The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-            outsideTextureBgColor?: string;
-            /** The opacity of the area outside the viewport texture. Selector needs to be *core* */
-            outsideTextureBgOpacity?: number;
-            /** An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
-            shapePolygonPoints?: string;
-            /** The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-            menuBackgroundColor?: string;
-            /** The opacity of the background of the component menu. */
-            menuBackgroundOpacity?: number;
-            /** The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-            menuForgroundColor?: string;
-          };
           /** Connection Status */
           status:
             | "discovered"
@@ -12803,34 +10435,12 @@ export type GenerateRegistryComponentsApiResponse =
             | "disconnected"
             | "deleted"
             | "not found";
-          /** Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
-          transitionMap?: {
-            [key: string]: {
-              /** The connection state reachable from the current state. */
-              nextState:
-                | "discovered"
-                | "registered"
-                | "connected"
-                | "ignored"
-                | "maintenance"
-                | "disconnected"
-                | "deleted"
-                | "not found";
-              /** Human-readable explanation of when or why this transition occurs. */
-              description?: string;
-            }[];
-          };
           /** User ID who owns this connection */
-          owner?: string;
-          /** Timestamp when the connection was created. */
-          createdAt?: string;
-          /** Timestamp when the connection was last updated. */
-          updatedAt?: string;
-          /** Timestamp when the connection was soft-deleted, if applicable. */
-          deletedAt?: string | null;
-          /** The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.
-           */
-          organizationId: string;
+          user_id?: string;
+          created_at?: string;
+          updated_at?: string;
+          /** SQL null Timestamp to handle null values of time. */
+          deleted_at?: string;
           /** Associated environments for this connection */
           environments?: {
             /** ID */
@@ -12842,27 +10452,17 @@ export type GenerateRegistryComponentsApiResponse =
             /** Environment description */
             description: string;
             /** Environment organization ID */
-            organizationId: string;
+            organization_id: string;
             /** Environment owner */
             owner?: string;
-            /** Timestamp when the environment was created. */
-            createdAt?: string;
+            /** Timestamp when the resource was created. */
+            created_at?: string;
             /** Additional metadata associated with the environment. */
             metadata?: object;
-            /** Timestamp when the environment was last updated. */
-            updatedAt?: string;
+            /** Timestamp when the resource was updated. */
+            updated_at?: string;
             /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
-            deletedAt?: string | null;
-            /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
-                    
-                    Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
-                    
-                    At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
-                    
-                    Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
-                    
-                    The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-            purpose?: "user" | "administrative";
+            deleted_at?: string | null;
           }[];
           /** Specifies the version of the schema used for the definition. */
           schemaVersion: string;
@@ -12871,7 +10471,7 @@ export type GenerateRegistryComponentsApiResponse =
         registrantId: string;
         /** ID of the category. */
         categoryId: string;
-        /** Category the model belongs to. */
+        /** Category of the model. */
         category: {
           /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
           id: string;
@@ -12895,7 +10495,7 @@ export type GenerateRegistryComponentsApiResponse =
           /** Additional metadata associated with the category. */
           metadata: object;
         };
-        /** Sub-category the model belongs to. */
+        /** Sub category of the model determines the secondary grouping. */
         subCategory:
           | "API Gateway"
           | "API Integration"
@@ -13013,23 +10613,23 @@ export type GenerateRegistryComponentsApiResponse =
             | "polygon";
           [key: string]: any;
         };
-        /** Registrant-defined data associated with the model. */
+        /** Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
         model: {
           /** Version of the model as defined by the registrant. */
           version: string;
         };
         /** The relationships of the model. */
-        relationships: any[];
+        relationships: any;
         /** The components of the model. */
-        components: any[];
+        components: any;
         /** Number of components associated with the model. */
         componentsCount: number;
         /** Number of relationships associated with the model. */
         relationshipsCount: number;
-        /** Timestamp when the model was created. */
-        createdAt?: string;
-        /** Timestamp when the model was last updated. */
-        updatedAt?: string;
+        /** Timestamp when the resource was created. */
+        created_at?: string;
+        /** Timestamp when the resource was updated. */
+        updated_at?: string;
       };
       /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
       modelReference: {
@@ -13350,68 +10950,6 @@ export type UpdateRegistryEntityStatusApiArg = {
     /** Display name of the entity, used in the resulting status-change event. */
     displayName?: string;
   };
-};
-export type GetSessionCapabilitiesApiResponse = /** status 200 The session kinds the target admits. */ {
-  /** Whether an interactive terminal can be opened. */
-  terminal: boolean;
-  /** Whether a log stream can be opened. */
-  logs: boolean;
-  /** The addressable sub-targets, if the resource has any. */
-  containers?: string[];
-  /** The sub-target used when SessionTarget.container is empty. */
-  defaultContainer?: string;
-  /** Explains, for a human, why an unsupported session kind is unsupported — e.g. that the pod is not running. */
-  reason?: string;
-};
-export type GetSessionCapabilitiesApiArg = {
-  /** The connection whose resources the session addresses. */
-  connectionId: string;
-  /** The driver-specific resource type, e.g. `pod` for a kubernetes connection. */
-  resource: string;
-  /** The resource's name within its scope. */
-  name: string;
-  /** The resource's parent scope, where it has one. Required for namespaced Kubernetes resources. */
-  namespace?: string;
-  /** A sub-target within the resource, e.g. a container within a pod. The driver's default sub-target is used when omitted. */
-  container?: string;
-};
-export type OpenTerminalSessionApiResponse = unknown;
-export type OpenTerminalSessionApiArg = {
-  /** The connection whose resources the session addresses. */
-  connectionId: string;
-  /** The driver-specific resource type, e.g. `pod` for a kubernetes connection. */
-  resource: string;
-  /** The resource's name within its scope. */
-  name: string;
-  /** The resource's parent scope, where it has one. Required for namespaced Kubernetes resources. */
-  namespace?: string;
-  /** A sub-target within the resource, e.g. a container within a pod. The driver's default sub-target is used when omitted. */
-  container?: string;
-  /** The argv to execute, one query parameter per element. When omitted the driver picks a sensible interactive shell for the target. */
-  command?: string[];
-};
-export type OpenLogSessionApiResponse = unknown;
-export type OpenLogSessionApiArg = {
-  /** The connection whose resources the session addresses. */
-  connectionId: string;
-  /** The driver-specific resource type, e.g. `pod` for a kubernetes connection. */
-  resource: string;
-  /** The resource's name within its scope. */
-  name: string;
-  /** The resource's parent scope, where it has one. Required for namespaced Kubernetes resources. */
-  namespace?: string;
-  /** A sub-target within the resource, e.g. a container within a pod. The driver's default sub-target is used when omitted. */
-  container?: string;
-  /** Keep the stream open and append new output as it is produced. */
-  follow?: boolean;
-  /** Return the logs of the target's prior instance, if any. */
-  previous?: boolean;
-  /** Prefix each line with an RFC 3339 timestamp. */
-  timestamps?: boolean;
-  /** Cap how many lines of history are replayed before following. Omit for no limit. */
-  tailLines?: number;
-  /** Bound history to output produced within the last N seconds. Omit for no bound; a value of 0 is treated as omitted. */
-  sinceSeconds?: number;
 };
 export type GetSystemDatabaseApiResponse = /** status 200 Database summary */ {
   /** Zero-based page index of the returned table slice. */
@@ -13758,8 +11296,6 @@ export type GetUserCredentialsApiResponse = /** status 200 Credentials response 
     name: string;
     /** UUID of the user who owns this credential. */
     userId: string;
-    /** UUID of the organization designated as the owner of this credential, for credentials that belong to a brand profile rather than to a person. Optional and independent of userId: userId continues to identify the user who created and owns the record, while orgOwner designates the organization the credential is for. */
-    orgOwner?: string;
     /** Credential type (e.g. token, basic, AWS). */
     type: string;
     /** Key-value pairs containing the sensitive credential data. */
@@ -13779,8 +11315,6 @@ export type GetUserCredentialsApiResponse = /** status 200 Credentials response 
   pageSize: number;
 };
 export type GetUserCredentialsApiArg = {
-  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
-  "X-Current-Orgid"?: string;
   /** Get responses by page */
   page?: number;
   /** Number of responses to return per page. Canonical camelCase pagination parameter; prefer this over the deprecated all-lowercase `pagesize`. */
@@ -13799,8 +11333,6 @@ export type SaveUserCredentialApiResponse = /** status 201 Credential saved */ {
   name: string;
   /** UUID of the user who owns this credential. */
   userId: string;
-  /** UUID of the organization designated as the owner of this credential, for credentials that belong to a brand profile rather than to a person. Optional and independent of userId: userId continues to identify the user who created and owns the record, while orgOwner designates the organization the credential is for. */
-  orgOwner?: string;
   /** Credential type (e.g. token, basic, AWS). */
   type: string;
   /** Key-value pairs containing the sensitive credential data. */
@@ -13820,8 +11352,6 @@ export type SaveUserCredentialApiArg = {
     name: string;
     /** UUID of the user who owns this credential. */
     userId?: string;
-    /** UUID of the organization to designate as the owner of this credential. A caller may supply this field; the server authorizes it against the authenticated principal and rejects the request when that principal may not write for the named organization. */
-    orgOwner?: string;
     /** Credential type (e.g. token, basic, AWS). */
     type: string;
     /** Key-value pairs containing the sensitive credential data. */
@@ -13835,8 +11365,6 @@ export type UpdateUserCredentialApiResponse = /** status 200 Credential updated 
   name: string;
   /** UUID of the user who owns this credential. */
   userId: string;
-  /** UUID of the organization designated as the owner of this credential, for credentials that belong to a brand profile rather than to a person. Optional and independent of userId: userId continues to identify the user who created and owns the record, while orgOwner designates the organization the credential is for. */
-  orgOwner?: string;
   /** Credential type (e.g. token, basic, AWS). */
   type: string;
   /** Key-value pairs containing the sensitive credential data. */
@@ -13856,8 +11384,6 @@ export type UpdateUserCredentialApiArg = {
     name: string;
     /** UUID of the user who owns this credential. */
     userId?: string;
-    /** UUID of the organization to designate as the owner of this credential. A caller may supply this field; the server authorizes it against the authenticated principal and rejects the request when that principal may not write for the named organization. */
-    orgOwner?: string;
     /** Credential type (e.g. token, basic, AWS). */
     type: string;
     /** Key-value pairs containing the sensitive credential data. */
@@ -13876,8 +11402,6 @@ export type GetCredentialByIdApiResponse = /** status 200 Credential response */
   name: string;
   /** UUID of the user who owns this credential. */
   userId: string;
-  /** UUID of the organization designated as the owner of this credential, for credentials that belong to a brand profile rather than to a person. Optional and independent of userId: userId continues to identify the user who created and owns the record, while orgOwner designates the organization the credential is for. */
-  orgOwner?: string;
   /** Credential type (e.g. token, basic, AWS). */
   type: string;
   /** Key-value pairs containing the sensitive credential data. */
@@ -14022,7 +11546,7 @@ export type GetOrgsApiResponse = /** status 200 Organizations response */ {
             answer: string;
           }[];
         };
-        /** Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
+        /** Per-organization overrides for the legal and support links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links. Empty or omitted fields fall back to the platform defaults. */
         links?: {
           /** URL of the organization's Terms of Service page. */
           termsOfService?: string;
@@ -14032,137 +11556,9 @@ export type GetOrgsApiResponse = /** status 200 Organizations response */ {
           support?: {
             [key: string]: string;
           };
-          /** The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
-          social?: {
-            /** URL of the organization's LinkedIn profile. */
-            linkedin?: string;
-            /** URL of the organization's X (formerly Twitter) profile. */
-            x?: string;
-            /** URL of the organization's YouTube channel. */
-            youtube?: string;
-          };
         };
         /** Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it. */
         showAuthCarousel?: boolean;
-        /** Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
-        schedulePause?: {
-          /** Whether every schedule in the organization is paused. */
-          paused?: boolean;
-          /** Reason given for the pause. Cleared when the pause is lifted. */
-          reason?: string;
-          /** Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
-          pausedAt?: string;
-          /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
-          pausedBy?: string;
-        };
-        /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
-        riskDefaults?: {
-          /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
-          platforms: {
-            /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-            linkedin?: "cautious" | "standard" | "brisk";
-            /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-            x?: "cautious" | "standard" | "brisk";
-            /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-            bluesky?: "cautious" | "standard" | "brisk";
-            /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-            reddit?: "cautious" | "standard" | "brisk";
-            /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-            hn?: "cautious" | "standard" | "brisk";
-            /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-            slack?: "cautious" | "standard" | "brisk";
-            /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-            github?: "cautious" | "standard" | "brisk";
-          };
-          /** Time the map last changed. Server-managed. */
-          updatedAt?: string;
-          /** Identity that last changed the map. Server-managed. */
-          updatedBy?: string;
-        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -14174,8 +11570,6 @@ export type GetOrgsApiResponse = /** status 200 Organizations response */ {
   }[];
 };
 export type GetOrgsApiArg = {
-  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
-  "X-Current-Orgid"?: string;
   /** Zero-based index of the result page to return. */
   page?: number;
   /** Maximum number of items returned on each page. */
@@ -14277,7 +11671,7 @@ export type CreateOrgApiResponse = /** status 201 Single-organization page respo
             answer: string;
           }[];
         };
-        /** Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
+        /** Per-organization overrides for the legal and support links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links. Empty or omitted fields fall back to the platform defaults. */
         links?: {
           /** URL of the organization's Terms of Service page. */
           termsOfService?: string;
@@ -14287,137 +11681,9 @@ export type CreateOrgApiResponse = /** status 201 Single-organization page respo
           support?: {
             [key: string]: string;
           };
-          /** The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
-          social?: {
-            /** URL of the organization's LinkedIn profile. */
-            linkedin?: string;
-            /** URL of the organization's X (formerly Twitter) profile. */
-            x?: string;
-            /** URL of the organization's YouTube channel. */
-            youtube?: string;
-          };
         };
         /** Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it. */
         showAuthCarousel?: boolean;
-        /** Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
-        schedulePause?: {
-          /** Whether every schedule in the organization is paused. */
-          paused?: boolean;
-          /** Reason given for the pause. Cleared when the pause is lifted. */
-          reason?: string;
-          /** Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
-          pausedAt?: string;
-          /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
-          pausedBy?: string;
-        };
-        /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
-        riskDefaults?: {
-          /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
-          platforms: {
-            /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-            linkedin?: "cautious" | "standard" | "brisk";
-            /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-            x?: "cautious" | "standard" | "brisk";
-            /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-            bluesky?: "cautious" | "standard" | "brisk";
-            /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-            reddit?: "cautious" | "standard" | "brisk";
-            /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-            hn?: "cautious" | "standard" | "brisk";
-            /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-            slack?: "cautious" | "standard" | "brisk";
-            /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-            github?: "cautious" | "standard" | "brisk";
-          };
-          /** Time the map last changed. Server-managed. */
-          updatedAt?: string;
-          /** Identity that last changed the map. Server-managed. */
-          updatedBy?: string;
-        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -14506,7 +11772,7 @@ export type CreateOrgApiArg = {
           answer: string;
         }[];
       };
-      /** Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
+      /** Per-organization overrides for the legal and support links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links. Empty or omitted fields fall back to the platform defaults. */
       links?: {
         /** URL of the organization's Terms of Service page. */
         termsOfService?: string;
@@ -14516,129 +11782,9 @@ export type CreateOrgApiArg = {
         support?: {
           [key: string]: string;
         };
-        /** The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
-        social?: {
-          /** URL of the organization's LinkedIn profile. */
-          linkedin?: string;
-          /** URL of the organization's X (formerly Twitter) profile. */
-          x?: string;
-          /** URL of the organization's YouTube channel. */
-          youtube?: string;
-        };
       };
       /** Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it. */
       showAuthCarousel?: boolean;
-      /** Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
-      schedulePause?: {
-        /** Whether every schedule in the organization is paused. */
-        paused: boolean;
-        /** Reason given for the pause. Cleared when the pause is lifted. */
-        reason?: string;
-      };
-      /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
-      riskDefaults?: {
-        /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
-        platforms: {
-          /** The Posture preset value. Wherever the value is carried, the workload
-                    runs that preset end to end - pace, share of each built-in cap, quiet
-                    hours and the pause after a sign-in challenge - instead of the preset
-                    the surrounding resolution (profile x platform, configuration,
-                    environment, account preference, defaults) would otherwise produce;
-                    omitting the value inherits that resolution unchanged. The value is a
-                    preset name, never `custom`: custom is a reported state of a profile
-                    whose dials sit outside its preset, not a choice anything can make.
-                    Referenced by the optional `posture` property on the schedule
-                    construct's `Schedule` and `SchedulePayload` components
-                    (`v1beta3/schedule`). A new carrier references this component rather
-                    than restating the enum.
-                     */
-          linkedin?: "cautious" | "standard" | "brisk";
-          /** The Posture preset value. Wherever the value is carried, the workload
-                    runs that preset end to end - pace, share of each built-in cap, quiet
-                    hours and the pause after a sign-in challenge - instead of the preset
-                    the surrounding resolution (profile x platform, configuration,
-                    environment, account preference, defaults) would otherwise produce;
-                    omitting the value inherits that resolution unchanged. The value is a
-                    preset name, never `custom`: custom is a reported state of a profile
-                    whose dials sit outside its preset, not a choice anything can make.
-                    Referenced by the optional `posture` property on the schedule
-                    construct's `Schedule` and `SchedulePayload` components
-                    (`v1beta3/schedule`). A new carrier references this component rather
-                    than restating the enum.
-                     */
-          x?: "cautious" | "standard" | "brisk";
-          /** The Posture preset value. Wherever the value is carried, the workload
-                    runs that preset end to end - pace, share of each built-in cap, quiet
-                    hours and the pause after a sign-in challenge - instead of the preset
-                    the surrounding resolution (profile x platform, configuration,
-                    environment, account preference, defaults) would otherwise produce;
-                    omitting the value inherits that resolution unchanged. The value is a
-                    preset name, never `custom`: custom is a reported state of a profile
-                    whose dials sit outside its preset, not a choice anything can make.
-                    Referenced by the optional `posture` property on the schedule
-                    construct's `Schedule` and `SchedulePayload` components
-                    (`v1beta3/schedule`). A new carrier references this component rather
-                    than restating the enum.
-                     */
-          bluesky?: "cautious" | "standard" | "brisk";
-          /** The Posture preset value. Wherever the value is carried, the workload
-                    runs that preset end to end - pace, share of each built-in cap, quiet
-                    hours and the pause after a sign-in challenge - instead of the preset
-                    the surrounding resolution (profile x platform, configuration,
-                    environment, account preference, defaults) would otherwise produce;
-                    omitting the value inherits that resolution unchanged. The value is a
-                    preset name, never `custom`: custom is a reported state of a profile
-                    whose dials sit outside its preset, not a choice anything can make.
-                    Referenced by the optional `posture` property on the schedule
-                    construct's `Schedule` and `SchedulePayload` components
-                    (`v1beta3/schedule`). A new carrier references this component rather
-                    than restating the enum.
-                     */
-          reddit?: "cautious" | "standard" | "brisk";
-          /** The Posture preset value. Wherever the value is carried, the workload
-                    runs that preset end to end - pace, share of each built-in cap, quiet
-                    hours and the pause after a sign-in challenge - instead of the preset
-                    the surrounding resolution (profile x platform, configuration,
-                    environment, account preference, defaults) would otherwise produce;
-                    omitting the value inherits that resolution unchanged. The value is a
-                    preset name, never `custom`: custom is a reported state of a profile
-                    whose dials sit outside its preset, not a choice anything can make.
-                    Referenced by the optional `posture` property on the schedule
-                    construct's `Schedule` and `SchedulePayload` components
-                    (`v1beta3/schedule`). A new carrier references this component rather
-                    than restating the enum.
-                     */
-          hn?: "cautious" | "standard" | "brisk";
-          /** The Posture preset value. Wherever the value is carried, the workload
-                    runs that preset end to end - pace, share of each built-in cap, quiet
-                    hours and the pause after a sign-in challenge - instead of the preset
-                    the surrounding resolution (profile x platform, configuration,
-                    environment, account preference, defaults) would otherwise produce;
-                    omitting the value inherits that resolution unchanged. The value is a
-                    preset name, never `custom`: custom is a reported state of a profile
-                    whose dials sit outside its preset, not a choice anything can make.
-                    Referenced by the optional `posture` property on the schedule
-                    construct's `Schedule` and `SchedulePayload` components
-                    (`v1beta3/schedule`). A new carrier references this component rather
-                    than restating the enum.
-                     */
-          slack?: "cautious" | "standard" | "brisk";
-          /** The Posture preset value. Wherever the value is carried, the workload
-                    runs that preset end to end - pace, share of each built-in cap, quiet
-                    hours and the pause after a sign-in challenge - instead of the preset
-                    the surrounding resolution (profile x platform, configuration,
-                    environment, account preference, defaults) would otherwise produce;
-                    omitting the value inherits that resolution unchanged. The value is a
-                    preset name, never `custom`: custom is a reported state of a profile
-                    whose dials sit outside its preset, not a choice anything can make.
-                    Referenced by the optional `posture` property on the schedule
-                    construct's `Schedule` and `SchedulePayload` components
-                    (`v1beta3/schedule`). A new carrier references this component rather
-                    than restating the enum.
-                     */
-          github?: "cautious" | "standard" | "brisk";
-        };
-      };
     };
   };
 };
@@ -14760,7 +11906,7 @@ export type GetOrgApiResponse = /** status 200 Single-organization page response
             answer: string;
           }[];
         };
-        /** Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
+        /** Per-organization overrides for the legal and support links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links. Empty or omitted fields fall back to the platform defaults. */
         links?: {
           /** URL of the organization's Terms of Service page. */
           termsOfService?: string;
@@ -14770,137 +11916,9 @@ export type GetOrgApiResponse = /** status 200 Single-organization page response
           support?: {
             [key: string]: string;
           };
-          /** The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
-          social?: {
-            /** URL of the organization's LinkedIn profile. */
-            linkedin?: string;
-            /** URL of the organization's X (formerly Twitter) profile. */
-            x?: string;
-            /** URL of the organization's YouTube channel. */
-            youtube?: string;
-          };
         };
         /** Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it. */
         showAuthCarousel?: boolean;
-        /** Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
-        schedulePause?: {
-          /** Whether every schedule in the organization is paused. */
-          paused?: boolean;
-          /** Reason given for the pause. Cleared when the pause is lifted. */
-          reason?: string;
-          /** Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
-          pausedAt?: string;
-          /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
-          pausedBy?: string;
-        };
-        /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
-        riskDefaults?: {
-          /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
-          platforms: {
-            /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-            linkedin?: "cautious" | "standard" | "brisk";
-            /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-            x?: "cautious" | "standard" | "brisk";
-            /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-            bluesky?: "cautious" | "standard" | "brisk";
-            /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-            reddit?: "cautious" | "standard" | "brisk";
-            /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-            hn?: "cautious" | "standard" | "brisk";
-            /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-            slack?: "cautious" | "standard" | "brisk";
-            /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-            github?: "cautious" | "standard" | "brisk";
-          };
-          /** Time the map last changed. Server-managed. */
-          updatedAt?: string;
-          /** Identity that last changed the map. Server-managed. */
-          updatedBy?: string;
-        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -15010,7 +12028,7 @@ export type UpdateOrgApiResponse = /** status 200 Single-organization page respo
             answer: string;
           }[];
         };
-        /** Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
+        /** Per-organization overrides for the legal and support links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links. Empty or omitted fields fall back to the platform defaults. */
         links?: {
           /** URL of the organization's Terms of Service page. */
           termsOfService?: string;
@@ -15020,137 +12038,9 @@ export type UpdateOrgApiResponse = /** status 200 Single-organization page respo
           support?: {
             [key: string]: string;
           };
-          /** The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
-          social?: {
-            /** URL of the organization's LinkedIn profile. */
-            linkedin?: string;
-            /** URL of the organization's X (formerly Twitter) profile. */
-            x?: string;
-            /** URL of the organization's YouTube channel. */
-            youtube?: string;
-          };
         };
         /** Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it. */
         showAuthCarousel?: boolean;
-        /** Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
-        schedulePause?: {
-          /** Whether every schedule in the organization is paused. */
-          paused?: boolean;
-          /** Reason given for the pause. Cleared when the pause is lifted. */
-          reason?: string;
-          /** Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
-          pausedAt?: string;
-          /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
-          pausedBy?: string;
-        };
-        /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
-        riskDefaults?: {
-          /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
-          platforms: {
-            /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-            linkedin?: "cautious" | "standard" | "brisk";
-            /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-            x?: "cautious" | "standard" | "brisk";
-            /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-            bluesky?: "cautious" | "standard" | "brisk";
-            /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-            reddit?: "cautious" | "standard" | "brisk";
-            /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-            hn?: "cautious" | "standard" | "brisk";
-            /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-            slack?: "cautious" | "standard" | "brisk";
-            /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-            github?: "cautious" | "standard" | "brisk";
-          };
-          /** Time the map last changed. Server-managed. */
-          updatedAt?: string;
-          /** Identity that last changed the map. Server-managed. */
-          updatedBy?: string;
-        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -15241,7 +12131,7 @@ export type UpdateOrgApiArg = {
           answer: string;
         }[];
       };
-      /** Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
+      /** Per-organization overrides for the legal and support links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links. Empty or omitted fields fall back to the platform defaults. */
       links?: {
         /** URL of the organization's Terms of Service page. */
         termsOfService?: string;
@@ -15251,620 +12141,9 @@ export type UpdateOrgApiArg = {
         support?: {
           [key: string]: string;
         };
-        /** The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
-        social?: {
-          /** URL of the organization's LinkedIn profile. */
-          linkedin?: string;
-          /** URL of the organization's X (formerly Twitter) profile. */
-          x?: string;
-          /** URL of the organization's YouTube channel. */
-          youtube?: string;
-        };
       };
       /** Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it. */
       showAuthCarousel?: boolean;
-      /** Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
-      schedulePause?: {
-        /** Whether every schedule in the organization is paused. */
-        paused: boolean;
-        /** Reason given for the pause. Cleared when the pause is lifted. */
-        reason?: string;
-      };
-      /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
-      riskDefaults?: {
-        /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
-        platforms: {
-          /** The Posture preset value. Wherever the value is carried, the workload
-                    runs that preset end to end - pace, share of each built-in cap, quiet
-                    hours and the pause after a sign-in challenge - instead of the preset
-                    the surrounding resolution (profile x platform, configuration,
-                    environment, account preference, defaults) would otherwise produce;
-                    omitting the value inherits that resolution unchanged. The value is a
-                    preset name, never `custom`: custom is a reported state of a profile
-                    whose dials sit outside its preset, not a choice anything can make.
-                    Referenced by the optional `posture` property on the schedule
-                    construct's `Schedule` and `SchedulePayload` components
-                    (`v1beta3/schedule`). A new carrier references this component rather
-                    than restating the enum.
-                     */
-          linkedin?: "cautious" | "standard" | "brisk";
-          /** The Posture preset value. Wherever the value is carried, the workload
-                    runs that preset end to end - pace, share of each built-in cap, quiet
-                    hours and the pause after a sign-in challenge - instead of the preset
-                    the surrounding resolution (profile x platform, configuration,
-                    environment, account preference, defaults) would otherwise produce;
-                    omitting the value inherits that resolution unchanged. The value is a
-                    preset name, never `custom`: custom is a reported state of a profile
-                    whose dials sit outside its preset, not a choice anything can make.
-                    Referenced by the optional `posture` property on the schedule
-                    construct's `Schedule` and `SchedulePayload` components
-                    (`v1beta3/schedule`). A new carrier references this component rather
-                    than restating the enum.
-                     */
-          x?: "cautious" | "standard" | "brisk";
-          /** The Posture preset value. Wherever the value is carried, the workload
-                    runs that preset end to end - pace, share of each built-in cap, quiet
-                    hours and the pause after a sign-in challenge - instead of the preset
-                    the surrounding resolution (profile x platform, configuration,
-                    environment, account preference, defaults) would otherwise produce;
-                    omitting the value inherits that resolution unchanged. The value is a
-                    preset name, never `custom`: custom is a reported state of a profile
-                    whose dials sit outside its preset, not a choice anything can make.
-                    Referenced by the optional `posture` property on the schedule
-                    construct's `Schedule` and `SchedulePayload` components
-                    (`v1beta3/schedule`). A new carrier references this component rather
-                    than restating the enum.
-                     */
-          bluesky?: "cautious" | "standard" | "brisk";
-          /** The Posture preset value. Wherever the value is carried, the workload
-                    runs that preset end to end - pace, share of each built-in cap, quiet
-                    hours and the pause after a sign-in challenge - instead of the preset
-                    the surrounding resolution (profile x platform, configuration,
-                    environment, account preference, defaults) would otherwise produce;
-                    omitting the value inherits that resolution unchanged. The value is a
-                    preset name, never `custom`: custom is a reported state of a profile
-                    whose dials sit outside its preset, not a choice anything can make.
-                    Referenced by the optional `posture` property on the schedule
-                    construct's `Schedule` and `SchedulePayload` components
-                    (`v1beta3/schedule`). A new carrier references this component rather
-                    than restating the enum.
-                     */
-          reddit?: "cautious" | "standard" | "brisk";
-          /** The Posture preset value. Wherever the value is carried, the workload
-                    runs that preset end to end - pace, share of each built-in cap, quiet
-                    hours and the pause after a sign-in challenge - instead of the preset
-                    the surrounding resolution (profile x platform, configuration,
-                    environment, account preference, defaults) would otherwise produce;
-                    omitting the value inherits that resolution unchanged. The value is a
-                    preset name, never `custom`: custom is a reported state of a profile
-                    whose dials sit outside its preset, not a choice anything can make.
-                    Referenced by the optional `posture` property on the schedule
-                    construct's `Schedule` and `SchedulePayload` components
-                    (`v1beta3/schedule`). A new carrier references this component rather
-                    than restating the enum.
-                     */
-          hn?: "cautious" | "standard" | "brisk";
-          /** The Posture preset value. Wherever the value is carried, the workload
-                    runs that preset end to end - pace, share of each built-in cap, quiet
-                    hours and the pause after a sign-in challenge - instead of the preset
-                    the surrounding resolution (profile x platform, configuration,
-                    environment, account preference, defaults) would otherwise produce;
-                    omitting the value inherits that resolution unchanged. The value is a
-                    preset name, never `custom`: custom is a reported state of a profile
-                    whose dials sit outside its preset, not a choice anything can make.
-                    Referenced by the optional `posture` property on the schedule
-                    construct's `Schedule` and `SchedulePayload` components
-                    (`v1beta3/schedule`). A new carrier references this component rather
-                    than restating the enum.
-                     */
-          slack?: "cautious" | "standard" | "brisk";
-          /** The Posture preset value. Wherever the value is carried, the workload
-                    runs that preset end to end - pace, share of each built-in cap, quiet
-                    hours and the pause after a sign-in challenge - instead of the preset
-                    the surrounding resolution (profile x platform, configuration,
-                    environment, account preference, defaults) would otherwise produce;
-                    omitting the value inherits that resolution unchanged. The value is a
-                    preset name, never `custom`: custom is a reported state of a profile
-                    whose dials sit outside its preset, not a choice anything can make.
-                    Referenced by the optional `posture` property on the schedule
-                    construct's `Schedule` and `SchedulePayload` components
-                    (`v1beta3/schedule`). A new carrier references this component rather
-                    than restating the enum.
-                     */
-          github?: "cautious" | "standard" | "brisk";
-        };
-      };
-    };
-  };
-};
-export type GetChildOrgsApiResponse = /** status 200 Direct child organizations of the parent organization */ {
-  /** Direct child organizations in this page. */
-  organizations: {
-    /** Organization ID of the child. */
-    id: string;
-    /** Name of the child organization. */
-    name: string;
-    /** Description of the child organization. */
-    description?: string;
-    /** Country of the child organization. */
-    country?: string;
-    /** Region of the child organization. */
-    region?: string;
-    /** Custom domain assigned to the child organization, when configured. */
-    domain?: string;
-    /** ID of the parent organization. Stamped at creation and never changed; absent only on a top-level organization, which this listing never returns. */
-    parentId?: string;
-    /** Timestamp when the child organization was created. */
-    createdAt: string;
-    /** Timestamp when the child organization was last updated. */
-    updatedAt: string;
-  }[];
-  /** Total number of live direct children across all pages. */
-  totalCount: number;
-};
-export type GetChildOrgsApiArg = {
-  /** Organization ID. */
-  orgId: string;
-  /** Zero-based index of the result page to return. */
-  page?: number;
-  /** Maximum number of items returned on each page. */
-  pageSize?: number;
-};
-export type CreateChildOrgApiResponse =
-  /** status 201 Single-organization page response for the created child organization */ {
-    /** Zero-based page index returned in this response. */
-    page?: number;
-    /** Maximum number of items returned on each page. */
-    pageSize?: number;
-    /** Total number of items across all pages. */
-    totalCount?: number;
-    /** Organizations returned in this single-item page wrapper. */
-    organizations?: {
-      /** Organization ID. */
-      id?: string;
-      /** Name of the organization. */
-      name?: string;
-      /** Description of the organization. */
-      description?: string;
-      /** Country of the organization. */
-      country?: string;
-      /** Region of the organization. */
-      region?: string;
-      /** Custom domain assigned to the organization, when configured. */
-      domain?: string;
-      /** Display name of the organization owner. */
-      owner?: string;
-      /** Free-form metadata associated with an organization, including preferences. */
-      metadata?: {
-        /** Organization-level user experience preferences. */
-        preferences: {
-          /** UI theme configured for an organization. */
-          theme: {
-            /** Theme identifier. */
-            id: string;
-            /** Themed logo assets used across light and dark, desktop and mobile presentations. */
-            logo: {
-              /** Image asset anchored to a named location within an organization theme. */
-              desktopView: {
-                /** SVG markup for the asset. */
-                svg: string;
-                /** Named location of the asset (e.g. header, footer). */
-                location: string;
-              };
-              /** Image asset anchored to a named location within an organization theme. */
-              mobileView: {
-                /** SVG markup for the asset. */
-                svg: string;
-                /** Named location of the asset (e.g. header, footer). */
-                location: string;
-              };
-              /** Image asset anchored to a named location within an organization theme. */
-              darkDesktopView: {
-                /** SVG markup for the asset. */
-                svg: string;
-                /** Named location of the asset (e.g. header, footer). */
-                location: string;
-              };
-              /** Image asset anchored to a named location within an organization theme. */
-              darkMobileView: {
-                /** SVG markup for the asset. */
-                svg: string;
-                /** Named location of the asset (e.g. header, footer). */
-                location: string;
-              };
-            };
-            /** Arbitrary theme variables keyed by name. */
-            vars?: {
-              [key: string]: any;
-            };
-          };
-          /** Preferences specific to dashboard behavior. */
-          dashboard: {
-            [key: string]: any;
-          };
-          /** Optional per-organization branding overrides for the auth pages: carousel slides and FAQ entries. Stored as JSON inside organization.metadata.preferences, so no dedicated column backs it. Empty or omitted fields fall back to the platform defaults. */
-          authBranding?: {
-            /** Ordered slides rendered in the auth-page feature carousel. */
-            carousel?: {
-              /** URL of the slide image asset. */
-              imageUrl: string;
-              /** Slide title. */
-              title: string;
-              /** Slide description text. */
-              description: string;
-            }[];
-            /** FAQ entries rendered on the auth pages. */
-            faqs?: {
-              /** The question text. */
-              question: string;
-              /** The answer text. */
-              answer: string;
-            }[];
-          };
-          /** Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
-          links?: {
-            /** URL of the organization's Terms of Service page. */
-            termsOfService?: string;
-            /** URL of the organization's Privacy Policy page. */
-            privacy?: string;
-            /** Open-ended set of named support contacts/links rendered on the auth and error pages, keyed by display name with a value that is a URL, a mailto:/tel: link, or free text. For example a "slack" entry pointing at https://slack.meshery.io, a "discussion forum" entry, or a "support desk" entry holding a phone number. */
-            support?: {
-              [key: string]: string;
-            };
-            /** The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
-            social?: {
-              /** URL of the organization's LinkedIn profile. */
-              linkedin?: string;
-              /** URL of the organization's X (formerly Twitter) profile. */
-              x?: string;
-              /** URL of the organization's YouTube channel. */
-              youtube?: string;
-            };
-          };
-          /** Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it. */
-          showAuthCarousel?: boolean;
-          /** Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
-          schedulePause?: {
-            /** Whether every schedule in the organization is paused. */
-            paused?: boolean;
-            /** Reason given for the pause. Cleared when the pause is lifted. */
-            reason?: string;
-            /** Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
-            pausedAt?: string;
-            /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
-            pausedBy?: string;
-          };
-          /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
-          riskDefaults?: {
-            /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
-            platforms: {
-              /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-              linkedin?: "cautious" | "standard" | "brisk";
-              /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-              x?: "cautious" | "standard" | "brisk";
-              /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-              bluesky?: "cautious" | "standard" | "brisk";
-              /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-              reddit?: "cautious" | "standard" | "brisk";
-              /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-              hn?: "cautious" | "standard" | "brisk";
-              /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-              slack?: "cautious" | "standard" | "brisk";
-              /** The Posture preset value. Wherever the value is carried, the workload
-                        runs that preset end to end - pace, share of each built-in cap, quiet
-                        hours and the pause after a sign-in challenge - instead of the preset
-                        the surrounding resolution (profile x platform, configuration,
-                        environment, account preference, defaults) would otherwise produce;
-                        omitting the value inherits that resolution unchanged. The value is a
-                        preset name, never `custom`: custom is a reported state of a profile
-                        whose dials sit outside its preset, not a choice anything can make.
-                        Referenced by the optional `posture` property on the schedule
-                        construct's `Schedule` and `SchedulePayload` components
-                        (`v1beta3/schedule`). A new carrier references this component rather
-                        than restating the enum.
-                         */
-              github?: "cautious" | "standard" | "brisk";
-            };
-            /** Time the map last changed. Server-managed. */
-            updatedAt?: string;
-            /** Identity that last changed the map. Server-managed. */
-            updatedBy?: string;
-          };
-        };
-      };
-      /** Timestamp when the organization was created. */
-      createdAt?: string;
-      /** Timestamp when the organization was last updated. */
-      updatedAt?: string;
-      /** Timestamp when the organization was soft-deleted. */
-      deletedAt?: string;
-    }[];
-  };
-export type CreateChildOrgApiArg = {
-  /** Organization ID. */
-  orgId: string;
-  /** Body for creating or updating an organization */
-  body: {
-    /** Name of the organization. */
-    name?: string;
-    /** Country of the organization. */
-    country?: string;
-    /** Region of the organization. */
-    region?: string;
-    /** Description of the organization. */
-    description?: string;
-    /** Indicates whether organization members should be notified of this update. */
-    notifyOrgUpdate?: boolean;
-    /** Organization-level user experience preferences. */
-    preferences?: {
-      /** UI theme configured for an organization. */
-      theme: {
-        /** Theme identifier. */
-        id: string;
-        /** Themed logo assets used across light and dark, desktop and mobile presentations. */
-        logo: {
-          /** Image asset anchored to a named location within an organization theme. */
-          desktopView: {
-            /** SVG markup for the asset. */
-            svg: string;
-            /** Named location of the asset (e.g. header, footer). */
-            location: string;
-          };
-          /** Image asset anchored to a named location within an organization theme. */
-          mobileView: {
-            /** SVG markup for the asset. */
-            svg: string;
-            /** Named location of the asset (e.g. header, footer). */
-            location: string;
-          };
-          /** Image asset anchored to a named location within an organization theme. */
-          darkDesktopView: {
-            /** SVG markup for the asset. */
-            svg: string;
-            /** Named location of the asset (e.g. header, footer). */
-            location: string;
-          };
-          /** Image asset anchored to a named location within an organization theme. */
-          darkMobileView: {
-            /** SVG markup for the asset. */
-            svg: string;
-            /** Named location of the asset (e.g. header, footer). */
-            location: string;
-          };
-        };
-        /** Arbitrary theme variables keyed by name. */
-        vars?: {
-          [key: string]: any;
-        };
-      };
-      /** Preferences specific to dashboard behavior. */
-      dashboard: {
-        [key: string]: any;
-      };
-      /** Optional per-organization branding overrides for the auth pages: carousel slides and FAQ entries. Stored as JSON inside organization.metadata.preferences, so no dedicated column backs it. Empty or omitted fields fall back to the platform defaults. */
-      authBranding?: {
-        /** Ordered slides rendered in the auth-page feature carousel. */
-        carousel?: {
-          /** URL of the slide image asset. */
-          imageUrl: string;
-          /** Slide title. */
-          title: string;
-          /** Slide description text. */
-          description: string;
-        }[];
-        /** FAQ entries rendered on the auth pages. */
-        faqs?: {
-          /** The question text. */
-          question: string;
-          /** The answer text. */
-          answer: string;
-        }[];
-      };
-      /** Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
-      links?: {
-        /** URL of the organization's Terms of Service page. */
-        termsOfService?: string;
-        /** URL of the organization's Privacy Policy page. */
-        privacy?: string;
-        /** Open-ended set of named support contacts/links rendered on the auth and error pages, keyed by display name with a value that is a URL, a mailto:/tel: link, or free text. For example a "slack" entry pointing at https://slack.meshery.io, a "discussion forum" entry, or a "support desk" entry holding a phone number. */
-        support?: {
-          [key: string]: string;
-        };
-        /** The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
-        social?: {
-          /** URL of the organization's LinkedIn profile. */
-          linkedin?: string;
-          /** URL of the organization's X (formerly Twitter) profile. */
-          x?: string;
-          /** URL of the organization's YouTube channel. */
-          youtube?: string;
-        };
-      };
-      /** Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it. */
-      showAuthCarousel?: boolean;
-      /** Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
-      schedulePause?: {
-        /** Whether every schedule in the organization is paused. */
-        paused: boolean;
-        /** Reason given for the pause. Cleared when the pause is lifted. */
-        reason?: string;
-      };
-      /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
-      riskDefaults?: {
-        /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
-        platforms: {
-          /** The Posture preset value. Wherever the value is carried, the workload
-                    runs that preset end to end - pace, share of each built-in cap, quiet
-                    hours and the pause after a sign-in challenge - instead of the preset
-                    the surrounding resolution (profile x platform, configuration,
-                    environment, account preference, defaults) would otherwise produce;
-                    omitting the value inherits that resolution unchanged. The value is a
-                    preset name, never `custom`: custom is a reported state of a profile
-                    whose dials sit outside its preset, not a choice anything can make.
-                    Referenced by the optional `posture` property on the schedule
-                    construct's `Schedule` and `SchedulePayload` components
-                    (`v1beta3/schedule`). A new carrier references this component rather
-                    than restating the enum.
-                     */
-          linkedin?: "cautious" | "standard" | "brisk";
-          /** The Posture preset value. Wherever the value is carried, the workload
-                    runs that preset end to end - pace, share of each built-in cap, quiet
-                    hours and the pause after a sign-in challenge - instead of the preset
-                    the surrounding resolution (profile x platform, configuration,
-                    environment, account preference, defaults) would otherwise produce;
-                    omitting the value inherits that resolution unchanged. The value is a
-                    preset name, never `custom`: custom is a reported state of a profile
-                    whose dials sit outside its preset, not a choice anything can make.
-                    Referenced by the optional `posture` property on the schedule
-                    construct's `Schedule` and `SchedulePayload` components
-                    (`v1beta3/schedule`). A new carrier references this component rather
-                    than restating the enum.
-                     */
-          x?: "cautious" | "standard" | "brisk";
-          /** The Posture preset value. Wherever the value is carried, the workload
-                    runs that preset end to end - pace, share of each built-in cap, quiet
-                    hours and the pause after a sign-in challenge - instead of the preset
-                    the surrounding resolution (profile x platform, configuration,
-                    environment, account preference, defaults) would otherwise produce;
-                    omitting the value inherits that resolution unchanged. The value is a
-                    preset name, never `custom`: custom is a reported state of a profile
-                    whose dials sit outside its preset, not a choice anything can make.
-                    Referenced by the optional `posture` property on the schedule
-                    construct's `Schedule` and `SchedulePayload` components
-                    (`v1beta3/schedule`). A new carrier references this component rather
-                    than restating the enum.
-                     */
-          bluesky?: "cautious" | "standard" | "brisk";
-          /** The Posture preset value. Wherever the value is carried, the workload
-                    runs that preset end to end - pace, share of each built-in cap, quiet
-                    hours and the pause after a sign-in challenge - instead of the preset
-                    the surrounding resolution (profile x platform, configuration,
-                    environment, account preference, defaults) would otherwise produce;
-                    omitting the value inherits that resolution unchanged. The value is a
-                    preset name, never `custom`: custom is a reported state of a profile
-                    whose dials sit outside its preset, not a choice anything can make.
-                    Referenced by the optional `posture` property on the schedule
-                    construct's `Schedule` and `SchedulePayload` components
-                    (`v1beta3/schedule`). A new carrier references this component rather
-                    than restating the enum.
-                     */
-          reddit?: "cautious" | "standard" | "brisk";
-          /** The Posture preset value. Wherever the value is carried, the workload
-                    runs that preset end to end - pace, share of each built-in cap, quiet
-                    hours and the pause after a sign-in challenge - instead of the preset
-                    the surrounding resolution (profile x platform, configuration,
-                    environment, account preference, defaults) would otherwise produce;
-                    omitting the value inherits that resolution unchanged. The value is a
-                    preset name, never `custom`: custom is a reported state of a profile
-                    whose dials sit outside its preset, not a choice anything can make.
-                    Referenced by the optional `posture` property on the schedule
-                    construct's `Schedule` and `SchedulePayload` components
-                    (`v1beta3/schedule`). A new carrier references this component rather
-                    than restating the enum.
-                     */
-          hn?: "cautious" | "standard" | "brisk";
-          /** The Posture preset value. Wherever the value is carried, the workload
-                    runs that preset end to end - pace, share of each built-in cap, quiet
-                    hours and the pause after a sign-in challenge - instead of the preset
-                    the surrounding resolution (profile x platform, configuration,
-                    environment, account preference, defaults) would otherwise produce;
-                    omitting the value inherits that resolution unchanged. The value is a
-                    preset name, never `custom`: custom is a reported state of a profile
-                    whose dials sit outside its preset, not a choice anything can make.
-                    Referenced by the optional `posture` property on the schedule
-                    construct's `Schedule` and `SchedulePayload` components
-                    (`v1beta3/schedule`). A new carrier references this component rather
-                    than restating the enum.
-                     */
-          slack?: "cautious" | "standard" | "brisk";
-          /** The Posture preset value. Wherever the value is carried, the workload
-                    runs that preset end to end - pace, share of each built-in cap, quiet
-                    hours and the pause after a sign-in challenge - instead of the preset
-                    the surrounding resolution (profile x platform, configuration,
-                    environment, account preference, defaults) would otherwise produce;
-                    omitting the value inherits that resolution unchanged. The value is a
-                    preset name, never `custom`: custom is a reported state of a profile
-                    whose dials sit outside its preset, not a choice anything can make.
-                    Referenced by the optional `posture` property on the schedule
-                    construct's `Schedule` and `SchedulePayload` components
-                    (`v1beta3/schedule`). A new carrier references this component rather
-                    than restating the enum.
-                     */
-          github?: "cautious" | "standard" | "brisk";
-        };
-      };
     };
   };
 };
@@ -15934,7 +12213,7 @@ export type GetOrgPreferencesApiResponse = /** status 200 Organization metadata,
         answer: string;
       }[];
     };
-    /** Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
+    /** Per-organization overrides for the legal and support links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links. Empty or omitted fields fall back to the platform defaults. */
     links?: {
       /** URL of the organization's Terms of Service page. */
       termsOfService?: string;
@@ -15944,555 +12223,14 @@ export type GetOrgPreferencesApiResponse = /** status 200 Organization metadata,
       support?: {
         [key: string]: string;
       };
-      /** The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
-      social?: {
-        /** URL of the organization's LinkedIn profile. */
-        linkedin?: string;
-        /** URL of the organization's X (formerly Twitter) profile. */
-        x?: string;
-        /** URL of the organization's YouTube channel. */
-        youtube?: string;
-      };
     };
     /** Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it. */
     showAuthCarousel?: boolean;
-    /** Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
-    schedulePause?: {
-      /** Whether every schedule in the organization is paused. */
-      paused?: boolean;
-      /** Reason given for the pause. Cleared when the pause is lifted. */
-      reason?: string;
-      /** Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
-      pausedAt?: string;
-      /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
-      pausedBy?: string;
-    };
-    /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
-    riskDefaults?: {
-      /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
-      platforms: {
-        /** The Posture preset value. Wherever the value is carried, the workload
-                runs that preset end to end - pace, share of each built-in cap, quiet
-                hours and the pause after a sign-in challenge - instead of the preset
-                the surrounding resolution (profile x platform, configuration,
-                environment, account preference, defaults) would otherwise produce;
-                omitting the value inherits that resolution unchanged. The value is a
-                preset name, never `custom`: custom is a reported state of a profile
-                whose dials sit outside its preset, not a choice anything can make.
-                Referenced by the optional `posture` property on the schedule
-                construct's `Schedule` and `SchedulePayload` components
-                (`v1beta3/schedule`). A new carrier references this component rather
-                than restating the enum.
-                 */
-        linkedin?: "cautious" | "standard" | "brisk";
-        /** The Posture preset value. Wherever the value is carried, the workload
-                runs that preset end to end - pace, share of each built-in cap, quiet
-                hours and the pause after a sign-in challenge - instead of the preset
-                the surrounding resolution (profile x platform, configuration,
-                environment, account preference, defaults) would otherwise produce;
-                omitting the value inherits that resolution unchanged. The value is a
-                preset name, never `custom`: custom is a reported state of a profile
-                whose dials sit outside its preset, not a choice anything can make.
-                Referenced by the optional `posture` property on the schedule
-                construct's `Schedule` and `SchedulePayload` components
-                (`v1beta3/schedule`). A new carrier references this component rather
-                than restating the enum.
-                 */
-        x?: "cautious" | "standard" | "brisk";
-        /** The Posture preset value. Wherever the value is carried, the workload
-                runs that preset end to end - pace, share of each built-in cap, quiet
-                hours and the pause after a sign-in challenge - instead of the preset
-                the surrounding resolution (profile x platform, configuration,
-                environment, account preference, defaults) would otherwise produce;
-                omitting the value inherits that resolution unchanged. The value is a
-                preset name, never `custom`: custom is a reported state of a profile
-                whose dials sit outside its preset, not a choice anything can make.
-                Referenced by the optional `posture` property on the schedule
-                construct's `Schedule` and `SchedulePayload` components
-                (`v1beta3/schedule`). A new carrier references this component rather
-                than restating the enum.
-                 */
-        bluesky?: "cautious" | "standard" | "brisk";
-        /** The Posture preset value. Wherever the value is carried, the workload
-                runs that preset end to end - pace, share of each built-in cap, quiet
-                hours and the pause after a sign-in challenge - instead of the preset
-                the surrounding resolution (profile x platform, configuration,
-                environment, account preference, defaults) would otherwise produce;
-                omitting the value inherits that resolution unchanged. The value is a
-                preset name, never `custom`: custom is a reported state of a profile
-                whose dials sit outside its preset, not a choice anything can make.
-                Referenced by the optional `posture` property on the schedule
-                construct's `Schedule` and `SchedulePayload` components
-                (`v1beta3/schedule`). A new carrier references this component rather
-                than restating the enum.
-                 */
-        reddit?: "cautious" | "standard" | "brisk";
-        /** The Posture preset value. Wherever the value is carried, the workload
-                runs that preset end to end - pace, share of each built-in cap, quiet
-                hours and the pause after a sign-in challenge - instead of the preset
-                the surrounding resolution (profile x platform, configuration,
-                environment, account preference, defaults) would otherwise produce;
-                omitting the value inherits that resolution unchanged. The value is a
-                preset name, never `custom`: custom is a reported state of a profile
-                whose dials sit outside its preset, not a choice anything can make.
-                Referenced by the optional `posture` property on the schedule
-                construct's `Schedule` and `SchedulePayload` components
-                (`v1beta3/schedule`). A new carrier references this component rather
-                than restating the enum.
-                 */
-        hn?: "cautious" | "standard" | "brisk";
-        /** The Posture preset value. Wherever the value is carried, the workload
-                runs that preset end to end - pace, share of each built-in cap, quiet
-                hours and the pause after a sign-in challenge - instead of the preset
-                the surrounding resolution (profile x platform, configuration,
-                environment, account preference, defaults) would otherwise produce;
-                omitting the value inherits that resolution unchanged. The value is a
-                preset name, never `custom`: custom is a reported state of a profile
-                whose dials sit outside its preset, not a choice anything can make.
-                Referenced by the optional `posture` property on the schedule
-                construct's `Schedule` and `SchedulePayload` components
-                (`v1beta3/schedule`). A new carrier references this component rather
-                than restating the enum.
-                 */
-        slack?: "cautious" | "standard" | "brisk";
-        /** The Posture preset value. Wherever the value is carried, the workload
-                runs that preset end to end - pace, share of each built-in cap, quiet
-                hours and the pause after a sign-in challenge - instead of the preset
-                the surrounding resolution (profile x platform, configuration,
-                environment, account preference, defaults) would otherwise produce;
-                omitting the value inherits that resolution unchanged. The value is a
-                preset name, never `custom`: custom is a reported state of a profile
-                whose dials sit outside its preset, not a choice anything can make.
-                Referenced by the optional `posture` property on the schedule
-                construct's `Schedule` and `SchedulePayload` components
-                (`v1beta3/schedule`). A new carrier references this component rather
-                than restating the enum.
-                 */
-        github?: "cautious" | "standard" | "brisk";
-      };
-      /** Time the map last changed. Server-managed. */
-      updatedAt?: string;
-      /** Identity that last changed the map. Server-managed. */
-      updatedBy?: string;
-    };
   };
 };
 export type GetOrgPreferencesApiArg = {
   /** Organization ID. */
   orgId: string;
-};
-export type PatchOrgPreferencesApiResponse = /** status 200 Organization metadata with the merged preferences */ {
-  /** Organization-level user experience preferences. */
-  preferences: {
-    /** UI theme configured for an organization. */
-    theme: {
-      /** Theme identifier. */
-      id: string;
-      /** Themed logo assets used across light and dark, desktop and mobile presentations. */
-      logo: {
-        /** Image asset anchored to a named location within an organization theme. */
-        desktopView: {
-          /** SVG markup for the asset. */
-          svg: string;
-          /** Named location of the asset (e.g. header, footer). */
-          location: string;
-        };
-        /** Image asset anchored to a named location within an organization theme. */
-        mobileView: {
-          /** SVG markup for the asset. */
-          svg: string;
-          /** Named location of the asset (e.g. header, footer). */
-          location: string;
-        };
-        /** Image asset anchored to a named location within an organization theme. */
-        darkDesktopView: {
-          /** SVG markup for the asset. */
-          svg: string;
-          /** Named location of the asset (e.g. header, footer). */
-          location: string;
-        };
-        /** Image asset anchored to a named location within an organization theme. */
-        darkMobileView: {
-          /** SVG markup for the asset. */
-          svg: string;
-          /** Named location of the asset (e.g. header, footer). */
-          location: string;
-        };
-      };
-      /** Arbitrary theme variables keyed by name. */
-      vars?: {
-        [key: string]: any;
-      };
-    };
-    /** Preferences specific to dashboard behavior. */
-    dashboard: {
-      [key: string]: any;
-    };
-    /** Optional per-organization branding overrides for the auth pages: carousel slides and FAQ entries. Stored as JSON inside organization.metadata.preferences, so no dedicated column backs it. Empty or omitted fields fall back to the platform defaults. */
-    authBranding?: {
-      /** Ordered slides rendered in the auth-page feature carousel. */
-      carousel?: {
-        /** URL of the slide image asset. */
-        imageUrl: string;
-        /** Slide title. */
-        title: string;
-        /** Slide description text. */
-        description: string;
-      }[];
-      /** FAQ entries rendered on the auth pages. */
-      faqs?: {
-        /** The question text. */
-        question: string;
-        /** The answer text. */
-        answer: string;
-      }[];
-    };
-    /** Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
-    links?: {
-      /** URL of the organization's Terms of Service page. */
-      termsOfService?: string;
-      /** URL of the organization's Privacy Policy page. */
-      privacy?: string;
-      /** Open-ended set of named support contacts/links rendered on the auth and error pages, keyed by display name with a value that is a URL, a mailto:/tel: link, or free text. For example a "slack" entry pointing at https://slack.meshery.io, a "discussion forum" entry, or a "support desk" entry holding a phone number. */
-      support?: {
-        [key: string]: string;
-      };
-      /** The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
-      social?: {
-        /** URL of the organization's LinkedIn profile. */
-        linkedin?: string;
-        /** URL of the organization's X (formerly Twitter) profile. */
-        x?: string;
-        /** URL of the organization's YouTube channel. */
-        youtube?: string;
-      };
-    };
-    /** Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it. */
-    showAuthCarousel?: boolean;
-    /** Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
-    schedulePause?: {
-      /** Whether every schedule in the organization is paused. */
-      paused?: boolean;
-      /** Reason given for the pause. Cleared when the pause is lifted. */
-      reason?: string;
-      /** Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
-      pausedAt?: string;
-      /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
-      pausedBy?: string;
-    };
-    /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
-    riskDefaults?: {
-      /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
-      platforms: {
-        /** The Posture preset value. Wherever the value is carried, the workload
-                runs that preset end to end - pace, share of each built-in cap, quiet
-                hours and the pause after a sign-in challenge - instead of the preset
-                the surrounding resolution (profile x platform, configuration,
-                environment, account preference, defaults) would otherwise produce;
-                omitting the value inherits that resolution unchanged. The value is a
-                preset name, never `custom`: custom is a reported state of a profile
-                whose dials sit outside its preset, not a choice anything can make.
-                Referenced by the optional `posture` property on the schedule
-                construct's `Schedule` and `SchedulePayload` components
-                (`v1beta3/schedule`). A new carrier references this component rather
-                than restating the enum.
-                 */
-        linkedin?: "cautious" | "standard" | "brisk";
-        /** The Posture preset value. Wherever the value is carried, the workload
-                runs that preset end to end - pace, share of each built-in cap, quiet
-                hours and the pause after a sign-in challenge - instead of the preset
-                the surrounding resolution (profile x platform, configuration,
-                environment, account preference, defaults) would otherwise produce;
-                omitting the value inherits that resolution unchanged. The value is a
-                preset name, never `custom`: custom is a reported state of a profile
-                whose dials sit outside its preset, not a choice anything can make.
-                Referenced by the optional `posture` property on the schedule
-                construct's `Schedule` and `SchedulePayload` components
-                (`v1beta3/schedule`). A new carrier references this component rather
-                than restating the enum.
-                 */
-        x?: "cautious" | "standard" | "brisk";
-        /** The Posture preset value. Wherever the value is carried, the workload
-                runs that preset end to end - pace, share of each built-in cap, quiet
-                hours and the pause after a sign-in challenge - instead of the preset
-                the surrounding resolution (profile x platform, configuration,
-                environment, account preference, defaults) would otherwise produce;
-                omitting the value inherits that resolution unchanged. The value is a
-                preset name, never `custom`: custom is a reported state of a profile
-                whose dials sit outside its preset, not a choice anything can make.
-                Referenced by the optional `posture` property on the schedule
-                construct's `Schedule` and `SchedulePayload` components
-                (`v1beta3/schedule`). A new carrier references this component rather
-                than restating the enum.
-                 */
-        bluesky?: "cautious" | "standard" | "brisk";
-        /** The Posture preset value. Wherever the value is carried, the workload
-                runs that preset end to end - pace, share of each built-in cap, quiet
-                hours and the pause after a sign-in challenge - instead of the preset
-                the surrounding resolution (profile x platform, configuration,
-                environment, account preference, defaults) would otherwise produce;
-                omitting the value inherits that resolution unchanged. The value is a
-                preset name, never `custom`: custom is a reported state of a profile
-                whose dials sit outside its preset, not a choice anything can make.
-                Referenced by the optional `posture` property on the schedule
-                construct's `Schedule` and `SchedulePayload` components
-                (`v1beta3/schedule`). A new carrier references this component rather
-                than restating the enum.
-                 */
-        reddit?: "cautious" | "standard" | "brisk";
-        /** The Posture preset value. Wherever the value is carried, the workload
-                runs that preset end to end - pace, share of each built-in cap, quiet
-                hours and the pause after a sign-in challenge - instead of the preset
-                the surrounding resolution (profile x platform, configuration,
-                environment, account preference, defaults) would otherwise produce;
-                omitting the value inherits that resolution unchanged. The value is a
-                preset name, never `custom`: custom is a reported state of a profile
-                whose dials sit outside its preset, not a choice anything can make.
-                Referenced by the optional `posture` property on the schedule
-                construct's `Schedule` and `SchedulePayload` components
-                (`v1beta3/schedule`). A new carrier references this component rather
-                than restating the enum.
-                 */
-        hn?: "cautious" | "standard" | "brisk";
-        /** The Posture preset value. Wherever the value is carried, the workload
-                runs that preset end to end - pace, share of each built-in cap, quiet
-                hours and the pause after a sign-in challenge - instead of the preset
-                the surrounding resolution (profile x platform, configuration,
-                environment, account preference, defaults) would otherwise produce;
-                omitting the value inherits that resolution unchanged. The value is a
-                preset name, never `custom`: custom is a reported state of a profile
-                whose dials sit outside its preset, not a choice anything can make.
-                Referenced by the optional `posture` property on the schedule
-                construct's `Schedule` and `SchedulePayload` components
-                (`v1beta3/schedule`). A new carrier references this component rather
-                than restating the enum.
-                 */
-        slack?: "cautious" | "standard" | "brisk";
-        /** The Posture preset value. Wherever the value is carried, the workload
-                runs that preset end to end - pace, share of each built-in cap, quiet
-                hours and the pause after a sign-in challenge - instead of the preset
-                the surrounding resolution (profile x platform, configuration,
-                environment, account preference, defaults) would otherwise produce;
-                omitting the value inherits that resolution unchanged. The value is a
-                preset name, never `custom`: custom is a reported state of a profile
-                whose dials sit outside its preset, not a choice anything can make.
-                Referenced by the optional `posture` property on the schedule
-                construct's `Schedule` and `SchedulePayload` components
-                (`v1beta3/schedule`). A new carrier references this component rather
-                than restating the enum.
-                 */
-        github?: "cautious" | "standard" | "brisk";
-      };
-      /** Time the map last changed. Server-managed. */
-      updatedAt?: string;
-      /** Identity that last changed the map. Server-managed. */
-      updatedBy?: string;
-    };
-  };
-};
-export type PatchOrgPreferencesApiArg = {
-  /** Organization ID. */
-  orgId: string;
-  /** Entity tag of the organization's preferences as last read, from the `ETag` header of getOrgPreferences or patchOrgPreferences. When present the write applies only if it still matches; otherwise 412. */
-  "If-Match"?: string;
-  body: {
-    /** UI theme configured for an organization. */
-    theme?: {
-      /** Theme identifier. */
-      id: string;
-      /** Themed logo assets used across light and dark, desktop and mobile presentations. */
-      logo: {
-        /** Image asset anchored to a named location within an organization theme. */
-        desktopView: {
-          /** SVG markup for the asset. */
-          svg: string;
-          /** Named location of the asset (e.g. header, footer). */
-          location: string;
-        };
-        /** Image asset anchored to a named location within an organization theme. */
-        mobileView: {
-          /** SVG markup for the asset. */
-          svg: string;
-          /** Named location of the asset (e.g. header, footer). */
-          location: string;
-        };
-        /** Image asset anchored to a named location within an organization theme. */
-        darkDesktopView: {
-          /** SVG markup for the asset. */
-          svg: string;
-          /** Named location of the asset (e.g. header, footer). */
-          location: string;
-        };
-        /** Image asset anchored to a named location within an organization theme. */
-        darkMobileView: {
-          /** SVG markup for the asset. */
-          svg: string;
-          /** Named location of the asset (e.g. header, footer). */
-          location: string;
-        };
-      };
-      /** Arbitrary theme variables keyed by name. */
-      vars?: {
-        [key: string]: any;
-      };
-    };
-    /** Preferences specific to dashboard behavior. */
-    dashboard?: {
-      [key: string]: any;
-    };
-    /** Optional per-organization branding overrides for the auth pages: carousel slides and FAQ entries. Stored as JSON inside organization.metadata.preferences, so no dedicated column backs it. Empty or omitted fields fall back to the platform defaults. */
-    authBranding?: {
-      /** Ordered slides rendered in the auth-page feature carousel. */
-      carousel?: {
-        /** URL of the slide image asset. */
-        imageUrl: string;
-        /** Slide title. */
-        title: string;
-        /** Slide description text. */
-        description: string;
-      }[];
-      /** FAQ entries rendered on the auth pages. */
-      faqs?: {
-        /** The question text. */
-        question: string;
-        /** The answer text. */
-        answer: string;
-      }[];
-    };
-    /** Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
-    links?: {
-      /** URL of the organization's Terms of Service page. */
-      termsOfService?: string;
-      /** URL of the organization's Privacy Policy page. */
-      privacy?: string;
-      /** Open-ended set of named support contacts/links rendered on the auth and error pages, keyed by display name with a value that is a URL, a mailto:/tel: link, or free text. For example a "slack" entry pointing at https://slack.meshery.io, a "discussion forum" entry, or a "support desk" entry holding a phone number. */
-      support?: {
-        [key: string]: string;
-      };
-      /** The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
-      social?: {
-        /** URL of the organization's LinkedIn profile. */
-        linkedin?: string;
-        /** URL of the organization's X (formerly Twitter) profile. */
-        x?: string;
-        /** URL of the organization's YouTube channel. */
-        youtube?: string;
-      };
-    };
-    /** Whether the feature carousel renders on the organization's auth pages. Omitted keeps the stored value. */
-    showAuthCarousel?: boolean;
-    /** Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitted keeps the current pause unchanged; it does not lift the pause. */
-    schedulePause?: {
-      /** Whether every schedule in the organization is paused. */
-      paused: boolean;
-      /** Reason given for the pause. Cleared when the pause is lifted. */
-      reason?: string;
-    };
-    /** The organization's Risk Profile preset per platform, replaced as a whole when present. Changing it requires organization admin; a write from anyone else that changes it is refused with 403. Omitted keeps the current value unchanged. */
-    riskDefaults?: {
-      /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
-      platforms: {
-        /** The Posture preset value. Wherever the value is carried, the workload
-                runs that preset end to end - pace, share of each built-in cap, quiet
-                hours and the pause after a sign-in challenge - instead of the preset
-                the surrounding resolution (profile x platform, configuration,
-                environment, account preference, defaults) would otherwise produce;
-                omitting the value inherits that resolution unchanged. The value is a
-                preset name, never `custom`: custom is a reported state of a profile
-                whose dials sit outside its preset, not a choice anything can make.
-                Referenced by the optional `posture` property on the schedule
-                construct's `Schedule` and `SchedulePayload` components
-                (`v1beta3/schedule`). A new carrier references this component rather
-                than restating the enum.
-                 */
-        linkedin?: "cautious" | "standard" | "brisk";
-        /** The Posture preset value. Wherever the value is carried, the workload
-                runs that preset end to end - pace, share of each built-in cap, quiet
-                hours and the pause after a sign-in challenge - instead of the preset
-                the surrounding resolution (profile x platform, configuration,
-                environment, account preference, defaults) would otherwise produce;
-                omitting the value inherits that resolution unchanged. The value is a
-                preset name, never `custom`: custom is a reported state of a profile
-                whose dials sit outside its preset, not a choice anything can make.
-                Referenced by the optional `posture` property on the schedule
-                construct's `Schedule` and `SchedulePayload` components
-                (`v1beta3/schedule`). A new carrier references this component rather
-                than restating the enum.
-                 */
-        x?: "cautious" | "standard" | "brisk";
-        /** The Posture preset value. Wherever the value is carried, the workload
-                runs that preset end to end - pace, share of each built-in cap, quiet
-                hours and the pause after a sign-in challenge - instead of the preset
-                the surrounding resolution (profile x platform, configuration,
-                environment, account preference, defaults) would otherwise produce;
-                omitting the value inherits that resolution unchanged. The value is a
-                preset name, never `custom`: custom is a reported state of a profile
-                whose dials sit outside its preset, not a choice anything can make.
-                Referenced by the optional `posture` property on the schedule
-                construct's `Schedule` and `SchedulePayload` components
-                (`v1beta3/schedule`). A new carrier references this component rather
-                than restating the enum.
-                 */
-        bluesky?: "cautious" | "standard" | "brisk";
-        /** The Posture preset value. Wherever the value is carried, the workload
-                runs that preset end to end - pace, share of each built-in cap, quiet
-                hours and the pause after a sign-in challenge - instead of the preset
-                the surrounding resolution (profile x platform, configuration,
-                environment, account preference, defaults) would otherwise produce;
-                omitting the value inherits that resolution unchanged. The value is a
-                preset name, never `custom`: custom is a reported state of a profile
-                whose dials sit outside its preset, not a choice anything can make.
-                Referenced by the optional `posture` property on the schedule
-                construct's `Schedule` and `SchedulePayload` components
-                (`v1beta3/schedule`). A new carrier references this component rather
-                than restating the enum.
-                 */
-        reddit?: "cautious" | "standard" | "brisk";
-        /** The Posture preset value. Wherever the value is carried, the workload
-                runs that preset end to end - pace, share of each built-in cap, quiet
-                hours and the pause after a sign-in challenge - instead of the preset
-                the surrounding resolution (profile x platform, configuration,
-                environment, account preference, defaults) would otherwise produce;
-                omitting the value inherits that resolution unchanged. The value is a
-                preset name, never `custom`: custom is a reported state of a profile
-                whose dials sit outside its preset, not a choice anything can make.
-                Referenced by the optional `posture` property on the schedule
-                construct's `Schedule` and `SchedulePayload` components
-                (`v1beta3/schedule`). A new carrier references this component rather
-                than restating the enum.
-                 */
-        hn?: "cautious" | "standard" | "brisk";
-        /** The Posture preset value. Wherever the value is carried, the workload
-                runs that preset end to end - pace, share of each built-in cap, quiet
-                hours and the pause after a sign-in challenge - instead of the preset
-                the surrounding resolution (profile x platform, configuration,
-                environment, account preference, defaults) would otherwise produce;
-                omitting the value inherits that resolution unchanged. The value is a
-                preset name, never `custom`: custom is a reported state of a profile
-                whose dials sit outside its preset, not a choice anything can make.
-                Referenced by the optional `posture` property on the schedule
-                construct's `Schedule` and `SchedulePayload` components
-                (`v1beta3/schedule`). A new carrier references this component rather
-                than restating the enum.
-                 */
-        slack?: "cautious" | "standard" | "brisk";
-        /** The Posture preset value. Wherever the value is carried, the workload
-                runs that preset end to end - pace, share of each built-in cap, quiet
-                hours and the pause after a sign-in challenge - instead of the preset
-                the surrounding resolution (profile x platform, configuration,
-                environment, account preference, defaults) would otherwise produce;
-                omitting the value inherits that resolution unchanged. The value is a
-                preset name, never `custom`: custom is a reported state of a profile
-                whose dials sit outside its preset, not a choice anything can make.
-                Referenced by the optional `posture` property on the schedule
-                construct's `Schedule` and `SchedulePayload` components
-                (`v1beta3/schedule`). A new carrier references this component rather
-                than restating the enum.
-                 */
-        github?: "cautious" | "standard" | "brisk";
-      };
-    };
-  };
 };
 export type AddTeamToOrgApiResponse = /** status 201 Team added to organization or team tombstoned */
   | {
@@ -16552,7 +12290,7 @@ export type AddTeamToOrgApiArg = {
   orgId: string;
   /** Team ID. */
   teamId: string;
-  body?: {
+  body: {
     /** Internal action to perform on the team resource. */
     action?: "delete";
   };
@@ -16621,8 +12359,8 @@ export type GetUsersForOrgApiResponse = /** status 200 Paginated list of organiz
     email: string;
     /** User's first name */
     firstName: string;
-    /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
-    lastName?: string;
+    /** User's last name */
+    lastName: string;
     /** URL to user's avatar image */
     avatarUrl?: string;
     /** User account status */
@@ -16727,63 +12465,59 @@ export type GetUsersForOrgApiResponse = /** status 200 Paginated list of organiz
     roleNames?: string[];
     /** Teams the user belongs to with role information */
     teams?: {
-      /** Team memberships for the user with their assigned roles. null means the team memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
-      teamsWithRoles?:
-        | {
-            /** Unique identifier of the team. */
-            id: string;
-            /** Name of the team. */
-            name: string;
-            /** Human readable description of the team. */
-            description?: string;
-            /** Identifier of the team owner. */
-            owner?: string;
-            /** Free-form metadata associated with the team. */
-            metadata?: {
-              [key: string]: any;
-            };
-            /** Timestamp when the team was created. */
-            createdAt?: string;
-            /** Timestamp when the team was last updated. */
-            updatedAt?: string;
-            /** Timestamp when the team was soft-deleted (null if not deleted). */
-            deletedAt?: string | null;
-            /** Names of the roles assigned to the user within this team. Free-form, user-generated role names; not a fixed enumeration. */
-            roleNames: string[];
-          }[]
-        | null;
-      /** Total number of team memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
-      totalCount?: number | null;
+      /** Team memberships for the user with their assigned roles. */
+      teamsWithRoles?: {
+        /** Unique identifier of the team. */
+        id: string;
+        /** Name of the team. */
+        name: string;
+        /** Human readable description of the team. */
+        description?: string;
+        /** Identifier of the team owner. */
+        owner?: string;
+        /** Free-form metadata associated with the team. */
+        metadata?: {
+          [key: string]: any;
+        };
+        /** Timestamp when the team was created. */
+        createdAt?: string;
+        /** Timestamp when the team was last updated. */
+        updatedAt?: string;
+        /** Timestamp when the team was soft-deleted (null if not deleted). */
+        deletedAt?: string | null;
+        /** Names of the roles assigned to the user within this team. Free-form, user-generated role names; not a fixed enumeration. */
+        roleNames: string[];
+      }[];
+      /** Total number of team memberships returned for the user. */
+      totalCount?: number;
     };
     /** Organizations the user belongs to with role information */
     organizations?: {
-      /** Organization memberships for the user with their assigned roles. null means the organization memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
-      organizationsWithRoles?:
-        | {
-            /** Unique identifier of the organization. */
-            id: string;
-            /** Name of the organization. */
-            name: string;
-            /** Human readable description of the organization. */
-            description?: string;
-            /** Country associated with the organization. */
-            country?: string;
-            /** Region associated with the organization. */
-            region?: string;
-            /** Identifier of the organization owner. */
-            owner?: string;
-            /** Timestamp when the organization was created. */
-            createdAt?: string;
-            /** Timestamp when the organization was last updated. */
-            updatedAt?: string;
-            /** Timestamp when the organization was soft-deleted (null if not deleted). */
-            deletedAt?: string | null;
-            /** Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
-            roleNames: string[];
-          }[]
-        | null;
-      /** Total number of organization memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
-      totalCount?: number | null;
+      /** Organization memberships for the user with their assigned roles. */
+      organizationsWithRoles?: {
+        /** Unique identifier of the organization. */
+        id: string;
+        /** Name of the organization. */
+        name: string;
+        /** Human readable description of the organization. */
+        description?: string;
+        /** Country associated with the organization. */
+        country?: string;
+        /** Region associated with the organization. */
+        region?: string;
+        /** Identifier of the organization owner. */
+        owner?: string;
+        /** Timestamp when the organization was created. */
+        createdAt?: string;
+        /** Timestamp when the organization was last updated. */
+        updatedAt?: string;
+        /** Timestamp when the organization was soft-deleted (null if not deleted). */
+        deletedAt?: string | null;
+        /** Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
+        roleNames: string[];
+      }[];
+      /** Total number of organization memberships returned for the user. */
+      totalCount?: number;
     };
   }[];
 };
@@ -16814,8 +12548,8 @@ export type GetUserProfileByIdApiResponse = /** status 200 User profile for the 
   email: string;
   /** User's first name */
   firstName: string;
-  /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
-  lastName?: string;
+  /** User's last name */
+  lastName: string;
   /** URL to user's avatar image */
   avatarUrl?: string;
   /** User account status */
@@ -16920,63 +12654,59 @@ export type GetUserProfileByIdApiResponse = /** status 200 User profile for the 
   roleNames?: string[];
   /** Teams the user belongs to with role information */
   teams?: {
-    /** Team memberships for the user with their assigned roles. null means the team memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
-    teamsWithRoles?:
-      | {
-          /** Unique identifier of the team. */
-          id: string;
-          /** Name of the team. */
-          name: string;
-          /** Human readable description of the team. */
-          description?: string;
-          /** Identifier of the team owner. */
-          owner?: string;
-          /** Free-form metadata associated with the team. */
-          metadata?: {
-            [key: string]: any;
-          };
-          /** Timestamp when the team was created. */
-          createdAt?: string;
-          /** Timestamp when the team was last updated. */
-          updatedAt?: string;
-          /** Timestamp when the team was soft-deleted (null if not deleted). */
-          deletedAt?: string | null;
-          /** Names of the roles assigned to the user within this team. Free-form, user-generated role names; not a fixed enumeration. */
-          roleNames: string[];
-        }[]
-      | null;
-    /** Total number of team memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
-    totalCount?: number | null;
+    /** Team memberships for the user with their assigned roles. */
+    teamsWithRoles?: {
+      /** Unique identifier of the team. */
+      id: string;
+      /** Name of the team. */
+      name: string;
+      /** Human readable description of the team. */
+      description?: string;
+      /** Identifier of the team owner. */
+      owner?: string;
+      /** Free-form metadata associated with the team. */
+      metadata?: {
+        [key: string]: any;
+      };
+      /** Timestamp when the team was created. */
+      createdAt?: string;
+      /** Timestamp when the team was last updated. */
+      updatedAt?: string;
+      /** Timestamp when the team was soft-deleted (null if not deleted). */
+      deletedAt?: string | null;
+      /** Names of the roles assigned to the user within this team. Free-form, user-generated role names; not a fixed enumeration. */
+      roleNames: string[];
+    }[];
+    /** Total number of team memberships returned for the user. */
+    totalCount?: number;
   };
   /** Organizations the user belongs to with role information */
   organizations?: {
-    /** Organization memberships for the user with their assigned roles. null means the organization memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
-    organizationsWithRoles?:
-      | {
-          /** Unique identifier of the organization. */
-          id: string;
-          /** Name of the organization. */
-          name: string;
-          /** Human readable description of the organization. */
-          description?: string;
-          /** Country associated with the organization. */
-          country?: string;
-          /** Region associated with the organization. */
-          region?: string;
-          /** Identifier of the organization owner. */
-          owner?: string;
-          /** Timestamp when the organization was created. */
-          createdAt?: string;
-          /** Timestamp when the organization was last updated. */
-          updatedAt?: string;
-          /** Timestamp when the organization was soft-deleted (null if not deleted). */
-          deletedAt?: string | null;
-          /** Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
-          roleNames: string[];
-        }[]
-      | null;
-    /** Total number of organization memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
-    totalCount?: number | null;
+    /** Organization memberships for the user with their assigned roles. */
+    organizationsWithRoles?: {
+      /** Unique identifier of the organization. */
+      id: string;
+      /** Name of the organization. */
+      name: string;
+      /** Human readable description of the organization. */
+      description?: string;
+      /** Country associated with the organization. */
+      country?: string;
+      /** Region associated with the organization. */
+      region?: string;
+      /** Identifier of the organization owner. */
+      owner?: string;
+      /** Timestamp when the organization was created. */
+      createdAt?: string;
+      /** Timestamp when the organization was last updated. */
+      updatedAt?: string;
+      /** Timestamp when the organization was soft-deleted (null if not deleted). */
+      deletedAt?: string | null;
+      /** Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
+      roleNames: string[];
+    }[];
+    /** Total number of organization memberships returned for the user. */
+    totalCount?: number;
   };
 };
 export type GetUserProfileByIdApiArg = {
@@ -16994,8 +12724,8 @@ export type GetUserApiResponse = /** status 200 Current user profile and role co
   email: string;
   /** User's first name */
   firstName: string;
-  /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
-  lastName?: string;
+  /** User's last name */
+  lastName: string;
   /** URL to user's avatar image */
   avatarUrl?: string;
   /** User account status */
@@ -17100,69 +12830,62 @@ export type GetUserApiResponse = /** status 200 Current user profile and role co
   roleNames?: string[];
   /** Teams the user belongs to with role information */
   teams?: {
-    /** Team memberships for the user with their assigned roles. null means the team memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
-    teamsWithRoles?:
-      | {
-          /** Unique identifier of the team. */
-          id: string;
-          /** Name of the team. */
-          name: string;
-          /** Human readable description of the team. */
-          description?: string;
-          /** Identifier of the team owner. */
-          owner?: string;
-          /** Free-form metadata associated with the team. */
-          metadata?: {
-            [key: string]: any;
-          };
-          /** Timestamp when the team was created. */
-          createdAt?: string;
-          /** Timestamp when the team was last updated. */
-          updatedAt?: string;
-          /** Timestamp when the team was soft-deleted (null if not deleted). */
-          deletedAt?: string | null;
-          /** Names of the roles assigned to the user within this team. Free-form, user-generated role names; not a fixed enumeration. */
-          roleNames: string[];
-        }[]
-      | null;
-    /** Total number of team memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
-    totalCount?: number | null;
+    /** Team memberships for the user with their assigned roles. */
+    teamsWithRoles?: {
+      /** Unique identifier of the team. */
+      id: string;
+      /** Name of the team. */
+      name: string;
+      /** Human readable description of the team. */
+      description?: string;
+      /** Identifier of the team owner. */
+      owner?: string;
+      /** Free-form metadata associated with the team. */
+      metadata?: {
+        [key: string]: any;
+      };
+      /** Timestamp when the team was created. */
+      createdAt?: string;
+      /** Timestamp when the team was last updated. */
+      updatedAt?: string;
+      /** Timestamp when the team was soft-deleted (null if not deleted). */
+      deletedAt?: string | null;
+      /** Names of the roles assigned to the user within this team. Free-form, user-generated role names; not a fixed enumeration. */
+      roleNames: string[];
+    }[];
+    /** Total number of team memberships returned for the user. */
+    totalCount?: number;
   };
   /** Organizations the user belongs to with role information */
   organizations?: {
-    /** Organization memberships for the user with their assigned roles. null means the organization memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
-    organizationsWithRoles?:
-      | {
-          /** Unique identifier of the organization. */
-          id: string;
-          /** Name of the organization. */
-          name: string;
-          /** Human readable description of the organization. */
-          description?: string;
-          /** Country associated with the organization. */
-          country?: string;
-          /** Region associated with the organization. */
-          region?: string;
-          /** Identifier of the organization owner. */
-          owner?: string;
-          /** Timestamp when the organization was created. */
-          createdAt?: string;
-          /** Timestamp when the organization was last updated. */
-          updatedAt?: string;
-          /** Timestamp when the organization was soft-deleted (null if not deleted). */
-          deletedAt?: string | null;
-          /** Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
-          roleNames: string[];
-        }[]
-      | null;
-    /** Total number of organization memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
-    totalCount?: number | null;
+    /** Organization memberships for the user with their assigned roles. */
+    organizationsWithRoles?: {
+      /** Unique identifier of the organization. */
+      id: string;
+      /** Name of the organization. */
+      name: string;
+      /** Human readable description of the organization. */
+      description?: string;
+      /** Country associated with the organization. */
+      country?: string;
+      /** Region associated with the organization. */
+      region?: string;
+      /** Identifier of the organization owner. */
+      owner?: string;
+      /** Timestamp when the organization was created. */
+      createdAt?: string;
+      /** Timestamp when the organization was last updated. */
+      updatedAt?: string;
+      /** Timestamp when the organization was soft-deleted (null if not deleted). */
+      deletedAt?: string | null;
+      /** Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
+      roleNames: string[];
+    }[];
+    /** Total number of organization memberships returned for the user. */
+    totalCount?: number;
   };
 };
-export type GetUserApiArg = {
-  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
-  "X-Current-Orgid"?: string;
-};
+export type GetUserApiArg = void;
 export type GetUserEmailAddressesApiResponse = /** status 200 Email addresses associated with the requested user */ {
   /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
   id: string;
@@ -17202,7 +12925,7 @@ export type GetConnectionsApiResponse = /** status 200 Paginated list of connect
     type: string;
     /** Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
     subType: string;
-    /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
+    /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
     kind: string;
     /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
     modelReference?: {
@@ -17426,9 +13149,6 @@ export type GetConnectionsApiResponse = /** status 200 Paginated list of connect
     updatedAt?: string;
     /** Timestamp when the connection was soft-deleted, if applicable. */
     deletedAt?: string | null;
-    /** The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.
-     */
-    organizationId: string;
     /** Associated environments for this connection */
     environments?: {
       /** ID */
@@ -17451,16 +13171,6 @@ export type GetConnectionsApiResponse = /** status 200 Paginated list of connect
       updatedAt?: string;
       /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
       deletedAt?: string | null;
-      /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
-            
-            Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
-            
-            At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
-            
-            Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
-            
-            The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-      purpose?: "user" | "administrative";
     }[];
     /** Specifies the version of the schema used for the definition. */
     schemaVersion: string;
@@ -17487,8 +13197,6 @@ export type GetConnectionsApiArg = {
   order?: string;
   /** Organization ID to scope the request. */
   orgId?: string;
-  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
-  "X-Current-Orgid"?: string;
   /** Filter connections (general filter string) */
   filter?: string;
   /** Filter by connection kind (e.g., kubernetes, prometheus, grafana) */
@@ -17509,567 +13217,272 @@ export type GetConnectionsApiArg = {
   /** Filter by connection name (partial match supported) */
   name?: string;
 };
-export type RegisterConnectionApiResponse = /** status 200 Existing desktop connection for this machine updated */
-  | {
-      /** Connection ID */
-      id: string;
-      /** Connection Name */
-      name: string;
-      /** Human-readable description of the connection and its purpose. */
-      description?: string;
-      /** URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL). */
-      url?: string;
-      /** Associated Credential ID */
-      credentialId?: string;
-      /** Connection Type (platform, telemetry, collaboration) */
-      type: string;
-      /** Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
-      subType: string;
-      /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
-      kind: string;
-      /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
-      modelReference?: {
-        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-        id: string;
-        /** The unique name for the model within the scope of a registrant. */
-        name: string;
-        /** Version of the model definition. */
-        version: string;
-        /** Human-readable name for the model. */
-        displayName: string;
-        /** Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
-        model: {
-          /** Version of the model as defined by the registrant. */
-          version: string;
-        };
-        registrant: {
-          /** Kind of the registrant. */
-          kind: string;
-        };
-      };
-      /** Additional connection metadata */
-      metadata?: object;
-      /** Schema for the credential Associated with the connection */
-      credentialSchema?: object;
-      /** Schema for the connection */
-      connectionSchema?: object;
-      /** Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
-      styles?: {
-        /** Primary color of the component used for UI representation. */
-        primaryColor: string;
-        /** Secondary color of the entity used for UI representation. */
-        secondaryColor?: string;
-        /** White SVG of the entity used for UI representation on dark background. */
-        svgWhite: string;
-        /** Colored SVG of the entity used for UI representation on light background. */
-        svgColor: string;
-        /** Complete SVG of the entity used for UI representation, often inclusive of background. */
-        svgComplete: string;
-        /** The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
-        color?: string;
-        /** The opacity of the label text, including its outline. */
-        textOpacity?: number;
-        /** A comma-separated list of font names to use on the label text. */
-        fontFamily?: string;
-        /** The size of the label text. */
-        fontSize?: string;
-        /** A CSS font style to be applied to the label text. */
-        fontStyle?: string;
-        /** A CSS font weight to be applied to the label text. */
-        fontWeight?: string;
-        /** A transformation to apply to the label text */
-        textTransform?: "none" | "uppercase" | "lowercase";
-        /** The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
-        opacity?: number;
-        /** An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
-        zIndex?: number;
-        /** The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
-        label?: string;
-        /** The animation to apply to the element. example ripple,bounce,etc */
-        animation?: object;
-        [key: string]: any;
-      } & {
-        /** The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes) */
-        shape:
-          | "ellipse"
-          | "triangle"
-          | "round-triangle"
-          | "rectangle"
-          | "round-rectangle"
-          | "bottom-round-rectangle"
-          | "cut-rectangle"
-          | "barrel"
-          | "rhomboid"
-          | "diamond"
-          | "round-diamond"
-          | "pentagon"
-          | "round-pentagon"
-          | "hexagon"
-          | "round-hexagon"
-          | "concave-hexagon"
-          | "heptagon"
-          | "round-heptagon"
-          | "octagon"
-          | "round-octagon"
-          | "star"
-          | "tag"
-          | "round-tag"
-          | "vee"
-          | "polygon";
-        /** The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
-        position?: {
-          /** The x-coordinate of the node. */
-          x: number;
-          /** The y-coordinate of the node. */
-          y: number;
-        };
-        /** The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
-        bodyText?: string;
-        /** How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'. */
-        bodyTextWrap?: "none" | "wrap" | "ellipsis";
-        /** The maximum width for wrapping text in the node. */
-        bodyTextMaxWidth?: string;
-        /** The opacity of the node's body text, including its outline. */
-        bodyTextOpacity?: number;
-        /** The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
-        bodyTextBackgroundColor?: string;
-        /** The size of the node's body text. */
-        bodyTextFontSize?: number;
-        /** The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
-        bodyTextColor?: string;
-        /** A CSS font weight to be applied to the node's body text. */
-        bodyTextFontWeight?: string;
-        /** A CSS horizontal alignment to be applied to the node's body text. */
-        bodyTextHorizontalAlign?: string;
-        /** A CSS text decoration to be applied to the node's body text. */
-        bodyTextDecoration?: string;
-        /** A CSS vertical alignment to be applied to the node's body text. */
-        bodyTextVerticalAlign?: string;
-        /** The width of the node's body or the width of an edge's line. */
-        width?: number;
-        /** The height of the node's body */
-        height?: number;
-        /** The URL that points to the image to show in the node. */
-        backgroundImage?: string;
-        /** The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
-        backgroundColor?: string;
-        /** Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
-        backgroundBlacken?: number;
-        /** The opacity level of the node's background colour */
-        backgroundOpacity?: number;
-        /** The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-        backgroundPositionX?: string;
-        /** The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-        backgroundPositionY?: string;
-        /** The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-        backgroundOffsetX?: string;
-        /** The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-        backgroundOffsetY?: string;
-        /** How the background image is fit to the node. Can be 'none', 'contain', or 'cover'. */
-        backgroundFit?: "none" | "contain" | "cover";
-        /** How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'. */
-        backgroundClip?: "none" | "node" | "node-border";
-        /** How the background image's width is determined. Can be 'none', 'inner', or 'outer'. */
-        backgroundWidthRelativeTo?: "none" | "inner" | "outer";
-        /** How the background image's height is determined. Can be 'none', 'inner', or 'outer'. */
-        backgroundHeightRelativeTo?: "none" | "inner" | "outer";
-        /** The size of the node's border. */
-        borderWidth?: number;
-        /** The style of the node's border */
-        borderStyle?: "solid" | "dotted" | "dashed" | "double";
-        /** The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
-        borderColor?: string;
-        /** The opacity of the node's border */
-        borderOpacity?: number;
-        /** The amount of padding around all sides of the node. */
-        padding?: number;
-        /** The horizontal alignment of a node's label */
-        textHalign?: "left" | "center" | "right";
-        /** The vertical alignment of a node's label */
-        textValign?: "top" | "center" | "bottom";
-        /** Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset. */
-        ghost?: "yes" | "no";
-        /** The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-        activeBgColor?: string;
-        /** The opacity of the active background indicator. Selector needs to be *core*. */
-        activeBgOpacity?: string;
-        /** The opacity of the active background indicator. Selector needs to be *core*. */
-        activeBgSize?: string;
-        /** The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-        selectionBoxColor?: string;
-        /** The size of the border on the selection box. Selector needs to be *core* */
-        selectionBoxBorderWidth?: number;
-        /** The opacity of the selection box. Selector needs to be *core* */
-        selectionBoxOpacity?: number;
-        /** The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-        outsideTextureBgColor?: string;
-        /** The opacity of the area outside the viewport texture. Selector needs to be *core* */
-        outsideTextureBgOpacity?: number;
-        /** An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
-        shapePolygonPoints?: string;
-        /** The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-        menuBackgroundColor?: string;
-        /** The opacity of the background of the component menu. */
-        menuBackgroundOpacity?: number;
-        /** The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-        menuForgroundColor?: string;
-      };
-      /** Connection Status */
-      status:
-        | "discovered"
-        | "registered"
-        | "connected"
-        | "ignored"
-        | "maintenance"
-        | "disconnected"
-        | "deleted"
-        | "not found";
-      /** Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
-      transitionMap?: {
-        [key: string]: {
-          /** Connection Status Value */
-          nextState:
-            | "discovered"
-            | "registered"
-            | "connected"
-            | "ignored"
-            | "maintenance"
-            | "disconnected"
-            | "deleted"
-            | "not found";
-          /** Human-readable explanation of when or why this transition occurs. */
-          description?: string;
-        }[];
-      };
-      /** User ID who owns this connection */
-      owner?: string;
-      /** Timestamp when the connection was created. */
-      createdAt?: string;
-      /** Timestamp when the connection was last updated. */
-      updatedAt?: string;
-      /** Timestamp when the connection was soft-deleted, if applicable. */
-      deletedAt?: string | null;
-      /** The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.
-       */
-      organizationId: string;
-      /** Associated environments for this connection */
-      environments?: {
-        /** ID */
-        id: string;
-        /** Specifies the version of the schema to which the environment conforms. */
-        schemaVersion: string;
-        /** Environment name */
-        name: string;
-        /** Environment description */
-        description: string;
-        /** Environment organization ID */
-        organizationId: string;
-        /** Environment owner */
-        owner?: string;
-        /** Timestamp when the environment was created. */
-        createdAt?: string;
-        /** Additional metadata associated with the environment. */
-        metadata?: object;
-        /** Timestamp when the environment was last updated. */
-        updatedAt?: string;
-        /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
-        deletedAt?: string | null;
-        /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
-        
-        Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
-        
-        At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
-        
-        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
-        
-        The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-        purpose?: "user" | "administrative";
-      }[];
-      /** Specifies the version of the schema used for the definition. */
-      schemaVersion: string;
-    }
-  | /** status 201 Connection registered */ {
-      /** Connection ID */
-      id: string;
-      /** Connection Name */
-      name: string;
-      /** Human-readable description of the connection and its purpose. */
-      description?: string;
-      /** URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL). */
-      url?: string;
-      /** Associated Credential ID */
-      credentialId?: string;
-      /** Connection Type (platform, telemetry, collaboration) */
-      type: string;
-      /** Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
-      subType: string;
-      /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
-      kind: string;
-      /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
-      modelReference?: {
-        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-        id: string;
-        /** The unique name for the model within the scope of a registrant. */
-        name: string;
-        /** Version of the model definition. */
-        version: string;
-        /** Human-readable name for the model. */
-        displayName: string;
-        /** Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
-        model: {
-          /** Version of the model as defined by the registrant. */
-          version: string;
-        };
-        registrant: {
-          /** Kind of the registrant. */
-          kind: string;
-        };
-      };
-      /** Additional connection metadata */
-      metadata?: object;
-      /** Schema for the credential Associated with the connection */
-      credentialSchema?: object;
-      /** Schema for the connection */
-      connectionSchema?: object;
-      /** Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
-      styles?: {
-        /** Primary color of the component used for UI representation. */
-        primaryColor: string;
-        /** Secondary color of the entity used for UI representation. */
-        secondaryColor?: string;
-        /** White SVG of the entity used for UI representation on dark background. */
-        svgWhite: string;
-        /** Colored SVG of the entity used for UI representation on light background. */
-        svgColor: string;
-        /** Complete SVG of the entity used for UI representation, often inclusive of background. */
-        svgComplete: string;
-        /** The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
-        color?: string;
-        /** The opacity of the label text, including its outline. */
-        textOpacity?: number;
-        /** A comma-separated list of font names to use on the label text. */
-        fontFamily?: string;
-        /** The size of the label text. */
-        fontSize?: string;
-        /** A CSS font style to be applied to the label text. */
-        fontStyle?: string;
-        /** A CSS font weight to be applied to the label text. */
-        fontWeight?: string;
-        /** A transformation to apply to the label text */
-        textTransform?: "none" | "uppercase" | "lowercase";
-        /** The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
-        opacity?: number;
-        /** An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
-        zIndex?: number;
-        /** The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
-        label?: string;
-        /** The animation to apply to the element. example ripple,bounce,etc */
-        animation?: object;
-        [key: string]: any;
-      } & {
-        /** The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes) */
-        shape:
-          | "ellipse"
-          | "triangle"
-          | "round-triangle"
-          | "rectangle"
-          | "round-rectangle"
-          | "bottom-round-rectangle"
-          | "cut-rectangle"
-          | "barrel"
-          | "rhomboid"
-          | "diamond"
-          | "round-diamond"
-          | "pentagon"
-          | "round-pentagon"
-          | "hexagon"
-          | "round-hexagon"
-          | "concave-hexagon"
-          | "heptagon"
-          | "round-heptagon"
-          | "octagon"
-          | "round-octagon"
-          | "star"
-          | "tag"
-          | "round-tag"
-          | "vee"
-          | "polygon";
-        /** The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
-        position?: {
-          /** The x-coordinate of the node. */
-          x: number;
-          /** The y-coordinate of the node. */
-          y: number;
-        };
-        /** The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
-        bodyText?: string;
-        /** How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'. */
-        bodyTextWrap?: "none" | "wrap" | "ellipsis";
-        /** The maximum width for wrapping text in the node. */
-        bodyTextMaxWidth?: string;
-        /** The opacity of the node's body text, including its outline. */
-        bodyTextOpacity?: number;
-        /** The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
-        bodyTextBackgroundColor?: string;
-        /** The size of the node's body text. */
-        bodyTextFontSize?: number;
-        /** The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
-        bodyTextColor?: string;
-        /** A CSS font weight to be applied to the node's body text. */
-        bodyTextFontWeight?: string;
-        /** A CSS horizontal alignment to be applied to the node's body text. */
-        bodyTextHorizontalAlign?: string;
-        /** A CSS text decoration to be applied to the node's body text. */
-        bodyTextDecoration?: string;
-        /** A CSS vertical alignment to be applied to the node's body text. */
-        bodyTextVerticalAlign?: string;
-        /** The width of the node's body or the width of an edge's line. */
-        width?: number;
-        /** The height of the node's body */
-        height?: number;
-        /** The URL that points to the image to show in the node. */
-        backgroundImage?: string;
-        /** The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
-        backgroundColor?: string;
-        /** Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
-        backgroundBlacken?: number;
-        /** The opacity level of the node's background colour */
-        backgroundOpacity?: number;
-        /** The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-        backgroundPositionX?: string;
-        /** The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-        backgroundPositionY?: string;
-        /** The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-        backgroundOffsetX?: string;
-        /** The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-        backgroundOffsetY?: string;
-        /** How the background image is fit to the node. Can be 'none', 'contain', or 'cover'. */
-        backgroundFit?: "none" | "contain" | "cover";
-        /** How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'. */
-        backgroundClip?: "none" | "node" | "node-border";
-        /** How the background image's width is determined. Can be 'none', 'inner', or 'outer'. */
-        backgroundWidthRelativeTo?: "none" | "inner" | "outer";
-        /** How the background image's height is determined. Can be 'none', 'inner', or 'outer'. */
-        backgroundHeightRelativeTo?: "none" | "inner" | "outer";
-        /** The size of the node's border. */
-        borderWidth?: number;
-        /** The style of the node's border */
-        borderStyle?: "solid" | "dotted" | "dashed" | "double";
-        /** The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
-        borderColor?: string;
-        /** The opacity of the node's border */
-        borderOpacity?: number;
-        /** The amount of padding around all sides of the node. */
-        padding?: number;
-        /** The horizontal alignment of a node's label */
-        textHalign?: "left" | "center" | "right";
-        /** The vertical alignment of a node's label */
-        textValign?: "top" | "center" | "bottom";
-        /** Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset. */
-        ghost?: "yes" | "no";
-        /** The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-        activeBgColor?: string;
-        /** The opacity of the active background indicator. Selector needs to be *core*. */
-        activeBgOpacity?: string;
-        /** The opacity of the active background indicator. Selector needs to be *core*. */
-        activeBgSize?: string;
-        /** The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-        selectionBoxColor?: string;
-        /** The size of the border on the selection box. Selector needs to be *core* */
-        selectionBoxBorderWidth?: number;
-        /** The opacity of the selection box. Selector needs to be *core* */
-        selectionBoxOpacity?: number;
-        /** The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-        outsideTextureBgColor?: string;
-        /** The opacity of the area outside the viewport texture. Selector needs to be *core* */
-        outsideTextureBgOpacity?: number;
-        /** An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
-        shapePolygonPoints?: string;
-        /** The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-        menuBackgroundColor?: string;
-        /** The opacity of the background of the component menu. */
-        menuBackgroundOpacity?: number;
-        /** The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-        menuForgroundColor?: string;
-      };
-      /** Connection Status */
-      status:
-        | "discovered"
-        | "registered"
-        | "connected"
-        | "ignored"
-        | "maintenance"
-        | "disconnected"
-        | "deleted"
-        | "not found";
-      /** Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
-      transitionMap?: {
-        [key: string]: {
-          /** Connection Status Value */
-          nextState:
-            | "discovered"
-            | "registered"
-            | "connected"
-            | "ignored"
-            | "maintenance"
-            | "disconnected"
-            | "deleted"
-            | "not found";
-          /** Human-readable explanation of when or why this transition occurs. */
-          description?: string;
-        }[];
-      };
-      /** User ID who owns this connection */
-      owner?: string;
-      /** Timestamp when the connection was created. */
-      createdAt?: string;
-      /** Timestamp when the connection was last updated. */
-      updatedAt?: string;
-      /** Timestamp when the connection was soft-deleted, if applicable. */
-      deletedAt?: string | null;
-      /** The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.
-       */
-      organizationId: string;
-      /** Associated environments for this connection */
-      environments?: {
-        /** ID */
-        id: string;
-        /** Specifies the version of the schema to which the environment conforms. */
-        schemaVersion: string;
-        /** Environment name */
-        name: string;
-        /** Environment description */
-        description: string;
-        /** Environment organization ID */
-        organizationId: string;
-        /** Environment owner */
-        owner?: string;
-        /** Timestamp when the environment was created. */
-        createdAt?: string;
-        /** Additional metadata associated with the environment. */
-        metadata?: object;
-        /** Timestamp when the environment was last updated. */
-        updatedAt?: string;
-        /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
-        deletedAt?: string | null;
-        /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
-        
-        Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
-        
-        At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
-        
-        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
-        
-        The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-        purpose?: "user" | "administrative";
-      }[];
-      /** Specifies the version of the schema used for the definition. */
-      schemaVersion: string;
+export type RegisterConnectionApiResponse = /** status 201 Connection registered */ {
+  /** Connection ID */
+  id: string;
+  /** Connection Name */
+  name: string;
+  /** Human-readable description of the connection and its purpose. */
+  description?: string;
+  /** URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL). */
+  url?: string;
+  /** Associated Credential ID */
+  credentialId?: string;
+  /** Connection Type (platform, telemetry, collaboration) */
+  type: string;
+  /** Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
+  subType: string;
+  /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
+  kind: string;
+  /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
+  modelReference?: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** The unique name for the model within the scope of a registrant. */
+    name: string;
+    /** Version of the model definition. */
+    version: string;
+    /** Human-readable name for the model. */
+    displayName: string;
+    /** Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+    model: {
+      /** Version of the model as defined by the registrant. */
+      version: string;
     };
+    registrant: {
+      /** Kind of the registrant. */
+      kind: string;
+    };
+  };
+  /** Additional connection metadata */
+  metadata?: object;
+  /** Schema for the credential Associated with the connection */
+  credentialSchema?: object;
+  /** Schema for the connection */
+  connectionSchema?: object;
+  /** Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
+  styles?: {
+    /** Primary color of the component used for UI representation. */
+    primaryColor: string;
+    /** Secondary color of the entity used for UI representation. */
+    secondaryColor?: string;
+    /** White SVG of the entity used for UI representation on dark background. */
+    svgWhite: string;
+    /** Colored SVG of the entity used for UI representation on light background. */
+    svgColor: string;
+    /** Complete SVG of the entity used for UI representation, often inclusive of background. */
+    svgComplete: string;
+    /** The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
+    color?: string;
+    /** The opacity of the label text, including its outline. */
+    textOpacity?: number;
+    /** A comma-separated list of font names to use on the label text. */
+    fontFamily?: string;
+    /** The size of the label text. */
+    fontSize?: string;
+    /** A CSS font style to be applied to the label text. */
+    fontStyle?: string;
+    /** A CSS font weight to be applied to the label text. */
+    fontWeight?: string;
+    /** A transformation to apply to the label text */
+    textTransform?: "none" | "uppercase" | "lowercase";
+    /** The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
+    opacity?: number;
+    /** An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
+    zIndex?: number;
+    /** The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
+    label?: string;
+    /** The animation to apply to the element. example ripple,bounce,etc */
+    animation?: object;
+    [key: string]: any;
+  } & {
+    /** The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes) */
+    shape:
+      | "ellipse"
+      | "triangle"
+      | "round-triangle"
+      | "rectangle"
+      | "round-rectangle"
+      | "bottom-round-rectangle"
+      | "cut-rectangle"
+      | "barrel"
+      | "rhomboid"
+      | "diamond"
+      | "round-diamond"
+      | "pentagon"
+      | "round-pentagon"
+      | "hexagon"
+      | "round-hexagon"
+      | "concave-hexagon"
+      | "heptagon"
+      | "round-heptagon"
+      | "octagon"
+      | "round-octagon"
+      | "star"
+      | "tag"
+      | "round-tag"
+      | "vee"
+      | "polygon";
+    /** The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
+    position?: {
+      /** The x-coordinate of the node. */
+      x: number;
+      /** The y-coordinate of the node. */
+      y: number;
+    };
+    /** The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
+    bodyText?: string;
+    /** How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'. */
+    bodyTextWrap?: "none" | "wrap" | "ellipsis";
+    /** The maximum width for wrapping text in the node. */
+    bodyTextMaxWidth?: string;
+    /** The opacity of the node's body text, including its outline. */
+    bodyTextOpacity?: number;
+    /** The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
+    bodyTextBackgroundColor?: string;
+    /** The size of the node's body text. */
+    bodyTextFontSize?: number;
+    /** The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
+    bodyTextColor?: string;
+    /** A CSS font weight to be applied to the node's body text. */
+    bodyTextFontWeight?: string;
+    /** A CSS horizontal alignment to be applied to the node's body text. */
+    bodyTextHorizontalAlign?: string;
+    /** A CSS text decoration to be applied to the node's body text. */
+    bodyTextDecoration?: string;
+    /** A CSS vertical alignment to be applied to the node's body text. */
+    bodyTextVerticalAlign?: string;
+    /** The width of the node's body or the width of an edge's line. */
+    width?: number;
+    /** The height of the node's body */
+    height?: number;
+    /** The URL that points to the image to show in the node. */
+    backgroundImage?: string;
+    /** The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
+    backgroundColor?: string;
+    /** Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
+    backgroundBlacken?: number;
+    /** The opacity level of the node's background colour */
+    backgroundOpacity?: number;
+    /** The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+    backgroundPositionX?: string;
+    /** The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+    backgroundPositionY?: string;
+    /** The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+    backgroundOffsetX?: string;
+    /** The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+    backgroundOffsetY?: string;
+    /** How the background image is fit to the node. Can be 'none', 'contain', or 'cover'. */
+    backgroundFit?: "none" | "contain" | "cover";
+    /** How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'. */
+    backgroundClip?: "none" | "node" | "node-border";
+    /** How the background image's width is determined. Can be 'none', 'inner', or 'outer'. */
+    backgroundWidthRelativeTo?: "none" | "inner" | "outer";
+    /** How the background image's height is determined. Can be 'none', 'inner', or 'outer'. */
+    backgroundHeightRelativeTo?: "none" | "inner" | "outer";
+    /** The size of the node's border. */
+    borderWidth?: number;
+    /** The style of the node's border */
+    borderStyle?: "solid" | "dotted" | "dashed" | "double";
+    /** The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
+    borderColor?: string;
+    /** The opacity of the node's border */
+    borderOpacity?: number;
+    /** The amount of padding around all sides of the node. */
+    padding?: number;
+    /** The horizontal alignment of a node's label */
+    textHalign?: "left" | "center" | "right";
+    /** The vertical alignment of a node's label */
+    textValign?: "top" | "center" | "bottom";
+    /** Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset. */
+    ghost?: "yes" | "no";
+    /** The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+    activeBgColor?: string;
+    /** The opacity of the active background indicator. Selector needs to be *core*. */
+    activeBgOpacity?: string;
+    /** The opacity of the active background indicator. Selector needs to be *core*. */
+    activeBgSize?: string;
+    /** The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+    selectionBoxColor?: string;
+    /** The size of the border on the selection box. Selector needs to be *core* */
+    selectionBoxBorderWidth?: number;
+    /** The opacity of the selection box. Selector needs to be *core* */
+    selectionBoxOpacity?: number;
+    /** The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+    outsideTextureBgColor?: string;
+    /** The opacity of the area outside the viewport texture. Selector needs to be *core* */
+    outsideTextureBgOpacity?: number;
+    /** An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
+    shapePolygonPoints?: string;
+    /** The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+    menuBackgroundColor?: string;
+    /** The opacity of the background of the component menu. */
+    menuBackgroundOpacity?: number;
+    /** The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+    menuForgroundColor?: string;
+  };
+  /** Connection Status */
+  status:
+    | "discovered"
+    | "registered"
+    | "connected"
+    | "ignored"
+    | "maintenance"
+    | "disconnected"
+    | "deleted"
+    | "not found";
+  /** Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
+  transitionMap?: {
+    [key: string]: {
+      /** Connection Status Value */
+      nextState:
+        | "discovered"
+        | "registered"
+        | "connected"
+        | "ignored"
+        | "maintenance"
+        | "disconnected"
+        | "deleted"
+        | "not found";
+      /** Human-readable explanation of when or why this transition occurs. */
+      description?: string;
+    }[];
+  };
+  /** User ID who owns this connection */
+  owner?: string;
+  /** Timestamp when the connection was created. */
+  createdAt?: string;
+  /** Timestamp when the connection was last updated. */
+  updatedAt?: string;
+  /** Timestamp when the connection was soft-deleted, if applicable. */
+  deletedAt?: string | null;
+  /** Associated environments for this connection */
+  environments?: {
+    /** ID */
+    id: string;
+    /** Specifies the version of the schema to which the environment conforms. */
+    schemaVersion: string;
+    /** Environment name */
+    name: string;
+    /** Environment description */
+    description: string;
+    /** Environment organization ID */
+    organizationId: string;
+    /** Environment owner */
+    owner?: string;
+    /** Timestamp when the environment was created. */
+    createdAt?: string;
+    /** Additional metadata associated with the environment. */
+    metadata?: object;
+    /** Timestamp when the environment was last updated. */
+    updatedAt?: string;
+    /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
+    deletedAt?: string | null;
+  }[];
+  /** Specifies the version of the schema used for the definition. */
+  schemaVersion: string;
+};
 export type RegisterConnectionApiArg = {
-  /** Session organization. The server assigns `Connection.organizationId` from this header when it is present, and from the caller's selected organization when it is absent. Kind `desktop` requires the header: a desktop registration without it is refused with 400.
-   */
-  "X-Current-Orgid"?: string;
   body: {
     /** Connection ID */
     id?: string;
@@ -18317,7 +13730,7 @@ export type GetConnectionByIdApiResponse = /** status 200 Connection details */ 
   type: string;
   /** Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
   subType: string;
-  /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
+  /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
   kind: string;
   /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
   modelReference?: {
@@ -18541,9 +13954,6 @@ export type GetConnectionByIdApiResponse = /** status 200 Connection details */ 
   updatedAt?: string;
   /** Timestamp when the connection was soft-deleted, if applicable. */
   deletedAt?: string | null;
-  /** The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.
-   */
-  organizationId: string;
   /** Associated environments for this connection */
   environments?: {
     /** ID */
@@ -18566,16 +13976,6 @@ export type GetConnectionByIdApiResponse = /** status 200 Connection details */ 
     updatedAt?: string;
     /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
     deletedAt?: string | null;
-    /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
-        
-        Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
-        
-        At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
-        
-        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
-        
-        The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-    purpose?: "user" | "administrative";
   }[];
   /** Specifies the version of the schema used for the definition. */
   schemaVersion: string;
@@ -18599,7 +13999,7 @@ export type UpdateConnectionApiResponse = /** status 200 Connection updated */ {
   type: string;
   /** Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
   subType: string;
-  /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
+  /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
   kind: string;
   /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
   modelReference?: {
@@ -18823,9 +14223,6 @@ export type UpdateConnectionApiResponse = /** status 200 Connection updated */ {
   updatedAt?: string;
   /** Timestamp when the connection was soft-deleted, if applicable. */
   deletedAt?: string | null;
-  /** The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.
-   */
-  organizationId: string;
   /** Associated environments for this connection */
   environments?: {
     /** ID */
@@ -18848,16 +14245,6 @@ export type UpdateConnectionApiResponse = /** status 200 Connection updated */ {
     updatedAt?: string;
     /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
     deletedAt?: string | null;
-    /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
-        
-        Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
-        
-        At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
-        
-        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
-        
-        The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-    purpose?: "user" | "administrative";
   }[];
   /** Specifies the version of the schema used for the definition. */
   schemaVersion: string;
@@ -19068,7 +14455,7 @@ export type PerformConnectionActionApiResponse =
     type: string;
     /** Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
     subType: string;
-    /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
+    /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
     kind: string;
     /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
     modelReference?: {
@@ -19292,9 +14679,6 @@ export type PerformConnectionActionApiResponse =
     updatedAt?: string;
     /** Timestamp when the connection was soft-deleted, if applicable. */
     deletedAt?: string | null;
-    /** The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.
-     */
-    organizationId: string;
     /** Associated environments for this connection */
     environments?: {
       /** ID */
@@ -19317,16 +14701,6 @@ export type PerformConnectionActionApiResponse =
       updatedAt?: string;
       /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
       deletedAt?: string | null;
-      /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
-        
-        Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
-        
-        At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
-        
-        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
-        
-        The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-      purpose?: "user" | "administrative";
     }[];
     /** Specifies the version of the schema used for the definition. */
     schemaVersion: string;
@@ -19911,263 +15285,9 @@ export type DeleteConnectionDefinitionApiArg = {
   /** Connection definition ID */
   connectionDefinitionId: string;
 };
-export type ImportDesignApiResponse =
-  /** status 200 Successful import. The response body is a JSON array of the saved designs, not a message envelope. The import path saves exactly one design, so the array carries a single element and consumers read the imported design as the first element. */ {
-    /** Server-generated design ID. */
-    id?: string;
-    /** Human-readable design name. */
-    name?: string;
-    /** Catalog metadata attached to the design when published. */
-    catalogData?: {
-      /** Tracks the specific content version that has been made available in the Catalog. */
-      publishedVersion?: string;
-      /** Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
-      contentClass?: "official" | "verified" | "community";
-      /** One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential. */
-      compatibility: "kubernetes"[];
-      /** Specific stipulations to consider and known behaviors to be aware of when using this design. */
-      patternCaveats: string;
-      /** Purpose of the design along with its intended and unintended uses. */
-      patternInfo: string;
-      /** Categorization of the type of design or operational flow depicted in this design. */
-      type:
-        | "Deployment"
-        | "Observability"
-        | "Resiliency"
-        | "Scaling"
-        | "Security"
-        | "Traffic-management"
-        | "Troubleshooting"
-        | "Workloads";
-      /** Contains reference to the dark and light mode snapshots of the design. */
-      imageURL?: string[];
-    };
-    /** Owning user ID. */
-    userId?: string;
-    /** The organization the design belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization) on create, including import. Never accepted from clients. A workspace this design is assigned to must belong to this same organization.
-     */
-    organizationId: string;
-    /** Owning user record, joined inline by the catalog list/get handlers when shaping responses. Server-projected from the users table via the design's userId; not a column on the meshery_patterns table itself, so the generated Go field is tagged `db:"-"` to keep it out of ORM column scans.
-     */
-    user?: {
-      /** Unique identifier for the user */
-      id: string;
-      /** Legacy IdP-derived identifier. Removed in v1beta3; resolve users by id or email. */
-      userId: string;
-      /** Authentication provider (e.g., Google, Github) */
-      provider: string;
-      /** User's email address */
-      email: string;
-      /** User's first name */
-      firstName: string;
-      /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
-      lastName?: string;
-      /** URL to user's avatar image */
-      avatarUrl?: string;
-      /** User account status */
-      status: "active" | "inactive" | "pending" | "anonymous";
-      /** User's biography or description */
-      bio?: string;
-      /** User's country information stored as JSONB */
-      country?: {
-        [key: string]: any;
-      };
-      /** User's region information stored as JSONB */
-      region?: {
-        [key: string]: any;
-      };
-      /** User preferences stored as JSONB */
-      preferences?: {
-        /** The mesh adapters of the preference. */
-        meshAdapters?: object[];
-        grafana?: {
-          /** Grafana URL for the user configuration. */
-          grafanaUrl?: string;
-          /** Grafana API key for the user configuration. */
-          grafanaApiKey?: string;
-          /** Selected Grafana board configurations for the user. */
-          selectedBoardsConfigs?: {
-            /** Placeholder for GrafanaBoard definition (define fields as needed) */
-            board?: object;
-            /** Panels selected for the Grafana board configuration. */
-            panels?: object[];
-            /** Template variables applied to the selected Grafana board configuration. */
-            templateVars?: string[];
-          }[];
-        };
-        prometheus?: {
-          /** The prometheus URL of the prometheus. */
-          prometheusUrl?: string;
-          /** The selected prometheus boards configs of the prometheus. */
-          selectedPrometheusBoardsConfigs?: {
-            /** Placeholder for GrafanaBoard definition (define fields as needed) */
-            board?: object;
-            /** Panels selected for the Grafana board configuration. */
-            panels?: object[];
-            /** Template variables applied to the selected Grafana board configuration. */
-            templateVars?: string[];
-          }[];
-        };
-        loadTestPrefs?: {
-          /** Concurrent requests */
-          c?: number;
-          /** Queries per second */
-          qps?: number;
-          /** Duration */
-          t?: string;
-          /** Load generator */
-          gen?: string;
-        };
-        /** The anonymous usage stats of the preference. */
-        anonymousUsageStats: boolean;
-        /** The anonymous perf results of the preference. */
-        anonymousPerfResults: boolean;
-        /** Timestamp of when the resource was last updated. */
-        updatedAt: string;
-        /** The dashboard preferences of the preference. */
-        dashboardPreferences: {
-          [key: string]: any;
-        };
-        /** ID of the associated selectedOrganization. */
-        selectedOrganizationId: string;
-        /** The selected workspace for organizations of the preference. */
-        selectedWorkspaceForOrganizations: {
-          [key: string]: string;
-        };
-        /** The users extension preferences of the preference. */
-        usersExtensionPreferences: {
-          [key: string]: any;
-        };
-        /** The remote provider preferences of the preference. */
-        remoteProviderPreferences: {
-          [key: string]: any;
-        };
-      };
-      /** Timestamp when user accepted terms and conditions */
-      acceptedTermsAt?: string;
-      /** Timestamp of user's first login */
-      firstLoginTime?: string;
-      /** Timestamp of user's most recent login */
-      lastLoginTime: string;
-      /** Timestamp when the user record was created */
-      createdAt: string;
-      /** Timestamp when the user record was last updated */
-      updatedAt: string;
-      /** Various online profiles associated with the user account */
-      socials?: {
-        /** The site of the social. */
-        site: string;
-        /** The link of the social. */
-        link: string;
-      }[];
-      /** Timestamp when the user record was soft-deleted (null if not deleted) */
-      deletedAt: string | null;
-      /** Names of the global roles assigned to the user. Free-form, user-generated values sourced from the roles table (role_name is a varchar, not a fixed enumeration); the seeded system roles such as "admin", "organization admin" and "user" are a subset, not the whole set. */
-      roleNames?: string[];
-      /** Teams the user belongs to with role information */
-      teams?: {
-        /** Team memberships for the user with their assigned roles. null means the team memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
-        teamsWithRoles?:
-          | {
-              /** Unique identifier of the team. */
-              id: string;
-              /** Name of the team. */
-              name: string;
-              /** Human readable description of the team. */
-              description?: string;
-              /** Identifier of the team owner. */
-              owner?: string;
-              /** Free-form metadata associated with the team. */
-              metadata?: {
-                [key: string]: any;
-              };
-              /** Timestamp when the team was created. */
-              createdAt?: string;
-              /** Timestamp when the team was last updated. */
-              updatedAt?: string;
-              /** Timestamp when the team was soft-deleted (null if not deleted). */
-              deletedAt?: string | null;
-              /** Names of the roles assigned to the user within this team. Free-form, user-generated role names; not a fixed enumeration. */
-              roleNames: string[];
-            }[]
-          | null;
-        /** Total number of team memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
-        totalCount?: number | null;
-      };
-      /** Organizations the user belongs to with role information */
-      organizations?: {
-        /** Organization memberships for the user with their assigned roles. null means the organization memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
-        organizationsWithRoles?:
-          | {
-              /** Unique identifier of the organization. */
-              id: string;
-              /** Name of the organization. */
-              name: string;
-              /** Human readable description of the organization. */
-              description?: string;
-              /** Country associated with the organization. */
-              country?: string;
-              /** Region associated with the organization. */
-              region?: string;
-              /** Identifier of the organization owner. */
-              owner?: string;
-              /** Timestamp when the organization was created. */
-              createdAt?: string;
-              /** Timestamp when the organization was last updated. */
-              updatedAt?: string;
-              /** Timestamp when the organization was soft-deleted (null if not deleted). */
-              deletedAt?: string | null;
-              /** Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
-              roleNames: string[];
-            }[]
-          | null;
-        /** Total number of organization memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
-        totalCount?: number | null;
-      };
-    } | null;
-    /** Optional structured location metadata (branch, host, path, ...). For a design bound to a GitHub source the keys are those of DesignSourceLocation, including commitSha.
-     */
-    location?: {
-      [key: string]: string;
-    };
-    /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
-     */
-    patternFile?: string;
-    /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
-     */
-    visibility?: "private" | "public" | "published";
-    /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
-     */
-    canEdit?: boolean;
-    /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
-     */
-    canShare?: boolean;
-    /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
-     */
-    designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
-    /** Raw bytes of the imported source artifact (Helm chart tarball, Kubernetes manifest, Docker Compose file, etc.) preserved in the meshery_patterns table's `source_content` column for non-Meshery-Design imports. Empty / null for native Meshery designs. Server-managed: populated by the import and upload handlers and scrubbed to null on most read responses, so clients should treat this as opaque base64-encoded bytes when it does appear on the wire.
-     */
-    sourceContent?: string | null;
-    /** Server-aggregated count of views on this design in the catalog. Present on list/catalog responses; server-managed and ignored on writes.
-     */
-    viewCount?: number;
-    /** Server-aggregated count of downloads of this design from the catalog. Server-managed and ignored on writes.
-     */
-    downloadCount?: number;
-    /** Server-aggregated count of times this design has been cloned from the catalog. Server-managed and ignored on writes.
-     */
-    cloneCount?: number;
-    /** Server-aggregated count of deployments originated from this design. Server-managed and ignored on writes.
-     */
-    deploymentCount?: number;
-    /** Server-aggregated count of share events for this design. Server-managed and ignored on writes.
-     */
-    shareCount?: number;
-    /** Timestamp of design creation. */
-    createdAt?: string;
-    /** Timestamp of last design modification. */
-    updatedAt?: string;
-  }[];
+export type ImportDesignApiResponse = /** status 200 Successful Import */ {
+  message?: string;
+};
 export type ImportDesignApiArg = {
   body:
     | {
@@ -20206,16 +15326,6 @@ export type CreateEnvironmentApiResponse = /** status 201 Created environment */
   updatedAt?: string;
   /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
   deletedAt?: string | null;
-  /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
-    
-    Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
-    
-    At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
-    
-    Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
-    
-    The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-  purpose?: "user" | "administrative";
 };
 export type CreateEnvironmentApiArg = {
   /** Body for creating environment */
@@ -20226,12 +15336,6 @@ export type CreateEnvironmentApiArg = {
     description?: string;
     /** Select an organization in which you want to create this new environment. Keep in mind that the organization cannot be changed after creation. */
     organizationId: string;
-    /** Free-form settings stored with the environment. */
-    metadata?: {
-      [key: string]: any;
-    };
-    /** The purpose a client may give an environment on create or update: `user` (an ordinary environment). Profiles are not environments; they are their own construct at `/api/profiles`, assigned to workspaces. Omitted means `user` on create and unchanged on update. A server refuses any other value with 400, and never lets this field change an environment that already carries a privileged purpose. */
-    purpose?: "user";
   };
 };
 export type GetEnvironmentsApiResponse = /** status 200 Environments */ {
@@ -20263,16 +15367,6 @@ export type GetEnvironmentsApiResponse = /** status 200 Environments */ {
     updatedAt?: string;
     /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
     deletedAt?: string | null;
-    /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
-        
-        Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
-        
-        At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
-        
-        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
-        
-        The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-    purpose?: "user" | "administrative";
   }[];
 };
 export type GetEnvironmentsApiArg = {
@@ -20288,8 +15382,6 @@ export type GetEnvironmentsApiArg = {
   pagesize?: number;
   /** User's organization ID */
   orgId: string;
-  /** Return only environments with this purpose; absent returns every purpose the caller may see. The filter only narrows the environments the caller can already list and grants no visibility - a caller who cannot see administrative environments receives an empty page for purpose=administrative. */
-  purpose?: "user" | "administrative";
 };
 export type GetEnvironmentByIdApiResponse = /** status 200 Environment page */ {
   /** Zero-based page index returned in this response. */
@@ -20320,16 +15412,6 @@ export type GetEnvironmentByIdApiResponse = /** status 200 Environment page */ {
     updatedAt?: string;
     /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
     deletedAt?: string | null;
-    /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
-        
-        Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
-        
-        At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
-        
-        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
-        
-        The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-    purpose?: "user" | "administrative";
   }[];
 };
 export type GetEnvironmentByIdApiArg = {
@@ -20367,16 +15449,6 @@ export type UpdateEnvironmentApiResponse = /** status 200 Environment page */ {
     updatedAt?: string;
     /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
     deletedAt?: string | null;
-    /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
-        
-        Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
-        
-        At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
-        
-        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
-        
-        The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-    purpose?: "user" | "administrative";
   }[];
 };
 export type UpdateEnvironmentApiArg = {
@@ -20390,12 +15462,6 @@ export type UpdateEnvironmentApiArg = {
     description?: string;
     /** Select an organization in which you want to create this new environment. Keep in mind that the organization cannot be changed after creation. */
     organizationId: string;
-    /** Free-form settings stored with the environment. */
-    metadata?: {
-      [key: string]: any;
-    };
-    /** The purpose a client may give an environment on create or update: `user` (an ordinary environment). Profiles are not environments; they are their own construct at `/api/profiles`, assigned to workspaces. Omitted means `user` on create and unchanged on update. A server refuses any other value with 400, and never lets this field change an environment that already carries a privileged purpose. */
-    purpose?: "user";
   };
 };
 export type DeleteEnvironmentApiResponse = unknown;
@@ -20410,284 +15476,9 @@ export type GetEnvironmentConnectionsApiResponse = /** status 200 Environment co
   pageSize?: number;
   /** Total number of items available. */
   totalCount?: number;
-  /** Connections associated with the environment, using the canonical Connection response schema. */
+  /** The connections of the environmentconnectionspage. */
   connections?: {
-    /** Connection ID */
-    id: string;
-    /** Connection Name */
-    name: string;
-    /** Human-readable description of the connection and its purpose. */
-    description?: string;
-    /** URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL). */
-    url?: string;
-    /** Associated Credential ID */
-    credentialId?: string;
-    /** Connection Type (platform, telemetry, collaboration) */
-    type: string;
-    /** Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
-    subType: string;
-    /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
-    kind: string;
-    /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
-    modelReference?: {
-      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-      id: string;
-      /** The unique name for the model within the scope of a registrant. */
-      name: string;
-      /** Version of the model definition. */
-      version: string;
-      /** Human-readable name for the model. */
-      displayName: string;
-      /** Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
-      model: {
-        /** Version of the model as defined by the registrant. */
-        version: string;
-      };
-      registrant: {
-        /** Kind of the registrant. */
-        kind: string;
-      };
-    };
-    /** Additional connection metadata */
-    metadata?: object;
-    /** Schema for the credential Associated with the connection */
-    credentialSchema?: object;
-    /** Schema for the connection */
-    connectionSchema?: object;
-    /** Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
-    styles?: {
-      /** Primary color of the component used for UI representation. */
-      primaryColor: string;
-      /** Secondary color of the entity used for UI representation. */
-      secondaryColor?: string;
-      /** White SVG of the entity used for UI representation on dark background. */
-      svgWhite: string;
-      /** Colored SVG of the entity used for UI representation on light background. */
-      svgColor: string;
-      /** Complete SVG of the entity used for UI representation, often inclusive of background. */
-      svgComplete: string;
-      /** The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
-      color?: string;
-      /** The opacity of the label text, including its outline. */
-      textOpacity?: number;
-      /** A comma-separated list of font names to use on the label text. */
-      fontFamily?: string;
-      /** The size of the label text. */
-      fontSize?: string;
-      /** A CSS font style to be applied to the label text. */
-      fontStyle?: string;
-      /** A CSS font weight to be applied to the label text. */
-      fontWeight?: string;
-      /** A transformation to apply to the label text */
-      textTransform?: "none" | "uppercase" | "lowercase";
-      /** The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
-      opacity?: number;
-      /** An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
-      zIndex?: number;
-      /** The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
-      label?: string;
-      /** The animation to apply to the element. example ripple,bounce,etc */
-      animation?: object;
-      [key: string]: any;
-    } & {
-      /** The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes) */
-      shape:
-        | "ellipse"
-        | "triangle"
-        | "round-triangle"
-        | "rectangle"
-        | "round-rectangle"
-        | "bottom-round-rectangle"
-        | "cut-rectangle"
-        | "barrel"
-        | "rhomboid"
-        | "diamond"
-        | "round-diamond"
-        | "pentagon"
-        | "round-pentagon"
-        | "hexagon"
-        | "round-hexagon"
-        | "concave-hexagon"
-        | "heptagon"
-        | "round-heptagon"
-        | "octagon"
-        | "round-octagon"
-        | "star"
-        | "tag"
-        | "round-tag"
-        | "vee"
-        | "polygon";
-      /** The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
-      position?: {
-        /** The x-coordinate of the node. */
-        x: number;
-        /** The y-coordinate of the node. */
-        y: number;
-      };
-      /** The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
-      bodyText?: string;
-      /** How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'. */
-      bodyTextWrap?: "none" | "wrap" | "ellipsis";
-      /** The maximum width for wrapping text in the node. */
-      bodyTextMaxWidth?: string;
-      /** The opacity of the node's body text, including its outline. */
-      bodyTextOpacity?: number;
-      /** The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
-      bodyTextBackgroundColor?: string;
-      /** The size of the node's body text. */
-      bodyTextFontSize?: number;
-      /** The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
-      bodyTextColor?: string;
-      /** A CSS font weight to be applied to the node's body text. */
-      bodyTextFontWeight?: string;
-      /** A CSS horizontal alignment to be applied to the node's body text. */
-      bodyTextHorizontalAlign?: string;
-      /** A CSS text decoration to be applied to the node's body text. */
-      bodyTextDecoration?: string;
-      /** A CSS vertical alignment to be applied to the node's body text. */
-      bodyTextVerticalAlign?: string;
-      /** The width of the node's body or the width of an edge's line. */
-      width?: number;
-      /** The height of the node's body */
-      height?: number;
-      /** The URL that points to the image to show in the node. */
-      backgroundImage?: string;
-      /** The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
-      backgroundColor?: string;
-      /** Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
-      backgroundBlacken?: number;
-      /** The opacity level of the node's background colour */
-      backgroundOpacity?: number;
-      /** The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-      backgroundPositionX?: string;
-      /** The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-      backgroundPositionY?: string;
-      /** The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-      backgroundOffsetX?: string;
-      /** The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
-      backgroundOffsetY?: string;
-      /** How the background image is fit to the node. Can be 'none', 'contain', or 'cover'. */
-      backgroundFit?: "none" | "contain" | "cover";
-      /** How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'. */
-      backgroundClip?: "none" | "node" | "node-border";
-      /** How the background image's width is determined. Can be 'none', 'inner', or 'outer'. */
-      backgroundWidthRelativeTo?: "none" | "inner" | "outer";
-      /** How the background image's height is determined. Can be 'none', 'inner', or 'outer'. */
-      backgroundHeightRelativeTo?: "none" | "inner" | "outer";
-      /** The size of the node's border. */
-      borderWidth?: number;
-      /** The style of the node's border */
-      borderStyle?: "solid" | "dotted" | "dashed" | "double";
-      /** The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
-      borderColor?: string;
-      /** The opacity of the node's border */
-      borderOpacity?: number;
-      /** The amount of padding around all sides of the node. */
-      padding?: number;
-      /** The horizontal alignment of a node's label */
-      textHalign?: "left" | "center" | "right";
-      /** The vertical alignment of a node's label */
-      textValign?: "top" | "center" | "bottom";
-      /** Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset. */
-      ghost?: "yes" | "no";
-      /** The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-      activeBgColor?: string;
-      /** The opacity of the active background indicator. Selector needs to be *core*. */
-      activeBgOpacity?: string;
-      /** The opacity of the active background indicator. Selector needs to be *core*. */
-      activeBgSize?: string;
-      /** The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-      selectionBoxColor?: string;
-      /** The size of the border on the selection box. Selector needs to be *core* */
-      selectionBoxBorderWidth?: number;
-      /** The opacity of the selection box. Selector needs to be *core* */
-      selectionBoxOpacity?: number;
-      /** The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
-      outsideTextureBgColor?: string;
-      /** The opacity of the area outside the viewport texture. Selector needs to be *core* */
-      outsideTextureBgOpacity?: number;
-      /** An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
-      shapePolygonPoints?: string;
-      /** The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-      menuBackgroundColor?: string;
-      /** The opacity of the background of the component menu. */
-      menuBackgroundOpacity?: number;
-      /** The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
-      menuForgroundColor?: string;
-    };
-    /** Connection Status */
-    status:
-      | "discovered"
-      | "registered"
-      | "connected"
-      | "ignored"
-      | "maintenance"
-      | "disconnected"
-      | "deleted"
-      | "not found";
-    /** Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
-    transitionMap?: {
-      [key: string]: {
-        /** The connection state reachable from the current state. */
-        nextState:
-          | "discovered"
-          | "registered"
-          | "connected"
-          | "ignored"
-          | "maintenance"
-          | "disconnected"
-          | "deleted"
-          | "not found";
-        /** Human-readable explanation of when or why this transition occurs. */
-        description?: string;
-      }[];
-    };
-    /** User ID who owns this connection */
-    owner?: string;
-    /** Timestamp when the connection was created. */
-    createdAt?: string;
-    /** Timestamp when the connection was last updated. */
-    updatedAt?: string;
-    /** Timestamp when the connection was soft-deleted, if applicable. */
-    deletedAt?: string | null;
-    /** The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.
-     */
-    organizationId: string;
-    /** Associated environments for this connection */
-    environments?: {
-      /** ID */
-      id: string;
-      /** Specifies the version of the schema to which the environment conforms. */
-      schemaVersion: string;
-      /** Environment name */
-      name: string;
-      /** Environment description */
-      description: string;
-      /** Environment organization ID */
-      organizationId: string;
-      /** Environment owner */
-      owner?: string;
-      /** Timestamp when the environment was created. */
-      createdAt?: string;
-      /** Additional metadata associated with the environment. */
-      metadata?: object;
-      /** Timestamp when the environment was last updated. */
-      updatedAt?: string;
-      /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
-      deletedAt?: string | null;
-      /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
-            
-            Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
-            
-            At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
-            
-            Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
-            
-            The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-      purpose?: "user" | "administrative";
-    }[];
-    /** Specifies the version of the schema used for the definition. */
-    schemaVersion: string;
+    [key: string]: any;
   }[];
 };
 export type GetEnvironmentConnectionsApiArg = {
@@ -20711,6 +15502,20 @@ export type DeleteEventApiArg = {
   /** ID of the event. */
   eventId: string;
 };
+export type CreateEventApiResponse = unknown;
+export type CreateEventApiArg = {
+  body: {
+    /** UUID of the user associated with the event. */
+    owner?: string;
+    /** The category of the event. */
+    category?: string;
+    /** The action of the event. */
+    action?: string;
+    /** Description of the event. */
+    description?: string;
+    [key: string]: any;
+  };
+};
 export type BulkDeleteEventsApiResponse = /** status 200 Events deleted */ {
   /** UUIDs of events that were deleted. */
   deleted?: string[];
@@ -20721,11 +15526,6 @@ export type BulkDeleteEventsApiArg = {
     ids: string[];
   };
 };
-export type MarkAllEventsReadApiResponse = /** status 200 All of the caller's unread events were marked as read */ {
-  /** Human-readable status message. */
-  message: string;
-};
-export type MarkAllEventsReadApiArg = void;
 export type BulkUpdateEventStatusApiResponse = /** status 200 Events updated */ {
   /** UUIDs of events whose status was updated. */
   updated?: string[];
@@ -20752,201 +15552,6 @@ export type UpdateEventStatusApiArg = {
   body: {
     /** Current status of the event. */
     status: string;
-  };
-};
-export type CreateEventApiResponse =
-  /** status 200 The event the create resolved to. When no new event was recorded, that is the one already recorded under this caller's `idempotencyKey` (`replayed`, unchanged) or, for a call that identifies a user, the open event of this `correlationKey` with the occurrence counted (`incremented`), or that event closed by the payload's `resolvedAt`, with its `severity` and `description` replaced by the payload's when the payload carries them (an omitted field keeps the stored value) and its `lastSeenAt` brought forward (`resolved`). A call that identifies no user records a new event instead, with the correlation fields stored exactly as sent. A server MAY also answer a legacy create, one carrying neither `correlationKey` nor `idempotencyKey`, with 200 and `Event-Disposition: created`, returning the event it just recorded, for compatibility with released Meshery Servers that treat any non-200 answer as failure. Clients accept any 2xx and read `Event-Disposition` rather than the status code to tell created from replayed. A server MAY answer a public special token call with 200 and no body, whichever keys it carries; that call then cannot read back the organization its event was stored in.
-     */
-    | {
-        /** Event ID. */
-        id: string;
-        /** ID of the entity on which the event was performed. */
-        actedUpon: string;
-        /** Action taken on the resource, for example `import`. */
-        action: string;
-        /** Resource kind the operation was invoked on, for example `pattern`. */
-        category: string;
-        /** Human-readable summary of what happened. */
-        description: string;
-        /** Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent. `metadata.actors` is an optional list of EventActor entries naming the participants shown for the event; readers that find none fall back to `owner` (person) and `systemId` (system).
-         */
-        metadata: {
-          [key: string]: any;
-        } | null;
-        /** ID correlating the events one operation emitted. */
-        operationId: string;
-        /** Event level. MeshKit's producers set one of `emergency`, `alert`, `critical`, `error`, `warning`, `informational`, `debug` or `success`. The set is not closed on the wire - the event write APIs persist the value they are given - so consumers must tolerate other values.
-         */
-        severity: string;
-        /** Read state of the event. MeshKit records new events as `unread`, and acknowledged ones become `read`; the event status APIs persist any value they are given, so consumers must tolerate other values.
-         */
-        status: string;
-        /** ID of the system instance that emitted the event. A Meshery Server sends its server instance ID; an event the provider emits itself carries the nil UUID. A client that registered a connection for its machine (for example a desktop client) sets its connection ID, so an event that records a run names the computer that ran it and can be joined to the claim it released (`Claim.outcomeEventId`) and to the connection (`connections.id`). The value is asserted by the sender and is not checked against the caller's connections.
-         */
-        systemId: string;
-        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-        owner?: string;
-        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-        organizationId: string;
-        /** Timestamp when the event was recorded. */
-        createdAt: string;
-        /** Timestamp when the event was last updated. */
-        updatedAt: string;
-        /** Who can see the event. Defaults to `private`. */
-        visibility: "private" | "public";
-        /** Timestamp when the event was soft-deleted; omitted when it was not. */
-        deletedAt?: string | null;
-        /** Key of the ongoing condition the event records (see EventPayload.correlationKey and createEvent); omitted for an event that reports no condition.
-         */
-        correlationKey?: string;
-        /** How many occurrences of the condition this event counts. A create without a `correlationKey`, and a call that identifies no user, stores the payload's value exactly as sent, so an omitted count stays omitted. For a call that identifies a user and carries a `correlationKey`, an opening create or a resolving create inserted already resolved stores the payload's `occurrenceCount` (1 when omitted). Later creates that do not resolve add their count. A resolving create on the open event does not add to it.
-         */
-        occurrenceCount?: number;
-        /** When the condition's first counted occurrence was seen. A call that identifies no user stores the payload's value exactly as sent. For a call that identifies a user, an opening create stores the payload's `firstSeenAt`, else its `lastSeenAt`, else the time of receipt. An already-resolved insert stores the payload's `firstSeenAt`, else `resolvedAt`. A close keeps the stored time. Omitted when the payload omitted it and the create applied no default.
-         */
-        firstSeenAt?: string;
-        /** When the condition was last seen. A call that identifies no user stores the payload's value exactly as sent. For a call that identifies a user, an opening create stores the payload's `lastSeenAt`, else `firstSeenAt`. An already-resolved insert stores the payload's `lastSeenAt`, else `resolvedAt`. Counting an occurrence, or closing one, brings the stored time forward. Omitted when the payload omitted it and the create applied no default.
-         */
-        lastSeenAt?: string;
-        /** When the condition cleared. A call that identifies no user stores the payload's value exactly as sent and does not close another event. For a call that identifies a user it is omitted while the condition is open, and set by a resolution (see createEvent), which also replaces `severity` and `description` with the payload's when the payload carries them (an omitted field keeps the stored value) and brings `lastSeenAt` forward, after which a new occurrence opens a new event.
-         */
-        resolvedAt?: string;
-        /** Which surface emitted the event (CloudEvents-compatible `source`), for example `meshery-server`, `meshery-ui`, `mesheryctl` or `meshery-adapter-istio`; see EventPayload.source. Omitted when the producer did not say.
-         */
-        source?: string;
-        /** CloudEvents-compatible `type`, for example `io.meshery.user.signup`; see EventPayload.type. `category` and `action` stay the event's classification.
-         */
-        type?: string;
-        /** The CloudEvents specification version the event is compatible with; see EventPayload.specversion. */
-        specversion?: "1.0";
-        /** W3C Trace Context `trace-id` of the operation the event belongs to, as its client minted it; see EventPayload.traceId.
-         */
-        traceId?: string;
-        /** W3C Trace Context `parent-id` of the sub-operation that emitted the event; see EventPayload.parentId.
-         */
-        parentId?: string;
-      }
-    | /** status 201 A new event was recorded (`Event-Disposition: created`). A call that identifies no user stores the correlation fields exactly as sent. For a call that identifies a user and carries a `correlationKey`, the event opens a condition, or records one already resolved when the payload carries `resolvedAt`. An already resolved insert uses `occurrenceCount` 1 when omitted, and `firstSeenAt` and `lastSeenAt` from the payload, else `resolvedAt`.
-     */ {
-        /** Event ID. */
-        id: string;
-        /** ID of the entity on which the event was performed. */
-        actedUpon: string;
-        /** Action taken on the resource, for example `import`. */
-        action: string;
-        /** Resource kind the operation was invoked on, for example `pattern`. */
-        category: string;
-        /** Human-readable summary of what happened. */
-        description: string;
-        /** Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent. `metadata.actors` is an optional list of EventActor entries naming the participants shown for the event; readers that find none fall back to `owner` (person) and `systemId` (system).
-         */
-        metadata: {
-          [key: string]: any;
-        } | null;
-        /** ID correlating the events one operation emitted. */
-        operationId: string;
-        /** Event level. MeshKit's producers set one of `emergency`, `alert`, `critical`, `error`, `warning`, `informational`, `debug` or `success`. The set is not closed on the wire - the event write APIs persist the value they are given - so consumers must tolerate other values.
-         */
-        severity: string;
-        /** Read state of the event. MeshKit records new events as `unread`, and acknowledged ones become `read`; the event status APIs persist any value they are given, so consumers must tolerate other values.
-         */
-        status: string;
-        /** ID of the system instance that emitted the event. A Meshery Server sends its server instance ID; an event the provider emits itself carries the nil UUID. A client that registered a connection for its machine (for example a desktop client) sets its connection ID, so an event that records a run names the computer that ran it and can be joined to the claim it released (`Claim.outcomeEventId`) and to the connection (`connections.id`). The value is asserted by the sender and is not checked against the caller's connections.
-         */
-        systemId: string;
-        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-        owner?: string;
-        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-        organizationId: string;
-        /** Timestamp when the event was recorded. */
-        createdAt: string;
-        /** Timestamp when the event was last updated. */
-        updatedAt: string;
-        /** Who can see the event. Defaults to `private`. */
-        visibility: "private" | "public";
-        /** Timestamp when the event was soft-deleted; omitted when it was not. */
-        deletedAt?: string | null;
-        /** Key of the ongoing condition the event records (see EventPayload.correlationKey and createEvent); omitted for an event that reports no condition.
-         */
-        correlationKey?: string;
-        /** How many occurrences of the condition this event counts. A create without a `correlationKey`, and a call that identifies no user, stores the payload's value exactly as sent, so an omitted count stays omitted. For a call that identifies a user and carries a `correlationKey`, an opening create or a resolving create inserted already resolved stores the payload's `occurrenceCount` (1 when omitted). Later creates that do not resolve add their count. A resolving create on the open event does not add to it.
-         */
-        occurrenceCount?: number;
-        /** When the condition's first counted occurrence was seen. A call that identifies no user stores the payload's value exactly as sent. For a call that identifies a user, an opening create stores the payload's `firstSeenAt`, else its `lastSeenAt`, else the time of receipt. An already-resolved insert stores the payload's `firstSeenAt`, else `resolvedAt`. A close keeps the stored time. Omitted when the payload omitted it and the create applied no default.
-         */
-        firstSeenAt?: string;
-        /** When the condition was last seen. A call that identifies no user stores the payload's value exactly as sent. For a call that identifies a user, an opening create stores the payload's `lastSeenAt`, else `firstSeenAt`. An already-resolved insert stores the payload's `lastSeenAt`, else `resolvedAt`. Counting an occurrence, or closing one, brings the stored time forward. Omitted when the payload omitted it and the create applied no default.
-         */
-        lastSeenAt?: string;
-        /** When the condition cleared. A call that identifies no user stores the payload's value exactly as sent and does not close another event. For a call that identifies a user it is omitted while the condition is open, and set by a resolution (see createEvent), which also replaces `severity` and `description` with the payload's when the payload carries them (an omitted field keeps the stored value) and brings `lastSeenAt` forward, after which a new occurrence opens a new event.
-         */
-        resolvedAt?: string;
-        /** Which surface emitted the event (CloudEvents-compatible `source`), for example `meshery-server`, `meshery-ui`, `mesheryctl` or `meshery-adapter-istio`; see EventPayload.source. Omitted when the producer did not say.
-         */
-        source?: string;
-        /** CloudEvents-compatible `type`, for example `io.meshery.user.signup`; see EventPayload.type. `category` and `action` stay the event's classification.
-         */
-        type?: string;
-        /** The CloudEvents specification version the event is compatible with; see EventPayload.specversion. */
-        specversion?: "1.0";
-        /** W3C Trace Context `trace-id` of the operation the event belongs to, as its client minted it; see EventPayload.traceId.
-         */
-        traceId?: string;
-        /** W3C Trace Context `parent-id` of the sub-operation that emitted the event; see EventPayload.parentId.
-         */
-        parentId?: string;
-      };
-export type CreateEventApiArg = {
-  /** Organization the created event is stored in, by ID (a UUID), for a signed-in caller who is a live member of it. A header naming an organization the caller is not in is not refused and gives no organization; an empty or malformed value counts as no header. A holder of View All Organizations may name any organization. `all` is accepted only from that holder on the canonical host, and then stores the event in the organization its own fields resolve to, even over the caller's selection. The public special token's requests ignore the header. The full order is in docs/event-organization-contract.md. This create never answers 404 or 409 over the organization, so a mistyped or stale ID is detectable only in the returned `organizationId`, which a signed-in caller's create answers. A public special token call may get no body (see the create's 200 response), so it cannot read it back. */
-  "X-Current-Orgid"?: string;
-  body: {
-    /** UUID of the user associated with the event. */
-    owner?: string;
-    /** The category of the event. */
-    category?: string;
-    /** Who can see the event. `private` is the default; clients may set `public` for events eligible for the unauthenticated feed. */
-    visibility?: "private" | "public";
-    /** The action of the event. */
-    action?: string;
-    /** Description of the event. */
-    description?: string;
-    /** Event level. MeshKit's producers set one of `emergency`, `alert`, `critical`, `error`, `warning`, `informational`, `debug` or `success`. The set is not closed on the wire - the event write APIs persist the value they are given - so consumers must tolerate other values.
-     */
-    severity?: string;
-    /** Optional client-chosen key that makes recording this event safe to retry. Keys are scoped to the authenticated caller (organization and user), never to the client-settable `owner` field, so `owner` may be omitted without affecting deduplication. The first event a caller records with a key is kept, and a later create with the same key records nothing and answers 200 with that event, whatever the rest of the payload says. Use a value that names the occurrence, for example a run id, so a client replaying a local queue after a timeout never records a duplicate. Omit it for events that need no deduplication.
-     */
-    idempotencyKey?: string;
-    /** Optional key naming the ongoing condition this event reports, so repeated occurrences count on one open event instead of recording one each (see createEvent). Name the condition, not the occurrence, and qualify it by the emitting source and component plus the subject, for example `meshery-server/k8s-connection/<connectionId>/unreachable`. Never use an error code alone: codes are scoped to the component that owns them. Unlike `idempotencyKey`, which makes one create safe to retry, this key spans many creates.
-     */
-    correlationKey?: string;
-    /** Number of occurrences this create reports, for a producer that counted repeats locally before sending. A create without a `correlationKey`, and a call that identifies no user, stores this value exactly as sent, including when it is omitted. For a call that identifies a user and carries a `correlationKey`, omitted means 1. An opening create stores that count, counting an open condition adds it, and an already-resolved insert stores it. A resolving create on that open event does not add it.
-     */
-    occurrenceCount?: number;
-    /** When the producer first saw the occurrences this create reports. A call that identifies no user stores this value exactly as sent. For a call that identifies a user, omitted while opening a condition means `lastSeenAt`, or the time of receipt, and omitted on a resolving create that inserts an already resolved event means `resolvedAt`. Stored when that create opens a condition or inserts one already resolved; a close of an open condition keeps the stored time.
-     */
-    firstSeenAt?: string;
-    /** When the producer last saw the occurrences this create reports. A call that identifies no user stores this value exactly as sent. For a call that identifies a user, omitted while opening a condition means `firstSeenAt`; omitted while counting an open condition, or while closing one, means the time of receipt; and omitted on a resolving create that inserts an already resolved event means `resolvedAt`.
-     */
-    lastSeenAt?: string;
-    /** When the condition named by `correlationKey` cleared. A call that identifies no user stores this value exactly as sent and does not match an open event. For a call that identifies a user, a create that carries it is a resolution: it closes that caller's open event with that key, copying this payload's `severity` and `description` onto the event when this payload carries them (an omitted field keeps the stored value) and setting `lastSeenAt` to the later of the stored time and this payload's `lastSeenAt` (the time of receipt when omitted), so the closed condition reads as cleared and the next occurrence opens a new condition (see createEvent). Give the resolution a severity and description that say what cleared, for example severity `success` and `Connection to cluster prod-1 restored`, under the condition's category.
-     */
-    resolvedAt?: string;
-    /** Which surface emitted the event, as a CloudEvents-compatible `source` (a URI reference): `meshery-server`, `meshery-ui`, `mesheryctl`, `meshery-adapter-<name>` (for example `meshery-adapter-istio`), `layer5-cloud`, or another client's name. `systemId` says which instance; `source` says which kind of client, so a failure a person caused in the UI is told apart from the same failure from the CLI. An open set: a new surface needs no schema change.
-     */
-    source?: string;
-    /** CloudEvents-compatible `type`: a reverse-DNS name of the kind of occurrence, for example `io.meshery.user.signup`. It does not replace `category` and `action`, which stay two free strings; `type` is for CloudEvents-aware consumers.
-     */
-    type?: string;
-    /** The CloudEvents specification version the event's `source`, `type` and `id` are compatible with, when the producer sets them as CloudEvents attributes. A Meshery event is CloudEvents compatible; it is not a CloudEvent.
-     */
-    specversion?: "1.0";
-    /** W3C Trace Context `trace-id` (32 lowercase hex digits, not all zeros) of the user-level operation the event belongs to, so the event joins the OpenTelemetry trace that operation recorded. The client that starts the operation mints it, and every event of the operation and its sub-operations carries it; the server never mints one at persist time.
-     */
-    traceId?: string;
-    /** W3C Trace Context `parent-id` (16 lowercase hex digits, not all zeros): the span of the sub-operation that emitted the event, so the events of one operation form its tree. Minted by the client with `traceId`, never by the server.
-     */
-    parentId?: string;
-    [key: string]: any;
   };
 };
 export type GetPerformanceProfilesApiResponse = /** status 200 Performance profiles */ {
@@ -21436,8 +16041,6 @@ export type GetWorkspacesApiResponse = /** status 200 Workspaces */ {
   }[];
 };
 export type GetWorkspacesApiArg = {
-  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
-  "X-Current-Orgid"?: string;
   /** Organization ID used to scope the workspace listing. */
   orgId?: string;
   /** Get responses that match search param value */
@@ -21507,8 +16110,6 @@ export type GetWorkspaceByIdApiResponse = /** status 200 Workspace */ {
 export type GetWorkspaceByIdApiArg = {
   /** Workspace ID */
   workspaceId: string;
-  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
-  "X-Current-Orgid"?: string;
 };
 export type UpdateWorkspaceApiResponse = /** status 200 Workspace */ {
   id: string;
@@ -21550,12 +16151,9 @@ export type DeleteWorkspaceApiArg = {
   workspaceId: string;
 };
 export type GetTeamsOfWorkspaceApiResponse = /** status 200 Teams */ {
-  /** Current page number of the result set. */
   page?: number;
-  /** Number of items per page. */
-  pageSize?: number;
-  /** Total number of items available. */
-  totalCount?: number;
+  page_size?: number;
+  total_count?: number;
   /** The teams of the teampage. */
   teams?: {
     /** Team ID */
@@ -21568,12 +16166,10 @@ export type GetTeamsOfWorkspaceApiResponse = /** status 200 Teams */ {
     owner?: string;
     /** Additional metadata for the team */
     metadata?: object;
-    /** Timestamp when the team was created. */
-    createdAt: string;
-    /** Timestamp when the team was last updated. */
-    updatedAt: string;
-    /** Timestamp when the team was soft-deleted, if applicable. */
-    deletedAt?: string;
+    created_at?: string;
+    updated_at?: string;
+    /** SQL null Timestamp to handle null values of time. */
+    deleted_at?: string;
   }[];
 };
 export type GetTeamsOfWorkspaceApiArg = {
@@ -21656,16 +16252,6 @@ export type GetEnvironmentsOfWorkspaceApiResponse = /** status 200 Environments 
     updatedAt?: string;
     /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
     deletedAt?: string | null;
-    /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
-        
-        Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
-        
-        At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
-        
-        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
-        
-        The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
-    purpose?: "user" | "administrative";
   }[];
 };
 export type GetEnvironmentsOfWorkspaceApiArg = {
@@ -21731,14 +16317,14 @@ export type GetDesignsOfWorkspaceApiResponse = /** status 200 Designs */ {
     catalogData?: {
       /** Tracks the specific content version that has been made available in the Catalog. */
       publishedVersion?: string;
-      /** Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. */
-      contentClass?: "official" | "verified" | "community";
+      /** Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability. */
+      class?: "official" | "verified" | "reference architecture";
       /** One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential. */
       compatibility: "kubernetes"[];
       /** Specific stipulations to consider and known behaviors to be aware of when using this design. */
-      patternCaveats: string;
+      pattern_caveats: string;
       /** Purpose of the design along with its intended and unintended uses. */
-      patternInfo: string;
+      pattern_info: string;
       /** Categorization of the type of design or operational flow depicted in this design. */
       type:
         | "Deployment"
@@ -21750,16 +16336,10 @@ export type GetDesignsOfWorkspaceApiResponse = /** status 200 Designs */ {
         | "Troubleshooting"
         | "Workloads";
       /** Contains reference to the dark and light mode snapshots of the design. */
-      imageURL?: string[];
+      snapshotURL?: string[];
     };
     created_at?: string;
     user_id?: string;
-    /** The organization the design belongs to. The server sets it from the session organization. Never accepted from clients. Optional on this superseded shape, which workspace design lists still return. v1beta3 MesheryPattern requires it. A client value on the deprecated design write is ignored. A workspace this design is assigned to must belong to this same organization.
-     */
-    organizationId?: string;
-    /** Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it.
-     */
-    canEdit?: boolean;
     location?: {
       [key: string]: string;
     };
@@ -21859,8 +16439,6 @@ export type GetDesignsOfWorkspaceApiResponse = /** status 200 Designs */ {
             updated_at?: string;
             /** SQL null Timestamp to handle null values of time. */
             deleted_at?: string;
-            /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-            organizationId?: string;
             /** Associated environments for this connection */
             environments?: {
               /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
@@ -22039,9 +16617,9 @@ export type GetDesignsOfWorkspaceApiResponse = /** status 200 Designs */ {
             version: string;
           };
           /** The relationships of the model. */
-          relationships: any[];
+          relationships: any;
           /** The components of the model. */
-          components: any[];
+          components: any;
           /** Number of components associated with the model. */
           componentsCount: number;
           /** Number of relationships associated with the model. */
@@ -22822,8 +17400,6 @@ export type GetViewsOfWorkspaceApiResponse = /** status 200 Views */ {
     organization_id: string;
     /** Name of the organization this view belongs to. */
     organization_name?: string;
-    /** Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
-    canEdit?: boolean;
     /** Timestamp when the resource was created. */
     created_at?: string;
     /** Timestamp when the resource was updated. */
@@ -22883,90 +17459,6 @@ export type UnassignViewFromWorkspaceApiArg = {
   /** View ID */
   viewId: string;
 };
-export type MesheryControllersConfigurationMesheryOperatorConfig = {
-  /** How MeshSync is deployed for the connection. "operator" installs Meshery Operator into the cluster, which runs MeshSync and Meshery Broker there; "embedded" runs MeshSync in-process inside Meshery Server and installs nothing into the cluster. */
-  deploymentMode?: "operator" | "embedded";
-  /** Meshery Operator Helm chart version to deploy. When absent, the operator version tracks the Meshery Server release. */
-  version?: string;
-};
-export type MesheryControllersConfigurationMeshSyncWatchedResource = {
-  /** Resource key in "<plural>.<version>.<group>" form (for example "pods.v1." for core-group pods or "deployments.v1.apps"). */
-  resource: string;
-  /** Event types to subscribe to for this resource. Empty or absent subscribes to all event types. */
-  events?: ("ADDED" | "MODIFIED" | "DELETED")[];
-};
-export type MesheryControllersConfigurationMeshSyncWatchList = {
-  /** Resource types MeshSync watches, each with the event types to subscribe to. Mutually exclusive with blacklist. */
-  whitelist?: MesheryControllersConfigurationMeshSyncWatchedResource[];
-  /** Resource types excluded from MeshSync's default discovery scope, in "<plural>.<version>.<group>" form (for example "pods.v1." or "deployments.v1.apps"). Mutually exclusive with whitelist. */
-  blacklist?: string[];
-};
-export type MesheryControllersConfigurationMeshSyncConfig = {
-  /** MeshSync image tag to run (for example "v1.0.2" or "stable-latest"). Applies to operator deployment mode only; in embedded mode MeshSync runs at the version compiled into Meshery Server. Secret redaction and broker content deduplication require MeshSync v1.0.2 or newer. */
-  version?: string;
-  /** Number of MeshSync replicas (MeshSync custom resource spec.size). Applies to operator deployment mode only. */
-  replicas?: number;
-  /** Discovery scope for MeshSync, as a whitelist or a blacklist of Kubernetes resource types. */
-  watchList?: MesheryControllersConfigurationMeshSyncWatchList;
-  /** Namespaces whose resources MeshSync publishes. Empty or absent publishes resources from all namespaces. Discovery scope is unaffected; this filters only what is published. */
-  outputNamespaces?: string[];
-  /** Resource types MeshSync publishes (lowercase Kubernetes kinds, for example "pod" or "deployment"). Empty or absent publishes all discovered resource types. Discovery scope is unaffected; this filters only what is published. */
-  outputResources?: string[];
-  /** When true, MeshSync redacts Kubernetes Secret data values (keys are preserved) before publishing. Requires MeshSync v1.0.2 or newer. Off by default; enabling is recommended when Secrets are within the discovery scope. */
-  redactSecrets?: boolean;
-  /** When true, MeshSync suppresses byte-identical republishes of a resource to the broker. Requires MeshSync v1.0.2 or newer. Off by default. */
-  brokerContentDedup?: boolean;
-  /** When true, MeshSync runs with debug-level logging (DEBUG environment variable). */
-  debugLogging?: boolean;
-};
-export type MesheryControllersConfigurationMesheryBrokerServiceConfig = {
-  /** Kubernetes Service type for client access. When absent the broker stays cluster-internal (ClusterIP). LoadBalancer acquires a cloud load-balancer address; NodePort exposes the broker on node IPs. */
-  type?: "ClusterIP" | "NodePort" | "LoadBalancer";
-  /** Annotations merged onto the client Service (cloud load-balancer hints, MetalLB address pools, internal-LB switches). */
-  annotations?: {
-    [key: string]: string;
-  };
-  /** Load-balancer implementation to use. Valid only when type is LoadBalancer. */
-  loadBalancerClass?: string;
-  /** CIDR ranges allowed to reach the broker. Valid only when type is LoadBalancer. */
-  loadBalancerSourceRanges?: string[];
-  /** Pins the advertised external broker endpoint as "host:port" when auto-derivation is undesirable: an ingress or gateway in front of the broker, an air-gapped topology, or NAT. The nats:// scheme is added by consumers. */
-  externalEndpointOverride?: string;
-};
-export type MesheryControllersConfigurationMesheryBrokerConfig = {
-  /** NATS server image tag to run (Broker custom resource spec.version). When absent, the operator's bundled default NATS version is used. */
-  version?: string;
-  /** Number of NATS server replicas (Broker custom resource spec.size). */
-  replicas?: number;
-  /** How the broker is exposed on the network. Service changes reconcile in place without restarting broker pods. */
-  service?: MesheryControllersConfigurationMesheryBrokerServiceConfig;
-};
-export type MesheryControllersConfig = {
-  /** Specifies the version of the schema used for this configuration document. */
-  schemaVersion: string;
-  /** Configuration for the Meshery Operator on the managed cluster. */
-  operator?: MesheryControllersConfigurationMesheryOperatorConfig;
-  /** Configuration for the MeshSync agent on the managed cluster. */
-  meshsync?: MesheryControllersConfigurationMeshSyncConfig;
-  /** Configuration for the Meshery Broker (NATS) on the managed cluster. */
-  broker?: MesheryControllersConfigurationMesheryBrokerConfig;
-};
-export type MesheryControllersConfigurationMesheryControllersConfigPayload = {
-  /** Configuration for the Meshery Operator on the managed cluster. */
-  operator?: MesheryControllersConfigurationMesheryOperatorConfig;
-  /** Configuration for the MeshSync agent on the managed cluster. */
-  meshsync?: MesheryControllersConfigurationMeshSyncConfig;
-  /** Configuration for the Meshery Broker (NATS) on the managed cluster. */
-  broker?: MesheryControllersConfigurationMesheryBrokerConfig;
-};
-export type MesheryControllersConfigurationConnectionControllersConfig = {
-  /** Per-connection override stored in the connection's metadata. Absent when the connection has no override. */
-  override?: MesheryControllersConfig;
-  /** Current server-wide default configuration. Absent when no server-wide defaults have been set. */
-  default?: MesheryControllersConfig;
-  /** Resolved effective configuration for the connection (override, then server-wide default, then built-in default). */
-  effective: MesheryControllersConfig;
-};
 export const {
   useGetControllersDefaultConfigQuery,
   useLazyGetControllersDefaultConfigQuery,
@@ -22975,11 +17467,8 @@ export const {
   useLazyGetConnectionControllersConfigQuery,
   useUpdateConnectionControllersConfigMutation,
   useGetConsoleCapabilitiesQuery,
-  useLazyGetConsoleCapabilitiesQuery,
   useOpenTerminalConsoleQuery,
-  useLazyOpenTerminalConsoleQuery,
   useOpenLogConsoleQuery,
-  useLazyOpenLogConsoleQuery,
   useEvaluateRelationshipsMutation,
   useGetRegistryModelsQuery,
   useLazyGetRegistryModelsQuery,
@@ -23030,9 +17519,6 @@ export const {
   useLazyExportRegistryModelQuery,
   useValidateRegistryEntitiesMutation,
   useUpdateRegistryEntityStatusMutation,
-  useGetSessionCapabilitiesQuery,
-  useOpenTerminalSessionQuery,
-  useOpenLogSessionQuery,
   useGetSystemDatabaseQuery,
   useLazyGetSystemDatabaseQuery,
   useResetSystemDatabaseMutation,
@@ -23072,12 +17558,8 @@ export const {
   useLazyGetOrgQuery,
   useDeleteOrgMutation,
   useUpdateOrgMutation,
-  useGetChildOrgsQuery,
-  useLazyGetChildOrgsQuery,
-  useCreateChildOrgMutation,
   useGetOrgPreferencesQuery,
   useLazyGetOrgPreferencesQuery,
-  usePatchOrgPreferencesMutation,
   useAddTeamToOrgMutation,
   useRemoveTeamFromOrgMutation,
   useAddUserToOrgMutation,
@@ -23123,11 +17605,10 @@ export const {
   useGetEnvironmentConnectionsQuery,
   useLazyGetEnvironmentConnectionsQuery,
   useDeleteEventMutation,
+  useCreateEventMutation,
   useBulkDeleteEventsMutation,
-  useMarkAllEventsReadMutation,
   useBulkUpdateEventStatusMutation,
   useUpdateEventStatusMutation,
-  useCreateEventMutation,
   useGetPerformanceProfilesQuery,
   useLazyGetPerformanceProfilesQuery,
   useUpsertPerformanceProfileMutation,
