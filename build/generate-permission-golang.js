@@ -184,6 +184,8 @@ const goContent = generateGoFile(index.items, index.id, scopes, verifiedClients)
 
     execSync(`gofmt -w "${outputPath}"`, { stdio: "inherit" });
 
+    execSync(`gofmt -w "${outputPath}"`);
+
     logger.success(`Generated: ${paths.relativePath(outputPath)}`);
 
     // Summary

@@ -50,15 +50,11 @@ type MesheryFilter struct {
 	// Visibility Visibility level of a resource. Controls who can see and access it.
 	// - `private`: Only the owner and explicitly shared users can access.
 	// - `public`: Anyone in the organization (or anonymous, depending on resource) can discover and access.
-	//   On designs, views and filters it means anyone with the link can view, and it never lets anyone edit.
 	// - `published`: Promoted to the catalog for broad discovery beyond the owning organization.
 	Visibility  core.Visibility              `json:"visibility,omitempty" yaml:"visibility,omitempty"`
 	CatalogData *catalogv1alpha2.CatalogData `db:"catalog_data" json:"catalogData,omitempty" yaml:"catalogData,omitempty"`
 	CreatedAt   core.Time                    `db:"created_at" json:"createdAt" yaml:"createdAt"`
 	UpdatedAt   core.Time                    `db:"updated_at" json:"updatedAt" yaml:"updatedAt"`
-
-	// CanEdit Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
-	CanEdit *bool `db:"-" json:"canEdit,omitempty" yaml:"canEdit,omitempty"`
 }
 
 // MesheryFilterCloneRequestBody Payload for `POST /api/content/filters/clone/{filterId}`. The
@@ -139,7 +135,6 @@ type MesheryFilterPayload struct {
 	// Visibility Visibility level of a resource. Controls who can see and access it.
 	// - `private`: Only the owner and explicitly shared users can access.
 	// - `public`: Anyone in the organization (or anonymous, depending on resource) can discover and access.
-	//   On designs, views and filters it means anyone with the link can view, and it never lets anyone edit.
 	// - `published`: Promoted to the catalog for broad discovery beyond the owning organization.
 	Visibility core.Visibility `json:"visibility,omitempty" yaml:"visibility,omitempty"`
 }
