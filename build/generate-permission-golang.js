@@ -180,6 +180,8 @@ const goContent = generateGoFile(index.items, index.id, scopes, verifiedClients)
 
     paths.ensureParentDir(outputPath);
     fs.writeFileSync(outputPath, goContent, "utf-8");
+    // Generated Go must be gofmt-clean as generated.
+    requireGofmt(logger);
     formatGoFile(outputPath);
 
     execSync(`gofmt -w "${outputPath}"`, { stdio: "inherit" });
