@@ -3,12 +3,10 @@
   "organizationId": "00000000-0000-0000-0000-000000000000",
   "resourceType": "",
   "resourceId": "00000000-0000-0000-0000-000000000000",
-  "claimantConnectionId": "00000000-0000-0000-0000-000000000000",
-  "claimantUserId": "00000000-0000-0000-0000-000000000000",
+  "claimant": "",
   "status": "active",
   "claimedAt": "0001-01-01T00:00:00Z",
   "expiresAt": "0001-01-01T00:00:00Z",
-  "renewedAt": null,
   "releasedAt": null,
   "createdAt": "0001-01-01T00:00:00Z",
   "updatedAt": "0001-01-01T00:00:00Z"
