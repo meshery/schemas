@@ -1413,6 +1413,7 @@ const injectedRtkApi = api
             pageSize: queryArg?.pageSize,
             pagesize: queryArg?.pagesize,
             orgId: queryArg?.orgId,
+            purpose: queryArg?.purpose,
           },
         }),
         providesTags: ["Environment_environments"],
@@ -1900,18 +1901,6 @@ const injectedRtkApi = api
         query: (queryArg) => ({ url: `/api/schedules/claim`, method: "POST", body: queryArg.body }),
         invalidatesTags: ["Schedule_schedules"],
       }),
-      getSchedulePause: build.query<GetSchedulePauseApiResponse, GetSchedulePauseApiArg>({
-        query: () => ({ url: `/api/schedules/pause` }),
-        providesTags: ["Schedule_schedules"],
-      }),
-      setSchedulePause: build.mutation<SetSchedulePauseApiResponse, SetSchedulePauseApiArg>({
-        query: (queryArg) => ({ url: `/api/schedules/pause`, method: "PUT", body: queryArg.body }),
-        invalidatesTags: ["Schedule_schedules"],
-      }),
-      clearSchedulePause: build.mutation<ClearSchedulePauseApiResponse, ClearSchedulePauseApiArg>({
-        query: () => ({ url: `/api/schedules/pause`, method: "DELETE" }),
-        invalidatesTags: ["Schedule_schedules"],
-      }),
       getScheduleById: build.query<GetScheduleByIdApiResponse, GetScheduleByIdApiArg>({
         query: (queryArg) => ({ url: `/api/schedules/${queryArg.scheduleId}` }),
         providesTags: ["Schedule_schedules"],
@@ -1946,18 +1935,6 @@ const injectedRtkApi = api
           method: "POST",
           body: queryArg.body,
         }),
-        invalidatesTags: ["Schedule_schedules"],
-      }),
-      pauseSchedule: build.mutation<PauseScheduleApiResponse, PauseScheduleApiArg>({
-        query: (queryArg) => ({
-          url: `/api/schedules/${queryArg.scheduleId}/pause`,
-          method: "POST",
-          body: queryArg.body,
-        }),
-        invalidatesTags: ["Schedule_schedules"],
-      }),
-      resumeSchedule: build.mutation<ResumeScheduleApiResponse, ResumeScheduleApiArg>({
-        query: (queryArg) => ({ url: `/api/schedules/${queryArg.scheduleId}/resume`, method: "POST" }),
         invalidatesTags: ["Schedule_schedules"],
       }),
       getSchedulesOfWorkspace: build.query<GetSchedulesOfWorkspaceApiResponse, GetSchedulesOfWorkspaceApiArg>({
@@ -2459,7 +2436,7 @@ export type GetOrganizationSmtpEnvironmentApiResponse =
     
     At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
     
-    Server-owned and not client-settable. It is absent from `EnvironmentPayload`, which every environment POST and PUT requestBody references, and from the create-or-edit form, so the environment create and update endpoints have no field for it. That exclusion is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
+    Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged values (`user` and `profile`), and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
     
     The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
     purpose?: "user" | "administrative" | "profile";
@@ -3911,6 +3888,17 @@ export type GetOrgsApiResponse = /** status 200 Organizations response */ {
         };
         /** Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it. */
         showAuthCarousel?: boolean;
+        /** Organization-wide schedule pause. Only organization admins may set or lift it; a write from anyone else that changes it is refused with 403. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
+        schedulePause?: {
+          /** Whether every schedule in the organization is paused. */
+          paused?: boolean;
+          /** Reason given for the pause. Cleared when the pause is lifted. */
+          reason?: string;
+          /** Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+          pausedAt?: string;
+          /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+          pausedBy?: string;
+        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -4045,6 +4033,17 @@ export type CreateOrgApiResponse = /** status 201 Single-organization page respo
         };
         /** Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it. */
         showAuthCarousel?: boolean;
+        /** Organization-wide schedule pause. Only organization admins may set or lift it; a write from anyone else that changes it is refused with 403. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
+        schedulePause?: {
+          /** Whether every schedule in the organization is paused. */
+          paused?: boolean;
+          /** Reason given for the pause. Cleared when the pause is lifted. */
+          reason?: string;
+          /** Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+          pausedAt?: string;
+          /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+          pausedBy?: string;
+        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -4155,6 +4154,13 @@ export type CreateOrgApiArg = {
       };
       /** Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it. */
       showAuthCarousel?: boolean;
+      /** Organization-wide schedule pause. Only organization admins may set or lift it; a write from anyone else that changes it is refused with 403. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
+      schedulePause?: {
+        /** Whether every schedule in the organization is paused. */
+        paused: boolean;
+        /** Reason given for the pause. Cleared when the pause is lifted. */
+        reason?: string;
+      };
     };
   };
 };
@@ -4298,6 +4304,17 @@ export type GetOrgApiResponse = /** status 200 Single-organization page response
         };
         /** Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it. */
         showAuthCarousel?: boolean;
+        /** Organization-wide schedule pause. Only organization admins may set or lift it; a write from anyone else that changes it is refused with 403. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
+        schedulePause?: {
+          /** Whether every schedule in the organization is paused. */
+          paused?: boolean;
+          /** Reason given for the pause. Cleared when the pause is lifted. */
+          reason?: string;
+          /** Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+          pausedAt?: string;
+          /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+          pausedBy?: string;
+        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -4429,6 +4446,17 @@ export type UpdateOrgApiResponse = /** status 200 Single-organization page respo
         };
         /** Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it. */
         showAuthCarousel?: boolean;
+        /** Organization-wide schedule pause. Only organization admins may set or lift it; a write from anyone else that changes it is refused with 403. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
+        schedulePause?: {
+          /** Whether every schedule in the organization is paused. */
+          paused?: boolean;
+          /** Reason given for the pause. Cleared when the pause is lifted. */
+          reason?: string;
+          /** Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+          pausedAt?: string;
+          /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+          pausedBy?: string;
+        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -4541,6 +4569,13 @@ export type UpdateOrgApiArg = {
       };
       /** Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it. */
       showAuthCarousel?: boolean;
+      /** Organization-wide schedule pause. Only organization admins may set or lift it; a write from anyone else that changes it is refused with 403. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
+      schedulePause?: {
+        /** Whether every schedule in the organization is paused. */
+        paused: boolean;
+        /** Reason given for the pause. Cleared when the pause is lifted. */
+        reason?: string;
+      };
     };
   };
 };
@@ -4690,6 +4725,17 @@ export type CreateChildOrgApiResponse =
           };
           /** Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it. */
           showAuthCarousel?: boolean;
+          /** Organization-wide schedule pause. Only organization admins may set or lift it; a write from anyone else that changes it is refused with 403. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
+          schedulePause?: {
+            /** Whether every schedule in the organization is paused. */
+            paused?: boolean;
+            /** Reason given for the pause. Cleared when the pause is lifted. */
+            reason?: string;
+            /** Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+            pausedAt?: string;
+            /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+            pausedBy?: string;
+          };
         };
       };
       /** Timestamp when the organization was created. */
@@ -4802,6 +4848,13 @@ export type CreateChildOrgApiArg = {
       };
       /** Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it. */
       showAuthCarousel?: boolean;
+      /** Organization-wide schedule pause. Only organization admins may set or lift it; a write from anyone else that changes it is refused with 403. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
+      schedulePause?: {
+        /** Whether every schedule in the organization is paused. */
+        paused: boolean;
+        /** Reason given for the pause. Cleared when the pause is lifted. */
+        reason?: string;
+      };
     };
   };
 };
@@ -4893,6 +4946,17 @@ export type GetOrgPreferencesApiResponse = /** status 200 Organization metadata,
     };
     /** Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it. */
     showAuthCarousel?: boolean;
+    /** Organization-wide schedule pause. Only organization admins may set or lift it; a write from anyone else that changes it is refused with 403. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
+    schedulePause?: {
+      /** Whether every schedule in the organization is paused. */
+      paused?: boolean;
+      /** Reason given for the pause. Cleared when the pause is lifted. */
+      reason?: string;
+      /** Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+      pausedAt?: string;
+      /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+      pausedBy?: string;
+    };
   };
 };
 export type GetOrgPreferencesApiArg = {
@@ -9561,7 +9625,7 @@ export type GetConnectionsApiResponse = /** status 200 Paginated list of connect
             
             At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
             
-            Server-owned and not client-settable. It is absent from `EnvironmentPayload`, which every environment POST and PUT requestBody references, and from the create-or-edit form, so the environment create and update endpoints have no field for it. That exclusion is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
+            Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged values (`user` and `profile`), and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
             
             The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
       purpose?: "user" | "administrative" | "profile";
@@ -9882,7 +9946,7 @@ export type RegisterConnectionApiResponse = /** status 200 Existing desktop conn
         
         At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
         
-        Server-owned and not client-settable. It is absent from `EnvironmentPayload`, which every environment POST and PUT requestBody references, and from the create-or-edit form, so the environment create and update endpoints have no field for it. That exclusion is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
+        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged values (`user` and `profile`), and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
         
         The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
         purpose?: "user" | "administrative" | "profile";
@@ -10160,7 +10224,7 @@ export type RegisterConnectionApiResponse = /** status 200 Existing desktop conn
         
         At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
         
-        Server-owned and not client-settable. It is absent from `EnvironmentPayload`, which every environment POST and PUT requestBody references, and from the create-or-edit form, so the environment create and update endpoints have no field for it. That exclusion is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
+        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged values (`user` and `profile`), and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
         
         The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
         purpose?: "user" | "administrative" | "profile";
@@ -10624,7 +10688,7 @@ export type GetConnectionByIdApiResponse = /** status 200 Connection details */ 
         
         At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
         
-        Server-owned and not client-settable. It is absent from `EnvironmentPayload`, which every environment POST and PUT requestBody references, and from the create-or-edit form, so the environment create and update endpoints have no field for it. That exclusion is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
+        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged values (`user` and `profile`), and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
         
         The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
     purpose?: "user" | "administrative" | "profile";
@@ -10906,7 +10970,7 @@ export type UpdateConnectionApiResponse = /** status 200 Connection updated */ {
         
         At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
         
-        Server-owned and not client-settable. It is absent from `EnvironmentPayload`, which every environment POST and PUT requestBody references, and from the create-or-edit form, so the environment create and update endpoints have no field for it. That exclusion is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
+        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged values (`user` and `profile`), and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
         
         The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
     purpose?: "user" | "administrative" | "profile";
@@ -11384,7 +11448,7 @@ export type RecordConnectionHeartbeatApiResponse = /** status 200 Connection aft
         
         At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
         
-        Server-owned and not client-settable. It is absent from `EnvironmentPayload`, which every environment POST and PUT requestBody references, and from the create-or-edit form, so the environment create and update endpoints have no field for it. That exclusion is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
+        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged values (`user` and `profile`), and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
         
         The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
     purpose?: "user" | "administrative" | "profile";
@@ -15706,7 +15770,7 @@ export type CreateEnvironmentApiResponse = /** status 201 Created environment */
     
     At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
     
-    Server-owned and not client-settable. It is absent from `EnvironmentPayload`, which every environment POST and PUT requestBody references, and from the create-or-edit form, so the environment create and update endpoints have no field for it. That exclusion is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
+    Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged values (`user` and `profile`), and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
     
     The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
   purpose?: "user" | "administrative" | "profile";
@@ -15720,6 +15784,12 @@ export type CreateEnvironmentApiArg = {
     description?: string;
     /** Select an organization in which you want to create this new environment. Keep in mind that the organization cannot be changed after creation. */
     organizationId: string;
+    /** Free-form settings stored with the environment, for example a profile's settings. */
+    metadata?: {
+      [key: string]: any;
+    };
+    /** The purposes a client may give an environment on create or update: `user` (an ordinary environment) or `profile` (an ordinary environment holding one profile's settings and accounts). Omitted means `user` on create and unchanged on update. A server refuses any other value with 400, and never lets this field change an environment that already carries a privileged purpose. */
+    purpose?: "user" | "profile";
   };
 };
 export type GetEnvironmentsApiResponse = /** status 200 Environments */ {
@@ -15757,7 +15827,7 @@ export type GetEnvironmentsApiResponse = /** status 200 Environments */ {
         
         At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
         
-        Server-owned and not client-settable. It is absent from `EnvironmentPayload`, which every environment POST and PUT requestBody references, and from the create-or-edit form, so the environment create and update endpoints have no field for it. That exclusion is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
+        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged values (`user` and `profile`), and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
         
         The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
     purpose?: "user" | "administrative" | "profile";
@@ -15776,6 +15846,8 @@ export type GetEnvironmentsApiArg = {
   pagesize?: number;
   /** User's organization ID */
   orgId: string;
+  /** Return only environments with this purpose; absent returns every purpose the caller may see. The filter only narrows the environments the caller can already list and grants no visibility - a caller who cannot see administrative environments receives an empty page for purpose=administrative. */
+  purpose?: "user" | "administrative" | "profile";
 };
 export type GetEnvironmentByIdApiResponse = /** status 200 Environment page */ {
   /** Zero-based page index returned in this response. */
@@ -15812,7 +15884,7 @@ export type GetEnvironmentByIdApiResponse = /** status 200 Environment page */ {
         
         At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
         
-        Server-owned and not client-settable. It is absent from `EnvironmentPayload`, which every environment POST and PUT requestBody references, and from the create-or-edit form, so the environment create and update endpoints have no field for it. That exclusion is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
+        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged values (`user` and `profile`), and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
         
         The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
     purpose?: "user" | "administrative" | "profile";
@@ -15859,7 +15931,7 @@ export type UpdateEnvironmentApiResponse = /** status 200 Environment page */ {
         
         At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
         
-        Server-owned and not client-settable. It is absent from `EnvironmentPayload`, which every environment POST and PUT requestBody references, and from the create-or-edit form, so the environment create and update endpoints have no field for it. That exclusion is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
+        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged values (`user` and `profile`), and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
         
         The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
     purpose?: "user" | "administrative" | "profile";
@@ -15876,6 +15948,12 @@ export type UpdateEnvironmentApiArg = {
     description?: string;
     /** Select an organization in which you want to create this new environment. Keep in mind that the organization cannot be changed after creation. */
     organizationId: string;
+    /** Free-form settings stored with the environment, for example a profile's settings. */
+    metadata?: {
+      [key: string]: any;
+    };
+    /** The purposes a client may give an environment on create or update: `user` (an ordinary environment) or `profile` (an ordinary environment holding one profile's settings and accounts). Omitted means `user` on create and unchanged on update. A server refuses any other value with 400, and never lets this field change an environment that already carries a privileged purpose. */
+    purpose?: "user" | "profile";
   };
 };
 export type DeleteEnvironmentApiResponse = unknown;
@@ -16008,7 +16086,79 @@ export type GetEventsAggregateApiArg = {
   /** When true, return cumulative aggregate counts across all time. */
   cumulative?: boolean;
 };
-export type CreateEventApiResponse = unknown;
+export type CreateEventApiResponse =
+  /** status 200 An event with this `idempotencyKey` was already recorded by the same caller; it is returned unchanged and no new event is recorded.
+     */
+    | {
+        /** Event ID. */
+        id: string;
+        /** ID of the entity on which the event was performed. */
+        actedUpon: string;
+        /** Action taken on the resource, for example `import`. */
+        action: string;
+        /** Resource kind the operation was invoked on, for example `pattern`. */
+        category: string;
+        /** Human-readable summary of what happened. */
+        description: string;
+        /** Event-specific details; the structure varies by event kind. `null` when the producer attached none.
+         */
+        metadata: {
+          [key: string]: any;
+        } | null;
+        /** ID correlating the events one operation emitted. */
+        operationId: string;
+        /** Event level. MeshKit's producers set one of `emergency`, `alert`, `critical`, `error`, `warning`, `informational`, `debug` or `success`. The set is not closed on the wire - the event write APIs persist the value they are given - so consumers must tolerate other values.
+         */
+        severity: string;
+        /** Read state of the event. MeshKit records new events as `unread`, and acknowledged ones become `read`; the event status APIs persist any value they are given, so consumers must tolerate other values.
+         */
+        status: string;
+        /** ID of the system instance that emitted the event. */
+        systemId: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        owner?: string;
+        /** Timestamp when the event was recorded. */
+        createdAt: string;
+        /** Timestamp when the event was last updated. */
+        updatedAt: string;
+        /** Timestamp when the event was soft-deleted; omitted when it was not. */
+        deletedAt?: string | null;
+      }
+    | /** status 201 Event created */ {
+        /** Event ID. */
+        id: string;
+        /** ID of the entity on which the event was performed. */
+        actedUpon: string;
+        /** Action taken on the resource, for example `import`. */
+        action: string;
+        /** Resource kind the operation was invoked on, for example `pattern`. */
+        category: string;
+        /** Human-readable summary of what happened. */
+        description: string;
+        /** Event-specific details; the structure varies by event kind. `null` when the producer attached none.
+         */
+        metadata: {
+          [key: string]: any;
+        } | null;
+        /** ID correlating the events one operation emitted. */
+        operationId: string;
+        /** Event level. MeshKit's producers set one of `emergency`, `alert`, `critical`, `error`, `warning`, `informational`, `debug` or `success`. The set is not closed on the wire - the event write APIs persist the value they are given - so consumers must tolerate other values.
+         */
+        severity: string;
+        /** Read state of the event. MeshKit records new events as `unread`, and acknowledged ones become `read`; the event status APIs persist any value they are given, so consumers must tolerate other values.
+         */
+        status: string;
+        /** ID of the system instance that emitted the event. */
+        systemId: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        owner?: string;
+        /** Timestamp when the event was recorded. */
+        createdAt: string;
+        /** Timestamp when the event was last updated. */
+        updatedAt: string;
+        /** Timestamp when the event was soft-deleted; omitted when it was not. */
+        deletedAt?: string | null;
+      };
 export type CreateEventApiArg = {
   body: {
     /** UUID of the user associated with the event. */
@@ -16019,6 +16169,9 @@ export type CreateEventApiArg = {
     action?: string;
     /** Description of the event. */
     description?: string;
+    /** Optional client-chosen key that makes recording this event safe to retry. Keys are scoped to the authenticated caller (organization and user), never to the client-settable `owner` field, so `owner` may be omitted without affecting deduplication. The first event a caller records with a key is kept, and a later create with the same key records nothing and answers 200 with that event, whatever the rest of the payload says. Use a value that names the occurrence, for example a run id, so a client replaying a local queue after a timeout never records a duplicate. Omit it for events that need no deduplication.
+     */
+    idempotencyKey?: string;
     [key: string]: any;
   };
 };
@@ -17792,7 +17945,7 @@ export type ListSchedulesApiResponse = /** status 200 Schedules page */ {
     pausedAt?: string | null;
     /** Identity that paused the schedule. Server-managed. */
     pausedBy?: string;
-    /** Reason given for pausing the schedule. Server-managed. */
+    /** Reason given for pausing the schedule, set with `paused` on create or update. Empty when not paused. */
     pauseReason?: string;
     /** Timestamp of schedule creation. */
     createdAt: string;
@@ -17903,7 +18056,7 @@ export type CreateScheduleApiResponse = /** status 201 Schedule created */ {
   pausedAt?: string | null;
   /** Identity that paused the schedule. Server-managed. */
   pausedBy?: string;
-  /** Reason given for pausing the schedule. Server-managed. */
+  /** Reason given for pausing the schedule, set with `paused` on create or update. Empty when not paused. */
   pauseReason?: string;
   /** Timestamp of schedule creation. */
   createdAt: string;
@@ -17936,6 +18089,13 @@ export type CreateScheduleApiArg = {
     maxRetries?: number;
     /** Minutes to wait before a retry becomes due. */
     retryDelayMinutes?: number;
+    /** `true` pauses the schedule so it is never claimed (unless a claim
+        carries `ignorePause`); `false` resumes it. Omit to leave the pause
+        unchanged. The server records `pausedAt` and `pausedBy`.
+         */
+    paused?: boolean;
+    /** Reason for pausing; stored only while `paused` is true and cleared on resume. */
+    pauseReason?: string;
   };
 };
 export type ClaimNextScheduleApiResponse = /** status 200 The claimed schedule */ {
@@ -18016,7 +18176,7 @@ export type ClaimNextScheduleApiResponse = /** status 200 The claimed schedule *
   pausedAt?: string | null;
   /** Identity that paused the schedule. Server-managed. */
   pausedBy?: string;
-  /** Reason given for pausing the schedule. Server-managed. */
+  /** Reason given for pausing the schedule, set with `paused` on create or update. Empty when not paused. */
   pauseReason?: string;
   /** Timestamp of schedule creation. */
   createdAt: string;
@@ -18037,49 +18197,6 @@ export type ClaimNextScheduleApiArg = {
     ignorePause?: boolean;
   };
 };
-export type GetSchedulePauseApiResponse = /** status 200 The organization-wide pause */ {
-  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-  id: string;
-  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-  organizationId: string;
-  /** Time the pause was set. */
-  pausedAt: string;
-  /** Identity that set the pause. Server-managed. */
-  pausedBy?: string;
-  /** Reason given for pausing every schedule in the organization. */
-  reason?: string;
-  /** Timestamp of schedule pause creation. */
-  createdAt: string;
-  /** Timestamp of last schedule pause modification. */
-  updatedAt: string;
-};
-export type GetSchedulePauseApiArg = void;
-export type SetSchedulePauseApiResponse = /** status 200 The organization-wide pause */ {
-  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-  id: string;
-  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-  organizationId: string;
-  /** Time the pause was set. */
-  pausedAt: string;
-  /** Identity that set the pause. Server-managed. */
-  pausedBy?: string;
-  /** Reason given for pausing every schedule in the organization. */
-  reason?: string;
-  /** Timestamp of schedule pause creation. */
-  createdAt: string;
-  /** Timestamp of last schedule pause modification. */
-  updatedAt: string;
-};
-export type SetSchedulePauseApiArg = {
-  body: {
-    /** Identity setting the pause; defaults to the authenticated user. */
-    pausedBy?: string;
-    /** Reason for the pause. */
-    reason?: string;
-  };
-};
-export type ClearSchedulePauseApiResponse = unknown;
-export type ClearSchedulePauseApiArg = void;
 export type GetScheduleByIdApiResponse = /** status 200 Schedule response */ {
   /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
   id: string;
@@ -18158,7 +18275,7 @@ export type GetScheduleByIdApiResponse = /** status 200 Schedule response */ {
   pausedAt?: string | null;
   /** Identity that paused the schedule. Server-managed. */
   pausedBy?: string;
-  /** Reason given for pausing the schedule. Server-managed. */
+  /** Reason given for pausing the schedule, set with `paused` on create or update. Empty when not paused. */
   pauseReason?: string;
   /** Timestamp of schedule creation. */
   createdAt: string;
@@ -18249,7 +18366,7 @@ export type UpdateScheduleApiResponse = /** status 200 Schedule updated */ {
   pausedAt?: string | null;
   /** Identity that paused the schedule. Server-managed. */
   pausedBy?: string;
-  /** Reason given for pausing the schedule. Server-managed. */
+  /** Reason given for pausing the schedule, set with `paused` on create or update. Empty when not paused. */
   pauseReason?: string;
   /** Timestamp of schedule creation. */
   createdAt: string;
@@ -18284,6 +18401,13 @@ export type UpdateScheduleApiArg = {
     maxRetries?: number;
     /** Minutes to wait before a retry becomes due. */
     retryDelayMinutes?: number;
+    /** `true` pauses the schedule so it is never claimed (unless a claim
+        carries `ignorePause`); `false` resumes it. Omit to leave the pause
+        unchanged. The server records `pausedAt` and `pausedBy`.
+         */
+    paused?: boolean;
+    /** Reason for pausing; stored only while `paused` is true and cleared on resume. */
+    pauseReason?: string;
   };
 };
 export type DeleteScheduleByIdApiResponse = unknown;
@@ -18369,7 +18493,7 @@ export type ClaimScheduleApiResponse = /** status 200 The claimed schedule */ {
   pausedAt?: string | null;
   /** Identity that paused the schedule. Server-managed. */
   pausedBy?: string;
-  /** Reason given for pausing the schedule. Server-managed. */
+  /** Reason given for pausing the schedule, set with `paused` on create or update. Empty when not paused. */
   pauseReason?: string;
   /** Timestamp of schedule creation. */
   createdAt: string;
@@ -18470,7 +18594,7 @@ export type RenewScheduleClaimApiResponse = /** status 200 The schedule with its
   pausedAt?: string | null;
   /** Identity that paused the schedule. Server-managed. */
   pausedBy?: string;
-  /** Reason given for pausing the schedule. Server-managed. */
+  /** Reason given for pausing the schedule, set with `paused` on create or update. Empty when not paused. */
   pauseReason?: string;
   /** Timestamp of schedule creation. */
   createdAt: string;
@@ -18567,7 +18691,7 @@ export type ReleaseScheduleClaimApiResponse = /** status 200 The released schedu
   pausedAt?: string | null;
   /** Identity that paused the schedule. Server-managed. */
   pausedBy?: string;
-  /** Reason given for pausing the schedule. Server-managed. */
+  /** Reason given for pausing the schedule, set with `paused` on create or update. Empty when not paused. */
   pauseReason?: string;
   /** Timestamp of schedule creation. */
   createdAt: string;
@@ -18593,194 +18717,6 @@ export type ReleaseScheduleClaimApiArg = {
     /** Retries used so far for the current run. */
     retryCount?: number;
   };
-};
-export type PauseScheduleApiResponse = /** status 200 The paused schedule */ {
-  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-  id: string;
-  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-  organizationId: string;
-  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-  workspaceId?: string;
-  /** Human-readable name for the schedule. */
-  name: string;
-  /** The action the worker runs when it holds the schedule's claim, for example a command name. */
-  action: string;
-  /** Action parameters, stored as a JSON blob. */
-  params?: object;
-  /** Whether the schedule is eligible to run. A disabled schedule is never claimed. */
-  enabled: boolean;
-  /** Time the schedule first becomes due. */
-  runAt?: string | null;
-  /** Next time a recurring or retrying schedule becomes due. */
-  nextRunAt?: string | null;
-  /** Recurrence rule for repeating schedules. Empty for a run-once schedule. */
-  recurrence?: string;
-  /** Lifecycle status. `pending`: created, not yet due-scheduled.
-    `scheduled`: waiting for its due time. `assigned`: designated for a
-    particular worker but not yet claimed. `claimed`: a worker holds the
-    claim and has not started. `running`: the claim holder is executing
-    it. `retrying`: the last attempt failed and another is due.
-    `completed`, `failed` and `cancelled` are terminal for a run-once
-    schedule; a recurring schedule returns to `scheduled`.
-     */
-  status:
-    | "pending"
-    | "scheduled"
-    | "assigned"
-    | "claimed"
-    | "running"
-    | "retrying"
-    | "completed"
-    | "failed"
-    | "cancelled";
-  /** Attempts already retried for the current run. */
-  retryCount: number;
-  /** Maximum retries before the run is marked failed. */
-  maxRetries: number;
-  /** Minutes to wait before a retry becomes due. */
-  retryDelayMinutes?: number;
-  /** Time of the most recent attempt. */
-  lastRunAt?: string | null;
-  /** Error reported by the most recent attempt. */
-  lastError?: string;
-  /** The schedule's live claim, when one is held. Server-managed; omitted when the schedule is unclaimed. */
-  claim?: {
-    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-    id: string;
-    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-    organizationId: string;
-    /** Type of the claimed resource, for example `schedule`. */
-    resourceType: string;
-    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-    resourceId: string;
-    /** Identity of the holder, as asserted by the worker that took the claim (for example a machine and process identifier). */
-    claimant: string;
-    /** Lifecycle of the claim. `active` while held, `released` once the holder lets it go, `expired` once `expiresAt` passed without a renewal. */
-    status: "active" | "released" | "expired";
-    /** Time the claim was taken. */
-    claimedAt: string;
-    /** Time the claim lapses unless the holder renews it. Always set by the server; a claim past this time is stale. */
-    expiresAt: string;
-    /** Time the holder released the claim. Null while the claim is active or after it expired. */
-    releasedAt?: string | null;
-    /** Timestamp of claim creation. */
-    createdAt: string;
-    /** Timestamp of last claim modification. */
-    updatedAt: string;
-  };
-  /** Time the schedule was paused. Null when the schedule is not paused. Server-managed. */
-  pausedAt?: string | null;
-  /** Identity that paused the schedule. Server-managed. */
-  pausedBy?: string;
-  /** Reason given for pausing the schedule. Server-managed. */
-  pauseReason?: string;
-  /** Timestamp of schedule creation. */
-  createdAt: string;
-  /** Timestamp of last schedule modification. */
-  updatedAt: string;
-  /** Timestamp when the schedule was soft-deleted. Null while live. */
-  deletedAt?: string | null;
-};
-export type PauseScheduleApiArg = {
-  /** Schedule ID */
-  scheduleId: string;
-  body: {
-    /** Identity setting the pause; defaults to the authenticated user. */
-    pausedBy?: string;
-    /** Reason for the pause. */
-    reason?: string;
-  };
-};
-export type ResumeScheduleApiResponse = /** status 200 The resumed schedule */ {
-  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-  id: string;
-  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-  organizationId: string;
-  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-  workspaceId?: string;
-  /** Human-readable name for the schedule. */
-  name: string;
-  /** The action the worker runs when it holds the schedule's claim, for example a command name. */
-  action: string;
-  /** Action parameters, stored as a JSON blob. */
-  params?: object;
-  /** Whether the schedule is eligible to run. A disabled schedule is never claimed. */
-  enabled: boolean;
-  /** Time the schedule first becomes due. */
-  runAt?: string | null;
-  /** Next time a recurring or retrying schedule becomes due. */
-  nextRunAt?: string | null;
-  /** Recurrence rule for repeating schedules. Empty for a run-once schedule. */
-  recurrence?: string;
-  /** Lifecycle status. `pending`: created, not yet due-scheduled.
-    `scheduled`: waiting for its due time. `assigned`: designated for a
-    particular worker but not yet claimed. `claimed`: a worker holds the
-    claim and has not started. `running`: the claim holder is executing
-    it. `retrying`: the last attempt failed and another is due.
-    `completed`, `failed` and `cancelled` are terminal for a run-once
-    schedule; a recurring schedule returns to `scheduled`.
-     */
-  status:
-    | "pending"
-    | "scheduled"
-    | "assigned"
-    | "claimed"
-    | "running"
-    | "retrying"
-    | "completed"
-    | "failed"
-    | "cancelled";
-  /** Attempts already retried for the current run. */
-  retryCount: number;
-  /** Maximum retries before the run is marked failed. */
-  maxRetries: number;
-  /** Minutes to wait before a retry becomes due. */
-  retryDelayMinutes?: number;
-  /** Time of the most recent attempt. */
-  lastRunAt?: string | null;
-  /** Error reported by the most recent attempt. */
-  lastError?: string;
-  /** The schedule's live claim, when one is held. Server-managed; omitted when the schedule is unclaimed. */
-  claim?: {
-    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-    id: string;
-    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-    organizationId: string;
-    /** Type of the claimed resource, for example `schedule`. */
-    resourceType: string;
-    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
-    resourceId: string;
-    /** Identity of the holder, as asserted by the worker that took the claim (for example a machine and process identifier). */
-    claimant: string;
-    /** Lifecycle of the claim. `active` while held, `released` once the holder lets it go, `expired` once `expiresAt` passed without a renewal. */
-    status: "active" | "released" | "expired";
-    /** Time the claim was taken. */
-    claimedAt: string;
-    /** Time the claim lapses unless the holder renews it. Always set by the server; a claim past this time is stale. */
-    expiresAt: string;
-    /** Time the holder released the claim. Null while the claim is active or after it expired. */
-    releasedAt?: string | null;
-    /** Timestamp of claim creation. */
-    createdAt: string;
-    /** Timestamp of last claim modification. */
-    updatedAt: string;
-  };
-  /** Time the schedule was paused. Null when the schedule is not paused. Server-managed. */
-  pausedAt?: string | null;
-  /** Identity that paused the schedule. Server-managed. */
-  pausedBy?: string;
-  /** Reason given for pausing the schedule. Server-managed. */
-  pauseReason?: string;
-  /** Timestamp of schedule creation. */
-  createdAt: string;
-  /** Timestamp of last schedule modification. */
-  updatedAt: string;
-  /** Timestamp when the schedule was soft-deleted. Null while live. */
-  deletedAt?: string | null;
-};
-export type ResumeScheduleApiArg = {
-  /** Schedule ID */
-  scheduleId: string;
 };
 export type GetSchedulesOfWorkspaceApiResponse = /** status 200 Schedules page */ {
   /** Current page number of the result set. */
@@ -18868,7 +18804,7 @@ export type GetSchedulesOfWorkspaceApiResponse = /** status 200 Schedules page *
     pausedAt?: string | null;
     /** Identity that paused the schedule. Server-managed. */
     pausedBy?: string;
-    /** Reason given for pausing the schedule. Server-managed. */
+    /** Reason given for pausing the schedule, set with `paused` on create or update. Empty when not paused. */
     pauseReason?: string;
     /** Timestamp of schedule creation. */
     createdAt: string;
@@ -18979,7 +18915,7 @@ export type AssignScheduleToWorkspaceApiResponse = /** status 200 The linked sch
   pausedAt?: string | null;
   /** Identity that paused the schedule. Server-managed. */
   pausedBy?: string;
-  /** Reason given for pausing the schedule. Server-managed. */
+  /** Reason given for pausing the schedule, set with `paused` on create or update. Empty when not paused. */
   pauseReason?: string;
   /** Timestamp of schedule creation. */
   createdAt: string;
@@ -19072,7 +19008,7 @@ export type UnassignScheduleFromWorkspaceApiResponse = /** status 200 The unlink
   pausedAt?: string | null;
   /** Identity that paused the schedule. Server-managed. */
   pausedBy?: string;
-  /** Reason given for pausing the schedule. Server-managed. */
+  /** Reason given for pausing the schedule, set with `paused` on create or update. Empty when not paused. */
   pauseReason?: string;
   /** Timestamp of schedule creation. */
   createdAt: string;
@@ -20017,7 +19953,7 @@ export type GetEnvironmentsOfWorkspaceApiResponse = /** status 200 Environments 
         
         At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
         
-        Server-owned and not client-settable. It is absent from `EnvironmentPayload`, which every environment POST and PUT requestBody references, and from the create-or-edit form, so the environment create and update endpoints have no field for it. That exclusion is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
+        Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged values (`user` and `profile`), and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
         
         The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
     purpose?: "user" | "administrative" | "profile";
@@ -21569,10 +21505,6 @@ export const {
   useLazyListSchedulesQuery,
   useCreateScheduleMutation,
   useClaimNextScheduleMutation,
-  useGetSchedulePauseQuery,
-  useLazyGetSchedulePauseQuery,
-  useSetSchedulePauseMutation,
-  useClearSchedulePauseMutation,
   useGetScheduleByIdQuery,
   useLazyGetScheduleByIdQuery,
   useUpdateScheduleMutation,
@@ -21580,8 +21512,6 @@ export const {
   useClaimScheduleMutation,
   useRenewScheduleClaimMutation,
   useReleaseScheduleClaimMutation,
-  usePauseScheduleMutation,
-  useResumeScheduleMutation,
   useGetSchedulesOfWorkspaceQuery,
   useLazyGetSchedulesOfWorkspaceQuery,
   useAssignScheduleToWorkspaceMutation,
