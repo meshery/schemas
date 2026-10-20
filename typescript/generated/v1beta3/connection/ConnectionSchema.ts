@@ -35,14 +35,8 @@ const ConnectionSchema: Record<string, unknown> = {
           "Connections"
         ],
         "operationId": "getConnections",
-        "x-mcp": {
-          "expose": true,
-          "title": "Get connections",
-          "scope": "connections:read",
-          "description": "Read-only. Returns a paginated list of connections for the authenticated user with filtering, sorting and pagination support. When `X-Current-Orgid` is also sent, it must name the same organization as the `orgId` query; a mismatch is refused with a 400 (the organization selector in docs/mcp-operation-contract.md). When `X-Current-Orgid` is omitted, a sent `orgId` query names the acting organization (subject to the live-membership rule) and does not have to equal a selected organization."
-        },
         "summary": "Get all connections",
-        "description": "Returns a paginated list of connections for the authenticated user with filtering, sorting and pagination support. When `X-Current-Orgid` is also sent, it must name the same organization as the `orgId` query; a mismatch is refused with a 400 (the organization selector in docs/mcp-operation-contract.md). When `X-Current-Orgid` is omitted, a sent `orgId` query names the acting organization (subject to the live-membership rule) and does not have to equal a selected organization.\n",
+        "description": "Returns a paginated list of connections for the authenticated user with filtering, sorting and pagination support",
         "parameters": [
           {
             "name": "page",
@@ -94,18 +88,6 @@ const ConnectionSchema: Record<string, unknown> = {
             "schema": {
               "type": "string",
               "format": "uuid"
-            }
-          },
-          {
-            "name": "X-Current-Orgid",
-            "in": "header",
-            "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
-            "schema": {
-              "type": "string",
-              "minLength": 36,
-              "maxLength": 36,
-              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
             }
           },
           {
@@ -212,8 +194,7 @@ const ConnectionSchema: Record<string, unknown> = {
                           "type",
                           "subType",
                           "kind",
-                          "status",
-                          "organizationId"
+                          "status"
                         ],
                         "properties": {
                           "id": {
@@ -243,7 +224,7 @@ const ConnectionSchema: Record<string, unknown> = {
                           "description": {
                             "x-oapi-codegen-extra-tags": {
                               "db": "description",
-                              "json": "description,omitempty"
+                              "json": "description"
                             },
                             "x-order": 3,
                             "type": "string",
@@ -253,7 +234,7 @@ const ConnectionSchema: Record<string, unknown> = {
                           "url": {
                             "x-oapi-codegen-extra-tags": {
                               "db": "url",
-                              "json": "url,omitempty"
+                              "json": "url"
                             },
                             "x-order": 4,
                             "type": "string",
@@ -279,7 +260,6 @@ const ConnectionSchema: Record<string, unknown> = {
                           "type": {
                             "x-oapi-codegen-extra-tags": {
                               "db": "type",
-                              "gorm": "column:type",
                               "json": "type",
                               "yaml": "type"
                             },
@@ -1021,13 +1001,12 @@ const ConnectionSchema: Record<string, unknown> = {
                             "x-go-type-skip-optional-pointer": true
                           },
                           "organizationId": {
-                            "description": "The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.\n",
-                            "x-go-name": "OrganizationID",
-                            "x-go-type-skip-optional-pointer": true,
+                            "description": "Organization the connection is registered in, taken from the `X-Current-Orgid` header on registration. Servers implementing this contract use it, with the owner and `metadata.machineId`, as the deduplication key for `desktop` connections. Lets an organization list and count its connections (for example its registered desktop installs) without going through each owner. Absent on connections that predate it.\n",
                             "x-oapi-codegen-extra-tags": {
                               "db": "organization_id",
-                              "json": "organizationId"
+                              "json": "organizationId,omitempty"
                             },
+                            "x-go-type-skip-optional-pointer": false,
                             "x-order": 19,
                             "type": "string",
                             "format": "uuid",
@@ -1213,14 +1192,16 @@ const ConnectionSchema: Record<string, unknown> = {
                                 },
                                 "purpose": {
                                   "type": "string",
-                                  "description": "What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).\n\nAbsent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for \"not user\", so the property fails closed.\n\nAt most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a \"not `user`\" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.\n\nPrivileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.\n\nThe database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.",
+                                  "description": "What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `profile` is an ordinary, non-privileged environment that holds one profile, by convention one per profile: `name` is the profile's short name, `owner` is the profile's user, `metadata` holds the profile's settings, and the profile's accounts are linked as Connections. Like `user`, it carries no authority and a client may choose it.\n\nAbsent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for \"not user\", so the property fails closed.\n\nAt most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a \"not `user`\" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.\n\nPrivileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged values (`user` and `profile`), and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.\n\nThe database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.",
                                   "enum": [
                                     "user",
-                                    "administrative"
+                                    "administrative",
+                                    "profile"
                                   ],
                                   "x-enum-varnames": [
                                     "EnvironmentPurposeUser",
-                                    "EnvironmentPurposeAdministrative"
+                                    "EnvironmentPurposeAdministrative",
+                                    "EnvironmentPurposeProfile"
                                   ],
                                   "x-go-type-skip-optional-pointer": true,
                                   "x-oapi-codegen-extra-tags": {
@@ -1305,108 +1286,12 @@ const ConnectionSchema: Record<string, unknown> = {
               }
             }
           },
-          "400": {
-            "description": "Invalid request body or request param",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
           "401": {
             "description": "Expired JWT token used or insufficient privilege",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Result not found",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
-                  "required": [
-                    "code",
-                    "message",
-                    "choices"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
-                      "enum": [
-                        "organization_selection_required"
-                      ]
-                    },
-                    "message": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The sentence the caller is shown."
-                    },
-                    "choices": {
-                      "type": "array",
-                      "minItems": 2,
-                      "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
-                      "items": {
-                        "type": "object",
-                        "description": "An organization the call could act in. Same fields as AvailableOrganization.",
-                        "required": [
-                          "id",
-                          "name",
-                          "description"
-                        ],
-                        "additionalProperties": false,
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid",
-                            "x-go-type": "uuid.UUID",
-                            "x-go-type-import": {
-                              "path": "github.com/gofrs/uuid"
-                            },
-                            "description": "Organization ID.",
-                            "x-go-name": "ID"
-                          },
-                          "name": {
-                            "type": "string",
-                            "description": "Name of the organization."
-                          },
-                          "description": {
-                            "type": "string",
-                            "description": "Description of the organization."
-                          }
-                        }
-                      }
-                    }
-                  }
                 }
               }
             }
@@ -1433,13 +1318,13 @@ const ConnectionSchema: Record<string, unknown> = {
         ],
         "operationId": "registerConnection",
         "summary": "Register a new connection",
-        "description": "Register a new connection with credentials. Meshery Cloud reserves the GitHub App connection's identity (name `GitHub App`, sub_type `git`): only its GitHub authorization flow creates that connection, so a request naming it is refused with a `409` MeshKit error that names the reserved GitHub App connection identity.\n\nEvery connection belongs to exactly one organization. The server assigns `organizationId` from the session (`X-Current-Orgid`, then the caller's selected organization) and does not accept it in the body. When the session names none, the server may use the caller's only organization (Meshery Cloud: the only live organization the caller belongs to, else the only one of those the caller owns); it must not guess between several, and answers 400 instead.\n\nDesktop registration uses this shared operation, but kind `desktop` is implemented by Cloud: a server that does not support it rejects a `desktop` body with `400`. The heartbeat and deregistration routes are Cloud-only. A client desktop app install registers itself on every connect to Cloud, sign-in included, with kind `desktop`, type `platform`, sub_type `management`, status `connected`, and `metadata` matching `DesktopConnectionMetadata`. Servers implementing this contract must take the organization from the `X-Current-Orgid` header, refuse a `desktop` registration without it with `400`, and refuse a caller who is not a live member of that organization with `403`. They must deduplicate on (organization, owner, `metadata.installationId`): registering the same install again updates that connection and returns `200`, while a new connection returns `201`. A repeat registration carries the stored `metadata.platformSessions`, `metadata.platformSessionsReportedAt`, `metadata.chromeProfileMappings` and `metadata.chromeProfileMappingsReportedAt` forward from the stored row: it can neither set nor erase them. A `desktop` body whose metadata lacks `installationId` is refused with `400`. Installs on one computer share `metadata.computerId`, so a server can group them by computer. The kind names the connection type, never the product that runs on the machine.\n\nA `desktop` registration whose `metadata.clientName` and `metadata.appVersion` fall below the server's minimum version for that client is refused with `426` and a `ClientUpgradeRequiredError` body; the connection, when it exists, is set to `maintenance`. Servers must link the API token that authenticated the registration to the connection (`metadata.tokenId`, server-written) and revoke that token when the connection is deregistered or deleted. When a later registration of the same connection authenticates with a different token, the server revokes the token previously linked to it. One sign-in can back one install's connections in several organizations, so a token is revoked only once no live connection of the same owner still links it: removing or superseding one organization's connection must not sign the install out of another. Registrations beyond the organization's device limit are accepted; the organization is flagged through the capabilities document's `session.deviceUsage` instead.\n",
+        "description": "Register a new connection with credentials. Meshery Cloud reserves the GitHub App connection's identity (name `GitHub App`, sub_type `git`): only its GitHub authorization flow creates that connection, so a request naming it is refused with a `409` MeshKit error that names the reserved GitHub App connection identity.\n\nDesktop registration is Cloud-only. A client desktop app install registers itself on sign-in with kind `desktop`, type `platform`, sub_type `management`, status `connected`, and `metadata` matching `DesktopConnectionMetadata`. Servers implementing this contract must take the organization from the `X-Current-Orgid` header, refuse a `desktop` registration without it with `400`, and refuse a caller who is not a live member of that organization with `403`. They must deduplicate on (organization, owner, `metadata.machineId`): registering the same machine again updates that connection and returns `200`, while a new connection returns `201`. A `desktop` body whose metadata lacks `machineId` is refused with `400`. The product the machine runs is a metadata value (`metadata.appName`), never a kind.\n",
         "parameters": [
           {
             "name": "X-Current-Orgid",
             "in": "header",
             "required": false,
-            "description": "Session organization. The server assigns `Connection.organizationId` from this header when it is present, and from the caller's selected organization when it is absent. Kind `desktop` requires the header: a desktop registration without it is refused with 400.\n",
+            "description": "Organization the connection is registered in. Required for kind `desktop`; ignored for other kinds.\n",
             "schema": {
               "type": "string",
               "format": "uuid"
@@ -1452,7 +1337,7 @@ const ConnectionSchema: Record<string, unknown> = {
             "application/json": {
               "schema": {
                 "type": "object",
-                "description": "Payload for creating or updating a connection. `organizationId` is not a client field. The server assigns it from the session organization.\n",
+                "description": "Payload for creating or updating a connection",
                 "properties": {
                   "id": {
                     "type": "string",
@@ -2017,8 +1902,7 @@ const ConnectionSchema: Record<string, unknown> = {
                     "type",
                     "subType",
                     "kind",
-                    "status",
-                    "organizationId"
+                    "status"
                   ],
                   "properties": {
                     "id": {
@@ -2048,7 +1932,7 @@ const ConnectionSchema: Record<string, unknown> = {
                     "description": {
                       "x-oapi-codegen-extra-tags": {
                         "db": "description",
-                        "json": "description,omitempty"
+                        "json": "description"
                       },
                       "x-order": 3,
                       "type": "string",
@@ -2058,7 +1942,7 @@ const ConnectionSchema: Record<string, unknown> = {
                     "url": {
                       "x-oapi-codegen-extra-tags": {
                         "db": "url",
-                        "json": "url,omitempty"
+                        "json": "url"
                       },
                       "x-order": 4,
                       "type": "string",
@@ -2084,7 +1968,6 @@ const ConnectionSchema: Record<string, unknown> = {
                     "type": {
                       "x-oapi-codegen-extra-tags": {
                         "db": "type",
-                        "gorm": "column:type",
                         "json": "type",
                         "yaml": "type"
                       },
@@ -2826,13 +2709,12 @@ const ConnectionSchema: Record<string, unknown> = {
                       "x-go-type-skip-optional-pointer": true
                     },
                     "organizationId": {
-                      "description": "The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.\n",
-                      "x-go-name": "OrganizationID",
-                      "x-go-type-skip-optional-pointer": true,
+                      "description": "Organization the connection is registered in, taken from the `X-Current-Orgid` header on registration. Servers implementing this contract use it, with the owner and `metadata.machineId`, as the deduplication key for `desktop` connections. Lets an organization list and count its connections (for example its registered desktop installs) without going through each owner. Absent on connections that predate it.\n",
                       "x-oapi-codegen-extra-tags": {
                         "db": "organization_id",
-                        "json": "organizationId"
+                        "json": "organizationId,omitempty"
                       },
+                      "x-go-type-skip-optional-pointer": false,
                       "x-order": 19,
                       "type": "string",
                       "format": "uuid",
@@ -3018,14 +2900,16 @@ const ConnectionSchema: Record<string, unknown> = {
                           },
                           "purpose": {
                             "type": "string",
-                            "description": "What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).\n\nAbsent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for \"not user\", so the property fails closed.\n\nAt most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a \"not `user`\" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.\n\nPrivileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.\n\nThe database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.",
+                            "description": "What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `blowhorn` designates an environment the platform itself provisions to hold an organization's Blowhorn configuration and secrets, resolved by the purpose-typed credential chain; it is privileged in the same sense as `administrative`.\n\nAbsent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for \"not user\", so the property fails closed.\n\nAt most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a \"not `user`\" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.\n\nServer-owned and not client-settable. It is absent from `EnvironmentPayload`, which every environment POST and PUT requestBody references, and from the create-or-edit form, so the environment create and update endpoints have no field for it. That exclusion is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.\n\nThe database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.",
                             "enum": [
                               "user",
-                              "administrative"
+                              "administrative",
+                              "blowhorn"
                             ],
                             "x-enum-varnames": [
                               "EnvironmentPurposeUser",
-                              "EnvironmentPurposeAdministrative"
+                              "EnvironmentPurposeAdministrative",
+                              "EnvironmentPurposeBlowhorn"
                             ],
                             "x-go-type-skip-optional-pointer": true,
                             "x-oapi-codegen-extra-tags": {
@@ -3087,8 +2971,7 @@ const ConnectionSchema: Record<string, unknown> = {
                     "type",
                     "subType",
                     "kind",
-                    "status",
-                    "organizationId"
+                    "status"
                   ],
                   "properties": {
                     "id": {
@@ -3118,7 +3001,7 @@ const ConnectionSchema: Record<string, unknown> = {
                     "description": {
                       "x-oapi-codegen-extra-tags": {
                         "db": "description",
-                        "json": "description,omitempty"
+                        "json": "description"
                       },
                       "x-order": 3,
                       "type": "string",
@@ -3128,7 +3011,7 @@ const ConnectionSchema: Record<string, unknown> = {
                     "url": {
                       "x-oapi-codegen-extra-tags": {
                         "db": "url",
-                        "json": "url,omitempty"
+                        "json": "url"
                       },
                       "x-order": 4,
                       "type": "string",
@@ -3154,7 +3037,6 @@ const ConnectionSchema: Record<string, unknown> = {
                     "type": {
                       "x-oapi-codegen-extra-tags": {
                         "db": "type",
-                        "gorm": "column:type",
                         "json": "type",
                         "yaml": "type"
                       },
@@ -3896,13 +3778,12 @@ const ConnectionSchema: Record<string, unknown> = {
                       "x-go-type-skip-optional-pointer": true
                     },
                     "organizationId": {
-                      "description": "The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.\n",
-                      "x-go-name": "OrganizationID",
-                      "x-go-type-skip-optional-pointer": true,
+                      "description": "Organization the connection is registered in, taken from the `X-Current-Orgid` header on registration. Servers implementing this contract use it, with the owner and `metadata.machineId`, as the deduplication key for `desktop` connections. Lets an organization list and count its connections (for example its registered desktop installs) without going through each owner. Absent on connections that predate it.\n",
                       "x-oapi-codegen-extra-tags": {
                         "db": "organization_id",
-                        "json": "organizationId"
+                        "json": "organizationId,omitempty"
                       },
+                      "x-go-type-skip-optional-pointer": false,
                       "x-order": 19,
                       "type": "string",
                       "format": "uuid",
@@ -4088,14 +3969,16 @@ const ConnectionSchema: Record<string, unknown> = {
                           },
                           "purpose": {
                             "type": "string",
-                            "description": "What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).\n\nAbsent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for \"not user\", so the property fails closed.\n\nAt most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a \"not `user`\" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.\n\nPrivileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.\n\nThe database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.",
+                            "description": "What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `profile` is an ordinary, non-privileged environment that holds one profile, by convention one per profile: `name` is the profile's short name, `owner` is the profile's user, `metadata` holds the profile's settings, and the profile's accounts are linked as Connections. Like `user`, it carries no authority and a client may choose it.\n\nAbsent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for \"not user\", so the property fails closed.\n\nAt most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a \"not `user`\" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.\n\nPrivileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged values (`user` and `profile`), and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.\n\nThe database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.",
                             "enum": [
                               "user",
-                              "administrative"
+                              "administrative",
+                              "profile"
                             ],
                             "x-enum-varnames": [
                               "EnvironmentPurposeUser",
-                              "EnvironmentPurposeAdministrative"
+                              "EnvironmentPurposeAdministrative",
+                              "EnvironmentPurposeProfile"
                             ],
                             "x-go-type-skip-optional-pointer": true,
                             "x-oapi-codegen-extra-tags": {
@@ -4176,7 +4059,7 @@ const ConnectionSchema: Record<string, unknown> = {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
                   "required": [
                     "error"
                   ],
@@ -4214,259 +4097,6 @@ const ConnectionSchema: Record<string, unknown> = {
                       "description": "MeshKit's suggested remediations for the error.",
                       "items": {
                         "type": "string"
-                      }
-                    },
-                    "planRequirement": {
-                      "type": "object",
-                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
-                      "required": [
-                        "organizationId",
-                        "currentPlans",
-                        "eligiblePlans",
-                        "upgradeRoles"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "organizationId": {
-                          "type": "string",
-                          "format": "uuid",
-                          "x-go-type": "uuid.UUID",
-                          "x-go-type-import": {
-                            "path": "github.com/gofrs/uuid"
-                          },
-                          "x-go-name": "OrganizationID",
-                          "description": "The organization whose plan was checked, the acting organization of the call."
-                        },
-                        "feature": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
-                        },
-                        "featureTitle": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
-                        },
-                        "currentPlans": {
-                          "type": "array",
-                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "eligiblePlans": {
-                          "type": "array",
-                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "upgradeUrl": {
-                          "type": "string",
-                          "format": "uri",
-                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
-                        },
-                        "upgradeRoles": {
-                          "type": "array",
-                          "minItems": 1,
-                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "426": {
-            "description": "The client's version is below the provider's minimum for that client. The client must update before it can register or keep a connection alive; the body names the minimum and where to get an update.\n",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "Body of a 426 answer: a MeshKit error sentence plus the client's compatibility, so the client can show the minimum and where to update.\n",
-                  "additionalProperties": false,
-                  "required": [
-                    "error",
-                    "compatibility"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The sentence the caller is shown."
-                    },
-                    "code": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "MeshKit error code allocated by the emitting service; not a stable part of this contract."
-                    },
-                    "compatibility": {
-                      "type": "object",
-                      "description": "Whether a client application's version meets the provider's minimum for that client. A client whose `compatible` is false must update before it registers or keeps a connection alive; the provider answers those calls with 426. A client the provider has no minimum for is compatible and has no `minimumVersion`.\n",
-                      "additionalProperties": false,
-                      "required": [
-                        "clientName",
-                        "clientVersion",
-                        "compatible"
-                      ],
-                      "properties": {
-                        "clientName": {
-                          "type": "string",
-                          "description": "Identifier of a client application, for example the product name of a desktop app, lowercase. It is a value chosen by the client; the provider keys its minimum client versions by it.\n",
-                          "minLength": 1,
-                          "maxLength": 64,
-                          "pattern": "^[a-z0-9][a-z0-9-]*$"
-                        },
-                        "clientVersion": {
-                          "type": "string",
-                          "description": "The client's version as it reported it, as `MAJOR.MINOR.PATCH` with an optional leading `v`, for example `v1.25.0`. Versions are ordered by their numeric parts, so `v1.9.0` is older than `v1.25.0`.",
-                          "maxLength": 64
-                        },
-                        "minimumVersion": {
-                          "type": "string",
-                          "description": "Oldest client version the provider accepts for this client. Absent when the provider sets no minimum.",
-                          "maxLength": 64
-                        },
-                        "compatible": {
-                          "type": "boolean",
-                          "description": "True when `clientVersion` is at or above `minimumVersion`, or when there is no minimum."
-                        },
-                        "upgradeUrl": {
-                          "type": "string",
-                          "description": "Where the client can get an update, when the provider knows one.",
-                          "maxLength": 2048
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying.",
-            "headers": {
-              "Retry-After": {
-                "description": "Number of seconds the caller must wait before retrying.",
-                "required": true,
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "error": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The sentence the caller is shown."
-                    },
-                    "code": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
-                    },
-                    "severity": {
-                      "type": "string",
-                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
-                      "enum": [
-                        "emergency",
-                        "alert",
-                        "critical",
-                        "fatal"
-                      ]
-                    },
-                    "probableCause": {
-                      "type": "array",
-                      "description": "MeshKit's probable causes of the error.",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "suggestedRemediation": {
-                      "type": "array",
-                      "description": "MeshKit's suggested remediations for the error.",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "planRequirement": {
-                      "type": "object",
-                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
-                      "required": [
-                        "organizationId",
-                        "currentPlans",
-                        "eligiblePlans",
-                        "upgradeRoles"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "organizationId": {
-                          "type": "string",
-                          "format": "uuid",
-                          "x-go-type": "uuid.UUID",
-                          "x-go-type-import": {
-                            "path": "github.com/gofrs/uuid"
-                          },
-                          "x-go-name": "OrganizationID",
-                          "description": "The organization whose plan was checked, the acting organization of the call."
-                        },
-                        "feature": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
-                        },
-                        "featureTitle": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
-                        },
-                        "currentPlans": {
-                          "type": "array",
-                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "eligiblePlans": {
-                          "type": "array",
-                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "upgradeUrl": {
-                          "type": "string",
-                          "format": "uri",
-                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
-                        },
-                        "upgradeRoles": {
-                          "type": "array",
-                          "minItems": 1,
-                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        }
                       }
                     }
                   }
@@ -4757,16 +4387,6 @@ const ConnectionSchema: Record<string, unknown> = {
                 }
               }
             }
-          },
-          "500": {
-            "description": "Internal server error",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
           }
         }
       }
@@ -4813,8 +4433,7 @@ const ConnectionSchema: Record<string, unknown> = {
                     "type",
                     "subType",
                     "kind",
-                    "status",
-                    "organizationId"
+                    "status"
                   ],
                   "properties": {
                     "id": {
@@ -4844,7 +4463,7 @@ const ConnectionSchema: Record<string, unknown> = {
                     "description": {
                       "x-oapi-codegen-extra-tags": {
                         "db": "description",
-                        "json": "description,omitempty"
+                        "json": "description"
                       },
                       "x-order": 3,
                       "type": "string",
@@ -4854,7 +4473,7 @@ const ConnectionSchema: Record<string, unknown> = {
                     "url": {
                       "x-oapi-codegen-extra-tags": {
                         "db": "url",
-                        "json": "url,omitempty"
+                        "json": "url"
                       },
                       "x-order": 4,
                       "type": "string",
@@ -4880,7 +4499,6 @@ const ConnectionSchema: Record<string, unknown> = {
                     "type": {
                       "x-oapi-codegen-extra-tags": {
                         "db": "type",
-                        "gorm": "column:type",
                         "json": "type",
                         "yaml": "type"
                       },
@@ -5622,13 +5240,12 @@ const ConnectionSchema: Record<string, unknown> = {
                       "x-go-type-skip-optional-pointer": true
                     },
                     "organizationId": {
-                      "description": "The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.\n",
-                      "x-go-name": "OrganizationID",
-                      "x-go-type-skip-optional-pointer": true,
+                      "description": "Organization the connection is registered in, taken from the `X-Current-Orgid` header on registration. Servers implementing this contract use it, with the owner and `metadata.machineId`, as the deduplication key for `desktop` connections. Lets an organization list and count its connections (for example its registered desktop installs) without going through each owner. Absent on connections that predate it.\n",
                       "x-oapi-codegen-extra-tags": {
                         "db": "organization_id",
-                        "json": "organizationId"
+                        "json": "organizationId,omitempty"
                       },
+                      "x-go-type-skip-optional-pointer": false,
                       "x-order": 19,
                       "type": "string",
                       "format": "uuid",
@@ -5814,14 +5431,16 @@ const ConnectionSchema: Record<string, unknown> = {
                           },
                           "purpose": {
                             "type": "string",
-                            "description": "What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).\n\nAbsent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for \"not user\", so the property fails closed.\n\nAt most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a \"not `user`\" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.\n\nPrivileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.\n\nThe database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.",
+                            "description": "What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `profile` is an ordinary, non-privileged environment that holds one profile, by convention one per profile: `name` is the profile's short name, `owner` is the profile's user, `metadata` holds the profile's settings, and the profile's accounts are linked as Connections. Like `user`, it carries no authority and a client may choose it.\n\nAbsent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for \"not user\", so the property fails closed.\n\nAt most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a \"not `user`\" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.\n\nPrivileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged values (`user` and `profile`), and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.\n\nThe database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.",
                             "enum": [
                               "user",
-                              "administrative"
+                              "administrative",
+                              "profile"
                             ],
                             "x-enum-varnames": [
                               "EnvironmentPurposeUser",
-                              "EnvironmentPurposeAdministrative"
+                              "EnvironmentPurposeAdministrative",
+                              "EnvironmentPurposeProfile"
                             ],
                             "x-go-type-skip-optional-pointer": true,
                             "x-oapi-codegen-extra-tags": {
@@ -5908,7 +5527,7 @@ const ConnectionSchema: Record<string, unknown> = {
         ],
         "operationId": "updateConnection",
         "summary": "Update a connection",
-        "description": "Update an existing connection. Meshery Cloud refuses, with a `409` MeshKit error naming the reserved identity, an edit that would give a connection the GitHub App connection's identity (name `GitHub App`, sub_type `git`). On the GitHub App connection itself, the server-written metadata keys `installations`, `installationId` and `installationsVerifiedAt` are carried forward from the stored row: a client edit can neither set nor erase them (other metadata keys are written as sent). Their shape is `GithubConnectionMetadata` in the v1beta3 `github` construct. On a `desktop` connection the server-written metadata keys `tokenId`, `lastSeenAt`, `platformSessions`, `platformSessionsReportedAt`, `chromeProfileMappings` and `chromeProfileMappingsReportedAt` are likewise carried forward from the stored row: an edit can neither set nor erase them, so a report can only be written through `reportDesktopPlatformSessions` or `reportDesktopChromeProfileMappings`. `organizationId` is not in the body. The server keeps the organization assigned at registration.\n",
+        "description": "Update an existing connection. Meshery Cloud refuses, with a `409` MeshKit error naming the reserved identity, an edit that would give a connection the GitHub App connection's identity (name `GitHub App`, sub_type `git`). On the GitHub App connection itself, the server-written metadata keys `installations`, `installationId` and `installationsVerifiedAt` are carried forward from the stored row: a client edit can neither set nor erase them (other metadata keys are written as sent). Their shape is `GithubConnectionMetadata` in the v1beta3 `github` construct.\n",
         "parameters": [
           {
             "name": "connectionId",
@@ -5927,7 +5546,7 @@ const ConnectionSchema: Record<string, unknown> = {
             "application/json": {
               "schema": {
                 "type": "object",
-                "description": "Payload for creating or updating a connection. `organizationId` is not a client field. The server assigns it from the session organization.\n",
+                "description": "Payload for creating or updating a connection",
                 "properties": {
                   "id": {
                     "type": "string",
@@ -6492,8 +6111,7 @@ const ConnectionSchema: Record<string, unknown> = {
                     "type",
                     "subType",
                     "kind",
-                    "status",
-                    "organizationId"
+                    "status"
                   ],
                   "properties": {
                     "id": {
@@ -6523,7 +6141,7 @@ const ConnectionSchema: Record<string, unknown> = {
                     "description": {
                       "x-oapi-codegen-extra-tags": {
                         "db": "description",
-                        "json": "description,omitempty"
+                        "json": "description"
                       },
                       "x-order": 3,
                       "type": "string",
@@ -6533,7 +6151,7 @@ const ConnectionSchema: Record<string, unknown> = {
                     "url": {
                       "x-oapi-codegen-extra-tags": {
                         "db": "url",
-                        "json": "url,omitempty"
+                        "json": "url"
                       },
                       "x-order": 4,
                       "type": "string",
@@ -6559,7 +6177,6 @@ const ConnectionSchema: Record<string, unknown> = {
                     "type": {
                       "x-oapi-codegen-extra-tags": {
                         "db": "type",
-                        "gorm": "column:type",
                         "json": "type",
                         "yaml": "type"
                       },
@@ -7301,13 +6918,12 @@ const ConnectionSchema: Record<string, unknown> = {
                       "x-go-type-skip-optional-pointer": true
                     },
                     "organizationId": {
-                      "description": "The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.\n",
-                      "x-go-name": "OrganizationID",
-                      "x-go-type-skip-optional-pointer": true,
+                      "description": "Organization the connection is registered in, taken from the `X-Current-Orgid` header on registration. Servers implementing this contract use it, with the owner and `metadata.machineId`, as the deduplication key for `desktop` connections. Lets an organization list and count its connections (for example its registered desktop installs) without going through each owner. Absent on connections that predate it.\n",
                       "x-oapi-codegen-extra-tags": {
                         "db": "organization_id",
-                        "json": "organizationId"
+                        "json": "organizationId,omitempty"
                       },
+                      "x-go-type-skip-optional-pointer": false,
                       "x-order": 19,
                       "type": "string",
                       "format": "uuid",
@@ -7493,14 +7109,16 @@ const ConnectionSchema: Record<string, unknown> = {
                           },
                           "purpose": {
                             "type": "string",
-                            "description": "What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).\n\nAbsent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for \"not user\", so the property fails closed.\n\nAt most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a \"not `user`\" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.\n\nPrivileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.\n\nThe database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.",
+                            "description": "What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `profile` is an ordinary, non-privileged environment that holds one profile, by convention one per profile: `name` is the profile's short name, `owner` is the profile's user, `metadata` holds the profile's settings, and the profile's accounts are linked as Connections. Like `user`, it carries no authority and a client may choose it.\n\nAbsent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for \"not user\", so the property fails closed.\n\nAt most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a \"not `user`\" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.\n\nPrivileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged values (`user` and `profile`), and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.\n\nThe database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.",
                             "enum": [
                               "user",
-                              "administrative"
+                              "administrative",
+                              "profile"
                             ],
                             "x-enum-varnames": [
                               "EnvironmentPurposeUser",
-                              "EnvironmentPurposeAdministrative"
+                              "EnvironmentPurposeAdministrative",
+                              "EnvironmentPurposeProfile"
                             ],
                             "x-go-type-skip-optional-pointer": true,
                             "x-oapi-codegen-extra-tags": {
@@ -7581,7 +7199,7 @@ const ConnectionSchema: Record<string, unknown> = {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
                   "required": [
                     "error"
                   ],
@@ -7620,69 +7238,6 @@ const ConnectionSchema: Record<string, unknown> = {
                       "items": {
                         "type": "string"
                       }
-                    },
-                    "planRequirement": {
-                      "type": "object",
-                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
-                      "required": [
-                        "organizationId",
-                        "currentPlans",
-                        "eligiblePlans",
-                        "upgradeRoles"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "organizationId": {
-                          "type": "string",
-                          "format": "uuid",
-                          "x-go-type": "uuid.UUID",
-                          "x-go-type-import": {
-                            "path": "github.com/gofrs/uuid"
-                          },
-                          "x-go-name": "OrganizationID",
-                          "description": "The organization whose plan was checked, the acting organization of the call."
-                        },
-                        "feature": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
-                        },
-                        "featureTitle": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
-                        },
-                        "currentPlans": {
-                          "type": "array",
-                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "eligiblePlans": {
-                          "type": "array",
-                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "upgradeUrl": {
-                          "type": "string",
-                          "format": "uri",
-                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
-                        },
-                        "upgradeRoles": {
-                          "type": "array",
-                          "minItems": 1,
-                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        }
-                      }
                     }
                   }
                 }
@@ -7711,7 +7266,7 @@ const ConnectionSchema: Record<string, unknown> = {
         ],
         "operationId": "deleteConnection",
         "summary": "Delete a connection",
-        "description": "Delete a specific connection. Deleting a connection that has a `metadata.tokenId` revokes that token, unless another live connection of the same owner still links it.",
+        "description": "Delete a specific connection",
         "parameters": [
           {
             "name": "connectionId",
@@ -7840,8 +7395,7 @@ const ConnectionSchema: Record<string, unknown> = {
                     "type",
                     "subType",
                     "kind",
-                    "status",
-                    "organizationId"
+                    "status"
                   ],
                   "properties": {
                     "id": {
@@ -7871,7 +7425,7 @@ const ConnectionSchema: Record<string, unknown> = {
                     "description": {
                       "x-oapi-codegen-extra-tags": {
                         "db": "description",
-                        "json": "description,omitempty"
+                        "json": "description"
                       },
                       "x-order": 3,
                       "type": "string",
@@ -7881,7 +7435,7 @@ const ConnectionSchema: Record<string, unknown> = {
                     "url": {
                       "x-oapi-codegen-extra-tags": {
                         "db": "url",
-                        "json": "url,omitempty"
+                        "json": "url"
                       },
                       "x-order": 4,
                       "type": "string",
@@ -7907,7 +7461,6 @@ const ConnectionSchema: Record<string, unknown> = {
                     "type": {
                       "x-oapi-codegen-extra-tags": {
                         "db": "type",
-                        "gorm": "column:type",
                         "json": "type",
                         "yaml": "type"
                       },
@@ -8649,13 +8202,12 @@ const ConnectionSchema: Record<string, unknown> = {
                       "x-go-type-skip-optional-pointer": true
                     },
                     "organizationId": {
-                      "description": "The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.\n",
-                      "x-go-name": "OrganizationID",
-                      "x-go-type-skip-optional-pointer": true,
+                      "description": "Organization the connection is registered in, taken from the `X-Current-Orgid` header on registration. Servers implementing this contract use it, with the owner and `metadata.machineId`, as the deduplication key for `desktop` connections. Lets an organization list and count its connections (for example its registered desktop installs) without going through each owner. Absent on connections that predate it.\n",
                       "x-oapi-codegen-extra-tags": {
                         "db": "organization_id",
-                        "json": "organizationId"
+                        "json": "organizationId,omitempty"
                       },
+                      "x-go-type-skip-optional-pointer": false,
                       "x-order": 19,
                       "type": "string",
                       "format": "uuid",
@@ -8841,14 +8393,16 @@ const ConnectionSchema: Record<string, unknown> = {
                           },
                           "purpose": {
                             "type": "string",
-                            "description": "What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).\n\nAbsent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for \"not user\", so the property fails closed.\n\nAt most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a \"not `user`\" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.\n\nPrivileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.\n\nThe database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.",
+                            "description": "What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `profile` is an ordinary, non-privileged environment that holds one profile, by convention one per profile: `name` is the profile's short name, `owner` is the profile's user, `metadata` holds the profile's settings, and the profile's accounts are linked as Connections. Like `user`, it carries no authority and a client may choose it.\n\nAbsent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for \"not user\", so the property fails closed.\n\nAt most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a \"not `user`\" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.\n\nPrivileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged values (`user` and `profile`), and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.\n\nThe database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.",
                             "enum": [
                               "user",
-                              "administrative"
+                              "administrative",
+                              "profile"
                             ],
                             "x-enum-varnames": [
                               "EnvironmentPurposeUser",
-                              "EnvironmentPurposeAdministrative"
+                              "EnvironmentPurposeAdministrative",
+                              "EnvironmentPurposeProfile"
                             ],
                             "x-go-type-skip-optional-pointer": true,
                             "x-oapi-codegen-extra-tags": {
@@ -8997,322 +8551,7 @@ const ConnectionSchema: Record<string, unknown> = {
         }
       }
     },
-    "/api/integrations/connections/desktop": {
-      "get": {
-        "x-internal": [
-          "cloud"
-        ],
-        "tags": [
-          "Connections"
-        ],
-        "operationId": "getDesktopConnectionsOfOrganization",
-        "x-mcp": {
-          "expose": true,
-          "title": "List the computers that run the organization's work",
-          "scope": "connections:read",
-          "description": "Read-only. Returns a page of every live desktop app install (a `desktop` connection) in the organization the call acts in, whoever registered it, so you can tell which computers share the organization's scheduled and posting work and whether each is online. Each install is a summary only: `id`, `name` (the computer's name), `kind`, `owner` (the user who registered it), `status` and `lastSeenAt`; no credential, metadata, URL or description reaches this tool. `status` reads `disconnected` once an install has sent no heartbeat for 3 minutes. `owner` returns only the installs that user registered. `getPlatformSessions` says which social accounts each install is signed in to. When the caller named no organization and several qualify, the call answers 409 with `choices`: repeat it with one `choices[].id` as the `organizationId` argument. An `owner` or `X-Current-Orgid` that is not a UUID answers 400."
-        },
-        "summary": "List the organization's desktop connections",
-        "description": "Returns every live `desktop` connection in the session organization, whoever registered it, as a summary: `id`, `name`, `kind`, `owner`, `status`, `organizationId` and `lastSeenAt` only. Any live member of the organization may read it, so members can see which computers share its work; a guest session cannot. Servers must never include the connection's credential, metadata (beyond `lastSeenAt`), URL or description here: the full connection stays readable only by its owner through `getConnections`. `status` follows the heartbeat rule of `recordConnectionHeartbeat` (a desktop connection silent for 3 minutes reads `disconnected`). A caller who is not a live member of the session organization receives `404`. An `owner` or `X-Current-Orgid` that is not a UUID answers 400.\n",
-        "parameters": [
-          {
-            "name": "X-Current-Orgid",
-            "in": "header",
-            "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
-            "schema": {
-              "type": "string",
-              "minLength": 36,
-              "maxLength": 36,
-              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "description": "Page number",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0
-            }
-          },
-          {
-            "name": "pageSize",
-            "in": "query",
-            "description": "Number of items per page",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "default": 10
-            }
-          },
-          {
-            "name": "owner",
-            "in": "query",
-            "required": false,
-            "description": "Only connections registered by this user.",
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-              "x-go-type": "uuid.UUID",
-              "x-go-type-import": {
-                "path": "github.com/gofrs/uuid"
-              }
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Desktop connections of the organization",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "Page of connection summaries.",
-                  "additionalProperties": false,
-                  "required": [
-                    "connections",
-                    "totalCount",
-                    "page",
-                    "pageSize"
-                  ],
-                  "properties": {
-                    "connections": {
-                      "type": "array",
-                      "description": "Connection summaries on this page.",
-                      "items": {
-                        "x-go-type": "ConnectionSummary",
-                        "type": "object",
-                        "description": "Member-visible summary of a connection. Carries no credential, URL, description or metadata other than `lastSeenAt`.\n",
-                        "additionalProperties": false,
-                        "required": [
-                          "id",
-                          "name",
-                          "kind",
-                          "status",
-                          "organizationId"
-                        ],
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid",
-                            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-                            "x-go-type": "uuid.UUID",
-                            "x-go-type-import": {
-                              "path": "github.com/gofrs/uuid"
-                            },
-                            "x-order": 1
-                          },
-                          "name": {
-                            "type": "string",
-                            "description": "Connection name.",
-                            "maxLength": 255,
-                            "x-order": 2
-                          },
-                          "kind": {
-                            "type": "string",
-                            "description": "Connection kind, for example `desktop`.",
-                            "maxLength": 255,
-                            "x-order": 3
-                          },
-                          "owner": {
-                            "type": "string",
-                            "format": "uuid",
-                            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-                            "x-go-type": "uuid.UUID",
-                            "x-go-type-import": {
-                              "path": "github.com/gofrs/uuid"
-                            },
-                            "x-oapi-codegen-extra-tags": {
-                              "json": "owner,omitempty"
-                            },
-                            "x-order": 4
-                          },
-                          "status": {
-                            "type": "string",
-                            "description": "Connection status as read, for example `connected` or `disconnected`.",
-                            "maxLength": 255,
-                            "x-order": 5
-                          },
-                          "lastSeenAt": {
-                            "type": "string",
-                            "format": "date-time",
-                            "description": "Time of the connection's last heartbeat (`metadata.lastSeenAt`). Null when it never sent one.",
-                            "nullable": true,
-                            "x-go-type": "core.NullTime",
-                            "x-go-type-import": {
-                              "path": "github.com/meshery/schemas/models/core",
-                              "name": "core"
-                            },
-                            "x-order": 6
-                          },
-                          "organizationId": {
-                            "type": "string",
-                            "format": "uuid",
-                            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-                            "x-go-type": "uuid.UUID",
-                            "x-go-type-import": {
-                              "path": "github.com/gofrs/uuid"
-                            },
-                            "readOnly": true,
-                            "x-go-name": "OrganizationID",
-                            "x-go-type-skip-optional-pointer": true,
-                            "x-oapi-codegen-extra-tags": {
-                              "json": "organizationId"
-                            },
-                            "x-order": 7
-                          }
-                        }
-                      },
-                      "x-order": 1
-                    },
-                    "totalCount": {
-                      "type": "integer",
-                      "description": "Total number of connections on all pages.",
-                      "minimum": 0,
-                      "x-order": 2
-                    },
-                    "page": {
-                      "type": "integer",
-                      "description": "Current page number.",
-                      "minimum": 0,
-                      "x-order": 3
-                    },
-                    "pageSize": {
-                      "type": "integer",
-                      "description": "Number of elements per page.",
-                      "minimum": 1,
-                      "x-order": 4
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request body or request param",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Expired JWT token used or insufficient privilege",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Result not found",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
-                  "required": [
-                    "code",
-                    "message",
-                    "choices"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
-                      "enum": [
-                        "organization_selection_required"
-                      ]
-                    },
-                    "message": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The sentence the caller is shown."
-                    },
-                    "choices": {
-                      "type": "array",
-                      "minItems": 2,
-                      "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
-                      "items": {
-                        "type": "object",
-                        "description": "An organization the call could act in. Same fields as AvailableOrganization.",
-                        "required": [
-                          "id",
-                          "name",
-                          "description"
-                        ],
-                        "additionalProperties": false,
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid",
-                            "x-go-type": "uuid.UUID",
-                            "x-go-type-import": {
-                              "path": "github.com/gofrs/uuid"
-                            },
-                            "description": "Organization ID.",
-                            "x-go-name": "ID"
-                          },
-                          "name": {
-                            "type": "string",
-                            "description": "Name of the organization."
-                          },
-                          "description": {
-                            "type": "string",
-                            "description": "Description of the organization."
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/integrations/connections/desktop/{installationId}": {
+    "/api/integrations/connections/desktop/{machineId}": {
       "delete": {
         "x-internal": [
           "cloud"
@@ -9322,27 +8561,18 @@ const ConnectionSchema: Record<string, unknown> = {
         ],
         "operationId": "deregisterDesktopConnection",
         "summary": "Deregister a desktop app install",
-        "description": "Delete the caller's `desktop` connection whose `metadata.installationId` matches, as a desktop app install does on sign-out or uninstall. Servers implementing this contract must scope the deletion to the caller: a connection registered by another user is not found. An install registers one connection per organization, so with `X-Current-Orgid` naming an organization the server must delete only the install's connection in that organization and leave its connections in other organizations live; this is how an install releases the organization it is leaving when it switches to another. Without the header (or with the all-organizations value `all`) the server deletes the install's connections in every organization. When nothing matches, the server answers 404 and revokes nothing. Servers must revoke the API token linked to each deleted connection (`metadata.tokenId`) unless a live connection of the same owner still links it: the token still authenticates that connection.\n",
+        "description": "Delete the caller's `desktop` connection whose `metadata.machineId` matches, as a desktop app install does on sign-out or uninstall. Servers implementing this contract must scope the deletion to the caller: a connection registered by another user is not found.\n",
         "parameters": [
           {
-            "name": "installationId",
+            "name": "machineId",
             "in": "path",
-            "description": "Installation identifier from `metadata.installationId`.",
+            "description": "Stable per-install machine identifier from `metadata.machineId`.",
             "required": true,
             "schema": {
               "type": "string",
-              "description": "Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.",
+              "description": "Stable identifier of a desktop app install, generated once per install. It is the machine part of the deduplication key and the `machineId` path parameter.",
               "minLength": 1,
               "maxLength": 255
-            }
-          },
-          {
-            "name": "X-Current-Orgid",
-            "in": "header",
-            "required": false,
-            "description": "Organization whose connection for this install is deleted. Absent, or `all`, deletes the install's connections in every organization. A value that is neither an organization id nor `all` is refused with 400. An organization id where the caller has no connection for this install deletes nothing and is 404. Membership is not checked: a non-member with no connection there gets the same 404, so the response does not disclose membership, and a connection the caller still owns in an organization it has left is deleted (204). The schema is a plain string, not `format: uuid` as on `registerConnection`, because `all` is a legal value here.\n",
-            "schema": {
-              "type": "string"
             }
           }
         ],
@@ -9350,16 +8580,6 @@ const ConnectionSchema: Record<string, unknown> = {
           "204": {
             "description": "Desktop connection deleted"
           },
-          "400": {
-            "description": "Invalid request body or request param",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
           "401": {
             "description": "Expired JWT token used or insufficient privilege",
             "content": {
@@ -9376,2016 +8596,6 @@ const ConnectionSchema: Record<string, unknown> = {
               "text/plain": {
                 "schema": {
                   "type": "string"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying.",
-            "headers": {
-              "Retry-After": {
-                "description": "Number of seconds the caller must wait before retrying.",
-                "required": true,
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "error": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The sentence the caller is shown."
-                    },
-                    "code": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
-                    },
-                    "severity": {
-                      "type": "string",
-                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
-                      "enum": [
-                        "emergency",
-                        "alert",
-                        "critical",
-                        "fatal"
-                      ]
-                    },
-                    "probableCause": {
-                      "type": "array",
-                      "description": "MeshKit's probable causes of the error.",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "suggestedRemediation": {
-                      "type": "array",
-                      "description": "MeshKit's suggested remediations for the error.",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "planRequirement": {
-                      "type": "object",
-                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
-                      "required": [
-                        "organizationId",
-                        "currentPlans",
-                        "eligiblePlans",
-                        "upgradeRoles"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "organizationId": {
-                          "type": "string",
-                          "format": "uuid",
-                          "x-go-type": "uuid.UUID",
-                          "x-go-type-import": {
-                            "path": "github.com/gofrs/uuid"
-                          },
-                          "x-go-name": "OrganizationID",
-                          "description": "The organization whose plan was checked, the acting organization of the call."
-                        },
-                        "feature": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
-                        },
-                        "featureTitle": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
-                        },
-                        "currentPlans": {
-                          "type": "array",
-                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "eligiblePlans": {
-                          "type": "array",
-                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "upgradeUrl": {
-                          "type": "string",
-                          "format": "uri",
-                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
-                        },
-                        "upgradeRoles": {
-                          "type": "array",
-                          "minItems": 1,
-                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/integrations/connections/desktop/{installationId}/platform-sessions": {
-      "put": {
-        "x-internal": [
-          "cloud"
-        ],
-        "tags": [
-          "Connections"
-        ],
-        "operationId": "reportDesktopPlatformSessions",
-        "summary": "Report which social accounts a desktop install is signed in to",
-        "description": "A desktop app install reports, for the computer it runs on, each browser sign-in it has checked: the platform, the account handle, the Blowhorn profile and Chrome profile that hold it, and when the sign-in was last verified. Servers implementing this contract must store the report as `metadata.platformSessions` of the caller's `desktop` connection whose `metadata.installationId` matches, replace any earlier report in full (an empty `sessions` array clears it), and set `metadata.platformSessionsReportedAt` to the current time. The report is the only writer of those two fields: a `desktop` registration ignores a value for either, as it ignores `tokenId`. Servers must scope the write to the caller: a connection registered by another user is not found. An install registers one connection per organization, so the report applies to the install's connection in the session organization (`X-Current-Orgid`, then the caller's selected organization), and the caller must be a live member of it: a caller who is not, or who has no such connection there, receives `404` and nothing is stored. A token bound only to the hosted MCP resource (scope `connections:read`) is refused with `403`: no tool writes. The report carries no cookie, token, credential or Google account email, and servers must refuse a body that carries any key the schema does not name. Servers must also refuse with `400` a report that lists two sessions with the same `platform` and `handle`, handles compared case-insensitively (or two without a `handle` on one platform), and a `socialConnectionId` that does not name a connection of the session organization the caller may see. When nothing matches, the server answers 404 and stores nothing.\n",
-        "parameters": [
-          {
-            "name": "installationId",
-            "in": "path",
-            "description": "Installation identifier from `metadata.installationId`.",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.",
-              "minLength": 1,
-              "maxLength": 255
-            }
-          },
-          {
-            "name": "X-Current-Orgid",
-            "in": "header",
-            "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
-            "schema": {
-              "type": "string",
-              "minLength": 36,
-              "maxLength": 36,
-              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "description": "The body a desktop install sends to report its browser sign-ins. It replaces the earlier report in full.",
-                "additionalProperties": false,
-                "required": [
-                  "sessions"
-                ],
-                "properties": {
-                  "sessions": {
-                    "type": "array",
-                    "description": "Browser sign-ins of one install, at most one per platform and handle, handles compared case-insensitively.",
-                    "maxItems": 64,
-                    "items": {
-                      "type": "object",
-                      "description": "One browser sign-in a desktop install checked: an account on a platform, whether it is signed in, when that was last verified, and where on the computer it lives. Carries no cookie, token, credential or Google account email.\n",
-                      "additionalProperties": false,
-                      "required": [
-                        "platform",
-                        "state",
-                        "lastVerifiedAt"
-                      ],
-                      "properties": {
-                        "platform": {
-                          "type": "string",
-                          "description": "A social platform whose sign-in lives in a browser session, lowercase, for example `x`, `linkedin` or `reddit`.\n",
-                          "minLength": 1,
-                          "maxLength": 64,
-                          "pattern": "^[a-z0-9][a-z0-9-]*$"
-                        },
-                        "handle": {
-                          "type": "string",
-                          "description": "The account handle on the platform, without a leading `@`. Never an email address. Absent when the check could not read it.",
-                          "minLength": 1,
-                          "maxLength": 255,
-                          "pattern": "^[^@\\s]+$"
-                        },
-                        "state": {
-                          "type": "string",
-                          "description": "What the last session check read: `signed_in`, `signed_out`, or `unknown` when the check could not tell (the browser was busy, or the page did not answer).\n",
-                          "enum": [
-                            "signed_in",
-                            "signed_out",
-                            "unknown"
-                          ]
-                        },
-                        "lastVerifiedAt": {
-                          "type": "string",
-                          "format": "date-time",
-                          "description": "When the install last checked this sign-in, as the install read it."
-                        },
-                        "mapping": {
-                          "description": "The mapping of the same install that holds this sign-in. New clients should send it; when present, readers use it and ignore `blowhornProfile` and `chromeProfile`. All three are echoed exactly as sent and none is derived from another. See `ChromeProfileMappingRef` for \"no longer mapped\".\n",
-                          "type": "object",
-                          "additionalProperties": false,
-                          "required": [
-                            "appProfileId",
-                            "directory"
-                          ],
-                          "properties": {
-                            "appProfileId": {
-                              "type": "string",
-                              "description": "The `appProfile.id` of the mapping. Never an email address.",
-                              "minLength": 1,
-                              "maxLength": 255,
-                              "pattern": "^[^@]+$",
-                              "x-go-name": "AppProfileID"
-                            },
-                            "directory": {
-                              "type": "string",
-                              "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
-                              "minLength": 1,
-                              "maxLength": 255,
-                              "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
-                            }
-                          }
-                        },
-                        "blowhornProfile": {
-                          "type": "string",
-                          "description": "The name of the Blowhorn profile the account is mapped to on this computer. Never an email address. Kept for clients that predate `mapping`.",
-                          "minLength": 1,
-                          "maxLength": 255,
-                          "pattern": "^[^@]+$"
-                        },
-                        "chromeProfile": {
-                          "description": "Kept for clients that predate `mapping`.",
-                          "type": "object",
-                          "additionalProperties": false,
-                          "required": [
-                            "directory"
-                          ],
-                          "properties": {
-                            "directory": {
-                              "type": "string",
-                              "description": "Chrome's profile directory name, for example `Profile 1`.",
-                              "minLength": 1,
-                              "maxLength": 255
-                            },
-                            "displayName": {
-                              "type": "string",
-                              "description": "The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported.",
-                              "maxLength": 255,
-                              "pattern": "^[^@]*$"
-                            }
-                          }
-                        },
-                        "identity": {
-                          "type": "string",
-                          "description": "Whether the Chrome profile still shows the account the mapping expects: `ok`, `drift` (a different account), `missing` (nobody is signed in), or `unknown`.\n",
-                          "enum": [
-                            "ok",
-                            "drift",
-                            "missing",
-                            "unknown"
-                          ]
-                        },
-                        "socialConnectionId": {
-                          "type": "string",
-                          "format": "uuid",
-                          "description": "The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection."
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The stored report",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "The report stored for one desktop install.",
-                  "additionalProperties": false,
-                  "required": [
-                    "installationId",
-                    "reportedAt",
-                    "sessions"
-                  ],
-                  "properties": {
-                    "installationId": {
-                      "type": "string",
-                      "description": "Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.",
-                      "minLength": 1,
-                      "maxLength": 255,
-                      "x-go-type": "string"
-                    },
-                    "reportedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "description": "Server time the report was stored."
-                    },
-                    "sessions": {
-                      "type": "array",
-                      "description": "Browser sign-ins of one install, at most one per platform and handle, handles compared case-insensitively.",
-                      "maxItems": 64,
-                      "items": {
-                        "type": "object",
-                        "description": "One browser sign-in a desktop install checked: an account on a platform, whether it is signed in, when that was last verified, and where on the computer it lives. Carries no cookie, token, credential or Google account email.\n",
-                        "additionalProperties": false,
-                        "required": [
-                          "platform",
-                          "state",
-                          "lastVerifiedAt"
-                        ],
-                        "properties": {
-                          "platform": {
-                            "type": "string",
-                            "description": "A social platform whose sign-in lives in a browser session, lowercase, for example `x`, `linkedin` or `reddit`.\n",
-                            "minLength": 1,
-                            "maxLength": 64,
-                            "pattern": "^[a-z0-9][a-z0-9-]*$"
-                          },
-                          "handle": {
-                            "type": "string",
-                            "description": "The account handle on the platform, without a leading `@`. Never an email address. Absent when the check could not read it.",
-                            "minLength": 1,
-                            "maxLength": 255,
-                            "pattern": "^[^@\\s]+$"
-                          },
-                          "state": {
-                            "type": "string",
-                            "description": "What the last session check read: `signed_in`, `signed_out`, or `unknown` when the check could not tell (the browser was busy, or the page did not answer).\n",
-                            "enum": [
-                              "signed_in",
-                              "signed_out",
-                              "unknown"
-                            ]
-                          },
-                          "lastVerifiedAt": {
-                            "type": "string",
-                            "format": "date-time",
-                            "description": "When the install last checked this sign-in, as the install read it."
-                          },
-                          "mapping": {
-                            "description": "The mapping of the same install that holds this sign-in. New clients should send it; when present, readers use it and ignore `blowhornProfile` and `chromeProfile`. All three are echoed exactly as sent and none is derived from another. See `ChromeProfileMappingRef` for \"no longer mapped\".\n",
-                            "type": "object",
-                            "additionalProperties": false,
-                            "required": [
-                              "appProfileId",
-                              "directory"
-                            ],
-                            "properties": {
-                              "appProfileId": {
-                                "type": "string",
-                                "description": "The `appProfile.id` of the mapping. Never an email address.",
-                                "minLength": 1,
-                                "maxLength": 255,
-                                "pattern": "^[^@]+$",
-                                "x-go-name": "AppProfileID"
-                              },
-                              "directory": {
-                                "type": "string",
-                                "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
-                                "minLength": 1,
-                                "maxLength": 255,
-                                "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
-                              }
-                            }
-                          },
-                          "blowhornProfile": {
-                            "type": "string",
-                            "description": "The name of the Blowhorn profile the account is mapped to on this computer. Never an email address. Kept for clients that predate `mapping`.",
-                            "minLength": 1,
-                            "maxLength": 255,
-                            "pattern": "^[^@]+$"
-                          },
-                          "chromeProfile": {
-                            "description": "Kept for clients that predate `mapping`.",
-                            "type": "object",
-                            "additionalProperties": false,
-                            "required": [
-                              "directory"
-                            ],
-                            "properties": {
-                              "directory": {
-                                "type": "string",
-                                "description": "Chrome's profile directory name, for example `Profile 1`.",
-                                "minLength": 1,
-                                "maxLength": 255
-                              },
-                              "displayName": {
-                                "type": "string",
-                                "description": "The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported.",
-                                "maxLength": 255,
-                                "pattern": "^[^@]*$"
-                              }
-                            }
-                          },
-                          "identity": {
-                            "type": "string",
-                            "description": "Whether the Chrome profile still shows the account the mapping expects: `ok`, `drift` (a different account), `missing` (nobody is signed in), or `unknown`.\n",
-                            "enum": [
-                              "ok",
-                              "drift",
-                              "missing",
-                              "unknown"
-                            ]
-                          },
-                          "socialConnectionId": {
-                            "type": "string",
-                            "format": "uuid",
-                            "description": "The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection."
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request body or request param",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Expired JWT token used or insufficient privilege",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Result not found",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying.",
-            "headers": {
-              "Retry-After": {
-                "description": "Number of seconds the caller must wait before retrying.",
-                "required": true,
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "error": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The sentence the caller is shown."
-                    },
-                    "code": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
-                    },
-                    "severity": {
-                      "type": "string",
-                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
-                      "enum": [
-                        "emergency",
-                        "alert",
-                        "critical",
-                        "fatal"
-                      ]
-                    },
-                    "probableCause": {
-                      "type": "array",
-                      "description": "MeshKit's probable causes of the error.",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "suggestedRemediation": {
-                      "type": "array",
-                      "description": "MeshKit's suggested remediations for the error.",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "planRequirement": {
-                      "type": "object",
-                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
-                      "required": [
-                        "organizationId",
-                        "currentPlans",
-                        "eligiblePlans",
-                        "upgradeRoles"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "organizationId": {
-                          "type": "string",
-                          "format": "uuid",
-                          "x-go-type": "uuid.UUID",
-                          "x-go-type-import": {
-                            "path": "github.com/gofrs/uuid"
-                          },
-                          "x-go-name": "OrganizationID",
-                          "description": "The organization whose plan was checked, the acting organization of the call."
-                        },
-                        "feature": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
-                        },
-                        "featureTitle": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
-                        },
-                        "currentPlans": {
-                          "type": "array",
-                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "eligiblePlans": {
-                          "type": "array",
-                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "upgradeUrl": {
-                          "type": "string",
-                          "format": "uri",
-                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
-                        },
-                        "upgradeRoles": {
-                          "type": "array",
-                          "minItems": 1,
-                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/integrations/platform-sessions": {
-      "get": {
-        "x-internal": [
-          "cloud"
-        ],
-        "tags": [
-          "Connections"
-        ],
-        "operationId": "getPlatformSessions",
-        "x-mcp": {
-          "expose": true,
-          "title": "Where accounts are signed in",
-          "scope": "connections:read",
-          "description": "Read-only. Returns a page of matching social account sessions reported by visible desktop installations in the selected organization, including the computer and session details. Filters never broaden the caller's access. An `X-Current-Orgid` that is not a UUID answers 400."
-        },
-        "summary": "Find where a social account is signed in",
-        "description": "Answers \"where is this social account signed in?\": for each desktop install that reported a browser sign-in matching the filters, returns the computer (connection id, install id, host name, status and last heartbeat) and the session it reported (platform, handle, state, when it was last verified, the Blowhorn profile and the Chrome profile that hold it, the mapping that holds it (`mapping`), and the connection of the account itself). Servers implementing this contract read `metadata.platformSessions` of the session organization's live `desktop` connections and return of their metadata only those sessions, `platformSessionsReportedAt`, `hostname`, `os` and `lastSeenAt`, never any other part of it, a credential, a cookie, a token or a Google account email. The `status` and `lastSeenAt` of the computer follow the heartbeat rule of `recordConnectionHeartbeat`, so a client can tell a session reported by a computer that is offline now. A caller sees the connections it owns and, when it is an organization admin, every connection in the organization: the visibility rule of `DesktopConnectionMetadata`. Rows are ordered by `lastVerifiedAt` (a time the install reported, by its own clock), newest first, then by `connectionId`, `platform` and `handle`, so pages are stable. The server echoes `mapping`, `blowhornProfile` and `chromeProfile` exactly as the install sent them and derives none from another.\n\nTenancy is enforced by the server that implements this contract (Blowhorn Cloud), never by a client, a gateway or an MCP tool, which pass the caller's identity and the organization selector through unchanged. The server runs the same organization membership and permission checks as `getConnections`, keyed by the permission `View Connections` (Workspace Management), the one behind the `connections:read` scope, for the organization named by `X-Current-Orgid` (for the hosted MCP tool, the optional `organizationId` argument), else the caller's selected organization: a caller who is not a live member of that organization receives `404`, the same answer as for an unknown organization, and a member without that permission is refused with `403`. It returns only sessions reported by `desktop` connections of that organization that the caller may see, and never one of another user's installs unless the caller is the organization's owner or an organization admin. A filter never widens the scope: `installationId` naming an install the caller may not see matches nothing. `totalCount` counts only rows the caller may see, after that scoping and every filter, so it never reveals another user's installs.\n",
-        "parameters": [
-          {
-            "name": "page",
-            "in": "query",
-            "description": "Page number",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0
-            }
-          },
-          {
-            "name": "pageSize",
-            "in": "query",
-            "description": "Number of items per page",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "default": 10
-            }
-          },
-          {
-            "name": "X-Current-Orgid",
-            "in": "header",
-            "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
-            "schema": {
-              "type": "string",
-              "minLength": 36,
-              "maxLength": 36,
-              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-            }
-          },
-          {
-            "name": "platform",
-            "in": "query",
-            "required": false,
-            "description": "Only sessions on this platform, for example `x`, `linkedin` or `reddit`.",
-            "schema": {
-              "type": "string",
-              "description": "A social platform whose sign-in lives in a browser session, lowercase, for example `x`, `linkedin` or `reddit`.\n",
-              "minLength": 1,
-              "maxLength": 64,
-              "pattern": "^[a-z0-9][a-z0-9-]*$"
-            }
-          },
-          {
-            "name": "handle",
-            "in": "query",
-            "required": false,
-            "description": "Only sessions of this account handle, compared case-insensitively and without a leading `@`, for example `blowhorn_ai`.\n",
-            "schema": {
-              "type": "string",
-              "maxLength": 255
-            }
-          },
-          {
-            "name": "state",
-            "in": "query",
-            "required": false,
-            "description": "Only sessions in this state, for example `signed_in`.",
-            "schema": {
-              "type": "string",
-              "description": "What the last session check read: `signed_in`, `signed_out`, or `unknown` when the check could not tell (the browser was busy, or the page did not answer).\n",
-              "enum": [
-                "signed_in",
-                "signed_out",
-                "unknown"
-              ]
-            }
-          },
-          {
-            "name": "installationId",
-            "in": "query",
-            "required": false,
-            "description": "Only sessions reported by this desktop install.",
-            "schema": {
-              "type": "string",
-              "description": "Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.",
-              "minLength": 1,
-              "maxLength": 255
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Where the matching accounts are signed in",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "Page of the places matching accounts are signed in.",
-                  "additionalProperties": false,
-                  "required": [
-                    "locations",
-                    "totalCount",
-                    "page",
-                    "pageSize"
-                  ],
-                  "properties": {
-                    "locations": {
-                      "type": "array",
-                      "description": "Matches on this page.",
-                      "items": {
-                        "type": "object",
-                        "description": "One account signed in on one computer.",
-                        "additionalProperties": false,
-                        "required": [
-                          "desktop",
-                          "session"
-                        ],
-                        "properties": {
-                          "desktop": {
-                            "type": "object",
-                            "description": "The computer a session was reported from. Nothing else of the desktop connection's metadata is shown here.",
-                            "additionalProperties": false,
-                            "required": [
-                              "connectionId",
-                              "installationId",
-                              "status"
-                            ],
-                            "properties": {
-                              "connectionId": {
-                                "type": "string",
-                                "format": "uuid",
-                                "description": "The `desktop` connection of the install."
-                              },
-                              "installationId": {
-                                "type": "string",
-                                "description": "Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.",
-                                "minLength": 1,
-                                "maxLength": 255,
-                                "x-go-type": "string"
-                              },
-                              "hostname": {
-                                "type": "string",
-                                "maxLength": 255
-                              },
-                              "os": {
-                                "type": "string",
-                                "maxLength": 64
-                              },
-                              "status": {
-                                "type": "string",
-                                "description": "Connection Status Value",
-                                "x-go-name": "ConnectionStatusValue",
-                                "enum": [
-                                  "discovered",
-                                  "registered",
-                                  "connected",
-                                  "ignored",
-                                  "maintenance",
-                                  "disconnected",
-                                  "deleted",
-                                  "not found"
-                                ]
-                              },
-                              "lastSeenAt": {
-                                "type": "string",
-                                "format": "date-time",
-                                "description": "Server time of the connection's last registration or heartbeat."
-                              },
-                              "reportedAt": {
-                                "type": "string",
-                                "format": "date-time",
-                                "description": "Server time the install's report was stored."
-                              }
-                            }
-                          },
-                          "session": {
-                            "type": "object",
-                            "description": "One browser sign-in a desktop install checked: an account on a platform, whether it is signed in, when that was last verified, and where on the computer it lives. Carries no cookie, token, credential or Google account email.\n",
-                            "additionalProperties": false,
-                            "required": [
-                              "platform",
-                              "state",
-                              "lastVerifiedAt"
-                            ],
-                            "properties": {
-                              "platform": {
-                                "type": "string",
-                                "description": "A social platform whose sign-in lives in a browser session, lowercase, for example `x`, `linkedin` or `reddit`.\n",
-                                "minLength": 1,
-                                "maxLength": 64,
-                                "pattern": "^[a-z0-9][a-z0-9-]*$"
-                              },
-                              "handle": {
-                                "type": "string",
-                                "description": "The account handle on the platform, without a leading `@`. Never an email address. Absent when the check could not read it.",
-                                "minLength": 1,
-                                "maxLength": 255,
-                                "pattern": "^[^@\\s]+$"
-                              },
-                              "state": {
-                                "type": "string",
-                                "description": "What the last session check read: `signed_in`, `signed_out`, or `unknown` when the check could not tell (the browser was busy, or the page did not answer).\n",
-                                "enum": [
-                                  "signed_in",
-                                  "signed_out",
-                                  "unknown"
-                                ]
-                              },
-                              "lastVerifiedAt": {
-                                "type": "string",
-                                "format": "date-time",
-                                "description": "When the install last checked this sign-in, as the install read it."
-                              },
-                              "mapping": {
-                                "description": "The mapping of the same install that holds this sign-in. New clients should send it; when present, readers use it and ignore `blowhornProfile` and `chromeProfile`. All three are echoed exactly as sent and none is derived from another. See `ChromeProfileMappingRef` for \"no longer mapped\".\n",
-                                "type": "object",
-                                "additionalProperties": false,
-                                "required": [
-                                  "appProfileId",
-                                  "directory"
-                                ],
-                                "properties": {
-                                  "appProfileId": {
-                                    "type": "string",
-                                    "description": "The `appProfile.id` of the mapping. Never an email address.",
-                                    "minLength": 1,
-                                    "maxLength": 255,
-                                    "pattern": "^[^@]+$",
-                                    "x-go-name": "AppProfileID"
-                                  },
-                                  "directory": {
-                                    "type": "string",
-                                    "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
-                                    "minLength": 1,
-                                    "maxLength": 255,
-                                    "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
-                                  }
-                                }
-                              },
-                              "blowhornProfile": {
-                                "type": "string",
-                                "description": "The name of the Blowhorn profile the account is mapped to on this computer. Never an email address. Kept for clients that predate `mapping`.",
-                                "minLength": 1,
-                                "maxLength": 255,
-                                "pattern": "^[^@]+$"
-                              },
-                              "chromeProfile": {
-                                "description": "Kept for clients that predate `mapping`.",
-                                "type": "object",
-                                "additionalProperties": false,
-                                "required": [
-                                  "directory"
-                                ],
-                                "properties": {
-                                  "directory": {
-                                    "type": "string",
-                                    "description": "Chrome's profile directory name, for example `Profile 1`.",
-                                    "minLength": 1,
-                                    "maxLength": 255
-                                  },
-                                  "displayName": {
-                                    "type": "string",
-                                    "description": "The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported.",
-                                    "maxLength": 255,
-                                    "pattern": "^[^@]*$"
-                                  }
-                                }
-                              },
-                              "identity": {
-                                "type": "string",
-                                "description": "Whether the Chrome profile still shows the account the mapping expects: `ok`, `drift` (a different account), `missing` (nobody is signed in), or `unknown`.\n",
-                                "enum": [
-                                  "ok",
-                                  "drift",
-                                  "missing",
-                                  "unknown"
-                                ]
-                              },
-                              "socialConnectionId": {
-                                "type": "string",
-                                "format": "uuid",
-                                "description": "The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection."
-                              }
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "totalCount": {
-                      "type": "integer",
-                      "description": "Total number of matches on all pages.",
-                      "minimum": 0
-                    },
-                    "page": {
-                      "type": "integer",
-                      "description": "Current page number.",
-                      "minimum": 0
-                    },
-                    "pageSize": {
-                      "type": "integer",
-                      "description": "Number of elements per page.",
-                      "minimum": 1
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request body or request param",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Expired JWT token used or insufficient privilege",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Result not found",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
-                  "required": [
-                    "code",
-                    "message",
-                    "choices"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
-                      "enum": [
-                        "organization_selection_required"
-                      ]
-                    },
-                    "message": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The sentence the caller is shown."
-                    },
-                    "choices": {
-                      "type": "array",
-                      "minItems": 2,
-                      "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
-                      "items": {
-                        "type": "object",
-                        "description": "An organization the call could act in. Same fields as AvailableOrganization.",
-                        "required": [
-                          "id",
-                          "name",
-                          "description"
-                        ],
-                        "additionalProperties": false,
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid",
-                            "x-go-type": "uuid.UUID",
-                            "x-go-type-import": {
-                              "path": "github.com/gofrs/uuid"
-                            },
-                            "description": "Organization ID.",
-                            "x-go-name": "ID"
-                          },
-                          "name": {
-                            "type": "string",
-                            "description": "Name of the organization."
-                          },
-                          "description": {
-                            "type": "string",
-                            "description": "Description of the organization."
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/integrations/connections/desktop/{installationId}/chrome-profile-mappings": {
-      "put": {
-        "x-internal": [
-          "cloud"
-        ],
-        "tags": [
-          "Connections"
-        ],
-        "operationId": "reportDesktopChromeProfileMappings",
-        "summary": "Report which Chrome profiles a desktop install has registered",
-        "description": "A desktop app install reports, for the computer it runs on, each Chrome profile the user registered and enabled through the app's mapping step (for example `chrome map`): the app profile it belongs to, the Chrome profile directory and display name, and the platforms it serves. A Chrome profile the app discovered but the user never registered is never sent or stored. Disabling or unmapping a profile drops it from the next report, which replaces the earlier one in full. There is no \"discovered\", \"unregistered\", \"enabled\" or \"disabled\" state in the shape: presence in the report means registered and enabled. Servers implementing this contract must store the report as `metadata.chromeProfileMappings` of the caller's `desktop` connection whose `metadata.installationId` matches, replace any earlier report in full, and set `metadata.chromeProfileMappingsReportedAt` to the current time. An empty `mappings` array clears the report: it is stored as an empty list, the install's `reportState` becomes `cleared` and `reportedAt` is set. The report is the only writer of those two fields: a `desktop` registration and `updateConnection` ignore a value for either, as they ignore `tokenId`. Servers must scope the write to the owner: an install registered by another user, a caller who is not a live member of the session organization (`X-Current-Orgid`, then the caller's selected organization), and a missing connection all answer `404` and store nothing, whatever the caller's role. An install registers one connection per organization, so the report applies to the install's connection in the session organization only: a desktop that is registered in several organizations sends the same report to each of them, after each change and on connect. The route is keyed by `View Connections`, like the read: a member without that permission is refused with `403`, as `reportDesktopPlatformSessions` does. Overlap is legal and recorded as sent: two mappings of one app profile may name the same platform, and more than one may be `isDefault`; the server records every registered mapping and chooses between none of them (the desktop's own selection rule does). The server stores `isDefault: true` with `platforms` absent and returns it absent. A token bound only to the hosted MCP resource (scope `connections:read`) is refused with `403`: no tool writes. The report carries no cookie, token, credential or Google account email, and servers must refuse with `400` a body that carries any key the schema does not name, two mappings with the same (`appProfile.id`, `chromeProfile.directory`), two mappings with the same `appProfile.id` and different `appProfile.name`, two with the same `chromeProfile.directory` and different `chromeProfile.displayName`, a `mappedFor` that breaks the `isDefault` rule (`isDefault: true` with a non-empty `platforms`, or `isDefault: false` with none), and a `directory` that is `.` or `..`, holds a path separator, a colon, an `@` or a control character, or is only spaces. A `400` problem names the location and the failed rule, never the value.\n",
-        "parameters": [
-          {
-            "name": "installationId",
-            "in": "path",
-            "description": "Installation identifier from `metadata.installationId`.",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.",
-              "minLength": 1,
-              "maxLength": 255
-            }
-          },
-          {
-            "name": "X-Current-Orgid",
-            "in": "header",
-            "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
-            "schema": {
-              "type": "string",
-              "minLength": 36,
-              "maxLength": 36,
-              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "description": "The body a desktop install sends to report the Chrome profiles the user registered and enabled. It replaces the earlier report in full; an empty list clears it.",
-                "additionalProperties": false,
-                "required": [
-                  "mappings"
-                ],
-                "properties": {
-                  "mappings": {
-                    "type": "array",
-                    "description": "Chrome profile mappings of one install, at most one per `appProfile.id` and `chromeProfile.directory`. Mappings with the same `appProfile.id` carry the same `appProfile.name`, and mappings with the same `chromeProfile.directory` carry the same `chromeProfile.displayName`; servers refuse a report that breaks either with `400`. Always an array, `[]` when empty, never `null`.",
-                    "maxItems": 64,
-                    "items": {
-                      "type": "object",
-                      "description": "One Chrome profile the user registered and enabled for an app profile through the desktop app's mapping step (for example `chrome map`). A mapping record exists only for such a profile: a Chrome profile the app discovered but the user never registered is never sent or stored, and disabling or unmapping one drops it from the next full-replace report. Presence means registered and enabled; the shape has no \"discovered\", \"unregistered\", \"enabled\" or \"disabled\" state. Within one install a mapping is identified by (`appProfile.id`, `chromeProfile.directory`). Carries no cookie, token, credential or Google account email.\n",
-                      "additionalProperties": false,
-                      "required": [
-                        "appProfile",
-                        "chromeProfile",
-                        "mappedFor"
-                      ],
-                      "properties": {
-                        "appProfile": {
-                          "type": "object",
-                          "description": "The desktop app's own profile that a Chrome profile is mapped to.",
-                          "additionalProperties": false,
-                          "required": [
-                            "id"
-                          ],
-                          "properties": {
-                            "id": {
-                              "type": "string",
-                              "description": "The id of the app profile, stable across renames and the same on every install of the user: when the app profile is a Cloud profile (the v1beta3 `profile` construct) it is that profile's id. Never an email address.",
-                              "minLength": 1,
-                              "maxLength": 255,
-                              "pattern": "^[^@]+$",
-                              "x-go-name": "ID"
-                            },
-                            "name": {
-                              "type": "string",
-                              "description": "The name the app profile has now. A rename changes only this. Never an email address.",
-                              "minLength": 1,
-                              "maxLength": 255,
-                              "pattern": "^[^@]+$"
-                            }
-                          }
-                        },
-                        "chromeProfile": {
-                          "type": "object",
-                          "description": "The Chrome profile on the computer that was registered. The Google account email is never part of it.",
-                          "additionalProperties": false,
-                          "required": [
-                            "directory"
-                          ],
-                          "properties": {
-                            "directory": {
-                              "type": "string",
-                              "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
-                              "minLength": 1,
-                              "maxLength": 255,
-                              "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
-                            },
-                            "displayName": {
-                              "type": "string",
-                              "description": "The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported.",
-                              "maxLength": 255,
-                              "pattern": "^[^@]*$"
-                            }
-                          }
-                        },
-                        "mappedFor": {
-                          "type": "object",
-                          "description": "Which platforms a mapping serves. `isDefault` is `true` when the mapping applies to every platform that no other mapping of the same app profile names; then `platforms` is absent or empty. `isDefault` is `false` when the mapping serves only the listed platforms; then `platforms` lists at least one. Servers must refuse with `400` a `mappedFor` that breaks this rule, and store a default with `platforms` absent. Across the mappings of one app profile, overlap is legal and recorded as sent: two mappings may name the same platform and more than one may be `isDefault`; Cloud does not choose between them.\n",
-                          "additionalProperties": false,
-                          "required": [
-                            "isDefault"
-                          ],
-                          "properties": {
-                            "isDefault": {
-                              "type": "boolean",
-                              "description": "`true` for the default mapping of the app profile, which names no platform."
-                            },
-                            "platforms": {
-                              "type": "array",
-                              "description": "The platforms this mapping serves. Absent or empty on the wire only when `isDefault` is `true` (stored and returned absent); at least one otherwise.",
-                              "maxItems": 32,
-                              "uniqueItems": true,
-                              "items": {
-                                "type": "string",
-                                "description": "A social platform whose sign-in lives in a browser session, lowercase, for example `x`, `linkedin` or `reddit`.\n",
-                                "minLength": 1,
-                                "maxLength": 64,
-                                "pattern": "^[a-z0-9][a-z0-9-]*$"
-                              }
-                            }
-                          }
-                        },
-                        "mappedAt": {
-                          "type": "string",
-                          "format": "date-time",
-                          "description": "When the user registered the mapping, as the install read its own clock."
-                        },
-                        "updatedAt": {
-                          "type": "string",
-                          "format": "date-time",
-                          "description": "When the mapping last changed, as the install read its own clock."
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The stored report",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "The report stored for one desktop install. Its `reportState` is `reported` or `cleared`, never `not_reported`: a stored report always has a `reportedAt`.",
-                  "additionalProperties": false,
-                  "required": [
-                    "installationId",
-                    "connectionId",
-                    "ownerUserId",
-                    "organizationId",
-                    "reportState",
-                    "reportedAt",
-                    "mappings"
-                  ],
-                  "properties": {
-                    "installationId": {
-                      "type": "string",
-                      "description": "Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.",
-                      "minLength": 1,
-                      "maxLength": 255,
-                      "x-go-type": "string",
-                      "x-go-name": "InstallationID"
-                    },
-                    "connectionId": {
-                      "type": "string",
-                      "format": "uuid",
-                      "description": "The `desktop` connection of the install.",
-                      "x-go-name": "ConnectionID"
-                    },
-                    "ownerUserId": {
-                      "type": "string",
-                      "format": "uuid",
-                      "description": "The user who owns the install.",
-                      "x-go-name": "OwnerUserID"
-                    },
-                    "organizationId": {
-                      "type": "string",
-                      "format": "uuid",
-                      "description": "The organization of the connection.",
-                      "x-go-name": "OrganizationID"
-                    },
-                    "hostname": {
-                      "type": "string",
-                      "maxLength": 255
-                    },
-                    "reportState": {
-                      "description": "`reported` or `cleared`; a stored report is never `not_reported`.",
-                      "type": "string",
-                      "enum": [
-                        "reported",
-                        "cleared",
-                        "not_reported"
-                      ]
-                    },
-                    "reportedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "description": "Server time the report was stored."
-                    },
-                    "mappings": {
-                      "type": "array",
-                      "description": "Chrome profile mappings of one install, at most one per `appProfile.id` and `chromeProfile.directory`. Mappings with the same `appProfile.id` carry the same `appProfile.name`, and mappings with the same `chromeProfile.directory` carry the same `chromeProfile.displayName`; servers refuse a report that breaks either with `400`. Always an array, `[]` when empty, never `null`.",
-                      "maxItems": 64,
-                      "items": {
-                        "type": "object",
-                        "description": "One Chrome profile the user registered and enabled for an app profile through the desktop app's mapping step (for example `chrome map`). A mapping record exists only for such a profile: a Chrome profile the app discovered but the user never registered is never sent or stored, and disabling or unmapping one drops it from the next full-replace report. Presence means registered and enabled; the shape has no \"discovered\", \"unregistered\", \"enabled\" or \"disabled\" state. Within one install a mapping is identified by (`appProfile.id`, `chromeProfile.directory`). Carries no cookie, token, credential or Google account email.\n",
-                        "additionalProperties": false,
-                        "required": [
-                          "appProfile",
-                          "chromeProfile",
-                          "mappedFor"
-                        ],
-                        "properties": {
-                          "appProfile": {
-                            "type": "object",
-                            "description": "The desktop app's own profile that a Chrome profile is mapped to.",
-                            "additionalProperties": false,
-                            "required": [
-                              "id"
-                            ],
-                            "properties": {
-                              "id": {
-                                "type": "string",
-                                "description": "The id of the app profile, stable across renames and the same on every install of the user: when the app profile is a Cloud profile (the v1beta3 `profile` construct) it is that profile's id. Never an email address.",
-                                "minLength": 1,
-                                "maxLength": 255,
-                                "pattern": "^[^@]+$",
-                                "x-go-name": "ID"
-                              },
-                              "name": {
-                                "type": "string",
-                                "description": "The name the app profile has now. A rename changes only this. Never an email address.",
-                                "minLength": 1,
-                                "maxLength": 255,
-                                "pattern": "^[^@]+$"
-                              }
-                            }
-                          },
-                          "chromeProfile": {
-                            "type": "object",
-                            "description": "The Chrome profile on the computer that was registered. The Google account email is never part of it.",
-                            "additionalProperties": false,
-                            "required": [
-                              "directory"
-                            ],
-                            "properties": {
-                              "directory": {
-                                "type": "string",
-                                "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
-                                "minLength": 1,
-                                "maxLength": 255,
-                                "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
-                              },
-                              "displayName": {
-                                "type": "string",
-                                "description": "The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported.",
-                                "maxLength": 255,
-                                "pattern": "^[^@]*$"
-                              }
-                            }
-                          },
-                          "mappedFor": {
-                            "type": "object",
-                            "description": "Which platforms a mapping serves. `isDefault` is `true` when the mapping applies to every platform that no other mapping of the same app profile names; then `platforms` is absent or empty. `isDefault` is `false` when the mapping serves only the listed platforms; then `platforms` lists at least one. Servers must refuse with `400` a `mappedFor` that breaks this rule, and store a default with `platforms` absent. Across the mappings of one app profile, overlap is legal and recorded as sent: two mappings may name the same platform and more than one may be `isDefault`; Cloud does not choose between them.\n",
-                            "additionalProperties": false,
-                            "required": [
-                              "isDefault"
-                            ],
-                            "properties": {
-                              "isDefault": {
-                                "type": "boolean",
-                                "description": "`true` for the default mapping of the app profile, which names no platform."
-                              },
-                              "platforms": {
-                                "type": "array",
-                                "description": "The platforms this mapping serves. Absent or empty on the wire only when `isDefault` is `true` (stored and returned absent); at least one otherwise.",
-                                "maxItems": 32,
-                                "uniqueItems": true,
-                                "items": {
-                                  "type": "string",
-                                  "description": "A social platform whose sign-in lives in a browser session, lowercase, for example `x`, `linkedin` or `reddit`.\n",
-                                  "minLength": 1,
-                                  "maxLength": 64,
-                                  "pattern": "^[a-z0-9][a-z0-9-]*$"
-                                }
-                              }
-                            }
-                          },
-                          "mappedAt": {
-                            "type": "string",
-                            "format": "date-time",
-                            "description": "When the user registered the mapping, as the install read its own clock."
-                          },
-                          "updatedAt": {
-                            "type": "string",
-                            "format": "date-time",
-                            "description": "When the mapping last changed, as the install read its own clock."
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request body or request param",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Expired JWT token used or insufficient privilege",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Result not found",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying.",
-            "headers": {
-              "Retry-After": {
-                "description": "Number of seconds the caller must wait before retrying.",
-                "required": true,
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "error": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The sentence the caller is shown."
-                    },
-                    "code": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
-                    },
-                    "severity": {
-                      "type": "string",
-                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
-                      "enum": [
-                        "emergency",
-                        "alert",
-                        "critical",
-                        "fatal"
-                      ]
-                    },
-                    "probableCause": {
-                      "type": "array",
-                      "description": "MeshKit's probable causes of the error.",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "suggestedRemediation": {
-                      "type": "array",
-                      "description": "MeshKit's suggested remediations for the error.",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "planRequirement": {
-                      "type": "object",
-                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
-                      "required": [
-                        "organizationId",
-                        "currentPlans",
-                        "eligiblePlans",
-                        "upgradeRoles"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "organizationId": {
-                          "type": "string",
-                          "format": "uuid",
-                          "x-go-type": "uuid.UUID",
-                          "x-go-type-import": {
-                            "path": "github.com/gofrs/uuid"
-                          },
-                          "x-go-name": "OrganizationID",
-                          "description": "The organization whose plan was checked, the acting organization of the call."
-                        },
-                        "feature": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
-                        },
-                        "featureTitle": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
-                        },
-                        "currentPlans": {
-                          "type": "array",
-                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "eligiblePlans": {
-                          "type": "array",
-                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "upgradeUrl": {
-                          "type": "string",
-                          "format": "uri",
-                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
-                        },
-                        "upgradeRoles": {
-                          "type": "array",
-                          "minItems": 1,
-                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/integrations/chrome-profile-mappings": {
-      "get": {
-        "x-internal": [
-          "cloud"
-        ],
-        "tags": [
-          "Connections"
-        ],
-        "operationId": "getChromeProfileMappings",
-        "x-mcp": {
-          "expose": true,
-          "title": "Where Chrome profiles are mapped",
-          "scope": "connections:read",
-          "description": "Read-only. Returns a page of the visible desktop installations in the selected organization, each with the Chrome profiles its user registered and the app profiles and platforms they serve. Filters never broaden the caller's access. An `X-Current-Orgid` that is not a UUID answers 400."
-        },
-        "summary": "Find where Chrome profiles are mapped",
-        "description": "Answers \"which Chrome profile on which computer serves which app profile and platform, for which user?\". Only Chrome profiles the user registered and enabled through the desktop app's mapping step are tracked: a profile the app discovered but the user never registered is never reported and never appears here. Returns one row per live `desktop` connection of the session organization that the caller may see: the caller's own installs and, for the organization's owner or an organization admin, every install in the organization. The read is per organization: a user whose machines are registered in several organizations takes one read per organization. An install appears even when its report was cleared or never sent (`reportState` `cleared` or `not_reported`, with no mappings), so a second computer can see that the first exists, its host name and what it mapped. Servers implementing this contract read `metadata.chromeProfileMappings` of those connections and return of their metadata only `hostname`, `os`, `computerId`, `appVersion`, `clientName`, `lastSeenAt`, the mappings and `chromeProfileMappingsReportedAt`, never any other part of it, a credential, a cookie, a token or a Google account email. The `status` and `lastSeenAt` of an install follow the heartbeat rule of `recordConnectionHeartbeat`. Rows are ordered by `ownerUserId`, then `hostname` (compared byte-wise, an absent one last), then `installationId`, then `connectionId`, so an administrator's view is grouped by owner and pages are stable. `ownerUserId` is compared as lowercase canonical UUID text. The `mappings` of a row are sorted by `appProfile.id`, then `chromeProfile.directory`, byte-wise, so two reads of an unchanged report match. `installs` and each `mappings` are always arrays, `[]` when empty, never `null`. The server caps `pageSize` at 100 and answers with the capped value in `pageSize`. With `appProfileId`, a row is a visible install that holds at least one mapping of that app profile and its `mappings` hold only those mappings, and `totalCount` counts those rows.\n\nTenancy is enforced by the server that implements this contract (Cloud), never by a client, a gateway or an MCP tool, which pass the caller's identity and the organization selector through unchanged. The server runs the same organization membership and permission checks as `getConnections`, keyed by the permission `View Connections` (Workspace Management), the one behind the `connections:read` scope, for the organization named by `X-Current-Orgid` (for the hosted MCP tool, the optional `organizationId` argument), else the caller's selected organization: a caller who is not a live member of that organization receives `404`, the same answer as for an unknown organization, a member without that permission is refused with `403`, and a caller whose several organizations all qualify, with no selector, receives `409` (`OrganizationSelectionRequired`). A filter never widens the scope: `installationId` naming an install the caller may not see, and `ownerUserId` naming another user for a caller who is not the organization's owner or an organization admin, match nothing. `ownerUserId` is safe where `getPlatformSessions` takes no parameter that names a user: it only narrows, it matches nothing for a caller who may not see that user's installs, and `totalCount` is computed after it. `totalCount` counts only rows the caller may see, after that scoping and every filter, so it never reveals another user's installs.\n",
-        "parameters": [
-          {
-            "name": "page",
-            "in": "query",
-            "description": "Page number",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0
-            }
-          },
-          {
-            "name": "pageSize",
-            "in": "query",
-            "description": "Number of items per page",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "default": 10
-            }
-          },
-          {
-            "name": "X-Current-Orgid",
-            "in": "header",
-            "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
-            "schema": {
-              "type": "string",
-              "minLength": 36,
-              "maxLength": 36,
-              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-            }
-          },
-          {
-            "name": "installationId",
-            "in": "query",
-            "required": false,
-            "description": "Only this desktop install.",
-            "schema": {
-              "type": "string",
-              "description": "Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.",
-              "minLength": 1,
-              "maxLength": 255
-            }
-          },
-          {
-            "name": "ownerUserId",
-            "in": "query",
-            "required": false,
-            "description": "Only installs owned by this user, compared as lowercase canonical UUID text. For a caller who is not the organization's owner or an organization admin, another user's id matches nothing.",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "appProfileId",
-            "in": "query",
-            "required": false,
-            "description": "Only installs that hold at least one mapping of this app profile (`appProfile.id`, the same on every install of the user; for a Cloud profile it is that profile's id). Their `mappings` hold only those mappings.",
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 255,
-              "pattern": "^[^@]+$"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Where the Chrome profiles are mapped",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "Page of the visible desktop installs and their Chrome profile mappings.",
-                  "additionalProperties": false,
-                  "required": [
-                    "installs",
-                    "totalCount",
-                    "page",
-                    "pageSize"
-                  ],
-                  "properties": {
-                    "installs": {
-                      "type": "array",
-                      "description": "Installs on this page. Always an array, `[]` for an empty page, never `null`.",
-                      "items": {
-                        "type": "object",
-                        "description": "One visible live desktop install and the Chrome profiles its user registered, one row per install even when it has no mappings. Nothing else of the desktop connection's metadata is shown here.\n",
-                        "additionalProperties": false,
-                        "required": [
-                          "connectionId",
-                          "installationId",
-                          "ownerUserId",
-                          "organizationId",
-                          "status",
-                          "reportState",
-                          "mappings"
-                        ],
-                        "properties": {
-                          "connectionId": {
-                            "type": "string",
-                            "format": "uuid",
-                            "description": "The `desktop` connection of the install.",
-                            "x-go-name": "ConnectionID"
-                          },
-                          "installationId": {
-                            "type": "string",
-                            "description": "Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.",
-                            "minLength": 1,
-                            "maxLength": 255,
-                            "x-go-type": "string",
-                            "x-go-name": "InstallationID"
-                          },
-                          "ownerUserId": {
-                            "type": "string",
-                            "format": "uuid",
-                            "description": "The user who owns the install.",
-                            "x-go-name": "OwnerUserID"
-                          },
-                          "organizationId": {
-                            "type": "string",
-                            "format": "uuid",
-                            "description": "The organization of the connection.",
-                            "x-go-name": "OrganizationID"
-                          },
-                          "hostname": {
-                            "type": "string",
-                            "maxLength": 255
-                          },
-                          "os": {
-                            "type": "string",
-                            "maxLength": 64
-                          },
-                          "computerId": {
-                            "type": "string",
-                            "description": "The same digest as `DesktopConnectionMetadata.computerId`, shared by every install on one computer.",
-                            "pattern": "^[0-9a-f]{64}$"
-                          },
-                          "appVersion": {
-                            "type": "string",
-                            "description": "Version of the desktop app, as the install registered it (`DesktopConnectionMetadata.appVersion`). Tells an install whose build predates the mappings report from one that has not reported yet.",
-                            "maxLength": 64,
-                            "pattern": "^v?[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$"
-                          },
-                          "clientName": {
-                            "type": "string",
-                            "description": "Identifier of the desktop app, as the install registered it (`DesktopConnectionMetadata.clientName`).",
-                            "minLength": 1,
-                            "maxLength": 64,
-                            "pattern": "^[a-z0-9][a-z0-9-]*$"
-                          },
-                          "status": {
-                            "type": "string",
-                            "description": "Connection Status Value",
-                            "x-go-name": "ConnectionStatusValue",
-                            "enum": [
-                              "discovered",
-                              "registered",
-                              "connected",
-                              "ignored",
-                              "maintenance",
-                              "disconnected",
-                              "deleted",
-                              "not found"
-                            ]
-                          },
-                          "lastSeenAt": {
-                            "type": "string",
-                            "format": "date-time",
-                            "description": "Server time of the connection's last registration or heartbeat."
-                          },
-                          "reportState": {
-                            "type": "string",
-                            "description": "What the install last told Cloud about its mappings: `reported` (the last report listed at least one mapping), `cleared` (the last report was empty) or `not_reported` (the install never reported mappings). `not_reported` exactly when `chromeProfileMappingsReportedAt` is absent; otherwise `cleared` when the stored list is empty, else `reported`.\n",
-                            "enum": [
-                              "reported",
-                              "cleared",
-                              "not_reported"
-                            ]
-                          },
-                          "reportedAt": {
-                            "type": "string",
-                            "format": "date-time",
-                            "description": "Server time of the mappings report. Present exactly when `reportState` is `reported` or `cleared`, absent when it is `not_reported`."
-                          },
-                          "mappings": {
-                            "type": "array",
-                            "description": "Chrome profile mappings of one install, at most one per `appProfile.id` and `chromeProfile.directory`. Mappings with the same `appProfile.id` carry the same `appProfile.name`, and mappings with the same `chromeProfile.directory` carry the same `chromeProfile.displayName`; servers refuse a report that breaks either with `400`. Always an array, `[]` when empty, never `null`.",
-                            "maxItems": 64,
-                            "items": {
-                              "type": "object",
-                              "description": "One Chrome profile the user registered and enabled for an app profile through the desktop app's mapping step (for example `chrome map`). A mapping record exists only for such a profile: a Chrome profile the app discovered but the user never registered is never sent or stored, and disabling or unmapping one drops it from the next full-replace report. Presence means registered and enabled; the shape has no \"discovered\", \"unregistered\", \"enabled\" or \"disabled\" state. Within one install a mapping is identified by (`appProfile.id`, `chromeProfile.directory`). Carries no cookie, token, credential or Google account email.\n",
-                              "additionalProperties": false,
-                              "required": [
-                                "appProfile",
-                                "chromeProfile",
-                                "mappedFor"
-                              ],
-                              "properties": {
-                                "appProfile": {
-                                  "type": "object",
-                                  "description": "The desktop app's own profile that a Chrome profile is mapped to.",
-                                  "additionalProperties": false,
-                                  "required": [
-                                    "id"
-                                  ],
-                                  "properties": {
-                                    "id": {
-                                      "type": "string",
-                                      "description": "The id of the app profile, stable across renames and the same on every install of the user: when the app profile is a Cloud profile (the v1beta3 `profile` construct) it is that profile's id. Never an email address.",
-                                      "minLength": 1,
-                                      "maxLength": 255,
-                                      "pattern": "^[^@]+$",
-                                      "x-go-name": "ID"
-                                    },
-                                    "name": {
-                                      "type": "string",
-                                      "description": "The name the app profile has now. A rename changes only this. Never an email address.",
-                                      "minLength": 1,
-                                      "maxLength": 255,
-                                      "pattern": "^[^@]+$"
-                                    }
-                                  }
-                                },
-                                "chromeProfile": {
-                                  "type": "object",
-                                  "description": "The Chrome profile on the computer that was registered. The Google account email is never part of it.",
-                                  "additionalProperties": false,
-                                  "required": [
-                                    "directory"
-                                  ],
-                                  "properties": {
-                                    "directory": {
-                                      "type": "string",
-                                      "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
-                                      "minLength": 1,
-                                      "maxLength": 255,
-                                      "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
-                                    },
-                                    "displayName": {
-                                      "type": "string",
-                                      "description": "The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported.",
-                                      "maxLength": 255,
-                                      "pattern": "^[^@]*$"
-                                    }
-                                  }
-                                },
-                                "mappedFor": {
-                                  "type": "object",
-                                  "description": "Which platforms a mapping serves. `isDefault` is `true` when the mapping applies to every platform that no other mapping of the same app profile names; then `platforms` is absent or empty. `isDefault` is `false` when the mapping serves only the listed platforms; then `platforms` lists at least one. Servers must refuse with `400` a `mappedFor` that breaks this rule, and store a default with `platforms` absent. Across the mappings of one app profile, overlap is legal and recorded as sent: two mappings may name the same platform and more than one may be `isDefault`; Cloud does not choose between them.\n",
-                                  "additionalProperties": false,
-                                  "required": [
-                                    "isDefault"
-                                  ],
-                                  "properties": {
-                                    "isDefault": {
-                                      "type": "boolean",
-                                      "description": "`true` for the default mapping of the app profile, which names no platform."
-                                    },
-                                    "platforms": {
-                                      "type": "array",
-                                      "description": "The platforms this mapping serves. Absent or empty on the wire only when `isDefault` is `true` (stored and returned absent); at least one otherwise.",
-                                      "maxItems": 32,
-                                      "uniqueItems": true,
-                                      "items": {
-                                        "type": "string",
-                                        "description": "A social platform whose sign-in lives in a browser session, lowercase, for example `x`, `linkedin` or `reddit`.\n",
-                                        "minLength": 1,
-                                        "maxLength": 64,
-                                        "pattern": "^[a-z0-9][a-z0-9-]*$"
-                                      }
-                                    }
-                                  }
-                                },
-                                "mappedAt": {
-                                  "type": "string",
-                                  "format": "date-time",
-                                  "description": "When the user registered the mapping, as the install read its own clock."
-                                },
-                                "updatedAt": {
-                                  "type": "string",
-                                  "format": "date-time",
-                                  "description": "When the mapping last changed, as the install read its own clock."
-                                }
-                              }
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "totalCount": {
-                      "type": "integer",
-                      "description": "Total number of installs on all pages.",
-                      "minimum": 0
-                    },
-                    "page": {
-                      "type": "integer",
-                      "description": "Current page number.",
-                      "minimum": 0
-                    },
-                    "pageSize": {
-                      "type": "integer",
-                      "description": "Number of elements per page.",
-                      "minimum": 1
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request body or request param",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Expired JWT token used or insufficient privilege",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Result not found",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
-                  "required": [
-                    "code",
-                    "message",
-                    "choices"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
-                      "enum": [
-                        "organization_selection_required"
-                      ]
-                    },
-                    "message": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The sentence the caller is shown."
-                    },
-                    "choices": {
-                      "type": "array",
-                      "minItems": 2,
-                      "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
-                      "items": {
-                        "type": "object",
-                        "description": "An organization the call could act in. Same fields as AvailableOrganization.",
-                        "required": [
-                          "id",
-                          "name",
-                          "description"
-                        ],
-                        "additionalProperties": false,
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid",
-                            "x-go-type": "uuid.UUID",
-                            "x-go-type-import": {
-                              "path": "github.com/gofrs/uuid"
-                            },
-                            "description": "Organization ID.",
-                            "x-go-name": "ID"
-                          },
-                          "name": {
-                            "type": "string",
-                            "description": "Name of the organization."
-                          },
-                          "description": {
-                            "type": "string",
-                            "description": "Description of the organization."
-                          }
-                        }
-                      }
-                    }
-                  }
                 }
               }
             }
@@ -11413,7 +8623,7 @@ const ConnectionSchema: Record<string, unknown> = {
         ],
         "operationId": "recordConnectionHeartbeat",
         "summary": "Record a connection heartbeat",
-        "description": "Mark the caller's connection as alive. Servers implementing this contract must set `metadata.lastSeenAt` to the current time and, when the connection is `disconnected`, set its status back to `connected`. Servers must report a connection whose `metadata.lastSeenAt` is older than 3 minutes as `disconnected` until its next heartbeat. The request has no body, so a heartbeat cannot change anything else about the connection. When the connection's `metadata.clientName` and `metadata.appVersion`, as stored by the latest registration (which every connect makes before its first heartbeat), fall below the server's minimum version for that client, servers must answer `426` with a `ClientUpgradeRequiredError` body and set the connection to `maintenance` instead of recording the heartbeat.\n",
+        "description": "Mark the caller's connection as alive. Servers implementing this contract must set `metadata.lastSeenAt` to the current time and, when the connection is `disconnected`, set its status back to `connected`. Servers must report a connection whose `metadata.lastSeenAt` is older than 3 minutes as `disconnected` until its next heartbeat. The request has no body, so a heartbeat cannot change anything else about the connection.\n",
         "parameters": [
           {
             "name": "connectionId",
@@ -11444,8 +8654,7 @@ const ConnectionSchema: Record<string, unknown> = {
                     "type",
                     "subType",
                     "kind",
-                    "status",
-                    "organizationId"
+                    "status"
                   ],
                   "properties": {
                     "id": {
@@ -11475,7 +8684,7 @@ const ConnectionSchema: Record<string, unknown> = {
                     "description": {
                       "x-oapi-codegen-extra-tags": {
                         "db": "description",
-                        "json": "description,omitempty"
+                        "json": "description"
                       },
                       "x-order": 3,
                       "type": "string",
@@ -11485,7 +8694,7 @@ const ConnectionSchema: Record<string, unknown> = {
                     "url": {
                       "x-oapi-codegen-extra-tags": {
                         "db": "url",
-                        "json": "url,omitempty"
+                        "json": "url"
                       },
                       "x-order": 4,
                       "type": "string",
@@ -11511,7 +8720,6 @@ const ConnectionSchema: Record<string, unknown> = {
                     "type": {
                       "x-oapi-codegen-extra-tags": {
                         "db": "type",
-                        "gorm": "column:type",
                         "json": "type",
                         "yaml": "type"
                       },
@@ -12253,13 +9461,12 @@ const ConnectionSchema: Record<string, unknown> = {
                       "x-go-type-skip-optional-pointer": true
                     },
                     "organizationId": {
-                      "description": "The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.\n",
-                      "x-go-name": "OrganizationID",
-                      "x-go-type-skip-optional-pointer": true,
+                      "description": "Organization the connection is registered in, taken from the `X-Current-Orgid` header on registration. Servers implementing this contract use it, with the owner and `metadata.machineId`, as the deduplication key for `desktop` connections. Lets an organization list and count its connections (for example its registered desktop installs) without going through each owner. Absent on connections that predate it.\n",
                       "x-oapi-codegen-extra-tags": {
                         "db": "organization_id",
-                        "json": "organizationId"
+                        "json": "organizationId,omitempty"
                       },
+                      "x-go-type-skip-optional-pointer": false,
                       "x-order": 19,
                       "type": "string",
                       "format": "uuid",
@@ -12445,14 +9652,16 @@ const ConnectionSchema: Record<string, unknown> = {
                           },
                           "purpose": {
                             "type": "string",
-                            "description": "What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).\n\nAbsent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for \"not user\", so the property fails closed.\n\nAt most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a \"not `user`\" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.\n\nPrivileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.\n\nThe database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.",
+                            "description": "What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `blowhorn` designates an environment the platform itself provisions to hold an organization's Blowhorn configuration and secrets, resolved by the purpose-typed credential chain; it is privileged in the same sense as `administrative`.\n\nAbsent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for \"not user\", so the property fails closed.\n\nAt most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a \"not `user`\" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.\n\nServer-owned and not client-settable. It is absent from `EnvironmentPayload`, which every environment POST and PUT requestBody references, and from the create-or-edit form, so the environment create and update endpoints have no field for it. That exclusion is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.\n\nThe database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.",
                             "enum": [
                               "user",
-                              "administrative"
+                              "administrative",
+                              "blowhorn"
                             ],
                             "x-enum-varnames": [
                               "EnvironmentPurposeUser",
-                              "EnvironmentPurposeAdministrative"
+                              "EnvironmentPurposeAdministrative",
+                              "EnvironmentPurposeBlowhorn"
                             ],
                             "x-go-type-skip-optional-pointer": true,
                             "x-oapi-codegen-extra-tags": {
@@ -12497,16 +9706,6 @@ const ConnectionSchema: Record<string, unknown> = {
               }
             }
           },
-          "400": {
-            "description": "Invalid request body or request param",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
           "401": {
             "description": "Expired JWT token used or insufficient privilege",
             "content": {
@@ -12523,196 +9722,6 @@ const ConnectionSchema: Record<string, unknown> = {
               "text/plain": {
                 "schema": {
                   "type": "string"
-                }
-              }
-            }
-          },
-          "426": {
-            "description": "The client's version is below the provider's minimum for that client. The client must update before it can register or keep a connection alive; the body names the minimum and where to get an update.\n",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "Body of a 426 answer: a MeshKit error sentence plus the client's compatibility, so the client can show the minimum and where to update.\n",
-                  "additionalProperties": false,
-                  "required": [
-                    "error",
-                    "compatibility"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The sentence the caller is shown."
-                    },
-                    "code": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "MeshKit error code allocated by the emitting service; not a stable part of this contract."
-                    },
-                    "compatibility": {
-                      "type": "object",
-                      "description": "Whether a client application's version meets the provider's minimum for that client. A client whose `compatible` is false must update before it registers or keeps a connection alive; the provider answers those calls with 426. A client the provider has no minimum for is compatible and has no `minimumVersion`.\n",
-                      "additionalProperties": false,
-                      "required": [
-                        "clientName",
-                        "clientVersion",
-                        "compatible"
-                      ],
-                      "properties": {
-                        "clientName": {
-                          "type": "string",
-                          "description": "Identifier of a client application, for example the product name of a desktop app, lowercase. It is a value chosen by the client; the provider keys its minimum client versions by it.\n",
-                          "minLength": 1,
-                          "maxLength": 64,
-                          "pattern": "^[a-z0-9][a-z0-9-]*$"
-                        },
-                        "clientVersion": {
-                          "type": "string",
-                          "description": "The client's version as it reported it, as `MAJOR.MINOR.PATCH` with an optional leading `v`, for example `v1.25.0`. Versions are ordered by their numeric parts, so `v1.9.0` is older than `v1.25.0`.",
-                          "maxLength": 64
-                        },
-                        "minimumVersion": {
-                          "type": "string",
-                          "description": "Oldest client version the provider accepts for this client. Absent when the provider sets no minimum.",
-                          "maxLength": 64
-                        },
-                        "compatible": {
-                          "type": "boolean",
-                          "description": "True when `clientVersion` is at or above `minimumVersion`, or when there is no minimum."
-                        },
-                        "upgradeUrl": {
-                          "type": "string",
-                          "description": "Where the client can get an update, when the provider knows one.",
-                          "maxLength": 2048
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying.",
-            "headers": {
-              "Retry-After": {
-                "description": "Number of seconds the caller must wait before retrying.",
-                "required": true,
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "error": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The sentence the caller is shown."
-                    },
-                    "code": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
-                    },
-                    "severity": {
-                      "type": "string",
-                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
-                      "enum": [
-                        "emergency",
-                        "alert",
-                        "critical",
-                        "fatal"
-                      ]
-                    },
-                    "probableCause": {
-                      "type": "array",
-                      "description": "MeshKit's probable causes of the error.",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "suggestedRemediation": {
-                      "type": "array",
-                      "description": "MeshKit's suggested remediations for the error.",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "planRequirement": {
-                      "type": "object",
-                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
-                      "required": [
-                        "organizationId",
-                        "currentPlans",
-                        "eligiblePlans",
-                        "upgradeRoles"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "organizationId": {
-                          "type": "string",
-                          "format": "uuid",
-                          "x-go-type": "uuid.UUID",
-                          "x-go-type-import": {
-                            "path": "github.com/gofrs/uuid"
-                          },
-                          "x-go-name": "OrganizationID",
-                          "description": "The organization whose plan was checked, the acting organization of the call."
-                        },
-                        "feature": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
-                        },
-                        "featureTitle": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
-                        },
-                        "currentPlans": {
-                          "type": "array",
-                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "eligiblePlans": {
-                          "type": "array",
-                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "upgradeUrl": {
-                          "type": "string",
-                          "format": "uri",
-                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
-                        },
-                        "upgradeRoles": {
-                          "type": "array",
-                          "minItems": 1,
-                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        }
-                      }
-                    }
-                  }
                 }
               }
             }
@@ -15056,349 +12065,6 @@ const ConnectionSchema: Record<string, unknown> = {
           }
         }
       }
-    },
-    "/api/integrations/gdrive/authorize": {
-      "get": {
-        "x-internal": [
-          "cloud"
-        ],
-        "tags": [
-          "gdrive"
-        ],
-        "summary": "Start a Google Drive connection (browser navigation)",
-        "operationId": "startGDriveAuthorization",
-        "description": "Browser navigation, not a data call. Issues a single-use state bound to the signed-in user, the acting organization and the request host, then redirects to Google's authorization page with PKCE. The UI never links to Google directly.\n\nThe `redirect_uri` sent to Google is the request host plus `/api/integrations/gdrive/callback` when that host is a served Cloud host (the canonical host, a product Cloud host, or a registered custom domain); otherwise it is the configured fallback redirect URL. The later code exchange uses the same URI. Failures redirect to `/connect/gdrive?gdriveError=<reason>`, as the callback does.\n\nAn unauthenticated caller is refused with `401`. A guest (anonymous) session is refused with a MeshKit `403`.\n",
-        "parameters": [
-          {
-            "name": "scope",
-            "in": "query",
-            "required": false,
-            "description": "Space-separated extra OAuth scopes to request, each of which must be allowlisted. The server always requests `drive.file`, `openid` and `email`. An unknown scope redirects to `/connect/gdrive` with `gdriveError=authorization-failed` and does not call Google.",
-            "schema": {
-              "type": "string",
-              "maxLength": 1024
-            }
-          }
-        ],
-        "responses": {
-          "302": {
-            "description": "Redirect to Google's authorization page, or to `/connect/gdrive` with a `gdriveError` reason when the trip cannot be started.\n",
-            "headers": {
-              "Location": {
-                "required": true,
-                "description": "On success, Google's authorization URL (`https://accounts.google.com/o/oauth2/v2/auth`) whose query includes `client_id`, `redirect_uri` (as described), `response_type=code`, `scope` (always `drive.file`, `openid` and `email`, plus any allowlisted extras), `access_type=offline`, `prompt=consent`, `state`, `code_challenge`, `code_challenge_method=S256` and `include_granted_scopes=true`. On failure, `/connect/gdrive?gdriveError=<reason>`, whose query is a GDriveCallbackLanding.\n",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Expired JWT token used or insufficient privilege",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "error": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The sentence the caller is shown."
-                    },
-                    "code": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
-                    },
-                    "severity": {
-                      "type": "string",
-                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
-                      "enum": [
-                        "emergency",
-                        "alert",
-                        "critical",
-                        "fatal"
-                      ]
-                    },
-                    "probableCause": {
-                      "type": "array",
-                      "description": "MeshKit's probable causes of the error.",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "suggestedRemediation": {
-                      "type": "array",
-                      "description": "MeshKit's suggested remediations for the error.",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "planRequirement": {
-                      "type": "object",
-                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
-                      "required": [
-                        "organizationId",
-                        "currentPlans",
-                        "eligiblePlans",
-                        "upgradeRoles"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "organizationId": {
-                          "type": "string",
-                          "format": "uuid",
-                          "x-go-type": "uuid.UUID",
-                          "x-go-type-import": {
-                            "path": "github.com/gofrs/uuid"
-                          },
-                          "x-go-name": "OrganizationID",
-                          "description": "The organization whose plan was checked, the acting organization of the call."
-                        },
-                        "feature": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
-                        },
-                        "featureTitle": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
-                        },
-                        "currentPlans": {
-                          "type": "array",
-                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "eligiblePlans": {
-                          "type": "array",
-                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "upgradeUrl": {
-                          "type": "string",
-                          "format": "uri",
-                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
-                        },
-                        "upgradeRoles": {
-                          "type": "array",
-                          "minItems": 1,
-                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/integrations/gdrive/callback": {
-      "get": {
-        "x-internal": [
-          "cloud"
-        ],
-        "tags": [
-          "gdrive"
-        ],
-        "summary": "Google's Drive authorization callback (browser navigation)",
-        "operationId": "handleGDriveCallback",
-        "description": "Browser navigation, not a data call. Google returns the browser here with the `state` issued by `startGDriveAuthorization` and either a one-time `code` or Google's `error` query parameter (`error` keeps Google's name). Nothing is stored until that state is redeemed for this user, organization and host. A missing, expired, reused or foreign `state`, a `state` issued to another user or organization, or a `state` issued for another host, is refused (`gdriveError=authorization-stale`). The state is consumed on the first redemption attempt, including when the session belongs to a different user, so a later retry with the original user also answers `authorization-stale` and the flow must be started again.\n\nThe server then exchanges the code, using the same `redirect_uri` rule as `startGDriveAuthorization`, and stores the tokens on a `gdrive` connection. Always answers a `302`: to `/connect/gdrive?gdriveConnected=1&id=<connectionId>` on success, else to `/connect/gdrive?gdriveError=<reason>`, `reason` one of `authorization-failed`, `authorization-stale`, `authorization-unavailable`, `account-identity`, `connection-failed`, `organization-unresolved`, `drive-access-not-granted`. Google's `error` (or a missing `code`) is reported as `authorization-failed` after a valid state is redeemed.\n\nAn unauthenticated caller is refused with `401`. A guest (anonymous) session is refused with a MeshKit `403`.\n",
-        "parameters": [
-          {
-            "name": "state",
-            "in": "query",
-            "required": true,
-            "description": "The single-use state `startGDriveAuthorization` issued.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "code",
-            "in": "query",
-            "required": false,
-            "description": "Google's one-time authorization code. Absent when `error` is set.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "error",
-            "in": "query",
-            "required": false,
-            "description": "Google's error query parameter (Google's parameter name) when authorization is not granted. After a valid state is redeemed this is reported as `gdriveError=authorization-failed`.",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "302": {
-            "description": "Redirect to `/connect/gdrive` with a GDriveCallbackLanding query.\n",
-            "headers": {
-              "Location": {
-                "required": true,
-                "description": "`/connect/gdrive?gdriveConnected=1&id=<connectionId>` on success, or `/connect/gdrive?gdriveError=<reason>` on failure.\n",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Expired JWT token used or insufficient privilege",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "error": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The sentence the caller is shown."
-                    },
-                    "code": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
-                    },
-                    "severity": {
-                      "type": "string",
-                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
-                      "enum": [
-                        "emergency",
-                        "alert",
-                        "critical",
-                        "fatal"
-                      ]
-                    },
-                    "probableCause": {
-                      "type": "array",
-                      "description": "MeshKit's probable causes of the error.",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "suggestedRemediation": {
-                      "type": "array",
-                      "description": "MeshKit's suggested remediations for the error.",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "planRequirement": {
-                      "type": "object",
-                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
-                      "required": [
-                        "organizationId",
-                        "currentPlans",
-                        "eligiblePlans",
-                        "upgradeRoles"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "organizationId": {
-                          "type": "string",
-                          "format": "uuid",
-                          "x-go-type": "uuid.UUID",
-                          "x-go-type-import": {
-                            "path": "github.com/gofrs/uuid"
-                          },
-                          "x-go-name": "OrganizationID",
-                          "description": "The organization whose plan was checked, the acting organization of the call."
-                        },
-                        "feature": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
-                        },
-                        "featureTitle": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
-                        },
-                        "currentPlans": {
-                          "type": "array",
-                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "eligiblePlans": {
-                          "type": "array",
-                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "upgradeUrl": {
-                          "type": "string",
-                          "format": "uri",
-                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
-                        },
-                        "upgradeRoles": {
-                          "type": "array",
-                          "minItems": 1,
-                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
     }
   },
   "components": {
@@ -15443,317 +12109,13 @@ const ConnectionSchema: Record<string, unknown> = {
           }
         }
       },
-      "OrganizationSelectionRequired": {
-        "description": "Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`.",
-        "content": {
-          "application/json": {
-            "schema": {
-              "type": "object",
-              "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
-              "required": [
-                "code",
-                "message",
-                "choices"
-              ],
-              "additionalProperties": false,
-              "properties": {
-                "code": {
-                  "type": "string",
-                  "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
-                  "enum": [
-                    "organization_selection_required"
-                  ]
-                },
-                "message": {
-                  "type": "string",
-                  "minLength": 1,
-                  "description": "The sentence the caller is shown."
-                },
-                "choices": {
-                  "type": "array",
-                  "minItems": 2,
-                  "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
-                  "items": {
-                    "type": "object",
-                    "description": "An organization the call could act in. Same fields as AvailableOrganization.",
-                    "required": [
-                      "id",
-                      "name",
-                      "description"
-                    ],
-                    "additionalProperties": false,
-                    "properties": {
-                      "id": {
-                        "type": "string",
-                        "format": "uuid",
-                        "x-go-type": "uuid.UUID",
-                        "x-go-type-import": {
-                          "path": "github.com/gofrs/uuid"
-                        },
-                        "description": "Organization ID.",
-                        "x-go-name": "ID"
-                      },
-                      "name": {
-                        "type": "string",
-                        "description": "Name of the organization."
-                      },
-                      "description": {
-                        "type": "string",
-                        "description": "Description of the organization."
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "MeshkitError429": {
-        "description": "Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying.",
-        "headers": {
-          "Retry-After": {
-            "description": "Number of seconds the caller must wait before retrying.",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "minimum": 1
-            }
-          }
-        },
-        "content": {
-          "application/json": {
-            "schema": {
-              "type": "object",
-              "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
-              "required": [
-                "error"
-              ],
-              "additionalProperties": false,
-              "properties": {
-                "error": {
-                  "type": "string",
-                  "minLength": 1,
-                  "description": "The sentence the caller is shown."
-                },
-                "code": {
-                  "type": "string",
-                  "minLength": 1,
-                  "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
-                },
-                "severity": {
-                  "type": "string",
-                  "description": "MeshKit severity name. Omitted when MeshKit reports none.",
-                  "enum": [
-                    "emergency",
-                    "alert",
-                    "critical",
-                    "fatal"
-                  ]
-                },
-                "probableCause": {
-                  "type": "array",
-                  "description": "MeshKit's probable causes of the error.",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "suggestedRemediation": {
-                  "type": "array",
-                  "description": "MeshKit's suggested remediations for the error.",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "planRequirement": {
-                  "type": "object",
-                  "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
-                  "required": [
-                    "organizationId",
-                    "currentPlans",
-                    "eligiblePlans",
-                    "upgradeRoles"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "organizationId": {
-                      "type": "string",
-                      "format": "uuid",
-                      "x-go-type": "uuid.UUID",
-                      "x-go-type-import": {
-                        "path": "github.com/gofrs/uuid"
-                      },
-                      "x-go-name": "OrganizationID",
-                      "description": "The organization whose plan was checked, the acting organization of the call."
-                    },
-                    "feature": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
-                    },
-                    "featureTitle": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
-                    },
-                    "currentPlans": {
-                      "type": "array",
-                      "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
-                      "items": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    },
-                    "eligiblePlans": {
-                      "type": "array",
-                      "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
-                      "items": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    },
-                    "upgradeUrl": {
-                      "type": "string",
-                      "format": "uri",
-                      "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
-                    },
-                    "upgradeRoles": {
-                      "type": "array",
-                      "minItems": 1,
-                      "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
-                      "items": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "MeshkitError403": {
-        "description": "Forbidden",
-        "content": {
-          "application/json": {
-            "schema": {
-              "type": "object",
-              "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
-              "required": [
-                "error"
-              ],
-              "additionalProperties": false,
-              "properties": {
-                "error": {
-                  "type": "string",
-                  "minLength": 1,
-                  "description": "The sentence the caller is shown."
-                },
-                "code": {
-                  "type": "string",
-                  "minLength": 1,
-                  "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
-                },
-                "severity": {
-                  "type": "string",
-                  "description": "MeshKit severity name. Omitted when MeshKit reports none.",
-                  "enum": [
-                    "emergency",
-                    "alert",
-                    "critical",
-                    "fatal"
-                  ]
-                },
-                "probableCause": {
-                  "type": "array",
-                  "description": "MeshKit's probable causes of the error.",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "suggestedRemediation": {
-                  "type": "array",
-                  "description": "MeshKit's suggested remediations for the error.",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "planRequirement": {
-                  "type": "object",
-                  "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
-                  "required": [
-                    "organizationId",
-                    "currentPlans",
-                    "eligiblePlans",
-                    "upgradeRoles"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "organizationId": {
-                      "type": "string",
-                      "format": "uuid",
-                      "x-go-type": "uuid.UUID",
-                      "x-go-type-import": {
-                        "path": "github.com/gofrs/uuid"
-                      },
-                      "x-go-name": "OrganizationID",
-                      "description": "The organization whose plan was checked, the acting organization of the call."
-                    },
-                    "feature": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
-                    },
-                    "featureTitle": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
-                    },
-                    "currentPlans": {
-                      "type": "array",
-                      "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
-                      "items": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    },
-                    "eligiblePlans": {
-                      "type": "array",
-                      "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
-                      "items": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    },
-                    "upgradeUrl": {
-                      "type": "string",
-                      "format": "uri",
-                      "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
-                    },
-                    "upgradeRoles": {
-                      "type": "array",
-                      "minItems": 1,
-                      "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
-                      "items": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
       "MeshkitError409": {
         "description": "Conflict",
         "content": {
           "application/json": {
             "schema": {
               "type": "object",
-              "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+              "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
               "required": [
                 "error"
               ],
@@ -15791,69 +12153,6 @@ const ConnectionSchema: Record<string, unknown> = {
                   "description": "MeshKit's suggested remediations for the error.",
                   "items": {
                     "type": "string"
-                  }
-                },
-                "planRequirement": {
-                  "type": "object",
-                  "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
-                  "required": [
-                    "organizationId",
-                    "currentPlans",
-                    "eligiblePlans",
-                    "upgradeRoles"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "organizationId": {
-                      "type": "string",
-                      "format": "uuid",
-                      "x-go-type": "uuid.UUID",
-                      "x-go-type-import": {
-                        "path": "github.com/gofrs/uuid"
-                      },
-                      "x-go-name": "OrganizationID",
-                      "description": "The organization whose plan was checked, the acting organization of the call."
-                    },
-                    "feature": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
-                    },
-                    "featureTitle": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
-                    },
-                    "currentPlans": {
-                      "type": "array",
-                      "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
-                      "items": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    },
-                    "eligiblePlans": {
-                      "type": "array",
-                      "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
-                      "items": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    },
-                    "upgradeUrl": {
-                      "type": "string",
-                      "format": "uri",
-                      "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
-                    },
-                    "upgradeRoles": {
-                      "type": "array",
-                      "minItems": 1,
-                      "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
-                      "items": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    }
                   }
                 }
               }
@@ -15870,55 +12169,6 @@ const ConnectionSchema: Record<string, unknown> = {
       }
     },
     "parameters": {
-      "currentOrgId": {
-        "name": "X-Current-Orgid",
-        "in": "header",
-        "required": false,
-        "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
-        "schema": {
-          "type": "string",
-          "minLength": 36,
-          "maxLength": 36,
-          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-        }
-      },
-      "gdriveScope": {
-        "name": "scope",
-        "in": "query",
-        "required": false,
-        "description": "Space-separated extra OAuth scopes to request, each of which must be allowlisted. The server always requests `drive.file`, `openid` and `email`. An unknown scope redirects to `/connect/gdrive` with `gdriveError=authorization-failed` and does not call Google.",
-        "schema": {
-          "type": "string",
-          "maxLength": 1024
-        }
-      },
-      "gdriveState": {
-        "name": "state",
-        "in": "query",
-        "required": true,
-        "description": "The single-use state `startGDriveAuthorization` issued.",
-        "schema": {
-          "type": "string"
-        }
-      },
-      "gdriveCode": {
-        "name": "code",
-        "in": "query",
-        "required": false,
-        "description": "Google's one-time authorization code. Absent when `error` is set.",
-        "schema": {
-          "type": "string"
-        }
-      },
-      "gdriveProviderError": {
-        "name": "error",
-        "in": "query",
-        "required": false,
-        "description": "Google's error query parameter (Google's parameter name) when authorization is not granted. After a valid state is redeemed this is reported as `gdriveError=authorization-failed`.",
-        "schema": {
-          "type": "string"
-        }
-      },
       "connectionId": {
         "name": "connectionId",
         "in": "path",
@@ -16011,14 +12261,14 @@ const ConnectionSchema: Record<string, unknown> = {
           "maxLength": 500
         }
       },
-      "installationId": {
-        "name": "installationId",
+      "machineId": {
+        "name": "machineId",
         "in": "path",
-        "description": "Installation identifier from `metadata.installationId`.",
+        "description": "Stable per-install machine identifier from `metadata.machineId`.",
         "required": true,
         "schema": {
           "type": "string",
-          "description": "Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.",
+          "description": "Stable identifier of a desktop app install, generated once per install. It is the machine part of the deduplication key and the `machineId` path parameter.",
           "minLength": 1,
           "maxLength": 255
         }
@@ -16048,8 +12298,7 @@ const ConnectionSchema: Record<string, unknown> = {
           "type",
           "subType",
           "kind",
-          "status",
-          "organizationId"
+          "status"
         ],
         "properties": {
           "id": {
@@ -16079,7 +12328,7 @@ const ConnectionSchema: Record<string, unknown> = {
           "description": {
             "x-oapi-codegen-extra-tags": {
               "db": "description",
-              "json": "description,omitempty"
+              "json": "description"
             },
             "x-order": 3,
             "type": "string",
@@ -16089,7 +12338,7 @@ const ConnectionSchema: Record<string, unknown> = {
           "url": {
             "x-oapi-codegen-extra-tags": {
               "db": "url",
-              "json": "url,omitempty"
+              "json": "url"
             },
             "x-order": 4,
             "type": "string",
@@ -16115,7 +12364,6 @@ const ConnectionSchema: Record<string, unknown> = {
           "type": {
             "x-oapi-codegen-extra-tags": {
               "db": "type",
-              "gorm": "column:type",
               "json": "type",
               "yaml": "type"
             },
@@ -16857,13 +13105,12 @@ const ConnectionSchema: Record<string, unknown> = {
             "x-go-type-skip-optional-pointer": true
           },
           "organizationId": {
-            "description": "The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.\n",
-            "x-go-name": "OrganizationID",
-            "x-go-type-skip-optional-pointer": true,
+            "description": "Organization the connection is registered in, taken from the `X-Current-Orgid` header on registration. Servers implementing this contract use it, with the owner and `metadata.machineId`, as the deduplication key for `desktop` connections. Lets an organization list and count its connections (for example its registered desktop installs) without going through each owner. Absent on connections that predate it.\n",
             "x-oapi-codegen-extra-tags": {
               "db": "organization_id",
-              "json": "organizationId"
+              "json": "organizationId,omitempty"
             },
+            "x-go-type-skip-optional-pointer": false,
             "x-order": 19,
             "type": "string",
             "format": "uuid",
@@ -17049,14 +13296,16 @@ const ConnectionSchema: Record<string, unknown> = {
                 },
                 "purpose": {
                   "type": "string",
-                  "description": "What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).\n\nAbsent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for \"not user\", so the property fails closed.\n\nAt most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a \"not `user`\" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.\n\nPrivileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.\n\nThe database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.",
+                  "description": "What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `profile` is an ordinary, non-privileged environment that holds one profile, by convention one per profile: `name` is the profile's short name, `owner` is the profile's user, `metadata` holds the profile's settings, and the profile's accounts are linked as Connections. Like `user`, it carries no authority and a client may choose it.\n\nAbsent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for \"not user\", so the property fails closed.\n\nAt most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a \"not `user`\" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.\n\nPrivileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged values (`user` and `profile`), and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.\n\nThe database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.",
                   "enum": [
                     "user",
-                    "administrative"
+                    "administrative",
+                    "profile"
                   ],
                   "x-enum-varnames": [
                     "EnvironmentPurposeUser",
-                    "EnvironmentPurposeAdministrative"
+                    "EnvironmentPurposeAdministrative",
+                    "EnvironmentPurposeProfile"
                   ],
                   "x-go-type-skip-optional-pointer": true,
                   "x-oapi-codegen-extra-tags": {
@@ -17119,24 +13368,32 @@ const ConnectionSchema: Record<string, unknown> = {
           "CoreKindGithub"
         ]
       },
-      "DestinationConnectionMetadata": {
-        "type": "object",
-        "additionalProperties": true,
-        "description": "The known keys of `metadata` on a publishing-destination connection\n(a connection whose kind is a Platform value). `url` is the public\nURL of the target (profile, page, channel, repository, blog), an\nabsolute https URL. `userId` is the platform's durable identifier\nfor the account when known (a LinkedIn member URN, an X user id, a\nReddit id, a Bluesky DID, a GitHub numeric id, or the equivalent on\nanother destination), not an organization member id. A reader that\nhas both prefers `userId` over the handle taken from `url`, so a\nrenamed handle still names the same account. Other keys may be\npresent. The secret stays in the credential named by `credentialId`\nand never appears here.\n",
-        "properties": {
-          "url": {
-            "type": "string",
-            "maxLength": 2048,
-            "description": "Absolute https URL of the destination account page, channel, repository or blog."
-          },
-          "userId": {
-            "x-id-format": "external",
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 512,
-            "description": "The platform's durable identifier for the account this connection is for, when known. Always a string, even when the platform writes the identifier as a number. Absent until it is first observed; once recorded it is the account the connection is for."
-          }
-        }
+      "DestinationKind": {
+        "type": "string",
+        "description": "A connection kind that names a publishing destination. A connection of this kind carries the destination's absolute https URL in `metadata.url` and references its secret through `credentialId`. The `kind` field itself remains an open-ended string.",
+        "x-go-name": "DestinationKind",
+        "x-ts-const": "DestinationConnectionKinds",
+        "x-ts-type": "DestinationConnectionKind",
+        "enum": [
+          "linkedin",
+          "x",
+          "reddit",
+          "hn",
+          "slack",
+          "bluesky",
+          "github",
+          "blog"
+        ],
+        "x-enum-varnames": [
+          "DestinationKindLinkedin",
+          "DestinationKindX",
+          "DestinationKindReddit",
+          "DestinationKindHn",
+          "DestinationKindSlack",
+          "DestinationKindBluesky",
+          "DestinationKindGithub",
+          "DestinationKindBlog"
+        ]
       },
       "ConnectionDefinition": {
         "description": "A connection definition is an uninitialized connection, authored per-model (in a model's `connections/` folder) and registered into the registry alongside components and relationships. It conforms to the connection schema; the dynamic, kind-specific shape is carried in `metadata`. The `model` association scopes the definition to its owning model.",
@@ -17924,209 +14181,6 @@ const ConnectionSchema: Record<string, unknown> = {
           }
         }
       },
-      "ConnectionSummary": {
-        "type": "object",
-        "description": "Member-visible summary of a connection. Carries no credential, URL, description or metadata other than `lastSeenAt`.\n",
-        "additionalProperties": false,
-        "required": [
-          "id",
-          "name",
-          "kind",
-          "status",
-          "organizationId"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-            "x-go-type": "uuid.UUID",
-            "x-go-type-import": {
-              "path": "github.com/gofrs/uuid"
-            },
-            "x-order": 1
-          },
-          "name": {
-            "type": "string",
-            "description": "Connection name.",
-            "maxLength": 255,
-            "x-order": 2
-          },
-          "kind": {
-            "type": "string",
-            "description": "Connection kind, for example `desktop`.",
-            "maxLength": 255,
-            "x-order": 3
-          },
-          "owner": {
-            "type": "string",
-            "format": "uuid",
-            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-            "x-go-type": "uuid.UUID",
-            "x-go-type-import": {
-              "path": "github.com/gofrs/uuid"
-            },
-            "x-oapi-codegen-extra-tags": {
-              "json": "owner,omitempty"
-            },
-            "x-order": 4
-          },
-          "status": {
-            "type": "string",
-            "description": "Connection status as read, for example `connected` or `disconnected`.",
-            "maxLength": 255,
-            "x-order": 5
-          },
-          "lastSeenAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Time of the connection's last heartbeat (`metadata.lastSeenAt`). Null when it never sent one.",
-            "nullable": true,
-            "x-go-type": "core.NullTime",
-            "x-go-type-import": {
-              "path": "github.com/meshery/schemas/models/core",
-              "name": "core"
-            },
-            "x-order": 6
-          },
-          "organizationId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-            "x-go-type": "uuid.UUID",
-            "x-go-type-import": {
-              "path": "github.com/gofrs/uuid"
-            },
-            "readOnly": true,
-            "x-go-name": "OrganizationID",
-            "x-go-type-skip-optional-pointer": true,
-            "x-oapi-codegen-extra-tags": {
-              "json": "organizationId"
-            },
-            "x-order": 7
-          }
-        }
-      },
-      "ConnectionSummaryPage": {
-        "type": "object",
-        "description": "Page of connection summaries.",
-        "additionalProperties": false,
-        "required": [
-          "connections",
-          "totalCount",
-          "page",
-          "pageSize"
-        ],
-        "properties": {
-          "connections": {
-            "type": "array",
-            "description": "Connection summaries on this page.",
-            "items": {
-              "x-go-type": "ConnectionSummary",
-              "type": "object",
-              "description": "Member-visible summary of a connection. Carries no credential, URL, description or metadata other than `lastSeenAt`.\n",
-              "additionalProperties": false,
-              "required": [
-                "id",
-                "name",
-                "kind",
-                "status",
-                "organizationId"
-              ],
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "format": "uuid",
-                  "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-                  "x-go-type": "uuid.UUID",
-                  "x-go-type-import": {
-                    "path": "github.com/gofrs/uuid"
-                  },
-                  "x-order": 1
-                },
-                "name": {
-                  "type": "string",
-                  "description": "Connection name.",
-                  "maxLength": 255,
-                  "x-order": 2
-                },
-                "kind": {
-                  "type": "string",
-                  "description": "Connection kind, for example `desktop`.",
-                  "maxLength": 255,
-                  "x-order": 3
-                },
-                "owner": {
-                  "type": "string",
-                  "format": "uuid",
-                  "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-                  "x-go-type": "uuid.UUID",
-                  "x-go-type-import": {
-                    "path": "github.com/gofrs/uuid"
-                  },
-                  "x-oapi-codegen-extra-tags": {
-                    "json": "owner,omitempty"
-                  },
-                  "x-order": 4
-                },
-                "status": {
-                  "type": "string",
-                  "description": "Connection status as read, for example `connected` or `disconnected`.",
-                  "maxLength": 255,
-                  "x-order": 5
-                },
-                "lastSeenAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "Time of the connection's last heartbeat (`metadata.lastSeenAt`). Null when it never sent one.",
-                  "nullable": true,
-                  "x-go-type": "core.NullTime",
-                  "x-go-type-import": {
-                    "path": "github.com/meshery/schemas/models/core",
-                    "name": "core"
-                  },
-                  "x-order": 6
-                },
-                "organizationId": {
-                  "type": "string",
-                  "format": "uuid",
-                  "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-                  "x-go-type": "uuid.UUID",
-                  "x-go-type-import": {
-                    "path": "github.com/gofrs/uuid"
-                  },
-                  "readOnly": true,
-                  "x-go-name": "OrganizationID",
-                  "x-go-type-skip-optional-pointer": true,
-                  "x-oapi-codegen-extra-tags": {
-                    "json": "organizationId"
-                  },
-                  "x-order": 7
-                }
-              }
-            },
-            "x-order": 1
-          },
-          "totalCount": {
-            "type": "integer",
-            "description": "Total number of connections on all pages.",
-            "minimum": 0,
-            "x-order": 2
-          },
-          "page": {
-            "type": "integer",
-            "description": "Current page number.",
-            "minimum": 0,
-            "x-order": 3
-          },
-          "pageSize": {
-            "type": "integer",
-            "description": "Number of elements per page.",
-            "minimum": 1,
-            "x-order": 4
-          }
-        }
-      },
       "ConnectionPage": {
         "description": "Represents a page of connections with meta information about connections count",
         "additionalProperties": false,
@@ -18155,8 +14209,7 @@ const ConnectionSchema: Record<string, unknown> = {
                 "type",
                 "subType",
                 "kind",
-                "status",
-                "organizationId"
+                "status"
               ],
               "properties": {
                 "id": {
@@ -18186,7 +14239,7 @@ const ConnectionSchema: Record<string, unknown> = {
                 "description": {
                   "x-oapi-codegen-extra-tags": {
                     "db": "description",
-                    "json": "description,omitempty"
+                    "json": "description"
                   },
                   "x-order": 3,
                   "type": "string",
@@ -18196,7 +14249,7 @@ const ConnectionSchema: Record<string, unknown> = {
                 "url": {
                   "x-oapi-codegen-extra-tags": {
                     "db": "url",
-                    "json": "url,omitempty"
+                    "json": "url"
                   },
                   "x-order": 4,
                   "type": "string",
@@ -18222,7 +14275,6 @@ const ConnectionSchema: Record<string, unknown> = {
                 "type": {
                   "x-oapi-codegen-extra-tags": {
                     "db": "type",
-                    "gorm": "column:type",
                     "json": "type",
                     "yaml": "type"
                   },
@@ -18964,13 +15016,12 @@ const ConnectionSchema: Record<string, unknown> = {
                   "x-go-type-skip-optional-pointer": true
                 },
                 "organizationId": {
-                  "description": "The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.\n",
-                  "x-go-name": "OrganizationID",
-                  "x-go-type-skip-optional-pointer": true,
+                  "description": "Organization the connection is registered in, taken from the `X-Current-Orgid` header on registration. Servers implementing this contract use it, with the owner and `metadata.machineId`, as the deduplication key for `desktop` connections. Lets an organization list and count its connections (for example its registered desktop installs) without going through each owner. Absent on connections that predate it.\n",
                   "x-oapi-codegen-extra-tags": {
                     "db": "organization_id",
-                    "json": "organizationId"
+                    "json": "organizationId,omitempty"
                   },
+                  "x-go-type-skip-optional-pointer": false,
                   "x-order": 19,
                   "type": "string",
                   "format": "uuid",
@@ -19156,14 +15207,16 @@ const ConnectionSchema: Record<string, unknown> = {
                       },
                       "purpose": {
                         "type": "string",
-                        "description": "What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).\n\nAbsent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for \"not user\", so the property fails closed.\n\nAt most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a \"not `user`\" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.\n\nPrivileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.\n\nThe database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.",
+                        "description": "What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. `profile` is an ordinary, non-privileged environment that holds one profile, by convention one per profile: `name` is the profile's short name, `owner` is the profile's user, `metadata` holds the profile's settings, and the profile's accounts are linked as Connections. Like `user`, it carries no authority and a client may choose it.\n\nAbsent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for \"not user\", so the property fails closed.\n\nAt most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a \"not `user`\" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.\n\nPrivileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged values (`user` and `profile`), and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.\n\nThe database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.",
                         "enum": [
                           "user",
-                          "administrative"
+                          "administrative",
+                          "profile"
                         ],
                         "x-enum-varnames": [
                           "EnvironmentPurposeUser",
-                          "EnvironmentPurposeAdministrative"
+                          "EnvironmentPurposeAdministrative",
+                          "EnvironmentPurposeProfile"
                         ],
                         "x-go-type-skip-optional-pointer": true,
                         "x-oapi-codegen-extra-tags": {
@@ -19245,30 +15298,25 @@ const ConnectionSchema: Record<string, unknown> = {
           }
         }
       },
-      "DesktopInstallationId": {
+      "DesktopMachineId": {
         "type": "string",
-        "description": "Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.",
+        "description": "Stable identifier of a desktop app install, generated once per install. It is the machine part of the deduplication key and the `machineId` path parameter.",
         "minLength": 1,
         "maxLength": 255
       },
       "DesktopConnectionMetadata": {
         "type": "object",
-        "description": "Metadata of a `desktop` connection: a desktop app install that registered itself on every connect to Cloud. Servers implementing this contract must validate `metadata` against this schema when a registration has kind `desktop`. The deduplication key is (organization, owner, `installationId`). `lastSeenAt` is set by the server on registration and on each heartbeat. Servers must show this metadata in organization listings only to the connection's owner and to the organization's owner or an organization admin.\n",
+        "description": "Metadata of a `desktop` connection: a desktop app install that registered itself on sign-in. Servers implementing this contract must validate `metadata` against this schema when a registration has kind `desktop`. The deduplication key is (organization, owner, `machineId`). `lastSeenAt` is set by the server on registration and on each heartbeat. Servers must show this metadata in organization listings only to the connection's owner and to organization admins.\n",
         "required": [
-          "installationId"
+          "machineId"
         ],
-        "additionalProperties": false,
+        "additionalProperties": true,
         "properties": {
-          "installationId": {
+          "machineId": {
             "type": "string",
-            "description": "Stable identifier of a desktop app install: generated once on the install's first launch (a UUID is recommended), kept with the app's local state, and never derived from the host name, a process id or a hardware identifier. A reinstall that discards local state is a new install. It is the install part of the deduplication key.\n",
+            "description": "Stable identifier of a desktop app install, generated once per install. It is the machine part of the deduplication key and the `machineId` path parameter.",
             "minLength": 1,
             "maxLength": 255
-          },
-          "computerId": {
-            "type": "string",
-            "description": "Stable identifier of the computer the install runs on, shared by every install on that computer whoever signs in: the lowercase hex SHA-256 digest of a fixed, client-defined salt followed by the operating system's hardware identifier (for example the platform UUID on macOS). Clients must send only this digest, never the raw hardware identifier or a serial number. Absent when the client cannot read a hardware identifier.\n",
-            "pattern": "^[0-9a-f]{64}$"
           },
           "hostname": {
             "type": "string",
@@ -19282,2275 +15330,13 @@ const ConnectionSchema: Record<string, unknown> = {
           },
           "appVersion": {
             "type": "string",
-            "description": "Version of the desktop app as `MAJOR.MINOR.PATCH` with an optional leading `v`, for example `v1.25.0`. Compared with the server's minimum for `clientName`.",
-            "maxLength": 64,
-            "pattern": "^v?[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$"
-          },
-          "clientName": {
-            "type": "string",
-            "description": "Identifier of the desktop app, for example its product name, lowercase. A value, never a kind: it selects the server's minimum version for this client.\n",
-            "minLength": 1,
-            "maxLength": 64,
-            "pattern": "^[a-z0-9][a-z0-9-]*$"
-          },
-          "buildSha": {
-            "type": "string",
-            "description": "Source revision the desktop app was built from.",
+            "description": "Version of the desktop app.",
             "maxLength": 64
-          },
-          "osVersion": {
-            "type": "string",
-            "description": "Operating system version, for example `26.0.1`.",
-            "maxLength": 64
-          },
-          "tokenId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Server-written id of the API token that authenticated the latest registration. Deregistering or deleting the connection revokes this token, unless another live connection of the same owner still links it. A value sent by the client is ignored.\n"
           },
           "lastSeenAt": {
             "type": "string",
             "format": "date-time",
             "description": "Server time of the last registration or heartbeat."
-          },
-          "platformSessions": {
-            "type": "array",
-            "description": "Browser sign-ins of one install, at most one per platform and handle, handles compared case-insensitively.",
-            "maxItems": 64,
-            "items": {
-              "type": "object",
-              "description": "One browser sign-in a desktop install checked: an account on a platform, whether it is signed in, when that was last verified, and where on the computer it lives. Carries no cookie, token, credential or Google account email.\n",
-              "additionalProperties": false,
-              "required": [
-                "platform",
-                "state",
-                "lastVerifiedAt"
-              ],
-              "properties": {
-                "platform": {
-                  "type": "string",
-                  "description": "A social platform whose sign-in lives in a browser session, lowercase, for example `x`, `linkedin` or `reddit`.\n",
-                  "minLength": 1,
-                  "maxLength": 64,
-                  "pattern": "^[a-z0-9][a-z0-9-]*$"
-                },
-                "handle": {
-                  "type": "string",
-                  "description": "The account handle on the platform, without a leading `@`. Never an email address. Absent when the check could not read it.",
-                  "minLength": 1,
-                  "maxLength": 255,
-                  "pattern": "^[^@\\s]+$"
-                },
-                "state": {
-                  "type": "string",
-                  "description": "What the last session check read: `signed_in`, `signed_out`, or `unknown` when the check could not tell (the browser was busy, or the page did not answer).\n",
-                  "enum": [
-                    "signed_in",
-                    "signed_out",
-                    "unknown"
-                  ]
-                },
-                "lastVerifiedAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "When the install last checked this sign-in, as the install read it."
-                },
-                "mapping": {
-                  "description": "The mapping of the same install that holds this sign-in. New clients should send it; when present, readers use it and ignore `blowhornProfile` and `chromeProfile`. All three are echoed exactly as sent and none is derived from another. See `ChromeProfileMappingRef` for \"no longer mapped\".\n",
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "appProfileId",
-                    "directory"
-                  ],
-                  "properties": {
-                    "appProfileId": {
-                      "type": "string",
-                      "description": "The `appProfile.id` of the mapping. Never an email address.",
-                      "minLength": 1,
-                      "maxLength": 255,
-                      "pattern": "^[^@]+$",
-                      "x-go-name": "AppProfileID"
-                    },
-                    "directory": {
-                      "type": "string",
-                      "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
-                      "minLength": 1,
-                      "maxLength": 255,
-                      "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
-                    }
-                  }
-                },
-                "blowhornProfile": {
-                  "type": "string",
-                  "description": "The name of the Blowhorn profile the account is mapped to on this computer. Never an email address. Kept for clients that predate `mapping`.",
-                  "minLength": 1,
-                  "maxLength": 255,
-                  "pattern": "^[^@]+$"
-                },
-                "chromeProfile": {
-                  "description": "Kept for clients that predate `mapping`.",
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "directory"
-                  ],
-                  "properties": {
-                    "directory": {
-                      "type": "string",
-                      "description": "Chrome's profile directory name, for example `Profile 1`.",
-                      "minLength": 1,
-                      "maxLength": 255
-                    },
-                    "displayName": {
-                      "type": "string",
-                      "description": "The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported.",
-                      "maxLength": 255,
-                      "pattern": "^[^@]*$"
-                    }
-                  }
-                },
-                "identity": {
-                  "type": "string",
-                  "description": "Whether the Chrome profile still shows the account the mapping expects: `ok`, `drift` (a different account), `missing` (nobody is signed in), or `unknown`.\n",
-                  "enum": [
-                    "ok",
-                    "drift",
-                    "missing",
-                    "unknown"
-                  ]
-                },
-                "socialConnectionId": {
-                  "type": "string",
-                  "format": "uuid",
-                  "description": "The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection."
-                }
-              }
-            }
-          },
-          "platformSessionsReportedAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Server time of the report in `platformSessions`. A value sent in a registration or an update is ignored, and the stored value is carried forward."
-          },
-          "chromeProfileMappings": {
-            "type": "array",
-            "description": "Chrome profile mappings of one install, at most one per `appProfile.id` and `chromeProfile.directory`. Mappings with the same `appProfile.id` carry the same `appProfile.name`, and mappings with the same `chromeProfile.directory` carry the same `chromeProfile.displayName`; servers refuse a report that breaks either with `400`. Always an array, `[]` when empty, never `null`.",
-            "maxItems": 64,
-            "items": {
-              "type": "object",
-              "description": "One Chrome profile the user registered and enabled for an app profile through the desktop app's mapping step (for example `chrome map`). A mapping record exists only for such a profile: a Chrome profile the app discovered but the user never registered is never sent or stored, and disabling or unmapping one drops it from the next full-replace report. Presence means registered and enabled; the shape has no \"discovered\", \"unregistered\", \"enabled\" or \"disabled\" state. Within one install a mapping is identified by (`appProfile.id`, `chromeProfile.directory`). Carries no cookie, token, credential or Google account email.\n",
-              "additionalProperties": false,
-              "required": [
-                "appProfile",
-                "chromeProfile",
-                "mappedFor"
-              ],
-              "properties": {
-                "appProfile": {
-                  "type": "object",
-                  "description": "The desktop app's own profile that a Chrome profile is mapped to.",
-                  "additionalProperties": false,
-                  "required": [
-                    "id"
-                  ],
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "description": "The id of the app profile, stable across renames and the same on every install of the user: when the app profile is a Cloud profile (the v1beta3 `profile` construct) it is that profile's id. Never an email address.",
-                      "minLength": 1,
-                      "maxLength": 255,
-                      "pattern": "^[^@]+$",
-                      "x-go-name": "ID"
-                    },
-                    "name": {
-                      "type": "string",
-                      "description": "The name the app profile has now. A rename changes only this. Never an email address.",
-                      "minLength": 1,
-                      "maxLength": 255,
-                      "pattern": "^[^@]+$"
-                    }
-                  }
-                },
-                "chromeProfile": {
-                  "type": "object",
-                  "description": "The Chrome profile on the computer that was registered. The Google account email is never part of it.",
-                  "additionalProperties": false,
-                  "required": [
-                    "directory"
-                  ],
-                  "properties": {
-                    "directory": {
-                      "type": "string",
-                      "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
-                      "minLength": 1,
-                      "maxLength": 255,
-                      "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
-                    },
-                    "displayName": {
-                      "type": "string",
-                      "description": "The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported.",
-                      "maxLength": 255,
-                      "pattern": "^[^@]*$"
-                    }
-                  }
-                },
-                "mappedFor": {
-                  "type": "object",
-                  "description": "Which platforms a mapping serves. `isDefault` is `true` when the mapping applies to every platform that no other mapping of the same app profile names; then `platforms` is absent or empty. `isDefault` is `false` when the mapping serves only the listed platforms; then `platforms` lists at least one. Servers must refuse with `400` a `mappedFor` that breaks this rule, and store a default with `platforms` absent. Across the mappings of one app profile, overlap is legal and recorded as sent: two mappings may name the same platform and more than one may be `isDefault`; Cloud does not choose between them.\n",
-                  "additionalProperties": false,
-                  "required": [
-                    "isDefault"
-                  ],
-                  "properties": {
-                    "isDefault": {
-                      "type": "boolean",
-                      "description": "`true` for the default mapping of the app profile, which names no platform."
-                    },
-                    "platforms": {
-                      "type": "array",
-                      "description": "The platforms this mapping serves. Absent or empty on the wire only when `isDefault` is `true` (stored and returned absent); at least one otherwise.",
-                      "maxItems": 32,
-                      "uniqueItems": true,
-                      "items": {
-                        "type": "string",
-                        "description": "A social platform whose sign-in lives in a browser session, lowercase, for example `x`, `linkedin` or `reddit`.\n",
-                        "minLength": 1,
-                        "maxLength": 64,
-                        "pattern": "^[a-z0-9][a-z0-9-]*$"
-                      }
-                    }
-                  }
-                },
-                "mappedAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "When the user registered the mapping, as the install read its own clock."
-                },
-                "updatedAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "When the mapping last changed, as the install read its own clock."
-                }
-              }
-            }
-          },
-          "chromeProfileMappingsReportedAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Server time of the report in `chromeProfileMappings`. A value sent in a registration or an update is ignored, and the stored value is carried forward."
-          }
-        }
-      },
-      "PlatformSessionPlatform": {
-        "type": "string",
-        "description": "A social platform whose sign-in lives in a browser session, lowercase, for example `x`, `linkedin` or `reddit`.\n",
-        "minLength": 1,
-        "maxLength": 64,
-        "pattern": "^[a-z0-9][a-z0-9-]*$"
-      },
-      "PlatformSessionState": {
-        "type": "string",
-        "description": "What the last session check read: `signed_in`, `signed_out`, or `unknown` when the check could not tell (the browser was busy, or the page did not answer).\n",
-        "enum": [
-          "signed_in",
-          "signed_out",
-          "unknown"
-        ]
-      },
-      "PlatformSessionIdentity": {
-        "type": "string",
-        "description": "Whether the Chrome profile still shows the account the mapping expects: `ok`, `drift` (a different account), `missing` (nobody is signed in), or `unknown`.\n",
-        "enum": [
-          "ok",
-          "drift",
-          "missing",
-          "unknown"
-        ]
-      },
-      "PlatformSessionChromeProfile": {
-        "type": "object",
-        "description": "The Chrome profile on the computer that holds the sign-in. The Google account email is never part of it.",
-        "additionalProperties": false,
-        "required": [
-          "directory"
-        ],
-        "properties": {
-          "directory": {
-            "type": "string",
-            "description": "Chrome's profile directory name, for example `Profile 1`.",
-            "minLength": 1,
-            "maxLength": 255
-          },
-          "displayName": {
-            "type": "string",
-            "description": "The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported.",
-            "maxLength": 255,
-            "pattern": "^[^@]*$"
-          }
-        }
-      },
-      "PlatformSession": {
-        "type": "object",
-        "description": "One browser sign-in a desktop install checked: an account on a platform, whether it is signed in, when that was last verified, and where on the computer it lives. Carries no cookie, token, credential or Google account email.\n",
-        "additionalProperties": false,
-        "required": [
-          "platform",
-          "state",
-          "lastVerifiedAt"
-        ],
-        "properties": {
-          "platform": {
-            "type": "string",
-            "description": "A social platform whose sign-in lives in a browser session, lowercase, for example `x`, `linkedin` or `reddit`.\n",
-            "minLength": 1,
-            "maxLength": 64,
-            "pattern": "^[a-z0-9][a-z0-9-]*$"
-          },
-          "handle": {
-            "type": "string",
-            "description": "The account handle on the platform, without a leading `@`. Never an email address. Absent when the check could not read it.",
-            "minLength": 1,
-            "maxLength": 255,
-            "pattern": "^[^@\\s]+$"
-          },
-          "state": {
-            "type": "string",
-            "description": "What the last session check read: `signed_in`, `signed_out`, or `unknown` when the check could not tell (the browser was busy, or the page did not answer).\n",
-            "enum": [
-              "signed_in",
-              "signed_out",
-              "unknown"
-            ]
-          },
-          "lastVerifiedAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When the install last checked this sign-in, as the install read it."
-          },
-          "mapping": {
-            "description": "The mapping of the same install that holds this sign-in. New clients should send it; when present, readers use it and ignore `blowhornProfile` and `chromeProfile`. All three are echoed exactly as sent and none is derived from another. See `ChromeProfileMappingRef` for \"no longer mapped\".\n",
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "appProfileId",
-              "directory"
-            ],
-            "properties": {
-              "appProfileId": {
-                "type": "string",
-                "description": "The `appProfile.id` of the mapping. Never an email address.",
-                "minLength": 1,
-                "maxLength": 255,
-                "pattern": "^[^@]+$",
-                "x-go-name": "AppProfileID"
-              },
-              "directory": {
-                "type": "string",
-                "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
-                "minLength": 1,
-                "maxLength": 255,
-                "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
-              }
-            }
-          },
-          "blowhornProfile": {
-            "type": "string",
-            "description": "The name of the Blowhorn profile the account is mapped to on this computer. Never an email address. Kept for clients that predate `mapping`.",
-            "minLength": 1,
-            "maxLength": 255,
-            "pattern": "^[^@]+$"
-          },
-          "chromeProfile": {
-            "description": "Kept for clients that predate `mapping`.",
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "directory"
-            ],
-            "properties": {
-              "directory": {
-                "type": "string",
-                "description": "Chrome's profile directory name, for example `Profile 1`.",
-                "minLength": 1,
-                "maxLength": 255
-              },
-              "displayName": {
-                "type": "string",
-                "description": "The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported.",
-                "maxLength": 255,
-                "pattern": "^[^@]*$"
-              }
-            }
-          },
-          "identity": {
-            "type": "string",
-            "description": "Whether the Chrome profile still shows the account the mapping expects: `ok`, `drift` (a different account), `missing` (nobody is signed in), or `unknown`.\n",
-            "enum": [
-              "ok",
-              "drift",
-              "missing",
-              "unknown"
-            ]
-          },
-          "socialConnectionId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection."
-          }
-        }
-      },
-      "PlatformSessionList": {
-        "type": "array",
-        "description": "Browser sign-ins of one install, at most one per platform and handle, handles compared case-insensitively.",
-        "maxItems": 64,
-        "items": {
-          "type": "object",
-          "description": "One browser sign-in a desktop install checked: an account on a platform, whether it is signed in, when that was last verified, and where on the computer it lives. Carries no cookie, token, credential or Google account email.\n",
-          "additionalProperties": false,
-          "required": [
-            "platform",
-            "state",
-            "lastVerifiedAt"
-          ],
-          "properties": {
-            "platform": {
-              "type": "string",
-              "description": "A social platform whose sign-in lives in a browser session, lowercase, for example `x`, `linkedin` or `reddit`.\n",
-              "minLength": 1,
-              "maxLength": 64,
-              "pattern": "^[a-z0-9][a-z0-9-]*$"
-            },
-            "handle": {
-              "type": "string",
-              "description": "The account handle on the platform, without a leading `@`. Never an email address. Absent when the check could not read it.",
-              "minLength": 1,
-              "maxLength": 255,
-              "pattern": "^[^@\\s]+$"
-            },
-            "state": {
-              "type": "string",
-              "description": "What the last session check read: `signed_in`, `signed_out`, or `unknown` when the check could not tell (the browser was busy, or the page did not answer).\n",
-              "enum": [
-                "signed_in",
-                "signed_out",
-                "unknown"
-              ]
-            },
-            "lastVerifiedAt": {
-              "type": "string",
-              "format": "date-time",
-              "description": "When the install last checked this sign-in, as the install read it."
-            },
-            "mapping": {
-              "description": "The mapping of the same install that holds this sign-in. New clients should send it; when present, readers use it and ignore `blowhornProfile` and `chromeProfile`. All three are echoed exactly as sent and none is derived from another. See `ChromeProfileMappingRef` for \"no longer mapped\".\n",
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "appProfileId",
-                "directory"
-              ],
-              "properties": {
-                "appProfileId": {
-                  "type": "string",
-                  "description": "The `appProfile.id` of the mapping. Never an email address.",
-                  "minLength": 1,
-                  "maxLength": 255,
-                  "pattern": "^[^@]+$",
-                  "x-go-name": "AppProfileID"
-                },
-                "directory": {
-                  "type": "string",
-                  "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
-                  "minLength": 1,
-                  "maxLength": 255,
-                  "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
-                }
-              }
-            },
-            "blowhornProfile": {
-              "type": "string",
-              "description": "The name of the Blowhorn profile the account is mapped to on this computer. Never an email address. Kept for clients that predate `mapping`.",
-              "minLength": 1,
-              "maxLength": 255,
-              "pattern": "^[^@]+$"
-            },
-            "chromeProfile": {
-              "description": "Kept for clients that predate `mapping`.",
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "directory"
-              ],
-              "properties": {
-                "directory": {
-                  "type": "string",
-                  "description": "Chrome's profile directory name, for example `Profile 1`.",
-                  "minLength": 1,
-                  "maxLength": 255
-                },
-                "displayName": {
-                  "type": "string",
-                  "description": "The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported.",
-                  "maxLength": 255,
-                  "pattern": "^[^@]*$"
-                }
-              }
-            },
-            "identity": {
-              "type": "string",
-              "description": "Whether the Chrome profile still shows the account the mapping expects: `ok`, `drift` (a different account), `missing` (nobody is signed in), or `unknown`.\n",
-              "enum": [
-                "ok",
-                "drift",
-                "missing",
-                "unknown"
-              ]
-            },
-            "socialConnectionId": {
-              "type": "string",
-              "format": "uuid",
-              "description": "The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection."
-            }
-          }
-        }
-      },
-      "PlatformSessionsReport": {
-        "type": "object",
-        "description": "The body a desktop install sends to report its browser sign-ins. It replaces the earlier report in full.",
-        "additionalProperties": false,
-        "required": [
-          "sessions"
-        ],
-        "properties": {
-          "sessions": {
-            "type": "array",
-            "description": "Browser sign-ins of one install, at most one per platform and handle, handles compared case-insensitively.",
-            "maxItems": 64,
-            "items": {
-              "type": "object",
-              "description": "One browser sign-in a desktop install checked: an account on a platform, whether it is signed in, when that was last verified, and where on the computer it lives. Carries no cookie, token, credential or Google account email.\n",
-              "additionalProperties": false,
-              "required": [
-                "platform",
-                "state",
-                "lastVerifiedAt"
-              ],
-              "properties": {
-                "platform": {
-                  "type": "string",
-                  "description": "A social platform whose sign-in lives in a browser session, lowercase, for example `x`, `linkedin` or `reddit`.\n",
-                  "minLength": 1,
-                  "maxLength": 64,
-                  "pattern": "^[a-z0-9][a-z0-9-]*$"
-                },
-                "handle": {
-                  "type": "string",
-                  "description": "The account handle on the platform, without a leading `@`. Never an email address. Absent when the check could not read it.",
-                  "minLength": 1,
-                  "maxLength": 255,
-                  "pattern": "^[^@\\s]+$"
-                },
-                "state": {
-                  "type": "string",
-                  "description": "What the last session check read: `signed_in`, `signed_out`, or `unknown` when the check could not tell (the browser was busy, or the page did not answer).\n",
-                  "enum": [
-                    "signed_in",
-                    "signed_out",
-                    "unknown"
-                  ]
-                },
-                "lastVerifiedAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "When the install last checked this sign-in, as the install read it."
-                },
-                "mapping": {
-                  "description": "The mapping of the same install that holds this sign-in. New clients should send it; when present, readers use it and ignore `blowhornProfile` and `chromeProfile`. All three are echoed exactly as sent and none is derived from another. See `ChromeProfileMappingRef` for \"no longer mapped\".\n",
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "appProfileId",
-                    "directory"
-                  ],
-                  "properties": {
-                    "appProfileId": {
-                      "type": "string",
-                      "description": "The `appProfile.id` of the mapping. Never an email address.",
-                      "minLength": 1,
-                      "maxLength": 255,
-                      "pattern": "^[^@]+$",
-                      "x-go-name": "AppProfileID"
-                    },
-                    "directory": {
-                      "type": "string",
-                      "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
-                      "minLength": 1,
-                      "maxLength": 255,
-                      "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
-                    }
-                  }
-                },
-                "blowhornProfile": {
-                  "type": "string",
-                  "description": "The name of the Blowhorn profile the account is mapped to on this computer. Never an email address. Kept for clients that predate `mapping`.",
-                  "minLength": 1,
-                  "maxLength": 255,
-                  "pattern": "^[^@]+$"
-                },
-                "chromeProfile": {
-                  "description": "Kept for clients that predate `mapping`.",
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "directory"
-                  ],
-                  "properties": {
-                    "directory": {
-                      "type": "string",
-                      "description": "Chrome's profile directory name, for example `Profile 1`.",
-                      "minLength": 1,
-                      "maxLength": 255
-                    },
-                    "displayName": {
-                      "type": "string",
-                      "description": "The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported.",
-                      "maxLength": 255,
-                      "pattern": "^[^@]*$"
-                    }
-                  }
-                },
-                "identity": {
-                  "type": "string",
-                  "description": "Whether the Chrome profile still shows the account the mapping expects: `ok`, `drift` (a different account), `missing` (nobody is signed in), or `unknown`.\n",
-                  "enum": [
-                    "ok",
-                    "drift",
-                    "missing",
-                    "unknown"
-                  ]
-                },
-                "socialConnectionId": {
-                  "type": "string",
-                  "format": "uuid",
-                  "description": "The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection."
-                }
-              }
-            }
-          }
-        }
-      },
-      "DesktopPlatformSessions": {
-        "type": "object",
-        "description": "The report stored for one desktop install.",
-        "additionalProperties": false,
-        "required": [
-          "installationId",
-          "reportedAt",
-          "sessions"
-        ],
-        "properties": {
-          "installationId": {
-            "type": "string",
-            "description": "Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.",
-            "minLength": 1,
-            "maxLength": 255,
-            "x-go-type": "string"
-          },
-          "reportedAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Server time the report was stored."
-          },
-          "sessions": {
-            "type": "array",
-            "description": "Browser sign-ins of one install, at most one per platform and handle, handles compared case-insensitively.",
-            "maxItems": 64,
-            "items": {
-              "type": "object",
-              "description": "One browser sign-in a desktop install checked: an account on a platform, whether it is signed in, when that was last verified, and where on the computer it lives. Carries no cookie, token, credential or Google account email.\n",
-              "additionalProperties": false,
-              "required": [
-                "platform",
-                "state",
-                "lastVerifiedAt"
-              ],
-              "properties": {
-                "platform": {
-                  "type": "string",
-                  "description": "A social platform whose sign-in lives in a browser session, lowercase, for example `x`, `linkedin` or `reddit`.\n",
-                  "minLength": 1,
-                  "maxLength": 64,
-                  "pattern": "^[a-z0-9][a-z0-9-]*$"
-                },
-                "handle": {
-                  "type": "string",
-                  "description": "The account handle on the platform, without a leading `@`. Never an email address. Absent when the check could not read it.",
-                  "minLength": 1,
-                  "maxLength": 255,
-                  "pattern": "^[^@\\s]+$"
-                },
-                "state": {
-                  "type": "string",
-                  "description": "What the last session check read: `signed_in`, `signed_out`, or `unknown` when the check could not tell (the browser was busy, or the page did not answer).\n",
-                  "enum": [
-                    "signed_in",
-                    "signed_out",
-                    "unknown"
-                  ]
-                },
-                "lastVerifiedAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "When the install last checked this sign-in, as the install read it."
-                },
-                "mapping": {
-                  "description": "The mapping of the same install that holds this sign-in. New clients should send it; when present, readers use it and ignore `blowhornProfile` and `chromeProfile`. All three are echoed exactly as sent and none is derived from another. See `ChromeProfileMappingRef` for \"no longer mapped\".\n",
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "appProfileId",
-                    "directory"
-                  ],
-                  "properties": {
-                    "appProfileId": {
-                      "type": "string",
-                      "description": "The `appProfile.id` of the mapping. Never an email address.",
-                      "minLength": 1,
-                      "maxLength": 255,
-                      "pattern": "^[^@]+$",
-                      "x-go-name": "AppProfileID"
-                    },
-                    "directory": {
-                      "type": "string",
-                      "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
-                      "minLength": 1,
-                      "maxLength": 255,
-                      "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
-                    }
-                  }
-                },
-                "blowhornProfile": {
-                  "type": "string",
-                  "description": "The name of the Blowhorn profile the account is mapped to on this computer. Never an email address. Kept for clients that predate `mapping`.",
-                  "minLength": 1,
-                  "maxLength": 255,
-                  "pattern": "^[^@]+$"
-                },
-                "chromeProfile": {
-                  "description": "Kept for clients that predate `mapping`.",
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "directory"
-                  ],
-                  "properties": {
-                    "directory": {
-                      "type": "string",
-                      "description": "Chrome's profile directory name, for example `Profile 1`.",
-                      "minLength": 1,
-                      "maxLength": 255
-                    },
-                    "displayName": {
-                      "type": "string",
-                      "description": "The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported.",
-                      "maxLength": 255,
-                      "pattern": "^[^@]*$"
-                    }
-                  }
-                },
-                "identity": {
-                  "type": "string",
-                  "description": "Whether the Chrome profile still shows the account the mapping expects: `ok`, `drift` (a different account), `missing` (nobody is signed in), or `unknown`.\n",
-                  "enum": [
-                    "ok",
-                    "drift",
-                    "missing",
-                    "unknown"
-                  ]
-                },
-                "socialConnectionId": {
-                  "type": "string",
-                  "format": "uuid",
-                  "description": "The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection."
-                }
-              }
-            }
-          }
-        }
-      },
-      "PlatformSessionHost": {
-        "type": "object",
-        "description": "The computer a session was reported from. Nothing else of the desktop connection's metadata is shown here.",
-        "additionalProperties": false,
-        "required": [
-          "connectionId",
-          "installationId",
-          "status"
-        ],
-        "properties": {
-          "connectionId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The `desktop` connection of the install."
-          },
-          "installationId": {
-            "type": "string",
-            "description": "Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.",
-            "minLength": 1,
-            "maxLength": 255,
-            "x-go-type": "string"
-          },
-          "hostname": {
-            "type": "string",
-            "maxLength": 255
-          },
-          "os": {
-            "type": "string",
-            "maxLength": 64
-          },
-          "status": {
-            "type": "string",
-            "description": "Connection Status Value",
-            "x-go-name": "ConnectionStatusValue",
-            "enum": [
-              "discovered",
-              "registered",
-              "connected",
-              "ignored",
-              "maintenance",
-              "disconnected",
-              "deleted",
-              "not found"
-            ]
-          },
-          "lastSeenAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Server time of the connection's last registration or heartbeat."
-          },
-          "reportedAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Server time the install's report was stored."
-          }
-        }
-      },
-      "PlatformSessionLocation": {
-        "type": "object",
-        "description": "One account signed in on one computer.",
-        "additionalProperties": false,
-        "required": [
-          "desktop",
-          "session"
-        ],
-        "properties": {
-          "desktop": {
-            "type": "object",
-            "description": "The computer a session was reported from. Nothing else of the desktop connection's metadata is shown here.",
-            "additionalProperties": false,
-            "required": [
-              "connectionId",
-              "installationId",
-              "status"
-            ],
-            "properties": {
-              "connectionId": {
-                "type": "string",
-                "format": "uuid",
-                "description": "The `desktop` connection of the install."
-              },
-              "installationId": {
-                "type": "string",
-                "description": "Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.",
-                "minLength": 1,
-                "maxLength": 255,
-                "x-go-type": "string"
-              },
-              "hostname": {
-                "type": "string",
-                "maxLength": 255
-              },
-              "os": {
-                "type": "string",
-                "maxLength": 64
-              },
-              "status": {
-                "type": "string",
-                "description": "Connection Status Value",
-                "x-go-name": "ConnectionStatusValue",
-                "enum": [
-                  "discovered",
-                  "registered",
-                  "connected",
-                  "ignored",
-                  "maintenance",
-                  "disconnected",
-                  "deleted",
-                  "not found"
-                ]
-              },
-              "lastSeenAt": {
-                "type": "string",
-                "format": "date-time",
-                "description": "Server time of the connection's last registration or heartbeat."
-              },
-              "reportedAt": {
-                "type": "string",
-                "format": "date-time",
-                "description": "Server time the install's report was stored."
-              }
-            }
-          },
-          "session": {
-            "type": "object",
-            "description": "One browser sign-in a desktop install checked: an account on a platform, whether it is signed in, when that was last verified, and where on the computer it lives. Carries no cookie, token, credential or Google account email.\n",
-            "additionalProperties": false,
-            "required": [
-              "platform",
-              "state",
-              "lastVerifiedAt"
-            ],
-            "properties": {
-              "platform": {
-                "type": "string",
-                "description": "A social platform whose sign-in lives in a browser session, lowercase, for example `x`, `linkedin` or `reddit`.\n",
-                "minLength": 1,
-                "maxLength": 64,
-                "pattern": "^[a-z0-9][a-z0-9-]*$"
-              },
-              "handle": {
-                "type": "string",
-                "description": "The account handle on the platform, without a leading `@`. Never an email address. Absent when the check could not read it.",
-                "minLength": 1,
-                "maxLength": 255,
-                "pattern": "^[^@\\s]+$"
-              },
-              "state": {
-                "type": "string",
-                "description": "What the last session check read: `signed_in`, `signed_out`, or `unknown` when the check could not tell (the browser was busy, or the page did not answer).\n",
-                "enum": [
-                  "signed_in",
-                  "signed_out",
-                  "unknown"
-                ]
-              },
-              "lastVerifiedAt": {
-                "type": "string",
-                "format": "date-time",
-                "description": "When the install last checked this sign-in, as the install read it."
-              },
-              "mapping": {
-                "description": "The mapping of the same install that holds this sign-in. New clients should send it; when present, readers use it and ignore `blowhornProfile` and `chromeProfile`. All three are echoed exactly as sent and none is derived from another. See `ChromeProfileMappingRef` for \"no longer mapped\".\n",
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "appProfileId",
-                  "directory"
-                ],
-                "properties": {
-                  "appProfileId": {
-                    "type": "string",
-                    "description": "The `appProfile.id` of the mapping. Never an email address.",
-                    "minLength": 1,
-                    "maxLength": 255,
-                    "pattern": "^[^@]+$",
-                    "x-go-name": "AppProfileID"
-                  },
-                  "directory": {
-                    "type": "string",
-                    "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
-                    "minLength": 1,
-                    "maxLength": 255,
-                    "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
-                  }
-                }
-              },
-              "blowhornProfile": {
-                "type": "string",
-                "description": "The name of the Blowhorn profile the account is mapped to on this computer. Never an email address. Kept for clients that predate `mapping`.",
-                "minLength": 1,
-                "maxLength": 255,
-                "pattern": "^[^@]+$"
-              },
-              "chromeProfile": {
-                "description": "Kept for clients that predate `mapping`.",
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "directory"
-                ],
-                "properties": {
-                  "directory": {
-                    "type": "string",
-                    "description": "Chrome's profile directory name, for example `Profile 1`.",
-                    "minLength": 1,
-                    "maxLength": 255
-                  },
-                  "displayName": {
-                    "type": "string",
-                    "description": "The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported.",
-                    "maxLength": 255,
-                    "pattern": "^[^@]*$"
-                  }
-                }
-              },
-              "identity": {
-                "type": "string",
-                "description": "Whether the Chrome profile still shows the account the mapping expects: `ok`, `drift` (a different account), `missing` (nobody is signed in), or `unknown`.\n",
-                "enum": [
-                  "ok",
-                  "drift",
-                  "missing",
-                  "unknown"
-                ]
-              },
-              "socialConnectionId": {
-                "type": "string",
-                "format": "uuid",
-                "description": "The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection."
-              }
-            }
-          }
-        }
-      },
-      "PlatformSessionLocationPage": {
-        "type": "object",
-        "description": "Page of the places matching accounts are signed in.",
-        "additionalProperties": false,
-        "required": [
-          "locations",
-          "totalCount",
-          "page",
-          "pageSize"
-        ],
-        "properties": {
-          "locations": {
-            "type": "array",
-            "description": "Matches on this page.",
-            "items": {
-              "type": "object",
-              "description": "One account signed in on one computer.",
-              "additionalProperties": false,
-              "required": [
-                "desktop",
-                "session"
-              ],
-              "properties": {
-                "desktop": {
-                  "type": "object",
-                  "description": "The computer a session was reported from. Nothing else of the desktop connection's metadata is shown here.",
-                  "additionalProperties": false,
-                  "required": [
-                    "connectionId",
-                    "installationId",
-                    "status"
-                  ],
-                  "properties": {
-                    "connectionId": {
-                      "type": "string",
-                      "format": "uuid",
-                      "description": "The `desktop` connection of the install."
-                    },
-                    "installationId": {
-                      "type": "string",
-                      "description": "Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.",
-                      "minLength": 1,
-                      "maxLength": 255,
-                      "x-go-type": "string"
-                    },
-                    "hostname": {
-                      "type": "string",
-                      "maxLength": 255
-                    },
-                    "os": {
-                      "type": "string",
-                      "maxLength": 64
-                    },
-                    "status": {
-                      "type": "string",
-                      "description": "Connection Status Value",
-                      "x-go-name": "ConnectionStatusValue",
-                      "enum": [
-                        "discovered",
-                        "registered",
-                        "connected",
-                        "ignored",
-                        "maintenance",
-                        "disconnected",
-                        "deleted",
-                        "not found"
-                      ]
-                    },
-                    "lastSeenAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "description": "Server time of the connection's last registration or heartbeat."
-                    },
-                    "reportedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "description": "Server time the install's report was stored."
-                    }
-                  }
-                },
-                "session": {
-                  "type": "object",
-                  "description": "One browser sign-in a desktop install checked: an account on a platform, whether it is signed in, when that was last verified, and where on the computer it lives. Carries no cookie, token, credential or Google account email.\n",
-                  "additionalProperties": false,
-                  "required": [
-                    "platform",
-                    "state",
-                    "lastVerifiedAt"
-                  ],
-                  "properties": {
-                    "platform": {
-                      "type": "string",
-                      "description": "A social platform whose sign-in lives in a browser session, lowercase, for example `x`, `linkedin` or `reddit`.\n",
-                      "minLength": 1,
-                      "maxLength": 64,
-                      "pattern": "^[a-z0-9][a-z0-9-]*$"
-                    },
-                    "handle": {
-                      "type": "string",
-                      "description": "The account handle on the platform, without a leading `@`. Never an email address. Absent when the check could not read it.",
-                      "minLength": 1,
-                      "maxLength": 255,
-                      "pattern": "^[^@\\s]+$"
-                    },
-                    "state": {
-                      "type": "string",
-                      "description": "What the last session check read: `signed_in`, `signed_out`, or `unknown` when the check could not tell (the browser was busy, or the page did not answer).\n",
-                      "enum": [
-                        "signed_in",
-                        "signed_out",
-                        "unknown"
-                      ]
-                    },
-                    "lastVerifiedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "description": "When the install last checked this sign-in, as the install read it."
-                    },
-                    "mapping": {
-                      "description": "The mapping of the same install that holds this sign-in. New clients should send it; when present, readers use it and ignore `blowhornProfile` and `chromeProfile`. All three are echoed exactly as sent and none is derived from another. See `ChromeProfileMappingRef` for \"no longer mapped\".\n",
-                      "type": "object",
-                      "additionalProperties": false,
-                      "required": [
-                        "appProfileId",
-                        "directory"
-                      ],
-                      "properties": {
-                        "appProfileId": {
-                          "type": "string",
-                          "description": "The `appProfile.id` of the mapping. Never an email address.",
-                          "minLength": 1,
-                          "maxLength": 255,
-                          "pattern": "^[^@]+$",
-                          "x-go-name": "AppProfileID"
-                        },
-                        "directory": {
-                          "type": "string",
-                          "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
-                          "minLength": 1,
-                          "maxLength": 255,
-                          "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
-                        }
-                      }
-                    },
-                    "blowhornProfile": {
-                      "type": "string",
-                      "description": "The name of the Blowhorn profile the account is mapped to on this computer. Never an email address. Kept for clients that predate `mapping`.",
-                      "minLength": 1,
-                      "maxLength": 255,
-                      "pattern": "^[^@]+$"
-                    },
-                    "chromeProfile": {
-                      "description": "Kept for clients that predate `mapping`.",
-                      "type": "object",
-                      "additionalProperties": false,
-                      "required": [
-                        "directory"
-                      ],
-                      "properties": {
-                        "directory": {
-                          "type": "string",
-                          "description": "Chrome's profile directory name, for example `Profile 1`.",
-                          "minLength": 1,
-                          "maxLength": 255
-                        },
-                        "displayName": {
-                          "type": "string",
-                          "description": "The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported.",
-                          "maxLength": 255,
-                          "pattern": "^[^@]*$"
-                        }
-                      }
-                    },
-                    "identity": {
-                      "type": "string",
-                      "description": "Whether the Chrome profile still shows the account the mapping expects: `ok`, `drift` (a different account), `missing` (nobody is signed in), or `unknown`.\n",
-                      "enum": [
-                        "ok",
-                        "drift",
-                        "missing",
-                        "unknown"
-                      ]
-                    },
-                    "socialConnectionId": {
-                      "type": "string",
-                      "format": "uuid",
-                      "description": "The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection."
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "totalCount": {
-            "type": "integer",
-            "description": "Total number of matches on all pages.",
-            "minimum": 0
-          },
-          "page": {
-            "type": "integer",
-            "description": "Current page number.",
-            "minimum": 0
-          },
-          "pageSize": {
-            "type": "integer",
-            "description": "Number of elements per page.",
-            "minimum": 1
-          }
-        }
-      },
-      "ChromeProfileDirectory": {
-        "type": "string",
-        "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
-        "minLength": 1,
-        "maxLength": 255,
-        "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
-      },
-      "ChromeProfileMappingAppProfile": {
-        "type": "object",
-        "description": "The desktop app's own profile that a Chrome profile is mapped to.",
-        "additionalProperties": false,
-        "required": [
-          "id"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The id of the app profile, stable across renames and the same on every install of the user: when the app profile is a Cloud profile (the v1beta3 `profile` construct) it is that profile's id. Never an email address.",
-            "minLength": 1,
-            "maxLength": 255,
-            "pattern": "^[^@]+$",
-            "x-go-name": "ID"
-          },
-          "name": {
-            "type": "string",
-            "description": "The name the app profile has now. A rename changes only this. Never an email address.",
-            "minLength": 1,
-            "maxLength": 255,
-            "pattern": "^[^@]+$"
-          }
-        }
-      },
-      "ChromeProfileMappingChromeProfile": {
-        "type": "object",
-        "description": "The Chrome profile on the computer that was registered. The Google account email is never part of it.",
-        "additionalProperties": false,
-        "required": [
-          "directory"
-        ],
-        "properties": {
-          "directory": {
-            "type": "string",
-            "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
-            "minLength": 1,
-            "maxLength": 255,
-            "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
-          },
-          "displayName": {
-            "type": "string",
-            "description": "The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported.",
-            "maxLength": 255,
-            "pattern": "^[^@]*$"
-          }
-        }
-      },
-      "ChromeProfileMappingScope": {
-        "type": "object",
-        "description": "Which platforms a mapping serves. `isDefault` is `true` when the mapping applies to every platform that no other mapping of the same app profile names; then `platforms` is absent or empty. `isDefault` is `false` when the mapping serves only the listed platforms; then `platforms` lists at least one. Servers must refuse with `400` a `mappedFor` that breaks this rule, and store a default with `platforms` absent. Across the mappings of one app profile, overlap is legal and recorded as sent: two mappings may name the same platform and more than one may be `isDefault`; Cloud does not choose between them.\n",
-        "additionalProperties": false,
-        "required": [
-          "isDefault"
-        ],
-        "properties": {
-          "isDefault": {
-            "type": "boolean",
-            "description": "`true` for the default mapping of the app profile, which names no platform."
-          },
-          "platforms": {
-            "type": "array",
-            "description": "The platforms this mapping serves. Absent or empty on the wire only when `isDefault` is `true` (stored and returned absent); at least one otherwise.",
-            "maxItems": 32,
-            "uniqueItems": true,
-            "items": {
-              "type": "string",
-              "description": "A social platform whose sign-in lives in a browser session, lowercase, for example `x`, `linkedin` or `reddit`.\n",
-              "minLength": 1,
-              "maxLength": 64,
-              "pattern": "^[a-z0-9][a-z0-9-]*$"
-            }
-          }
-        }
-      },
-      "ChromeProfileMapping": {
-        "type": "object",
-        "description": "One Chrome profile the user registered and enabled for an app profile through the desktop app's mapping step (for example `chrome map`). A mapping record exists only for such a profile: a Chrome profile the app discovered but the user never registered is never sent or stored, and disabling or unmapping one drops it from the next full-replace report. Presence means registered and enabled; the shape has no \"discovered\", \"unregistered\", \"enabled\" or \"disabled\" state. Within one install a mapping is identified by (`appProfile.id`, `chromeProfile.directory`). Carries no cookie, token, credential or Google account email.\n",
-        "additionalProperties": false,
-        "required": [
-          "appProfile",
-          "chromeProfile",
-          "mappedFor"
-        ],
-        "properties": {
-          "appProfile": {
-            "type": "object",
-            "description": "The desktop app's own profile that a Chrome profile is mapped to.",
-            "additionalProperties": false,
-            "required": [
-              "id"
-            ],
-            "properties": {
-              "id": {
-                "type": "string",
-                "description": "The id of the app profile, stable across renames and the same on every install of the user: when the app profile is a Cloud profile (the v1beta3 `profile` construct) it is that profile's id. Never an email address.",
-                "minLength": 1,
-                "maxLength": 255,
-                "pattern": "^[^@]+$",
-                "x-go-name": "ID"
-              },
-              "name": {
-                "type": "string",
-                "description": "The name the app profile has now. A rename changes only this. Never an email address.",
-                "minLength": 1,
-                "maxLength": 255,
-                "pattern": "^[^@]+$"
-              }
-            }
-          },
-          "chromeProfile": {
-            "type": "object",
-            "description": "The Chrome profile on the computer that was registered. The Google account email is never part of it.",
-            "additionalProperties": false,
-            "required": [
-              "directory"
-            ],
-            "properties": {
-              "directory": {
-                "type": "string",
-                "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
-                "minLength": 1,
-                "maxLength": 255,
-                "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
-              },
-              "displayName": {
-                "type": "string",
-                "description": "The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported.",
-                "maxLength": 255,
-                "pattern": "^[^@]*$"
-              }
-            }
-          },
-          "mappedFor": {
-            "type": "object",
-            "description": "Which platforms a mapping serves. `isDefault` is `true` when the mapping applies to every platform that no other mapping of the same app profile names; then `platforms` is absent or empty. `isDefault` is `false` when the mapping serves only the listed platforms; then `platforms` lists at least one. Servers must refuse with `400` a `mappedFor` that breaks this rule, and store a default with `platforms` absent. Across the mappings of one app profile, overlap is legal and recorded as sent: two mappings may name the same platform and more than one may be `isDefault`; Cloud does not choose between them.\n",
-            "additionalProperties": false,
-            "required": [
-              "isDefault"
-            ],
-            "properties": {
-              "isDefault": {
-                "type": "boolean",
-                "description": "`true` for the default mapping of the app profile, which names no platform."
-              },
-              "platforms": {
-                "type": "array",
-                "description": "The platforms this mapping serves. Absent or empty on the wire only when `isDefault` is `true` (stored and returned absent); at least one otherwise.",
-                "maxItems": 32,
-                "uniqueItems": true,
-                "items": {
-                  "type": "string",
-                  "description": "A social platform whose sign-in lives in a browser session, lowercase, for example `x`, `linkedin` or `reddit`.\n",
-                  "minLength": 1,
-                  "maxLength": 64,
-                  "pattern": "^[a-z0-9][a-z0-9-]*$"
-                }
-              }
-            }
-          },
-          "mappedAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When the user registered the mapping, as the install read its own clock."
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When the mapping last changed, as the install read its own clock."
-          }
-        }
-      },
-      "ChromeProfileMappingList": {
-        "type": "array",
-        "description": "Chrome profile mappings of one install, at most one per `appProfile.id` and `chromeProfile.directory`. Mappings with the same `appProfile.id` carry the same `appProfile.name`, and mappings with the same `chromeProfile.directory` carry the same `chromeProfile.displayName`; servers refuse a report that breaks either with `400`. Always an array, `[]` when empty, never `null`.",
-        "maxItems": 64,
-        "items": {
-          "type": "object",
-          "description": "One Chrome profile the user registered and enabled for an app profile through the desktop app's mapping step (for example `chrome map`). A mapping record exists only for such a profile: a Chrome profile the app discovered but the user never registered is never sent or stored, and disabling or unmapping one drops it from the next full-replace report. Presence means registered and enabled; the shape has no \"discovered\", \"unregistered\", \"enabled\" or \"disabled\" state. Within one install a mapping is identified by (`appProfile.id`, `chromeProfile.directory`). Carries no cookie, token, credential or Google account email.\n",
-          "additionalProperties": false,
-          "required": [
-            "appProfile",
-            "chromeProfile",
-            "mappedFor"
-          ],
-          "properties": {
-            "appProfile": {
-              "type": "object",
-              "description": "The desktop app's own profile that a Chrome profile is mapped to.",
-              "additionalProperties": false,
-              "required": [
-                "id"
-              ],
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "description": "The id of the app profile, stable across renames and the same on every install of the user: when the app profile is a Cloud profile (the v1beta3 `profile` construct) it is that profile's id. Never an email address.",
-                  "minLength": 1,
-                  "maxLength": 255,
-                  "pattern": "^[^@]+$",
-                  "x-go-name": "ID"
-                },
-                "name": {
-                  "type": "string",
-                  "description": "The name the app profile has now. A rename changes only this. Never an email address.",
-                  "minLength": 1,
-                  "maxLength": 255,
-                  "pattern": "^[^@]+$"
-                }
-              }
-            },
-            "chromeProfile": {
-              "type": "object",
-              "description": "The Chrome profile on the computer that was registered. The Google account email is never part of it.",
-              "additionalProperties": false,
-              "required": [
-                "directory"
-              ],
-              "properties": {
-                "directory": {
-                  "type": "string",
-                  "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
-                  "minLength": 1,
-                  "maxLength": 255,
-                  "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
-                },
-                "displayName": {
-                  "type": "string",
-                  "description": "The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported.",
-                  "maxLength": 255,
-                  "pattern": "^[^@]*$"
-                }
-              }
-            },
-            "mappedFor": {
-              "type": "object",
-              "description": "Which platforms a mapping serves. `isDefault` is `true` when the mapping applies to every platform that no other mapping of the same app profile names; then `platforms` is absent or empty. `isDefault` is `false` when the mapping serves only the listed platforms; then `platforms` lists at least one. Servers must refuse with `400` a `mappedFor` that breaks this rule, and store a default with `platforms` absent. Across the mappings of one app profile, overlap is legal and recorded as sent: two mappings may name the same platform and more than one may be `isDefault`; Cloud does not choose between them.\n",
-              "additionalProperties": false,
-              "required": [
-                "isDefault"
-              ],
-              "properties": {
-                "isDefault": {
-                  "type": "boolean",
-                  "description": "`true` for the default mapping of the app profile, which names no platform."
-                },
-                "platforms": {
-                  "type": "array",
-                  "description": "The platforms this mapping serves. Absent or empty on the wire only when `isDefault` is `true` (stored and returned absent); at least one otherwise.",
-                  "maxItems": 32,
-                  "uniqueItems": true,
-                  "items": {
-                    "type": "string",
-                    "description": "A social platform whose sign-in lives in a browser session, lowercase, for example `x`, `linkedin` or `reddit`.\n",
-                    "minLength": 1,
-                    "maxLength": 64,
-                    "pattern": "^[a-z0-9][a-z0-9-]*$"
-                  }
-                }
-              }
-            },
-            "mappedAt": {
-              "type": "string",
-              "format": "date-time",
-              "description": "When the user registered the mapping, as the install read its own clock."
-            },
-            "updatedAt": {
-              "type": "string",
-              "format": "date-time",
-              "description": "When the mapping last changed, as the install read its own clock."
-            }
-          }
-        }
-      },
-      "ChromeProfileMappingsReport": {
-        "type": "object",
-        "description": "The body a desktop install sends to report the Chrome profiles the user registered and enabled. It replaces the earlier report in full; an empty list clears it.",
-        "additionalProperties": false,
-        "required": [
-          "mappings"
-        ],
-        "properties": {
-          "mappings": {
-            "type": "array",
-            "description": "Chrome profile mappings of one install, at most one per `appProfile.id` and `chromeProfile.directory`. Mappings with the same `appProfile.id` carry the same `appProfile.name`, and mappings with the same `chromeProfile.directory` carry the same `chromeProfile.displayName`; servers refuse a report that breaks either with `400`. Always an array, `[]` when empty, never `null`.",
-            "maxItems": 64,
-            "items": {
-              "type": "object",
-              "description": "One Chrome profile the user registered and enabled for an app profile through the desktop app's mapping step (for example `chrome map`). A mapping record exists only for such a profile: a Chrome profile the app discovered but the user never registered is never sent or stored, and disabling or unmapping one drops it from the next full-replace report. Presence means registered and enabled; the shape has no \"discovered\", \"unregistered\", \"enabled\" or \"disabled\" state. Within one install a mapping is identified by (`appProfile.id`, `chromeProfile.directory`). Carries no cookie, token, credential or Google account email.\n",
-              "additionalProperties": false,
-              "required": [
-                "appProfile",
-                "chromeProfile",
-                "mappedFor"
-              ],
-              "properties": {
-                "appProfile": {
-                  "type": "object",
-                  "description": "The desktop app's own profile that a Chrome profile is mapped to.",
-                  "additionalProperties": false,
-                  "required": [
-                    "id"
-                  ],
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "description": "The id of the app profile, stable across renames and the same on every install of the user: when the app profile is a Cloud profile (the v1beta3 `profile` construct) it is that profile's id. Never an email address.",
-                      "minLength": 1,
-                      "maxLength": 255,
-                      "pattern": "^[^@]+$",
-                      "x-go-name": "ID"
-                    },
-                    "name": {
-                      "type": "string",
-                      "description": "The name the app profile has now. A rename changes only this. Never an email address.",
-                      "minLength": 1,
-                      "maxLength": 255,
-                      "pattern": "^[^@]+$"
-                    }
-                  }
-                },
-                "chromeProfile": {
-                  "type": "object",
-                  "description": "The Chrome profile on the computer that was registered. The Google account email is never part of it.",
-                  "additionalProperties": false,
-                  "required": [
-                    "directory"
-                  ],
-                  "properties": {
-                    "directory": {
-                      "type": "string",
-                      "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
-                      "minLength": 1,
-                      "maxLength": 255,
-                      "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
-                    },
-                    "displayName": {
-                      "type": "string",
-                      "description": "The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported.",
-                      "maxLength": 255,
-                      "pattern": "^[^@]*$"
-                    }
-                  }
-                },
-                "mappedFor": {
-                  "type": "object",
-                  "description": "Which platforms a mapping serves. `isDefault` is `true` when the mapping applies to every platform that no other mapping of the same app profile names; then `platforms` is absent or empty. `isDefault` is `false` when the mapping serves only the listed platforms; then `platforms` lists at least one. Servers must refuse with `400` a `mappedFor` that breaks this rule, and store a default with `platforms` absent. Across the mappings of one app profile, overlap is legal and recorded as sent: two mappings may name the same platform and more than one may be `isDefault`; Cloud does not choose between them.\n",
-                  "additionalProperties": false,
-                  "required": [
-                    "isDefault"
-                  ],
-                  "properties": {
-                    "isDefault": {
-                      "type": "boolean",
-                      "description": "`true` for the default mapping of the app profile, which names no platform."
-                    },
-                    "platforms": {
-                      "type": "array",
-                      "description": "The platforms this mapping serves. Absent or empty on the wire only when `isDefault` is `true` (stored and returned absent); at least one otherwise.",
-                      "maxItems": 32,
-                      "uniqueItems": true,
-                      "items": {
-                        "type": "string",
-                        "description": "A social platform whose sign-in lives in a browser session, lowercase, for example `x`, `linkedin` or `reddit`.\n",
-                        "minLength": 1,
-                        "maxLength": 64,
-                        "pattern": "^[a-z0-9][a-z0-9-]*$"
-                      }
-                    }
-                  }
-                },
-                "mappedAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "When the user registered the mapping, as the install read its own clock."
-                },
-                "updatedAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "When the mapping last changed, as the install read its own clock."
-                }
-              }
-            }
-          }
-        }
-      },
-      "ChromeProfileMappingReportState": {
-        "type": "string",
-        "description": "What the install last told Cloud about its mappings: `reported` (the last report listed at least one mapping), `cleared` (the last report was empty) or `not_reported` (the install never reported mappings). `not_reported` exactly when `chromeProfileMappingsReportedAt` is absent; otherwise `cleared` when the stored list is empty, else `reported`.\n",
-        "enum": [
-          "reported",
-          "cleared",
-          "not_reported"
-        ]
-      },
-      "DesktopChromeProfileMappings": {
-        "type": "object",
-        "description": "The report stored for one desktop install. Its `reportState` is `reported` or `cleared`, never `not_reported`: a stored report always has a `reportedAt`.",
-        "additionalProperties": false,
-        "required": [
-          "installationId",
-          "connectionId",
-          "ownerUserId",
-          "organizationId",
-          "reportState",
-          "reportedAt",
-          "mappings"
-        ],
-        "properties": {
-          "installationId": {
-            "type": "string",
-            "description": "Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.",
-            "minLength": 1,
-            "maxLength": 255,
-            "x-go-type": "string",
-            "x-go-name": "InstallationID"
-          },
-          "connectionId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The `desktop` connection of the install.",
-            "x-go-name": "ConnectionID"
-          },
-          "ownerUserId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The user who owns the install.",
-            "x-go-name": "OwnerUserID"
-          },
-          "organizationId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The organization of the connection.",
-            "x-go-name": "OrganizationID"
-          },
-          "hostname": {
-            "type": "string",
-            "maxLength": 255
-          },
-          "reportState": {
-            "description": "`reported` or `cleared`; a stored report is never `not_reported`.",
-            "type": "string",
-            "enum": [
-              "reported",
-              "cleared",
-              "not_reported"
-            ]
-          },
-          "reportedAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Server time the report was stored."
-          },
-          "mappings": {
-            "type": "array",
-            "description": "Chrome profile mappings of one install, at most one per `appProfile.id` and `chromeProfile.directory`. Mappings with the same `appProfile.id` carry the same `appProfile.name`, and mappings with the same `chromeProfile.directory` carry the same `chromeProfile.displayName`; servers refuse a report that breaks either with `400`. Always an array, `[]` when empty, never `null`.",
-            "maxItems": 64,
-            "items": {
-              "type": "object",
-              "description": "One Chrome profile the user registered and enabled for an app profile through the desktop app's mapping step (for example `chrome map`). A mapping record exists only for such a profile: a Chrome profile the app discovered but the user never registered is never sent or stored, and disabling or unmapping one drops it from the next full-replace report. Presence means registered and enabled; the shape has no \"discovered\", \"unregistered\", \"enabled\" or \"disabled\" state. Within one install a mapping is identified by (`appProfile.id`, `chromeProfile.directory`). Carries no cookie, token, credential or Google account email.\n",
-              "additionalProperties": false,
-              "required": [
-                "appProfile",
-                "chromeProfile",
-                "mappedFor"
-              ],
-              "properties": {
-                "appProfile": {
-                  "type": "object",
-                  "description": "The desktop app's own profile that a Chrome profile is mapped to.",
-                  "additionalProperties": false,
-                  "required": [
-                    "id"
-                  ],
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "description": "The id of the app profile, stable across renames and the same on every install of the user: when the app profile is a Cloud profile (the v1beta3 `profile` construct) it is that profile's id. Never an email address.",
-                      "minLength": 1,
-                      "maxLength": 255,
-                      "pattern": "^[^@]+$",
-                      "x-go-name": "ID"
-                    },
-                    "name": {
-                      "type": "string",
-                      "description": "The name the app profile has now. A rename changes only this. Never an email address.",
-                      "minLength": 1,
-                      "maxLength": 255,
-                      "pattern": "^[^@]+$"
-                    }
-                  }
-                },
-                "chromeProfile": {
-                  "type": "object",
-                  "description": "The Chrome profile on the computer that was registered. The Google account email is never part of it.",
-                  "additionalProperties": false,
-                  "required": [
-                    "directory"
-                  ],
-                  "properties": {
-                    "directory": {
-                      "type": "string",
-                      "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
-                      "minLength": 1,
-                      "maxLength": 255,
-                      "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
-                    },
-                    "displayName": {
-                      "type": "string",
-                      "description": "The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported.",
-                      "maxLength": 255,
-                      "pattern": "^[^@]*$"
-                    }
-                  }
-                },
-                "mappedFor": {
-                  "type": "object",
-                  "description": "Which platforms a mapping serves. `isDefault` is `true` when the mapping applies to every platform that no other mapping of the same app profile names; then `platforms` is absent or empty. `isDefault` is `false` when the mapping serves only the listed platforms; then `platforms` lists at least one. Servers must refuse with `400` a `mappedFor` that breaks this rule, and store a default with `platforms` absent. Across the mappings of one app profile, overlap is legal and recorded as sent: two mappings may name the same platform and more than one may be `isDefault`; Cloud does not choose between them.\n",
-                  "additionalProperties": false,
-                  "required": [
-                    "isDefault"
-                  ],
-                  "properties": {
-                    "isDefault": {
-                      "type": "boolean",
-                      "description": "`true` for the default mapping of the app profile, which names no platform."
-                    },
-                    "platforms": {
-                      "type": "array",
-                      "description": "The platforms this mapping serves. Absent or empty on the wire only when `isDefault` is `true` (stored and returned absent); at least one otherwise.",
-                      "maxItems": 32,
-                      "uniqueItems": true,
-                      "items": {
-                        "type": "string",
-                        "description": "A social platform whose sign-in lives in a browser session, lowercase, for example `x`, `linkedin` or `reddit`.\n",
-                        "minLength": 1,
-                        "maxLength": 64,
-                        "pattern": "^[a-z0-9][a-z0-9-]*$"
-                      }
-                    }
-                  }
-                },
-                "mappedAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "When the user registered the mapping, as the install read its own clock."
-                },
-                "updatedAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "When the mapping last changed, as the install read its own clock."
-                }
-              }
-            }
-          }
-        }
-      },
-      "ChromeProfileMappingRef": {
-        "type": "object",
-        "description": "Names one mapping of the same install by its identity. A reference that the install's current mappings do not hold reads as \"no longer mapped\": the sessions report and the mappings report are independent, so neither must precede the other, and the reference is stored as sent. The reader computes \"no longer mapped\" by looking up (`appProfileId`, `directory`) in the row of the same install in `getChromeProfileMappings`; no server field reports it.",
-        "additionalProperties": false,
-        "required": [
-          "appProfileId",
-          "directory"
-        ],
-        "properties": {
-          "appProfileId": {
-            "type": "string",
-            "description": "The `appProfile.id` of the mapping. Never an email address.",
-            "minLength": 1,
-            "maxLength": 255,
-            "pattern": "^[^@]+$",
-            "x-go-name": "AppProfileID"
-          },
-          "directory": {
-            "type": "string",
-            "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
-            "minLength": 1,
-            "maxLength": 255,
-            "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
-          }
-        }
-      },
-      "ChromeProfileMappingInstall": {
-        "type": "object",
-        "description": "One visible live desktop install and the Chrome profiles its user registered, one row per install even when it has no mappings. Nothing else of the desktop connection's metadata is shown here.\n",
-        "additionalProperties": false,
-        "required": [
-          "connectionId",
-          "installationId",
-          "ownerUserId",
-          "organizationId",
-          "status",
-          "reportState",
-          "mappings"
-        ],
-        "properties": {
-          "connectionId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The `desktop` connection of the install.",
-            "x-go-name": "ConnectionID"
-          },
-          "installationId": {
-            "type": "string",
-            "description": "Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.",
-            "minLength": 1,
-            "maxLength": 255,
-            "x-go-type": "string",
-            "x-go-name": "InstallationID"
-          },
-          "ownerUserId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The user who owns the install.",
-            "x-go-name": "OwnerUserID"
-          },
-          "organizationId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The organization of the connection.",
-            "x-go-name": "OrganizationID"
-          },
-          "hostname": {
-            "type": "string",
-            "maxLength": 255
-          },
-          "os": {
-            "type": "string",
-            "maxLength": 64
-          },
-          "computerId": {
-            "type": "string",
-            "description": "The same digest as `DesktopConnectionMetadata.computerId`, shared by every install on one computer.",
-            "pattern": "^[0-9a-f]{64}$"
-          },
-          "appVersion": {
-            "type": "string",
-            "description": "Version of the desktop app, as the install registered it (`DesktopConnectionMetadata.appVersion`). Tells an install whose build predates the mappings report from one that has not reported yet.",
-            "maxLength": 64,
-            "pattern": "^v?[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$"
-          },
-          "clientName": {
-            "type": "string",
-            "description": "Identifier of the desktop app, as the install registered it (`DesktopConnectionMetadata.clientName`).",
-            "minLength": 1,
-            "maxLength": 64,
-            "pattern": "^[a-z0-9][a-z0-9-]*$"
-          },
-          "status": {
-            "type": "string",
-            "description": "Connection Status Value",
-            "x-go-name": "ConnectionStatusValue",
-            "enum": [
-              "discovered",
-              "registered",
-              "connected",
-              "ignored",
-              "maintenance",
-              "disconnected",
-              "deleted",
-              "not found"
-            ]
-          },
-          "lastSeenAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Server time of the connection's last registration or heartbeat."
-          },
-          "reportState": {
-            "type": "string",
-            "description": "What the install last told Cloud about its mappings: `reported` (the last report listed at least one mapping), `cleared` (the last report was empty) or `not_reported` (the install never reported mappings). `not_reported` exactly when `chromeProfileMappingsReportedAt` is absent; otherwise `cleared` when the stored list is empty, else `reported`.\n",
-            "enum": [
-              "reported",
-              "cleared",
-              "not_reported"
-            ]
-          },
-          "reportedAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Server time of the mappings report. Present exactly when `reportState` is `reported` or `cleared`, absent when it is `not_reported`."
-          },
-          "mappings": {
-            "type": "array",
-            "description": "Chrome profile mappings of one install, at most one per `appProfile.id` and `chromeProfile.directory`. Mappings with the same `appProfile.id` carry the same `appProfile.name`, and mappings with the same `chromeProfile.directory` carry the same `chromeProfile.displayName`; servers refuse a report that breaks either with `400`. Always an array, `[]` when empty, never `null`.",
-            "maxItems": 64,
-            "items": {
-              "type": "object",
-              "description": "One Chrome profile the user registered and enabled for an app profile through the desktop app's mapping step (for example `chrome map`). A mapping record exists only for such a profile: a Chrome profile the app discovered but the user never registered is never sent or stored, and disabling or unmapping one drops it from the next full-replace report. Presence means registered and enabled; the shape has no \"discovered\", \"unregistered\", \"enabled\" or \"disabled\" state. Within one install a mapping is identified by (`appProfile.id`, `chromeProfile.directory`). Carries no cookie, token, credential or Google account email.\n",
-              "additionalProperties": false,
-              "required": [
-                "appProfile",
-                "chromeProfile",
-                "mappedFor"
-              ],
-              "properties": {
-                "appProfile": {
-                  "type": "object",
-                  "description": "The desktop app's own profile that a Chrome profile is mapped to.",
-                  "additionalProperties": false,
-                  "required": [
-                    "id"
-                  ],
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "description": "The id of the app profile, stable across renames and the same on every install of the user: when the app profile is a Cloud profile (the v1beta3 `profile` construct) it is that profile's id. Never an email address.",
-                      "minLength": 1,
-                      "maxLength": 255,
-                      "pattern": "^[^@]+$",
-                      "x-go-name": "ID"
-                    },
-                    "name": {
-                      "type": "string",
-                      "description": "The name the app profile has now. A rename changes only this. Never an email address.",
-                      "minLength": 1,
-                      "maxLength": 255,
-                      "pattern": "^[^@]+$"
-                    }
-                  }
-                },
-                "chromeProfile": {
-                  "type": "object",
-                  "description": "The Chrome profile on the computer that was registered. The Google account email is never part of it.",
-                  "additionalProperties": false,
-                  "required": [
-                    "directory"
-                  ],
-                  "properties": {
-                    "directory": {
-                      "type": "string",
-                      "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
-                      "minLength": 1,
-                      "maxLength": 255,
-                      "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
-                    },
-                    "displayName": {
-                      "type": "string",
-                      "description": "The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported.",
-                      "maxLength": 255,
-                      "pattern": "^[^@]*$"
-                    }
-                  }
-                },
-                "mappedFor": {
-                  "type": "object",
-                  "description": "Which platforms a mapping serves. `isDefault` is `true` when the mapping applies to every platform that no other mapping of the same app profile names; then `platforms` is absent or empty. `isDefault` is `false` when the mapping serves only the listed platforms; then `platforms` lists at least one. Servers must refuse with `400` a `mappedFor` that breaks this rule, and store a default with `platforms` absent. Across the mappings of one app profile, overlap is legal and recorded as sent: two mappings may name the same platform and more than one may be `isDefault`; Cloud does not choose between them.\n",
-                  "additionalProperties": false,
-                  "required": [
-                    "isDefault"
-                  ],
-                  "properties": {
-                    "isDefault": {
-                      "type": "boolean",
-                      "description": "`true` for the default mapping of the app profile, which names no platform."
-                    },
-                    "platforms": {
-                      "type": "array",
-                      "description": "The platforms this mapping serves. Absent or empty on the wire only when `isDefault` is `true` (stored and returned absent); at least one otherwise.",
-                      "maxItems": 32,
-                      "uniqueItems": true,
-                      "items": {
-                        "type": "string",
-                        "description": "A social platform whose sign-in lives in a browser session, lowercase, for example `x`, `linkedin` or `reddit`.\n",
-                        "minLength": 1,
-                        "maxLength": 64,
-                        "pattern": "^[a-z0-9][a-z0-9-]*$"
-                      }
-                    }
-                  }
-                },
-                "mappedAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "When the user registered the mapping, as the install read its own clock."
-                },
-                "updatedAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "When the mapping last changed, as the install read its own clock."
-                }
-              }
-            }
-          }
-        }
-      },
-      "ChromeProfileMappingInstallPage": {
-        "type": "object",
-        "description": "Page of the visible desktop installs and their Chrome profile mappings.",
-        "additionalProperties": false,
-        "required": [
-          "installs",
-          "totalCount",
-          "page",
-          "pageSize"
-        ],
-        "properties": {
-          "installs": {
-            "type": "array",
-            "description": "Installs on this page. Always an array, `[]` for an empty page, never `null`.",
-            "items": {
-              "type": "object",
-              "description": "One visible live desktop install and the Chrome profiles its user registered, one row per install even when it has no mappings. Nothing else of the desktop connection's metadata is shown here.\n",
-              "additionalProperties": false,
-              "required": [
-                "connectionId",
-                "installationId",
-                "ownerUserId",
-                "organizationId",
-                "status",
-                "reportState",
-                "mappings"
-              ],
-              "properties": {
-                "connectionId": {
-                  "type": "string",
-                  "format": "uuid",
-                  "description": "The `desktop` connection of the install.",
-                  "x-go-name": "ConnectionID"
-                },
-                "installationId": {
-                  "type": "string",
-                  "description": "Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.",
-                  "minLength": 1,
-                  "maxLength": 255,
-                  "x-go-type": "string",
-                  "x-go-name": "InstallationID"
-                },
-                "ownerUserId": {
-                  "type": "string",
-                  "format": "uuid",
-                  "description": "The user who owns the install.",
-                  "x-go-name": "OwnerUserID"
-                },
-                "organizationId": {
-                  "type": "string",
-                  "format": "uuid",
-                  "description": "The organization of the connection.",
-                  "x-go-name": "OrganizationID"
-                },
-                "hostname": {
-                  "type": "string",
-                  "maxLength": 255
-                },
-                "os": {
-                  "type": "string",
-                  "maxLength": 64
-                },
-                "computerId": {
-                  "type": "string",
-                  "description": "The same digest as `DesktopConnectionMetadata.computerId`, shared by every install on one computer.",
-                  "pattern": "^[0-9a-f]{64}$"
-                },
-                "appVersion": {
-                  "type": "string",
-                  "description": "Version of the desktop app, as the install registered it (`DesktopConnectionMetadata.appVersion`). Tells an install whose build predates the mappings report from one that has not reported yet.",
-                  "maxLength": 64,
-                  "pattern": "^v?[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$"
-                },
-                "clientName": {
-                  "type": "string",
-                  "description": "Identifier of the desktop app, as the install registered it (`DesktopConnectionMetadata.clientName`).",
-                  "minLength": 1,
-                  "maxLength": 64,
-                  "pattern": "^[a-z0-9][a-z0-9-]*$"
-                },
-                "status": {
-                  "type": "string",
-                  "description": "Connection Status Value",
-                  "x-go-name": "ConnectionStatusValue",
-                  "enum": [
-                    "discovered",
-                    "registered",
-                    "connected",
-                    "ignored",
-                    "maintenance",
-                    "disconnected",
-                    "deleted",
-                    "not found"
-                  ]
-                },
-                "lastSeenAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "Server time of the connection's last registration or heartbeat."
-                },
-                "reportState": {
-                  "type": "string",
-                  "description": "What the install last told Cloud about its mappings: `reported` (the last report listed at least one mapping), `cleared` (the last report was empty) or `not_reported` (the install never reported mappings). `not_reported` exactly when `chromeProfileMappingsReportedAt` is absent; otherwise `cleared` when the stored list is empty, else `reported`.\n",
-                  "enum": [
-                    "reported",
-                    "cleared",
-                    "not_reported"
-                  ]
-                },
-                "reportedAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "Server time of the mappings report. Present exactly when `reportState` is `reported` or `cleared`, absent when it is `not_reported`."
-                },
-                "mappings": {
-                  "type": "array",
-                  "description": "Chrome profile mappings of one install, at most one per `appProfile.id` and `chromeProfile.directory`. Mappings with the same `appProfile.id` carry the same `appProfile.name`, and mappings with the same `chromeProfile.directory` carry the same `chromeProfile.displayName`; servers refuse a report that breaks either with `400`. Always an array, `[]` when empty, never `null`.",
-                  "maxItems": 64,
-                  "items": {
-                    "type": "object",
-                    "description": "One Chrome profile the user registered and enabled for an app profile through the desktop app's mapping step (for example `chrome map`). A mapping record exists only for such a profile: a Chrome profile the app discovered but the user never registered is never sent or stored, and disabling or unmapping one drops it from the next full-replace report. Presence means registered and enabled; the shape has no \"discovered\", \"unregistered\", \"enabled\" or \"disabled\" state. Within one install a mapping is identified by (`appProfile.id`, `chromeProfile.directory`). Carries no cookie, token, credential or Google account email.\n",
-                    "additionalProperties": false,
-                    "required": [
-                      "appProfile",
-                      "chromeProfile",
-                      "mappedFor"
-                    ],
-                    "properties": {
-                      "appProfile": {
-                        "type": "object",
-                        "description": "The desktop app's own profile that a Chrome profile is mapped to.",
-                        "additionalProperties": false,
-                        "required": [
-                          "id"
-                        ],
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "description": "The id of the app profile, stable across renames and the same on every install of the user: when the app profile is a Cloud profile (the v1beta3 `profile` construct) it is that profile's id. Never an email address.",
-                            "minLength": 1,
-                            "maxLength": 255,
-                            "pattern": "^[^@]+$",
-                            "x-go-name": "ID"
-                          },
-                          "name": {
-                            "type": "string",
-                            "description": "The name the app profile has now. A rename changes only this. Never an email address.",
-                            "minLength": 1,
-                            "maxLength": 255,
-                            "pattern": "^[^@]+$"
-                          }
-                        }
-                      },
-                      "chromeProfile": {
-                        "type": "object",
-                        "description": "The Chrome profile on the computer that was registered. The Google account email is never part of it.",
-                        "additionalProperties": false,
-                        "required": [
-                          "directory"
-                        ],
-                        "properties": {
-                          "directory": {
-                            "type": "string",
-                            "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
-                            "minLength": 1,
-                            "maxLength": 255,
-                            "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
-                          },
-                          "displayName": {
-                            "type": "string",
-                            "description": "The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported.",
-                            "maxLength": 255,
-                            "pattern": "^[^@]*$"
-                          }
-                        }
-                      },
-                      "mappedFor": {
-                        "type": "object",
-                        "description": "Which platforms a mapping serves. `isDefault` is `true` when the mapping applies to every platform that no other mapping of the same app profile names; then `platforms` is absent or empty. `isDefault` is `false` when the mapping serves only the listed platforms; then `platforms` lists at least one. Servers must refuse with `400` a `mappedFor` that breaks this rule, and store a default with `platforms` absent. Across the mappings of one app profile, overlap is legal and recorded as sent: two mappings may name the same platform and more than one may be `isDefault`; Cloud does not choose between them.\n",
-                        "additionalProperties": false,
-                        "required": [
-                          "isDefault"
-                        ],
-                        "properties": {
-                          "isDefault": {
-                            "type": "boolean",
-                            "description": "`true` for the default mapping of the app profile, which names no platform."
-                          },
-                          "platforms": {
-                            "type": "array",
-                            "description": "The platforms this mapping serves. Absent or empty on the wire only when `isDefault` is `true` (stored and returned absent); at least one otherwise.",
-                            "maxItems": 32,
-                            "uniqueItems": true,
-                            "items": {
-                              "type": "string",
-                              "description": "A social platform whose sign-in lives in a browser session, lowercase, for example `x`, `linkedin` or `reddit`.\n",
-                              "minLength": 1,
-                              "maxLength": 64,
-                              "pattern": "^[a-z0-9][a-z0-9-]*$"
-                            }
-                          }
-                        }
-                      },
-                      "mappedAt": {
-                        "type": "string",
-                        "format": "date-time",
-                        "description": "When the user registered the mapping, as the install read its own clock."
-                      },
-                      "updatedAt": {
-                        "type": "string",
-                        "format": "date-time",
-                        "description": "When the mapping last changed, as the install read its own clock."
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "totalCount": {
-            "type": "integer",
-            "description": "Total number of installs on all pages.",
-            "minimum": 0
-          },
-          "page": {
-            "type": "integer",
-            "description": "Current page number.",
-            "minimum": 0
-          },
-          "pageSize": {
-            "type": "integer",
-            "description": "Number of elements per page.",
-            "minimum": 1
           }
         }
       },
@@ -21637,7 +15423,7 @@ const ConnectionSchema: Record<string, unknown> = {
       },
       "ConnectionPayload": {
         "type": "object",
-        "description": "Payload for creating or updating a connection. `organizationId` is not a client field. The server assigns it from the session organization.\n",
+        "description": "Payload for creating or updating a connection",
         "properties": {
           "id": {
             "type": "string",
@@ -23089,53 +16875,6 @@ const ConnectionSchema: Record<string, unknown> = {
             "x-oapi-codegen-extra-tags": {
               "json": "contexts"
             }
-          }
-        }
-      },
-      "GDriveCallbackError": {
-        "type": "string",
-        "description": "Reason on `/connect/gdrive?gdriveError=<reason>` when a Google Drive authorization attempt does not store a connection.",
-        "enum": [
-          "authorization-failed",
-          "authorization-stale",
-          "authorization-unavailable",
-          "account-identity",
-          "connection-failed",
-          "organization-unresolved",
-          "drive-access-not-granted"
-        ]
-      },
-      "GDriveCallbackLanding": {
-        "type": "object",
-        "description": "Query string of the `/connect/gdrive` landing that `startGDriveAuthorization` and `handleGDriveCallback` redirect to. Success sets `gdriveConnected=1` and `id`. Failure sets `gdriveError`.",
-        "properties": {
-          "gdriveConnected": {
-            "type": "string",
-            "description": "Set to `1` when a Google Drive connection was stored.",
-            "enum": [
-              "1"
-            ],
-            "x-order": 1
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The stored connection id. Present only with `gdriveConnected=1`.",
-            "x-order": 2
-          },
-          "gdriveError": {
-            "x-order": 3,
-            "type": "string",
-            "description": "Reason on `/connect/gdrive?gdriveError=<reason>` when a Google Drive authorization attempt does not store a connection.",
-            "enum": [
-              "authorization-failed",
-              "authorization-stale",
-              "authorization-unavailable",
-              "account-identity",
-              "connection-failed",
-              "organization-unresolved",
-              "drive-access-not-granted"
-            ]
           }
         }
       }
