@@ -1,5 +1,5 @@
 /**
- * Permission key constants generated from permissions.csv and build/oauth-verified-clients.json
+ * Permission key constants generated from permissions.csv
  * This file is auto-generated - DO NOT EDIT MANUALLY.
  * To regenerate, run: node build/generate-permissions-ts.js
  */
@@ -24,7 +24,7 @@ export interface Key {
 /**
  * Permissions Index ID used for this generated file.
  */
-export const PERMISSIONS_INDEX_ID = "5359b3861816c43a85a7a50ea521074cb5f65171ef0285b489f98193a2faffcf" as const;
+export const PERMISSIONS_INDEX_ID = "e9a85341d041813617c6ffd36da4983d34d7843af3a77df1700e4655f0a9884c" as const;
 
 /**
  * Creates a PermissionKey from a UUID string.
@@ -502,47 +502,47 @@ export const Keys = {
   },
 
   /**
-   * View the content items of the organization
+   * View the content pieces of the organization
    */
-  CatalogManagementViewContentItems: {
+  CatalogManagementViewContentPieces: {
     id: "5cd87dc9-02c6-44a0-a019-281f7295ad08" as PermissionKey,
     category: "Catalog Management",
-    subcategory: "Content Items",
-    function: "View Content Items",
-    description: "View the content items of the organization"
+    subcategory: "Content Pieces",
+    function: "View Content Pieces",
+    description: "View the content pieces of the organization"
   },
 
   /**
-   * Create a content item in the organization
+   * Create a content piece in the organization
    */
-  CatalogManagementCreateContentItem: {
+  CatalogManagementCreateContentPiece: {
     id: "5fb97ae1-49ed-490c-b17a-377bf5558585" as PermissionKey,
     category: "Catalog Management",
-    subcategory: "Content Items",
-    function: "Create Content Item",
-    description: "Create a content item in the organization"
+    subcategory: "Content Pieces",
+    function: "Create Content Piece",
+    description: "Create a content piece in the organization"
   },
 
   /**
-   * Edit a content item of the organization
+   * Edit a content piece of the organization
    */
-  CatalogManagementEditContentItem: {
+  CatalogManagementEditContentPiece: {
     id: "06858261-c7eb-464a-a4b7-e29792a7ae54" as PermissionKey,
     category: "Catalog Management",
-    subcategory: "Content Items",
-    function: "Edit Content Item",
-    description: "Edit a content item of the organization"
+    subcategory: "Content Pieces",
+    function: "Edit Content Piece",
+    description: "Edit a content piece of the organization"
   },
 
   /**
-   * Delete a content item of the organization
+   * Delete a content piece of the organization
    */
-  CatalogManagementDeleteContentItem: {
+  CatalogManagementDeleteContentPiece: {
     id: "129d0297-1091-40e4-8d4a-5262b3378305" as PermissionKey,
     category: "Catalog Management",
-    subcategory: "Content Items",
-    function: "Delete Content Item",
-    description: "Delete a content item of the organization"
+    subcategory: "Content Pieces",
+    function: "Delete Content Piece",
+    description: "Delete a content piece of the organization"
   },
 
   /**
@@ -1126,17 +1126,6 @@ export const Keys = {
     subcategory: "Users",
     function: "Update User Profile",
     description: "Directly create a new user account within a team."
-  },
-
-  /**
-   * Award or withdraw a recognition badge on the profile of another user.
-   */
-  IdentityAccessManagementAssignBadges: {
-    id: "07993f73-fac7-414c-95a3-9bbb211753fc" as PermissionKey,
-    category: "Identity & Access Management",
-    subcategory: "Users",
-    function: "Assign Badges",
-    description: "Award or withdraw a recognition badge on the profile of another user."
   },
 
   /**
@@ -4836,61 +4825,6 @@ export const Keys = {
   },
 
   /**
-   * View the schedules of the organization, when each runs next and which connection holds each one
-   */
-  WorkflowManagementViewSchedules: {
-    id: "9eba0b6a-08d1-42a2-a2fa-dd5fc5aeb542" as PermissionKey,
-    category: "Workflow Management",
-    subcategory: "Schedules",
-    function: "View Schedules",
-    description: "View the schedules of the organization, when each runs next and which connection holds each one"
-  },
-
-  /**
-   * Create a schedule in the organization
-   */
-  WorkflowManagementCreateSchedule: {
-    id: "135c39f9-0a98-4db6-a7cd-42e903ab9d32" as PermissionKey,
-    category: "Workflow Management",
-    subcategory: "Schedules",
-    function: "Create schedule",
-    description: "Create a schedule in the organization"
-  },
-
-  /**
-   * Change a schedule of the organization, including pausing and resuming it
-   */
-  WorkflowManagementEditSchedule: {
-    id: "6767b9a0-d138-4672-a8ba-26ce6e217c48" as PermissionKey,
-    category: "Workflow Management",
-    subcategory: "Schedules",
-    function: "Edit schedule",
-    description: "Change a schedule of the organization, including pausing and resuming it"
-  },
-
-  /**
-   * Delete a schedule of the organization
-   */
-  WorkflowManagementDeleteSchedule: {
-    id: "d2ab90ab-7abb-4aa3-a38a-24ed4b6b1665" as PermissionKey,
-    category: "Workflow Management",
-    subcategory: "Schedules",
-    function: "Delete schedule",
-    description: "Delete a schedule of the organization"
-  },
-
-  /**
-   * Link a schedule of the organization to a workspace, or remove the link
-   */
-  WorkflowManagementAssignSchedulesToWorkspaces: {
-    id: "264bda82-2676-41a2-bfff-2d90c7bf52f0" as PermissionKey,
-    category: "Workflow Management",
-    subcategory: "Schedules",
-    function: "Assign schedules to workspaces",
-    description: "Link a schedule of the organization to a workspace, or remove the link"
-  },
-
-  /**
    * No description available
    */
   BusinessPerformanceShoppingCartBasedRealTimeDiscount: {
@@ -5152,138 +5086,6 @@ export const Keys = {
     subcategory: "MeshMonkey",
     function: "As daemonsets",
     description: ""
-  },
-
-  /**
-   * Access the Diagnostics area in the Blowhorn desktop app: the Tells harness, diagnostics report viewer and doctor surfaces.
-   */
-  BlowhornAccessDiagnostics: {
-    id: "afb597fc-a027-4ade-b5f9-c5f82b67b053" as PermissionKey,
-    category: "Blowhorn",
-    subcategory: "Diagnostics",
-    function: "Access Diagnostics",
-    description: "Access the Diagnostics area in the Blowhorn desktop app: the Tells harness, diagnostics report viewer and doctor surfaces."
-  },
-
-  /**
-   * Create and run keyword watches in Blowhorn: scheduled keyword searches of Reddit, Bluesky and GitHub whose findings are kept for review.
-   */
-  BlowhornWatchKeywords: {
-    id: "fe969818-3638-4f11-a821-2586bb396d95" as PermissionKey,
-    category: "Blowhorn",
-    subcategory: "Watches",
-    function: "Watch Keywords",
-    description: "Create and run keyword watches in Blowhorn: scheduled keyword searches of Reddit, Bluesky and GitHub whose findings are kept for review."
-  },
-
-  /**
-   * Set or lift the organization-wide schedule pause, and nothing else about the organization
-   */
-  WorkflowManagementPauseSchedules: {
-    id: "652c24f7-7fce-47c8-8bef-785ea4e788c4" as PermissionKey,
-    category: "Workflow Management",
-    subcategory: "Schedules",
-    function: "Pause schedules",
-    description: "Set or lift the organization-wide schedule pause, and nothing else about the organization"
-  },
-
-  /**
-   * See the requests of the organization, such as AI app writes waiting for approval, and who decided each
-   */
-  WorkflowManagementViewRequests: {
-    id: "471f38b7-c09a-4ff8-9620-0e5f5fdc822a" as PermissionKey,
-    category: "Workflow Management",
-    subcategory: "Requests",
-    function: "View Requests",
-    description: "See the requests of the organization, such as AI app writes waiting for approval, and who decided each"
-  },
-
-  /**
-   * Approve or deny held content items, and arm live engagement schedules where the plan has publish approval
-   */
-  CatalogManagementDecideContentItemApprovals: {
-    id: "c7bbef80-dd16-4396-b028-152f1f85f080" as PermissionKey,
-    category: "Catalog Management",
-    subcategory: "Content Items",
-    function: "Decide Content Item Approvals",
-    description: "Approve or deny held content items, and arm live engagement schedules where the plan has publish approval"
-  },
-
-  /**
-   * Mark your own events read or unread, one at a time or all at once. Changes only the read status; never deletes an event or alters what it records.
-   */
-  EventsManagementChangeEventReadStatus: {
-    id: "671f3323-f311-4ea0-9884-539291691bbc" as PermissionKey,
-    category: "Events Management",
-    subcategory: "Events",
-    function: "Change Event Read Status",
-    description: "Mark your own events read or unread, one at a time or all at once. Changes only the read status; never deletes an event or alters what it records."
-  },
-
-  /**
-   * Render and send one of the organization's registered email templates to one recipient, through the organization's mail relay. Held through a token scoped to the Tenant Transactional Email keychain; granted to Organization Admins so they can mint that token.
-   */
-  IdentityAccessManagementSendTenantTransactionalEmail: {
-    id: "0dedcdf5-dda3-4139-827f-3592eee72cb7" as PermissionKey,
-    category: "Identity & Access Management",
-    subcategory: "Organization",
-    function: "Send Tenant Transactional Email",
-    description: "Render and send one of the organization's registered email templates to one recipient, through the organization's mail relay. Held through a token scoped to the Tenant Transactional Email keychain; granted to Organization Admins so they can mint that token."
-  },
-
-  /**
-   * Take a queued content item of the organization back out of the posting queue without deleting it
-   */
-  CatalogManagementRetractContentItem: {
-    id: "02e10946-c369-47f5-84dc-50eded927c67" as PermissionKey,
-    category: "Catalog Management",
-    subcategory: "Content Items",
-    function: "Retract Content Item",
-    description: "Take a queued content item of the organization back out of the posting queue without deleting it"
-  },
-
-  /**
-   * Cancel a schedule of the organization so it never runs again, without deleting it
-   */
-  WorkflowManagementCancelSchedule: {
-    id: "926d8a28-1bb4-475a-aeee-dcf4b22141db" as PermissionKey,
-    category: "Workflow Management",
-    subcategory: "Schedules",
-    function: "Cancel schedule",
-    description: "Cancel a schedule of the organization so it never runs again, without deleting it"
-  },
-
-  /**
-   * Set or lift the organization-wide schedule stop, and nothing else about the organization
-   */
-  WorkflowManagementStopSchedules: {
-    id: "67643bd8-c6d0-4407-8147-e5106ae877b4" as PermissionKey,
-    category: "Workflow Management",
-    subcategory: "Schedules",
-    function: "Stop schedules",
-    description: "Set or lift the organization-wide schedule stop, and nothing else about the organization"
-  },
-
-  /**
-   * Read the ledger entries of the organization, such as recorded analytics
-   */
-  WorkflowManagementViewLedgerEntries: {
-    id: "a8eb690d-9e91-4735-85ca-79d82d276c5c" as PermissionKey,
-    category: "Workflow Management",
-    subcategory: "Ledgers",
-    function: "View Ledger Entries",
-    description: "Read the ledger entries of the organization, such as recorded analytics"
-  },
-
-  /**
-   * Read Reddit through the signed-in browser of the person, for example when a keyword watch runs
-   */
-  WorkflowManagementReadReddit: {
-    id: "926744e0-bbe7-4b48-bcba-b6a3dd6d4576" as PermissionKey,
-    category: "Workflow Management",
-    subcategory: "Platforms",
-    function: "Read Reddit",
-    description: "Read Reddit through the signed-in browser of the person, for example when a keyword watch runs"
   }
 } as const;
 
@@ -5503,24 +5305,24 @@ export const PermissionKeys = {
   CatalogManagementDeleteWasmFilter: "9225d5a7-7255-49be-9233-daeabefae306" as PermissionKey,
 
   /**
-   * View the content items of the organization
+   * View the content pieces of the organization
    */
-  CatalogManagementViewContentItems: "5cd87dc9-02c6-44a0-a019-281f7295ad08" as PermissionKey,
+  CatalogManagementViewContentPieces: "5cd87dc9-02c6-44a0-a019-281f7295ad08" as PermissionKey,
 
   /**
-   * Create a content item in the organization
+   * Create a content piece in the organization
    */
-  CatalogManagementCreateContentItem: "5fb97ae1-49ed-490c-b17a-377bf5558585" as PermissionKey,
+  CatalogManagementCreateContentPiece: "5fb97ae1-49ed-490c-b17a-377bf5558585" as PermissionKey,
 
   /**
-   * Edit a content item of the organization
+   * Edit a content piece of the organization
    */
-  CatalogManagementEditContentItem: "06858261-c7eb-464a-a4b7-e29792a7ae54" as PermissionKey,
+  CatalogManagementEditContentPiece: "06858261-c7eb-464a-a4b7-e29792a7ae54" as PermissionKey,
 
   /**
-   * Delete a content item of the organization
+   * Delete a content piece of the organization
    */
-  CatalogManagementDeleteContentItem: "129d0297-1091-40e4-8d4a-5262b3378305" as PermissionKey,
+  CatalogManagementDeleteContentPiece: "129d0297-1091-40e4-8d4a-5262b3378305" as PermissionKey,
 
   /**
    * Invite any Meshery Cloud user, or all Meshery users, to work with you on a public design that control – including making changes and releasing new versions.
@@ -5786,11 +5588,6 @@ export const PermissionKeys = {
    * Directly create a new user account within a team.
    */
   IdentityAccessManagementUpdateUserProfile: "b9a86a74-d6e9-46e4-abae-fe5235ba0e26" as PermissionKey,
-
-  /**
-   * Award or withdraw a recognition badge on the profile of another user.
-   */
-  IdentityAccessManagementAssignBadges: "07993f73-fac7-414c-95a3-9bbb211753fc" as PermissionKey,
 
   /**
    * Send a request for a user to join a team.
@@ -7473,31 +7270,6 @@ export const PermissionKeys = {
   WorkflowManagementReleaseClaimsOfOtherMembers: "2ae5e1c0-8f91-4777-a3b4-bc5cf662ecb7" as PermissionKey,
 
   /**
-   * View the schedules of the organization, when each runs next and which connection holds each one
-   */
-  WorkflowManagementViewSchedules: "9eba0b6a-08d1-42a2-a2fa-dd5fc5aeb542" as PermissionKey,
-
-  /**
-   * Create a schedule in the organization
-   */
-  WorkflowManagementCreateSchedule: "135c39f9-0a98-4db6-a7cd-42e903ab9d32" as PermissionKey,
-
-  /**
-   * Change a schedule of the organization, including pausing and resuming it
-   */
-  WorkflowManagementEditSchedule: "6767b9a0-d138-4672-a8ba-26ce6e217c48" as PermissionKey,
-
-  /**
-   * Delete a schedule of the organization
-   */
-  WorkflowManagementDeleteSchedule: "d2ab90ab-7abb-4aa3-a38a-24ed4b6b1665" as PermissionKey,
-
-  /**
-   * Link a schedule of the organization to a workspace, or remove the link
-   */
-  WorkflowManagementAssignSchedulesToWorkspaces: "264bda82-2676-41a2-bfff-2d90c7bf52f0" as PermissionKey,
-
-  /**
    * No description available
    */
   BusinessPerformanceShoppingCartBasedRealTimeDiscount: "b1e81301-0726-4d62-a920-c10ee5d563b0" as PermissionKey,
@@ -7615,67 +7387,7 @@ export const PermissionKeys = {
   /**
    * No description available
    */
-  ChaosManagementAsDaemonsets: "b73d71ec-f5b2-4d0b-83de-6e2dccff5041" as PermissionKey,
-
-  /**
-   * Access the Diagnostics area in the Blowhorn desktop app: the Tells harness, diagnostics report viewer and doctor surfaces.
-   */
-  BlowhornAccessDiagnostics: "afb597fc-a027-4ade-b5f9-c5f82b67b053" as PermissionKey,
-
-  /**
-   * Create and run keyword watches in Blowhorn: scheduled keyword searches of Reddit, Bluesky and GitHub whose findings are kept for review.
-   */
-  BlowhornWatchKeywords: "fe969818-3638-4f11-a821-2586bb396d95" as PermissionKey,
-
-  /**
-   * Set or lift the organization-wide schedule pause, and nothing else about the organization
-   */
-  WorkflowManagementPauseSchedules: "652c24f7-7fce-47c8-8bef-785ea4e788c4" as PermissionKey,
-
-  /**
-   * See the requests of the organization, such as AI app writes waiting for approval, and who decided each
-   */
-  WorkflowManagementViewRequests: "471f38b7-c09a-4ff8-9620-0e5f5fdc822a" as PermissionKey,
-
-  /**
-   * Approve or deny held content items, and arm live engagement schedules where the plan has publish approval
-   */
-  CatalogManagementDecideContentItemApprovals: "c7bbef80-dd16-4396-b028-152f1f85f080" as PermissionKey,
-
-  /**
-   * Mark your own events read or unread, one at a time or all at once. Changes only the read status; never deletes an event or alters what it records.
-   */
-  EventsManagementChangeEventReadStatus: "671f3323-f311-4ea0-9884-539291691bbc" as PermissionKey,
-
-  /**
-   * Render and send one of the organization's registered email templates to one recipient, through the organization's mail relay. Held through a token scoped to the Tenant Transactional Email keychain; granted to Organization Admins so they can mint that token.
-   */
-  IdentityAccessManagementSendTenantTransactionalEmail: "0dedcdf5-dda3-4139-827f-3592eee72cb7" as PermissionKey,
-
-  /**
-   * Take a queued content item of the organization back out of the posting queue without deleting it
-   */
-  CatalogManagementRetractContentItem: "02e10946-c369-47f5-84dc-50eded927c67" as PermissionKey,
-
-  /**
-   * Cancel a schedule of the organization so it never runs again, without deleting it
-   */
-  WorkflowManagementCancelSchedule: "926d8a28-1bb4-475a-aeee-dcf4b22141db" as PermissionKey,
-
-  /**
-   * Set or lift the organization-wide schedule stop, and nothing else about the organization
-   */
-  WorkflowManagementStopSchedules: "67643bd8-c6d0-4407-8147-e5106ae877b4" as PermissionKey,
-
-  /**
-   * Read the ledger entries of the organization, such as recorded analytics
-   */
-  WorkflowManagementViewLedgerEntries: "a8eb690d-9e91-4735-85ca-79d82d276c5c" as PermissionKey,
-
-  /**
-   * Read Reddit through the signed-in browser of the person, for example when a keyword watch runs
-   */
-  WorkflowManagementReadReddit: "926744e0-bbe7-4b48-bcba-b6a3dd6d4576" as PermissionKey
+  ChaosManagementAsDaemonsets: "b73d71ec-f5b2-4d0b-83de-6e2dccff5041" as PermissionKey
 } as const;
 
 /**
@@ -7697,126 +7409,3 @@ export const AllPermissionKeys = Object.values(PermissionKeys);
  * Array of all permission key names for iteration.
  */
 export const AllPermissionKeyNames = Object.keys(PermissionKeys) as PermissionKeyName[];
-
-/**
- * OAuth scopes. A scope names exactly one keychain and lists the permission
- * keys that keychain carries for it. Generated from build/oauth-scopes.json.
- */
-export const OAuthScopes = {
-  "content:read": {
-    description: "Read the content items and media assets of the organization.",
-    keychain: "Content View",
-    keychainId: "8108fb73-4fb2-4b57-87e7-6e18cb540b4b",
-    keys: [PermissionKeys.CatalogManagementViewContentItems],
-  },
-  "content:write": {
-    description: "Create and edit content items and media assets of the organization, including uploading files to the person's connected Google Drive, and take a queued item back out of the queue. Never approves or deletes them.",
-    keychain: "Content Edit",
-    keychainId: "f6f0a84a-29f5-4dd4-ba0c-b9c300429406",
-    keys: [PermissionKeys.CatalogManagementCreateContentItem, PermissionKeys.CatalogManagementEditContentItem, PermissionKeys.CatalogManagementRetractContentItem],
-  },
-  "schedule:read": {
-    description: "Read the schedules of the organization.",
-    keychain: "Schedule View",
-    keychainId: "e3d90ac5-2bfa-4e5d-b7e8-356d3a258698",
-    keys: [PermissionKeys.WorkflowManagementViewSchedules],
-  },
-  "schedule:write": {
-    description: "Create, change and cancel schedules of the organization. Never deletes them, and never pauses or stops all of the organization's scheduled work.",
-    keychain: "Schedule Edit",
-    keychainId: "7d41ff30-4224-4724-a944-9f9b9d7bbe68",
-    keys: [PermissionKeys.WorkflowManagementCreateSchedule, PermissionKeys.WorkflowManagementEditSchedule, PermissionKeys.WorkflowManagementCancelSchedule],
-  },
-  "connections:read": {
-    description: "Read the connections of the organization.",
-    keychain: "Connection View",
-    keychainId: "2c6d7797-aff8-431c-90aa-36971b871e88",
-    keys: [PermissionKeys.WorkspaceManagementViewConnections],
-  },
-  "events:read": {
-    description: "Read the events of the organization, including run results.",
-    keychain: "Event View",
-    keychainId: "25b6fbbb-6f83-43f9-a2d6-d5b722113665",
-    keys: [PermissionKeys.EventsManagementViewEvents],
-  },
-  "account:read": {
-    description: "Read the signed-in account and the plan features of the organization.",
-    keychain: "Account View",
-    keychainId: "d33444c0-59b2-42e2-9f14-e9ce9ead9206",
-    keys: [PermissionKeys.AccountManagementViewProfile, PermissionKeys.AccountManagementViewPlans],
-  },
-  "profiles:read": {
-    description: "Read the publishing profiles and the workspaces of the organization, and the accounts linked to the profiles.",
-    keychain: "Profile View",
-    keychainId: "1181c826-4de3-4356-a3d2-80710d73afce",
-    keys: [PermissionKeys.WorkspaceManagementViewProfiles, PermissionKeys.WorkspaceManagementViewWorkspace],
-  },
-  "profiles:write": {
-    description: "Create and edit the publishing profiles of the organization. Never deletes them.",
-    keychain: "Profile Edit",
-    keychainId: "90b3317a-2ab7-4680-944c-2b70fc7c3513",
-    keys: [PermissionKeys.WorkspaceManagementCreateProfile, PermissionKeys.WorkspaceManagementEditProfile],
-  },
-  "approvals:read": {
-    description: "Read the approval requests of the organization: which items wait for a person's decision, and who decided each. Never approves or denies.",
-    keychain: "Request View",
-    keychainId: "50935dbb-be86-4d4e-9c11-26edfa9263ab",
-    keys: [PermissionKeys.WorkflowManagementViewRequests],
-  },
-  "analytics:read": {
-    description: "Read the analytics the organization recorded in its ledgers: follower history, post reception and page metrics.",
-    keychain: "Analytics View",
-    keychainId: "1c6ab8f1-afae-4fb8-baec-ca6fb15e0118",
-    keys: [PermissionKeys.WorkflowManagementViewLedgerEntries],
-  },
-  "controls:write": {
-    description: "Pause or stop all scheduled work of the organization at once, and lift the pause or stop.",
-    keychain: "Control Edit",
-    keychainId: "b026c428-9bfa-4610-9b02-6103b9044d14",
-    keys: [PermissionKeys.WorkflowManagementPauseSchedules, PermissionKeys.WorkflowManagementStopSchedules],
-  },
-  "platforms:read": {
-    description: "Read Reddit through the signed-in browser of the person.",
-    keychain: "Platform Read",
-    keychainId: "98cd7cf3-98b1-42b0-ad15-280fec13037b",
-    keys: [PermissionKeys.WorkflowManagementReadReddit],
-  },
-} as const;
-
-/**
- * Type representing all valid OAuth scope strings.
- */
-export type OAuthScope = keyof typeof OAuthScopes;
-
-/**
- * The canonical verified-client list. A dynamically registered client is
- * verified only when every redirect URI exactly matches one of the
- * redirectUris of a single entry; name is then the name the consent page
- * shows. Generated from build/oauth-verified-clients.json.
- */
-export const OAuthVerifiedClients = [
-  {
-    name: "Cursor",
-    redirectUris: [
-      "https://www.cursor.com/agents/mcp/oauth/callback",
-      "https://www.cursor.com/bot/mcp/oauth/callback",
-    ],
-  },
-  {
-    name: "Claude",
-    redirectUris: [
-      "https://claude.ai/api/mcp/auth_callback",
-    ],
-  },
-  {
-    name: "ChatGPT",
-    redirectUris: [
-      "https://chatgpt.com/connector_platform_oauth_redirect",
-    ],
-  },
-] as const;
-
-/**
- * Type of one verified-client list entry.
- */
-export type OAuthVerifiedClient = (typeof OAuthVerifiedClients)[number];
