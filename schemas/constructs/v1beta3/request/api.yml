@@ -7,16 +7,12 @@ info:
     `content_item_approval`, is created when a content item is inserted
     whose effective approval is required, by a person or an AI app: that
     item waits unapproved until a person approves or denies its request in
-    the app. An item whose approval is not required opens no request on insert.
-    A content edit supersedes the item's open request and, when it leaves the
-    item unapproved, opens a fresh one, whatever the resolved approval. An
-    approvalPolicy change opens one when it resets an approved item or finds an
-    unapproved item with no open request. approveRequest is the only
+    the app. An item whose approval is not required opens no request. approveRequest is the only
     way a content item's `approved` becomes true; ContentItemPayload has no
     `approved`. A request names its subject by type and ID, so any construct
     can be the subject of a kind. Requests are created by the server, not by
-    a client call, and are decided once, or superseded when a content edit or
-    a delete changes the subject before a decision (the approval then applies to the
+    a client call, and are decided once, or superseded when a content edit
+    changes the subject before a decision (the approval then applies to the
     content as of the new open request). Closed requests are kept as
     history.
     Each kind names the permission key that may decide it (`x-decision-key`
@@ -56,12 +52,6 @@ paths:
         - requests
       summary: List requests
       operationId: listRequests
-      x-mcp:
-        expose: true
-        title: List approval requests
-        scope: approvals:read
-        description: >-
-          Read-only. Returns a page of the approval requests in the organization the call acts in, pending and decided, newest first unless `order` is `createdAt asc`. A request asks a person to decide about one subject: for kind `content_item_approval`, whether the content item `subjectId` names may post. `status` filters by `pending` (waiting for a decision), `approved`, `denied` or `superseded` (closed by a content edit or a delete before a decision); `kind` filters by kind. A decided request names who decided it (`decidedBy`), when (`decidedAt`) and the decider's `note`; `createdByClient` names the AI app whose write opened it. No tool approves or denies a request: deciding is a human act in the app, by a person who holds the request kind's deciding key (for `content_item_approval`, Decide Content Item Approvals). When an item waits, tell the person it needs their decision in the app; never treat a pending request as approved. When the caller named no organization and several qualify, the call answers 409 with `choices`: repeat it with one `choices[].id` as the `organizationId` argument. An `X-Current-Orgid` that is not a UUID answers 400.
       description: >
         Returns a paginated list of the requests in the organization of the
         authenticated session, pending and decided, optionally filtered by
@@ -90,8 +80,6 @@ paths:
           $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
-        "409":
-          $ref: "#/components/responses/OrganizationSelectionRequired"
         "500":
           $ref: "#/components/responses/500"
 
@@ -102,15 +90,6 @@ paths:
         - requests
       summary: Get a request by ID
       operationId: getRequest
-      x-mcp:
-        expose: true
-        title: Get an approval request
-        scope: approvals:read
-        description: >-
-          Read-only. Returns the approval request with the given ID in the organization the call acts in: its kind, its subject (`subjectType` and `subjectId`), its `status` (`pending`, `approved`, `denied` or `superseded`) and, once decided, who decided it, when and with what `note`. An id that does not name a request of that organization answers 404. No tool approves or denies a request: deciding is a human act in the app, by a person who holds the request kind's deciding key (for `content_item_approval`, Decide Content Item Approvals). When an item waits, tell the person it needs their decision in the app; never treat a pending request as approved. When the caller named no organization and several qualify, the call answers 409 with `choices`: repeat it with one `choices[].id` as the `organizationId` argument. A `requestId` or `X-Current-Orgid` that is not a UUID answers 400.
-      description: >
-        Returns the request with the given id. A `requestId` or
-        `X-Current-Orgid` that is not a UUID answers 400.
       parameters:
         - $ref: "#/components/parameters/currentOrgId"
         - $ref: "#/components/parameters/requestId"
@@ -121,16 +100,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Request"
-        "400":
-          $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
         "403":
           $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
-        "409":
-          $ref: "#/components/responses/OrganizationSelectionRequired"
         "500":
           $ref: "#/components/responses/500"
 
@@ -149,12 +124,14 @@ paths:
         `content_item_approval` the server also sets the subject content
         item's `approved` to true in the same transaction; this is the only
         operation that does, since no content item request body carries
-        `approved`. The refusals are checked in this order, and each changes
-        nothing and leaves the request as it was: a request that is not
-        `pending` answers 409 whatever its subject (decided, or `superseded`,
-        including by a soft delete of its subject); a pending request whose
-        subject is hard-deleted answers 404, as does an unknown request. The
-        body may be omitted.
+        `approved`. A request that is
+        not `pending` answers 409 and is never changed: a decided request, and
+        a `superseded` one, whose content has changed since it opened, so an
+        approval always applies to the content as of the open request. When the subject
+        content item no longer exists (hard-deleted) the answer is 404, and
+        when it is soft-deleted (`deletedAt` set) the answer is 409; in both
+        cases nothing changes and the request stays as it was. The body may be
+        omitted.
       parameters:
         - $ref: "#/components/parameters/currentOrgId"
         - $ref: "#/components/parameters/requestId"
@@ -196,13 +173,13 @@ paths:
         the session user, `decidedAt` to now and `note` to the optional
         note. The caller must hold the deciding permission key of the
         request's `kind`, else 403 and nothing changes. For
-        `content_item_approval` the subject content item stays unapproved.
-        The refusals are checked in this order, and each changes nothing and
-        leaves the request as it was: a request that is not `pending` answers
-        409 whatever its subject (decided, or `superseded`, including by a
-        soft delete of its subject); a pending request whose subject is
-        hard-deleted answers 404, as does an unknown request. The body may be
-        omitted.
+        `content_item_approval` the subject content item stays unapproved. A
+        request that is not `pending` answers 409 and is never changed, a
+        `superseded` one included. When
+        the subject content item no longer exists (hard-deleted) the answer is
+        404, and when it is soft-deleted (`deletedAt` set) the answer is 409;
+        in both cases nothing changes and the request stays as it was. The
+        body may be omitted.
       parameters:
         - $ref: "#/components/parameters/currentOrgId"
         - $ref: "#/components/parameters/requestId"
@@ -248,8 +225,6 @@ components:
       $ref: "../../v1beta2/core/api.yml#/components/responses/403"
     404:
       $ref: "../../v1beta2/core/api.yml#/components/responses/404"
-    OrganizationSelectionRequired:
-      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
     DecisionNotFound:
       description: Not found - the request does not exist in the organization, or its subject content item no longer exists (hard-deleted). Nothing changes; the request stays as it was.
       content:
@@ -257,7 +232,7 @@ components:
           schema:
             type: string
     409:
-      description: Conflict - the request is not pending, so it was already decided or superseded by a content edit or a delete and is never changed, or its subject content item is soft-deleted (deletedAt set), which superseded the request. Nothing changes; the request stays as it was.
+      description: Conflict - the request is not pending, so it was already decided or superseded by a content edit and is never changed, or its subject content item is soft-deleted (deletedAt set). Nothing changes; the request stays as it was.
       content:
         text/plain:
           schema:
@@ -297,7 +272,7 @@ components:
       name: status
       in: query
       required: false
-      description: Filter by request status, for example `superseded` for the requests a content edit or a delete closed before a decision.
+      description: Filter by request status, for example `superseded` for the requests a content edit closed before a decision.
       schema:
         $ref: "#/components/schemas/RequestStatus"
 
@@ -331,10 +306,9 @@ components:
       description: >
         Lifecycle of a request. `pending` until it is decided. `approved` or
         `denied` once, by a person with the kind's deciding key. `superseded`
-        when a content edit or a delete changes the subject before a decision: the
+        when a content edit changes the subject before a decision: the
         request is closed with `decidedAt` set, no `decidedBy` and no note,
-        and a fresh pending request opens if the edit leaves the item
-        unapproved, whatever the result. Each
+        and a fresh pending request opens if approval is still required. Each
         of `approved`, `denied` and `superseded` is final.
       enum:
         - pending

@@ -221,8 +221,11 @@ move a route to a later version:
 - The owner's `x-supersedes` must name a declaration of the same route (same
   construct, method and path). If the named version declares no such route, the
   merge fails with `x-supersedes names no declaration`, after all specs are
-  merged, so merge order does not matter. An owner that names its own version
-  fails the merge with `names its own version`.
+  merged, so merge order does not matter. An owner whose `x-supersedes` does not
+  name a strictly older construct version (its own version, a newer one, or a
+  string that is not a construct version) fails the merge with
+  `which is not older than`. Versions order by major, then alpha, beta and GA,
+  then number (`v1beta3` is older than `v1`).
 - The bundler owns and checks this rule. The endpoint index behind the consumer
   audit (`validation/endpoint_index.go`) has no ownership logic: it walks each
   construct's latest non-deprecated version, so it indexes the owner's
@@ -233,9 +236,10 @@ move a route to a later version:
 - Any other duplicate fails the merge with `Duplicate path operation during merge`.
 - Component names are not versioned. Two versions of one construct that define
   the same component name overwrite each other in the merged `components`, and
-  the last one merged wins. Packages merge in sorted directory order, so the
-  newest version merges last. An owned operation does not depend on this, because
-  its body is inlined.
+  the last one merged wins. Packages merge in lexically sorted directory order,
+  which is not version order (`v1beta10` sorts before `v1beta2`) and only
+  happens to put the newest version last in today's tree. An owned operation
+  does not depend on this, because its body is inlined.
 - `x-supersedes` stays in the merged output, as `x-internal` does.
 
 ```yaml
@@ -392,7 +396,10 @@ The rules a consumer must enforce:
   `reason`, `pausedAt` and `pausedBy`, so a stored `paused` false never carries a stale pause.
 - Pause state is data, never a path segment: a schedule is paused or resumed by setting `paused`
   (and optionally `pauseReason`) on `PUT /api/schedules/{scheduleId}`, and the organization-wide
-  pause is set or lifted by updating the organization's preferences. There are no `/pause` or
+  pause is set or lifted by updating the organization's preferences, or alone through the
+  sub-resource `PUT /api/identity/orgs/{orgId}/schedule-pause` (`updateOrgSchedulePause`, gated by
+  its own permission key so an OAuth scope can carry it; see
+  [`schedule-pause-contract.md`](schedule-pause-contract.md)). There are no `/pause` or
   `/resume` routes.
 - To change one preference member without resending the others, use
   `PATCH /api/identity/orgs/{orgId}/preferences` (`PreferencesPatchPayload`): a present member
@@ -436,6 +443,30 @@ registers or keeps a connection alive. An authenticated request also receives
 plan, entitlements and device usage for a live member of `X-Current-Orgid`).
 A client reads paths from `capabilities` instead of hard-coding them, and does
 not use a separate health endpoint.
+
+## Hosted MCP tools, requests and idempotent creates
+
+An operation becomes a tool of the hosted MCP server with the operation-level
+`x-mcp` extension (`expose`, optional `title`, required OAuth `scope`). The tool
+name is the `operationId` and the hints derive from the method, so nothing is
+hand-written. Rule 48 of `make validate-schemas` enforces the contract, and a
+scope is a keychain. Full contract:
+[`mcp-operation-contract.md`](mcp-operation-contract.md).
+
+- Every `x-mcp` operation accepts the optional `X-Current-Orgid` header, the
+  shared `currentOrgId` parameter in `v1beta2/core/api.yml`.
+- A create that is safe to retry takes the optional `Idempotency-Key` header
+  (the shared `idempotencyKey` parameter): within 24 hours the same key and the
+  same request hash return the stored response, a different hash answers
+  `422`, and a retry that arrives while the first request is still in flight
+  answers `409` with the body `code` `idempotency_key_in_flight`. An in-flight
+  claim expires after the same 24 hours. `insertContentItem` and
+  `createSchedule` take it.
+- `v1beta3/request` is the one generic request-for-a-decision construct:
+  `listRequests`, `getRequest`, `approveRequest`, `denyRequest`, with
+  `approve` and `deny` as POST action sub-resources like the claim routes.
+  Deciding is a human act and never a tool. Full contract:
+  [`request-contract.md`](request-contract.md).
 
 ## Media assets
 
