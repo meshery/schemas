@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -149,8 +148,8 @@ func TestOauthConsentDecisionPayload(t *testing.T) {
 	spec := loadOauthConsentRequestSpec(t)
 	payload := spec.Components.Schemas["OauthConsentDecisionPayload"].Value
 
-	if got := slices.Sorted(maps.Keys(payload.Properties)); !reflect.DeepEqual(got, []string{"consentChallenge", "grantScopes", "remember"}) {
-		t.Errorf("OauthConsentDecisionPayload properties = %v, want [consentChallenge grantScopes remember]", got)
+	if got := slices.Sorted(maps.Keys(payload.Properties)); !reflect.DeepEqual(got, []string{"consentChallenge", "remember"}) {
+		t.Errorf("OauthConsentDecisionPayload properties = %v, want [consentChallenge remember]", got)
 	}
 	if !reflect.DeepEqual(payload.Required, []string{"consentChallenge"}) {
 		t.Errorf("OauthConsentDecisionPayload required = %v, want [consentChallenge]", payload.Required)
@@ -159,24 +158,6 @@ func TestOauthConsentDecisionPayload(t *testing.T) {
 		t.Errorf("OauthConsentDecisionPayload.remember default = %v, want false", got)
 	}
 	assertChallengeSchema(t, "OauthConsentDecisionPayload.consentChallenge", payload.Properties["consentChallenge"].Value)
-
-	// A granted scope is one the request listed, so each grantScopes entry
-	// takes the same token rules as a requestedScopes entry. The server's
-	// check that every entry was requested cannot be written in the schema.
-	grantScopes := payload.Properties["grantScopes"]
-	if grantScopes == nil || grantScopes.Value.Items == nil {
-		t.Fatalf("OauthConsentDecisionPayload must declare grantScopes as an array of scope tokens")
-	}
-	grantItem := grantScopes.Value.Items.Value
-	requestedItem := spec.Components.Schemas["OauthConsentRequest"].Value.Properties["requestedScopes"].Value.Items.Value
-	if grantItem.Pattern != requestedItem.Pattern || grantItem.MinLength != requestedItem.MinLength || !reflect.DeepEqual(grantItem.MaxLength, requestedItem.MaxLength) {
-		t.Errorf("grantScopes items (pattern %q, length %d..%v) differ from requestedScopes items (pattern %q, length %d..%v)",
-			grantItem.Pattern, grantItem.MinLength, *grantItem.MaxLength, requestedItem.Pattern, requestedItem.MinLength, *requestedItem.MaxLength)
-	}
-	tooMany := make([]any, 101)
-	for i := range tooMany {
-		tooMany[i] = "scope" + strconv.Itoa(i)
-	}
 
 	request := []openapi3.SchemaValidationOption{openapi3.VisitAsRequest()}
 	cases := []struct {
@@ -189,18 +170,8 @@ func TestOauthConsentDecisionPayload(t *testing.T) {
 		{"omits the challenge", map[string]any{"remember": true}, true},
 		{"empty body", map[string]any{}, true},
 		{"blank challenge", map[string]any{"consentChallenge": "   "}, true},
-		// The person may narrow the grant to the scopes they ticked on the page;
-		// leaving grantScopes out grants every requested scope.
-		{"grants one chosen scope", map[string]any{"consentChallenge": "a1b2c3", "grantScopes": []any{"keys:read"}}, false},
-		{"grants several chosen scopes and remembers", map[string]any{"consentChallenge": "a1b2c3", "remember": true, "grantScopes": []any{"openid", "offline_access", "keys:read"}}, false},
-		{"grants an empty list", map[string]any{"consentChallenge": "a1b2c3", "grantScopes": []any{}}, true},
-		{"grants a scope twice", map[string]any{"consentChallenge": "a1b2c3", "grantScopes": []any{"keys:read", "keys:read"}}, true},
-		{"grants a scope with a space", map[string]any{"consentChallenge": "a1b2c3", "grantScopes": []any{"keys:read keys:write"}}, true},
-		{"grants a scope with a quote", map[string]any{"consentChallenge": "a1b2c3", "grantScopes": []any{`keys"read`}}, true},
-		{"grants a blank scope", map[string]any{"consentChallenge": "a1b2c3", "grantScopes": []any{""}}, true},
-		{"grants scopes as one string", map[string]any{"consentChallenge": "a1b2c3", "grantScopes": "openid keys:read"}, true},
-		{"grants more than 100 scopes", map[string]any{"consentChallenge": "a1b2c3", "grantScopes": tooMany}, true},
-		// An audience is granted as the client requested it; the body cannot name one.
+		// The grant is what the client requested; the body cannot name anything else.
+		{"widens the scopes", map[string]any{"consentChallenge": "a1b2c3", "grantScope": []any{"admin"}}, true},
 		{"names an audience", map[string]any{"consentChallenge": "a1b2c3", "requestedAudience": []any{"https://api.example.com"}}, true},
 	}
 	for _, tc := range cases {
@@ -227,9 +198,9 @@ func TestOauthConsentRequestResponseShapes(t *testing.T) {
 	if got := redirect.Properties["redirectTo"].Value.Format; got != "uri" {
 		t.Errorf("OauthConsentRedirect.redirectTo format = %q, want uri", got)
 	}
-	// verified is the only trust mark: no self-asserted home page, no second
-	// flag about how the client registered, and logoUri is optional.
-	if got := slices.Sorted(maps.Keys(client.Properties)); !reflect.DeepEqual(got, []string{"appSchemes", "clientId", "clientName", "logoUri", "redirectHosts", "verified", "verifiedName"}) {
+	// verified is the only trust mark: no self-asserted home page or logo, and
+	// no second flag about how the client registered.
+	if got := slices.Sorted(maps.Keys(client.Properties)); !reflect.DeepEqual(got, []string{"appSchemes", "clientId", "clientName", "redirectHosts", "verified"}) {
 		t.Errorf("OauthConsentClient properties = %v", got)
 	}
 	if got, want := slices.Sorted(slices.Values(client.Required)), []string{"appSchemes", "clientId", "clientName", "redirectHosts", "verified"}; !reflect.DeepEqual(got, want) {
@@ -264,13 +235,6 @@ func TestOauthConsentRequestResponseShapes(t *testing.T) {
 	}{
 		{"unverified client", consentRequest, request(nil), false},
 		{"verified client", consentRequest, request(func(b map[string]any) { client0(b)["verified"] = true }), false},
-		{"verified client with its list name", consentRequest, request(func(b map[string]any) {
-			client0(b)["verified"] = true
-			client0(b)["verifiedName"] = "VS Code"
-		}), false},
-		{"empty verifiedName", consentRequest, request(func(b map[string]any) { client0(b)["verifiedName"] = "" }), true},
-		{"over-long verifiedName", consentRequest, request(func(b map[string]any) { client0(b)["verifiedName"] = strings.Repeat("a", 65) }), true},
-		{"verifiedName at maxLength", consentRequest, request(func(b map[string]any) { client0(b)["verifiedName"] = strings.Repeat("a", 64) }), false},
 		{"asks for no scopes", consentRequest, request(func(b map[string]any) { b["requestedScopes"] = []any{} }), false},
 		// Either list may be empty. That both are never empty at once is the
 		// server's guarantee; the schema cannot say it without a combinator
@@ -285,18 +249,7 @@ func TestOauthConsentRequestResponseShapes(t *testing.T) {
 		{"duplicate app schemes", consentRequest, request(func(b map[string]any) { client0(b)["appSchemes"] = []any{"vscode", "vscode"} }), true},
 		{"names an audience", consentRequest, request(func(b map[string]any) { b["requestedAudience"] = []any{"https://api.example.com"} }), true},
 		{"carries a client home page", consentRequest, request(func(b map[string]any) { client0(b)["clientUri"] = "https://github.com" }), true},
-		{"https logoUri", consentRequest, request(func(b map[string]any) { client0(b)["logoUri"] = "https://cdn.example.com/logo.png" }), false},
-		{"http logoUri", consentRequest, request(func(b map[string]any) { client0(b)["logoUri"] = "http://cdn.example.com/logo.png" }), true},
-		{"javascript logoUri", consentRequest, request(func(b map[string]any) { client0(b)["logoUri"] = "javascript:alert(1)" }), true},
-		{"data logoUri", consentRequest, request(func(b map[string]any) { client0(b)["logoUri"] = "data:image/png;base64,AAAA" }), true},
-		{"over-long logoUri", consentRequest, request(func(b map[string]any) {
-			client0(b)["logoUri"] = "https://cdn.example.com/" + strings.Repeat("a", 2048)
-		}), true},
-		{"logoUri at maxLength", consentRequest, request(func(b map[string]any) {
-			client0(b)["logoUri"] = "https://cdn.example.com/" + strings.Repeat("a", 2048-len("https://cdn.example.com/"))
-		}), false},
-		{"localhost redirect host", consentRequest, request(func(b map[string]any) { client0(b)["redirectHosts"] = []any{"localhost"} }), false},
-		{"localhost with a port", consentRequest, request(func(b map[string]any) { client0(b)["redirectHosts"] = []any{"localhost:8787"} }), false},
+		{"carries a client logo", consentRequest, request(func(b map[string]any) { client0(b)["logoUri"] = "https://evil.example.com/logo.png" }), true},
 		{"carries dynamicallyRegistered", consentRequest, request(func(b map[string]any) { client0(b)["dynamicallyRegistered"] = true }), true},
 		{"unknown client field", consentRequest, request(func(b map[string]any) { client0(b)["secret"] = "x" }), true},
 		{"redirect", redirect, map[string]any{"redirectTo": "https://cloud.example.com/oauth2/auth?consent_verifier=v"}, false},
@@ -330,19 +283,16 @@ func TestOauthConsentRequestResponseShapes(t *testing.T) {
 	}
 }
 
-// Where the client sends the user is split by scheme, so the consent page never
-// shows an app as a host: redirectHosts holds the host (with an optional :port)
-// of each http or https redirect URI, appSchemes the scheme of every other
-// redirect URI. The patterns only check each entry's shape (a host has no
-// scheme, path, userinfo or whitespace, and an optional :port; a scheme is an
-// RFC 3986 token, never http or https). They do not keep a value out of the
-// wrong list: a reverse-domain scheme such as github.com is valid in both, and
-// only the server's classification by redirect URI places it (in appSchemes).
+// Where the client sends the user is split by kind, so the consent page never
+// shows an app as a host: redirectHosts holds only network hosts of https and
+// loopback redirects, appSchemes only private-use app schemes. The patterns
+// keep each value out of the wrong list where the forms differ; a
+// reverse-domain scheme such as github.com is valid in both, and only the
+// server's classification by redirect URI scheme places it (in appSchemes).
 func TestOauthConsentClientRedirectTargets(t *testing.T) {
 	spec := loadOauthConsentRequestSpec(t)
 	client := spec.Components.Schemas["OauthConsentClient"].Value
 	response := []openapi3.SchemaValidationOption{openapi3.VisitAsResponse()}
-	longestHostname := strings.Repeat(strings.Repeat("a", 63)+".", 3) + strings.Repeat("a", 61)
 
 	lists := []struct {
 		field              string
@@ -354,34 +304,27 @@ func TestOauthConsentClientRedirectTargets(t *testing.T) {
 				"app.example.com",
 				"1password.example.com",
 				"xn--bcher-kva.example",
-				"my_host.example.com",
 				"127.0.0.1",
 				"[::1]",
 				"[2001:db8:0:0:0:0:0:1]",
-				"[::ffff:127.0.0.1]",
-				"app.example.com:8443", // an optional port
-				"app.example.com:8080",
-				"127.0.0.1:8080",
-				"[::1]:8080",
-				"localhost:3000",
-				"localhost",                // an operator-managed client's redirects are shown as registered
-				"vscode",                   // any single-label name is a valid host
-				longestHostname,            // the 253-character DNS maximum (RFC 1035)
-				longestHostname + ":65535", // the longest hostname with the largest port
 			},
 			rejected: []string{
 				"",
+				"vscode",                  // an app scheme is not a host
+				"com-example-app",         // nor is any other single label
+				"localhost",               // loopback redirects use an IP literal (RFC 8252 section 8.3)
 				"https://app.example.com", // no scheme
 				"app.example.com/cb",      // no path
-				"app.example.com?x=1",
-				":8080", // a bare port is not a host
-				"app.example.com:",
-				"app.example.com:port",
-				"[::1]:",
-				"::1", // IPv6 must be bracketed
-				"app example.com",
-				"user@app.example.com", // no userinfo
-				"a" + longestHostname + ":65535",
+				"app.example.com:8080",    // no port
+				"127.0.0.1:8080",
+				"[::1]:8080",
+				"localhost:3000",
+				"::1",       // IPv6 must be bracketed
+				"256.0.0.1", // not an IPv4 literal, and not a hostname
+				"App.Example.com",
+				"bücher.example", // internationalized hosts are sent as IDNA A-labels
+				"app.example.com.",
+				"-app.example.com",
 			},
 		},
 		{

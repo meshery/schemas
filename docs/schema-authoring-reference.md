@@ -165,6 +165,27 @@ shadow one in importers (`error`), set its Go package name in
 models are `models/v1beta3/errorcode`. The override names the generated
 TypeScript output too (`typescript/generated/v1beta3/errorcode/Errorcode.ts`).
 
+### Read-through constructs have no stored row
+
+Some constructs have endpoints but no row the server owns: every call reads
+the object from another system, or computes it, and answers it. The
+`oauth_consent_request` construct is the worked example: the server reads
+each pending consent request from the identity provider on every call
+([contract](oauth-consent-request-contract.md#no-stored-row)). The provider
+capabilities document (`provider_capability`) is computed per request the
+same way. For this class only:
+
+- The entity `.yaml` declares no `id`, `created_at`, `updated_at` or
+  `deleted_at`, because no server ever writes them. It still sets
+  `additionalProperties: false`. The object's own key (for example
+  `consentChallenge`) is a required field, not an `id`.
+- Writes, if any, still take a `{Construct}Payload` per Rule 2 and Rule 3.
+- State in the construct's description that nothing is stored, and what a
+  `503` from the upstream system means for each operation.
+
+A construct the server persists, even partly, is not in this class. It
+follows Rule 1 as written.
+
 ### Rule 2 example: `{Construct}Payload` schema in `api.yml`
 
 ```yaml
