@@ -183,6 +183,9 @@ func registerModel(db *database.Handler, regID, modelID uuid.UUID) error {
 	return nil
 }
 func (m *ModelDefinition) ReplaceSVGData(baseDir string) error {
+	if m.Metadata == nil {
+		return nil
+	}
 
 	metadata := m.Metadata
 	if metadata.SvgColor != "" {
