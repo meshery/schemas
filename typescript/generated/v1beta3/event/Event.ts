@@ -14,10 +14,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /**
-         * Delete a single event
-         * @description Servers implementing this contract must change only an event the caller may list: its own, every event in the session organization when the caller administers that organization, and every event for a caller holding the all-organizations scope. An event the caller may not change, like one that does not exist or is already deleted, is 404, so the response does not disclose another tenant's event. An event id alone is never authorization.
-         */
+        /** Delete a single event */
         delete: operations["deleteEvent"];
         options?: never;
         head?: never;
@@ -33,31 +30,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Bulk delete events
-         * @description Servers implementing this contract must change only the events among `ids` the caller may list: its own, every event in the session organization when the caller administers that organization, and every event for a caller holding the all-organizations scope. The response lists only the ids that were changed; an id the caller may not change, like one that does not exist, is left out rather than refused, so the response does not disclose another tenant's event.
-         */
+        /** Bulk delete events */
         post: operations["bulkDeleteEvents"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/events/mark-all-read": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Mark all events as read
-         * @description Marks every unread event owned by the authenticated caller as read. System-owned events are not changed. The caller is determined from the authenticated session; clients do not send a user ID.
-         */
-        post: operations["markAllEventsRead"];
         delete?: never;
         options?: never;
         head?: never;
@@ -72,10 +46,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /**
-         * Bulk update event status
-         * @description Servers implementing this contract must change only the events among `ids` the caller may list: its own, every event in the session organization when the caller administers that organization, and every event for a caller holding the all-organizations scope. The response lists only the ids that were changed; an id the caller may not change, like one that does not exist, is left out rather than refused, so the response does not disclose another tenant's event.
-         */
+        /** Bulk update event status */
         put: operations["bulkUpdateEventStatus"];
         post?: never;
         delete?: never;
@@ -92,10 +63,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /**
-         * Update status of a single event
-         * @description Servers implementing this contract must change only an event the caller may list: its own, every event in the session organization when the caller administers that organization, and every event for a caller holding the all-organizations scope. An event the caller may not change, like one that does not exist or is already deleted, is 404, so the response does not disclose another tenant's event. An event id alone is never authorization.
-         */
+        /** Update status of a single event */
         put: operations["updateEventStatus"];
         post?: never;
         delete?: never;
@@ -131,19 +99,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get events aggregate summary
-         * @description Totals span every organization. A caller without the View Statistics key gets `403`; a caller who holds it but is not a provider-wide Provider Admin gets `404`.
-         */
+        /** Get events aggregate summary */
         get: operations["getEventsAggregate"];
         put?: never;
         /**
          * Create a new event
-         * @description Records an event and answers 201 with it. A signed-in caller's event is stored in the organization the full order in docs/event-organization-contract.md resolves to, which starts with `X-Current-Orgid` (an organization the caller is a live member of, or any for a View All Organizations holder). The organization a public special token call gets is there too. A server MAY answer a legacy create, one carrying neither `correlationKey` nor `idempotencyKey`, with 200 and `Event-Disposition: created`, for compatibility with released Meshery Servers that treat any non-200 answer as failure. Clients accept any 2xx and read `Event-Disposition` rather than the status code to tell created from replayed.
+         * @description Records an event and answers 201 with it. The server assigns the organization from the session; clients do not send it. A server MAY answer a legacy create, one carrying neither `correlationKey` nor `idempotencyKey`, with 200 and `Event-Disposition: created`, for compatibility with released Meshery Servers that treat any non-200 answer as failure. Clients accept any 2xx and read `Event-Disposition` rather than the status code to tell created from replayed.
          *
-         *     **Retries (`idempotencyKey`).** The key is scoped to the caller's organization, which `X-Current-Orgid` can change, so a retry, an occurrence and a resolution must send the same explicit `X-Current-Orgid` value; without the header the later steps of the order decide, and their answer can change. When the payload carries an `idempotencyKey` the authenticated caller already used, nothing is recorded or changed and the answer is 200 with the event that key is bound to (`Event-Disposition: replayed`). This check runs first, so a retried create never counts an occurrence twice.
+         *     **Retries (`idempotencyKey`).** When the payload carries an `idempotencyKey` the authenticated caller already used, nothing is recorded or changed and the answer is 200 with the event that key is bound to (`Event-Disposition: replayed`). This check runs first, so a retried create never counts an occurrence twice.
          *
-         *     **Conditions (`correlationKey`).** A payload that carries a `correlationKey` reports an occurrence of an ongoing condition. A call that identifies no user records a new event and stores the correlation fields exactly as sent: no defaults are applied and no open event is matched, whether or not the payload carries `resolvedAt` (201, `Event-Disposition: created`). The open, increment and resolution rules below apply only to a call that identifies a user. A condition is open while its event has no `resolvedAt`, and that caller (organization and user, as for `idempotencyKey`) has at most one open event per key; the server enforces that atomically. The organization is part of that scope, so an occurrence or a resolution whose resolved organization differs from the open event's does not match it. A different header value keeps the scope when it resolves to the same organization, and changes it when it resolves to another. For a payload without `resolvedAt`: when that caller has an open event with the key, no event is recorded; that event's `occurrenceCount` grows by the payload's `occurrenceCount` (1 when omitted), its `lastSeenAt` becomes the later of its own and the payload's `lastSeenAt` (the time of receipt when omitted), and its `updatedAt` advances. The answer is 200 with it (`Event-Disposition: incremented`). Every other field keeps the value it was first recorded with. Otherwise a new event is recorded, which opens the condition: `occurrenceCount` defaults to 1, `firstSeenAt` to the payload's `firstSeenAt`, else its `lastSeenAt`, else the time of receipt, and `lastSeenAt` to the payload's `lastSeenAt`, else `firstSeenAt` (201, `Event-Disposition: created`).
+         *     **Conditions (`correlationKey`).** A payload that carries a `correlationKey` reports an occurrence of an ongoing condition. A call that identifies no user records a new event and stores the correlation fields exactly as sent: no defaults are applied and no open event is matched, whether or not the payload carries `resolvedAt` (201, `Event-Disposition: created`). The open, increment and resolution rules below apply only to a call that identifies a user. A condition is open while its event has no `resolvedAt`, and that caller (organization and user, as for `idempotencyKey`) has at most one open event per key; the server enforces that atomically. For a payload without `resolvedAt`: when that caller has an open event with the key, no event is recorded; that event's `occurrenceCount` grows by the payload's `occurrenceCount` (1 when omitted), its `lastSeenAt` becomes the later of its own and the payload's `lastSeenAt` (the time of receipt when omitted), and its `updatedAt` advances. The answer is 200 with it (`Event-Disposition: incremented`). Every other field keeps the value it was first recorded with. Otherwise a new event is recorded, which opens the condition: `occurrenceCount` defaults to 1, `firstSeenAt` to the payload's `firstSeenAt`, else its `lastSeenAt`, else the time of receipt, and `lastSeenAt` to the payload's `lastSeenAt`, else `firstSeenAt` (201, `Event-Disposition: created`).
          *
          *     **Resolution.** Only a call that identifies a user resolves. A producer closes a condition by creating an event with the condition's `correlationKey` and a `resolvedAt` time, after the condition clears. When that caller has an open event with the key, nothing new is recorded: that event gets the `resolvedAt`, its `severity` and `description` become the payload's when the payload carries them (an omitted field keeps the stored value) so the closed condition reads as cleared, its `lastSeenAt` becomes the later of its own and the payload's `lastSeenAt` (the time of receipt when omitted), and its `updatedAt` advances. The answer is 200 with the closed event (`Event-Disposition: resolved`). Every other field keeps the value it was recorded with, so `occurrenceCount` does not grow. When none is open, the payload is recorded as a new, already resolved event, using the opening defaults: `occurrenceCount` is the payload's (1 when omitted), and `firstSeenAt` and `lastSeenAt` are the payload's, else `resolvedAt` (201, `created`). Once closed, the next occurrence opens a new condition with a new event. Send a resolution only when the condition changes from present to cleared, never on every healthy check.
          *
@@ -163,10 +128,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get events list
-         * @description Returns a page of events. An `X-Current-Orgid` that is not a UUID answers 400.
-         */
+        /** Get events list */
         get: operations["getEvents"];
         put?: never;
         post?: never;
@@ -209,10 +171,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get event summary by user
-         * @description Summarizes events per user across organizations, so only a provider-wide Provider Admin may read it. Any other caller gets `404`, a uniform refusal that does not reveal the route exists.
-         */
+        /** Get event summary by user */
         get: operations["getEventSummaryByUser"];
         put?: never;
         post?: never;
@@ -257,7 +216,7 @@ export interface components {
              * @default private
              * @enum {string}
              */
-            visibility?: "private" | "public";
+            visibility: "private" | "public";
             /** @description The action of the event. */
             action?: string;
             /** @description Description of the event. */
@@ -323,11 +282,6 @@ export interface components {
             eventId?: string;
             /** @description Updated status of the event. */
             status?: string;
-        };
-        /** @description Response returned after marking the caller's unread events as read. */
-        MarkAllEventsReadResponse: {
-            /** @description Human-readable status message. */
-            message: string;
         };
         /** @description Payload for bulk-deleting events by ID. */
         BulkDeleteRequest: {
@@ -455,7 +409,7 @@ export interface components {
             severity?: string;
             /** @description Read state of the event (see Event.status). MeshKit records new events as `unread`, and acknowledged ones become `read`; consumers must tolerate other values. */
             status?: string;
-            /** @description Event-specific details, the same nullable free-form map as Event.metadata. `null` when the producer attached none. On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. `metadata.actors` is an optional list of EventActor entries naming the participants shown for the event; readers that find none fall back to `owner` (person) and `systemId` (system). */
+            /** @description Event-specific details, the same nullable free-form map as Event.metadata. `null` when the producer attached none. On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. */
             metadata?: {
                 [key: string]: unknown;
             } | null;
@@ -488,7 +442,7 @@ export interface components {
             category: string;
             /** @description Human-readable summary of what happened. */
             description: string;
-            /** @description Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent. `metadata.actors` is an optional list of EventActor entries naming the participants shown for the event; readers that find none fall back to `owner` (person) and `systemId` (system). */
+            /** @description Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent. */
             metadata: {
                 [key: string]: unknown;
             } | null;
@@ -682,7 +636,7 @@ export interface components {
                 severity?: string;
                 /** @description Read state of the event (see Event.status). MeshKit records new events as `unread`, and acknowledged ones become `read`; consumers must tolerate other values. */
                 status?: string;
-                /** @description Event-specific details, the same nullable free-form map as Event.metadata. `null` when the producer attached none. On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. `metadata.actors` is an optional list of EventActor entries naming the participants shown for the event; readers that find none fall back to `owner` (person) and `systemId` (system). */
+                /** @description Event-specific details, the same nullable free-form map as Event.metadata. `null` when the producer attached none. On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. */
                 metadata?: {
                     [key: string]: unknown;
                 } | null;
@@ -697,47 +651,6 @@ export interface components {
                  */
                 deletedAt?: string | null;
             }[];
-        };
-        /** @description JSON shape of the `filter` query parameter on getEvents, sent as a JSON-encoded string. Every field is optional; an omitted field does not filter on it. Unknown fields are ignored. `createdAfter` and `createdBefore` bound `createdAt` so a client can page one time window instead of the whole history; the server applies the bounds once meshkit and Cloud add the fields (meshery/schemas#1397), and until then they are accepted and ignored. The other fields mirror meshkit `models/events.EventsFilter` as it exists today. */
-        EventsFilter: {
-            /** @description Actions to include; an event matches when its action is one of these. */
-            action?: string[];
-            /** @description Categories to include; an event matches when its category is one of these. */
-            category?: string[];
-            /** @description Maximum number of events to return. */
-            limit?: number;
-            /** @description Number of matching events to skip. */
-            offset?: number;
-            /** @description Sort direction, `asc` or `desc`. */
-            order?: string;
-            /** @description Providers to include; an event matches when its provider is one of these. */
-            provider?: string[];
-            /** @description Free-text search over event fields. */
-            search?: string;
-            /** @description Read state to include, `read` or `unread`. */
-            status?: string;
-            /** @description Severities to include; an event matches when its severity is one of these. */
-            severity?: string[];
-            /** @description Field the results are sorted on. */
-            sortOn?: string;
-            /** @description UUIDs of entities the events were performed on. */
-            actedUpon?: string[];
-            /** @description UUIDs of owners to filter events by. */
-            owner?: string[];
-            /** @description UUIDs of systems to filter events by. */
-            systemId?: string[];
-            /**
-             * Format: date-time
-             * @description Lower bound on `createdAt` (inclusive): only events recorded at or after this RFC 3339 timestamp are returned. Omit for no lower bound. Planned: the server applies this bound once meshkit and Cloud add the field (meshery/schemas#1397); until then it is accepted and ignored.
-             */
-            createdAfter?: string;
-            /**
-             * Format: date-time
-             * @description Upper bound on `createdAt` (inclusive): only events recorded at or before this RFC 3339 timestamp are returned. Omit for no upper bound. Planned: the server applies this bound once meshkit and Cloud add the field (meshery/schemas#1397); until then it is accepted and ignored.
-             */
-            createdBefore?: string;
-        } & {
-            [key: string]: unknown;
         };
         /**
          * @description A CloudEvents specification version a Meshery event is compatible with. Only `1.0` is defined.
@@ -756,8 +669,7 @@ export interface components {
          *     `platform`, `role`, `line` and `networks` are projected from
          *     ScheduleCompletedEventMetadata; events without valid required
          *     metadata are skipped. Public profile fields are resolved by Cloud at
-         *     read time for every served owner (live, active, and
-         *     shareActivityPublicly on).
+         *     read time and are included only when the user's profile is public.
          */
         EventFeedItem: {
             /**
@@ -796,14 +708,14 @@ export interface components {
             line: string;
             /** @description Networks from ScheduleCompletedEventMetadata, when present. */
             networks?: string[];
-            /** @description The same value PublicUser.username carries for the owner. Never email. Resolved for every served owner; omitted when empty. */
+            /** @description Public username, never a real name; present only for a public profile. */
             displayName?: string;
             /**
              * Format: uri
-             * @description Public avatar URL; resolved for every served owner, omitted when empty.
+             * @description Public avatar URL; present only for a public profile.
              */
             avatarUrl?: string;
-            /** @description Public organization name; omitted when organization memberships are not public to an anonymous caller. */
+            /** @description Public organization name; present only for a public profile. */
             organizationName?: string;
             /**
              * Format: uri
@@ -857,14 +769,14 @@ export interface components {
                 line: string;
                 /** @description Networks from ScheduleCompletedEventMetadata, when present. */
                 networks?: string[];
-                /** @description The same value PublicUser.username carries for the owner. Never email. Resolved for every served owner; omitted when empty. */
+                /** @description Public username, never a real name; present only for a public profile. */
                 displayName?: string;
                 /**
                  * Format: uri
-                 * @description Public avatar URL; resolved for every served owner, omitted when empty.
+                 * @description Public avatar URL; present only for a public profile.
                  */
                 avatarUrl?: string;
-                /** @description Public organization name; omitted when organization memberships are not public to an anonymous caller. */
+                /** @description Public organization name; present only for a public profile. */
                 organizationName?: string;
                 /**
                  * Format: uri
@@ -1134,22 +1046,6 @@ export interface components {
             /** @description Networks or communities where the run acted. */
             networks?: string[];
         };
-        /** @description One participant shown for an event: a person, an agent or machine, a profile the action went out as, or a platform it reached. Carried in Event.metadata.actors. Display hints only; never an access check. */
-        EventActor: {
-            /** @description What the actor is, the construct name in snake_case where one exists (`user`, `connection`, `profile`), or `agent` or `platform`. Open set; consumers tolerate unknown values. */
-            kind: string;
-            /** @description How the actor took part: `actor` (who acted), `via` (the profile or troop it acted as) or `target` (where it acted, for example a platform). Open set. */
-            role: string;
-            /** @description Identifier in the kind's own namespace: a user, connection or profile uuid, or a platform id such as `x`. Omitted when the actor has no id. */
-            id?: string;
-            /** @description Name to show when the reader cannot resolve `id`. Never an email. */
-            displayName?: string;
-            /**
-             * Format: uri
-             * @description Avatar or logo URL; omitted when the reader resolves the icon from `kind` and `id`.
-             */
-            iconUrl?: string;
-        };
     };
     responses: {
         /** @description Invalid request body or request param */
@@ -1188,35 +1084,6 @@ export interface components {
                 "text/plain": string;
             };
         };
-        /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
-        OrganizationSelectionRequired: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": {
-                    /**
-                     * @description Machine-readable reason. Always `organization_selection_required` for this body.
-                     * @enum {string}
-                     */
-                    code: "organization_selection_required";
-                    /** @description The sentence the caller is shown. */
-                    message: string;
-                    /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
-                    choices: {
-                        /**
-                         * Format: uuid
-                         * @description Organization ID.
-                         */
-                        id: string;
-                        /** @description Name of the organization. */
-                        name: string;
-                        /** @description Description of the organization. */
-                        description: string;
-                    }[];
-                };
-            };
-        };
         /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
         MeshkitError429: {
             headers: {
@@ -1239,29 +1106,6 @@ export interface components {
                     probableCause?: string[];
                     /** @description MeshKit's suggested remediations for the error. */
                     suggestedRemediation?: string[];
-                    /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
-                    planRequirement?: {
-                        /**
-                         * Format: uuid
-                         * @description The organization whose plan was checked, the acting organization of the call.
-                         */
-                        organizationId: string;
-                        /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
-                        feature?: string;
-                        /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
-                        featureTitle?: string;
-                        /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
-                        currentPlans: string[];
-                        /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
-                        eligiblePlans: string[];
-                        /**
-                         * Format: uri
-                         * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
-                         */
-                        upgradeUrl?: string;
-                        /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
-                        upgradeRoles: string[];
-                    };
                 };
             };
         };
@@ -1285,128 +1129,11 @@ export interface components {
                     probableCause?: string[];
                     /** @description MeshKit's suggested remediations for the error. */
                     suggestedRemediation?: string[];
-                    /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
-                    planRequirement?: {
-                        /**
-                         * Format: uuid
-                         * @description The organization whose plan was checked, the acting organization of the call.
-                         */
-                        organizationId: string;
-                        /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
-                        feature?: string;
-                        /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
-                        featureTitle?: string;
-                        /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
-                        currentPlans: string[];
-                        /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
-                        eligiblePlans: string[];
-                        /**
-                         * Format: uri
-                         * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
-                         */
-                        upgradeUrl?: string;
-                        /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
-                        upgradeRoles: string[];
-                    };
-                };
-            };
-        };
-        /** @description Result not found */
-        MeshkitError404: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": {
-                    /** @description The sentence the caller is shown. */
-                    error: string;
-                    /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
-                    code?: string;
-                    /**
-                     * @description MeshKit severity name. Omitted when MeshKit reports none.
-                     * @enum {string}
-                     */
-                    severity?: "emergency" | "alert" | "critical" | "fatal";
-                    /** @description MeshKit's probable causes of the error. */
-                    probableCause?: string[];
-                    /** @description MeshKit's suggested remediations for the error. */
-                    suggestedRemediation?: string[];
-                    /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
-                    planRequirement?: {
-                        /**
-                         * Format: uuid
-                         * @description The organization whose plan was checked, the acting organization of the call.
-                         */
-                        organizationId: string;
-                        /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
-                        feature?: string;
-                        /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
-                        featureTitle?: string;
-                        /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
-                        currentPlans: string[];
-                        /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
-                        eligiblePlans: string[];
-                        /**
-                         * Format: uri
-                         * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
-                         */
-                        upgradeUrl?: string;
-                        /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
-                        upgradeRoles: string[];
-                    };
-                };
-            };
-        };
-        /** @description Internal server error */
-        MeshkitError500: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": {
-                    /** @description The sentence the caller is shown. */
-                    error: string;
-                    /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
-                    code?: string;
-                    /**
-                     * @description MeshKit severity name. Omitted when MeshKit reports none.
-                     * @enum {string}
-                     */
-                    severity?: "emergency" | "alert" | "critical" | "fatal";
-                    /** @description MeshKit's probable causes of the error. */
-                    probableCause?: string[];
-                    /** @description MeshKit's suggested remediations for the error. */
-                    suggestedRemediation?: string[];
-                    /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
-                    planRequirement?: {
-                        /**
-                         * Format: uuid
-                         * @description The organization whose plan was checked, the acting organization of the call.
-                         */
-                        organizationId: string;
-                        /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
-                        feature?: string;
-                        /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
-                        featureTitle?: string;
-                        /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
-                        currentPlans: string[];
-                        /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
-                        eligiblePlans: string[];
-                        /**
-                         * Format: uri
-                         * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
-                         */
-                        upgradeUrl?: string;
-                        /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
-                        upgradeRoles: string[];
-                    };
                 };
             };
         };
     };
     parameters: {
-        /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
-        currentOrgId: string;
         /** @description ID of the event. */
         eventId: string;
         /** @description Workspace ID */
@@ -1436,8 +1163,8 @@ export interface components {
         cumulative: boolean;
         /** @description Get filtered reponses */
         filter: string;
-        /** @description JSON-encoded filter string for getEvents; see EventsFilter for the shape. `createdAfter` and `createdBefore` bound `createdAt`, so a client can page one time window instead of the whole history, once the server applies them (meshery/schemas#1397). Until then the bounds are accepted and ignored. Unknown fields are ignored. */
-        getEventsFilter: string;
+        /** @description Get filtered reponses */
+        eventsFilter: string;
         /** @description Which events are returned. `user` (default): only the caller's own events (unchanged behavior). `organization`: every member's events in the caller's session organization. Requires organization administration permission in the session organization; callers without it get 403. */
         eventsScope: "user" | "organization";
     };
@@ -1518,29 +1245,6 @@ export interface operations {
                         probableCause?: string[];
                         /** @description MeshKit's suggested remediations for the error. */
                         suggestedRemediation?: string[];
-                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
-                        planRequirement?: {
-                            /**
-                             * Format: uuid
-                             * @description The organization whose plan was checked, the acting organization of the call.
-                             */
-                            organizationId: string;
-                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
-                            feature?: string;
-                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
-                            featureTitle?: string;
-                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
-                            currentPlans: string[];
-                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
-                            eligiblePlans: string[];
-                            /**
-                             * Format: uri
-                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
-                             */
-                            upgradeUrl?: string;
-                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
-                            upgradeRoles: string[];
-                        };
                     };
                 };
             };
@@ -1623,127 +1327,6 @@ export interface operations {
                         probableCause?: string[];
                         /** @description MeshKit's suggested remediations for the error. */
                         suggestedRemediation?: string[];
-                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
-                        planRequirement?: {
-                            /**
-                             * Format: uuid
-                             * @description The organization whose plan was checked, the acting organization of the call.
-                             */
-                            organizationId: string;
-                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
-                            feature?: string;
-                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
-                            featureTitle?: string;
-                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
-                            currentPlans: string[];
-                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
-                            eligiblePlans: string[];
-                            /**
-                             * Format: uri
-                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
-                             */
-                            upgradeUrl?: string;
-                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
-                            upgradeRoles: string[];
-                        };
-                    };
-                };
-            };
-            /** @description Internal server error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-        };
-    };
-    markAllEventsRead: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description All of the caller's unread events were marked as read */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @description Human-readable status message. */
-                        message: string;
-                    };
-                };
-            };
-            /** @description Invalid request body or request param */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description Expired JWT token used or insufficient privilege */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
-            429: {
-                headers: {
-                    /** @description Number of seconds the caller must wait before retrying. */
-                    "Retry-After": number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @description The sentence the caller is shown. */
-                        error: string;
-                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
-                        code?: string;
-                        /**
-                         * @description MeshKit severity name. Omitted when MeshKit reports none.
-                         * @enum {string}
-                         */
-                        severity?: "emergency" | "alert" | "critical" | "fatal";
-                        /** @description MeshKit's probable causes of the error. */
-                        probableCause?: string[];
-                        /** @description MeshKit's suggested remediations for the error. */
-                        suggestedRemediation?: string[];
-                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
-                        planRequirement?: {
-                            /**
-                             * Format: uuid
-                             * @description The organization whose plan was checked, the acting organization of the call.
-                             */
-                            organizationId: string;
-                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
-                            feature?: string;
-                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
-                            featureTitle?: string;
-                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
-                            currentPlans: string[];
-                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
-                            eligiblePlans: string[];
-                            /**
-                             * Format: uri
-                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
-                             */
-                            upgradeUrl?: string;
-                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
-                            upgradeRoles: string[];
-                        };
                     };
                 };
             };
@@ -1831,29 +1414,6 @@ export interface operations {
                         probableCause?: string[];
                         /** @description MeshKit's suggested remediations for the error. */
                         suggestedRemediation?: string[];
-                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
-                        planRequirement?: {
-                            /**
-                             * Format: uuid
-                             * @description The organization whose plan was checked, the acting organization of the call.
-                             */
-                            organizationId: string;
-                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
-                            feature?: string;
-                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
-                            featureTitle?: string;
-                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
-                            currentPlans: string[];
-                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
-                            eligiblePlans: string[];
-                            /**
-                             * Format: uri
-                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
-                             */
-                            upgradeUrl?: string;
-                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
-                            upgradeRoles: string[];
-                        };
                     };
                 };
             };
@@ -1958,29 +1518,6 @@ export interface operations {
                         probableCause?: string[];
                         /** @description MeshKit's suggested remediations for the error. */
                         suggestedRemediation?: string[];
-                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
-                        planRequirement?: {
-                            /**
-                             * Format: uuid
-                             * @description The organization whose plan was checked, the acting organization of the call.
-                             */
-                            organizationId: string;
-                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
-                            feature?: string;
-                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
-                            featureTitle?: string;
-                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
-                            currentPlans: string[];
-                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
-                            eligiblePlans: string[];
-                            /**
-                             * Format: uri
-                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
-                             */
-                            upgradeUrl?: string;
-                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
-                            upgradeRoles: string[];
-                        };
                     };
                 };
             };
@@ -2135,7 +1672,7 @@ export interface operations {
                             severity?: string;
                             /** @description Read state of the event (see Event.status). MeshKit records new events as `unread`, and acknowledged ones become `read`; consumers must tolerate other values. */
                             status?: string;
-                            /** @description Event-specific details, the same nullable free-form map as Event.metadata. `null` when the producer attached none. On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. `metadata.actors` is an optional list of EventActor entries naming the participants shown for the event; readers that find none fall back to `owner` (person) and `systemId` (system). */
+                            /** @description Event-specific details, the same nullable free-form map as Event.metadata. `null` when the producer attached none. On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. */
                             metadata?: {
                                 [key: string]: unknown;
                             } | null;
@@ -2201,29 +1738,6 @@ export interface operations {
                         probableCause?: string[];
                         /** @description MeshKit's suggested remediations for the error. */
                         suggestedRemediation?: string[];
-                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
-                        planRequirement?: {
-                            /**
-                             * Format: uuid
-                             * @description The organization whose plan was checked, the acting organization of the call.
-                             */
-                            organizationId: string;
-                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
-                            feature?: string;
-                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
-                            featureTitle?: string;
-                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
-                            currentPlans: string[];
-                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
-                            eligiblePlans: string[];
-                            /**
-                             * Format: uri
-                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
-                             */
-                            upgradeUrl?: string;
-                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
-                            upgradeRoles: string[];
-                        };
                     };
                 };
             };
@@ -2289,76 +1803,16 @@ export interface operations {
                         probableCause?: string[];
                         /** @description MeshKit's suggested remediations for the error. */
                         suggestedRemediation?: string[];
-                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
-                        planRequirement?: {
-                            /**
-                             * Format: uuid
-                             * @description The organization whose plan was checked, the acting organization of the call.
-                             */
-                            organizationId: string;
-                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
-                            feature?: string;
-                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
-                            featureTitle?: string;
-                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
-                            currentPlans: string[];
-                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
-                            eligiblePlans: string[];
-                            /**
-                             * Format: uri
-                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
-                             */
-                            upgradeUrl?: string;
-                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
-                            upgradeRoles: string[];
-                        };
                     };
                 };
             };
-            /** @description Result not found */
+            /** @description Not found - the caller is not a provider-wide Provider Admin */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        /** @description The sentence the caller is shown. */
-                        error: string;
-                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
-                        code?: string;
-                        /**
-                         * @description MeshKit severity name. Omitted when MeshKit reports none.
-                         * @enum {string}
-                         */
-                        severity?: "emergency" | "alert" | "critical" | "fatal";
-                        /** @description MeshKit's probable causes of the error. */
-                        probableCause?: string[];
-                        /** @description MeshKit's suggested remediations for the error. */
-                        suggestedRemediation?: string[];
-                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
-                        planRequirement?: {
-                            /**
-                             * Format: uuid
-                             * @description The organization whose plan was checked, the acting organization of the call.
-                             */
-                            organizationId: string;
-                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
-                            feature?: string;
-                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
-                            featureTitle?: string;
-                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
-                            currentPlans: string[];
-                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
-                            eligiblePlans: string[];
-                            /**
-                             * Format: uri
-                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
-                             */
-                            upgradeUrl?: string;
-                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
-                            upgradeRoles: string[];
-                        };
-                    };
+                    "text/plain": string;
                 };
             };
             /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
@@ -2383,87 +1837,22 @@ export interface operations {
                         probableCause?: string[];
                         /** @description MeshKit's suggested remediations for the error. */
                         suggestedRemediation?: string[];
-                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
-                        planRequirement?: {
-                            /**
-                             * Format: uuid
-                             * @description The organization whose plan was checked, the acting organization of the call.
-                             */
-                            organizationId: string;
-                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
-                            feature?: string;
-                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
-                            featureTitle?: string;
-                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
-                            currentPlans: string[];
-                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
-                            eligiblePlans: string[];
-                            /**
-                             * Format: uri
-                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
-                             */
-                            upgradeUrl?: string;
-                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
-                            upgradeRoles: string[];
-                        };
                     };
                 };
             };
-            /** @description Internal server error */
+            /** @description Server error */
             500: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description The sentence the caller is shown. */
-                        error: string;
-                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
-                        code?: string;
-                        /**
-                         * @description MeshKit severity name. Omitted when MeshKit reports none.
-                         * @enum {string}
-                         */
-                        severity?: "emergency" | "alert" | "critical" | "fatal";
-                        /** @description MeshKit's probable causes of the error. */
-                        probableCause?: string[];
-                        /** @description MeshKit's suggested remediations for the error. */
-                        suggestedRemediation?: string[];
-                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
-                        planRequirement?: {
-                            /**
-                             * Format: uuid
-                             * @description The organization whose plan was checked, the acting organization of the call.
-                             */
-                            organizationId: string;
-                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
-                            feature?: string;
-                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
-                            featureTitle?: string;
-                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
-                            currentPlans: string[];
-                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
-                            eligiblePlans: string[];
-                            /**
-                             * Format: uri
-                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
-                             */
-                            upgradeUrl?: string;
-                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
-                            upgradeRoles: string[];
-                        };
-                    };
-                };
+                content?: never;
             };
         };
     };
     createEvent: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description Organization the created event is stored in, by ID (a UUID), for a signed-in caller who is a live member of it. A header naming an organization the caller is not in is not refused and gives no organization; an empty or malformed value counts as no header. A holder of View All Organizations may name any organization. `all` is accepted only from that holder on the canonical host, and then stores the event in the organization its own fields resolve to, even over the caller's selection. The public special token's requests ignore the header. The full order is in docs/event-organization-contract.md. This create never answers 404 or 409 over the organization, so a mistyped or stale ID is detectable only in the returned `organizationId`, which a signed-in caller's create answers. A public special token call may get no body (see the create's 200 response), so it cannot read it back. */
-                "X-Current-Orgid"?: string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -2532,7 +1921,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The event the create resolved to. When no new event was recorded, that is the one already recorded under this caller's `idempotencyKey` (`replayed`, unchanged) or, for a call that identifies a user, the open event of this `correlationKey` with the occurrence counted (`incremented`), or that event closed by the payload's `resolvedAt`, with its `severity` and `description` replaced by the payload's when the payload carries them (an omitted field keeps the stored value) and its `lastSeenAt` brought forward (`resolved`). A call that identifies no user records a new event instead, with the correlation fields stored exactly as sent. A server MAY also answer a legacy create, one carrying neither `correlationKey` nor `idempotencyKey`, with 200 and `Event-Disposition: created`, returning the event it just recorded, for compatibility with released Meshery Servers that treat any non-200 answer as failure. Clients accept any 2xx and read `Event-Disposition` rather than the status code to tell created from replayed. A server MAY answer a public special token call with 200 and no body, whichever keys it carries; that call then cannot read back the organization its event was stored in. */
+            /** @description The event the create resolved to. When no new event was recorded, that is the one already recorded under this caller's `idempotencyKey` (`replayed`, unchanged) or, for a call that identifies a user, the open event of this `correlationKey` with the occurrence counted (`incremented`), or that event closed by the payload's `resolvedAt`, with its `severity` and `description` replaced by the payload's when the payload carries them (an omitted field keeps the stored value) and its `lastSeenAt` brought forward (`resolved`). A call that identifies no user records a new event instead, with the correlation fields stored exactly as sent. A server MAY also answer a legacy create, one carrying neither `correlationKey` nor `idempotencyKey`, with 200 and `Event-Disposition: created`, returning the event it just recorded, for compatibility with released Meshery Servers that treat any non-200 answer as failure. Clients accept any 2xx and read `Event-Disposition` rather than the status code to tell created from replayed. */
             200: {
                 headers: {
                     /** @description What `createEvent` did with the payload: `created` (a new event was recorded), `replayed` (the `idempotencyKey` was already used; nothing changed), `incremented` (an occurrence of the open condition with this `correlationKey` was counted) or `resolved` (that condition was closed). `incremented` and `resolved` apply only to a call that identifies a user; a call that identifies no user is `created`, with the correlation fields stored exactly as sent. A server MAY answer a legacy create, one carrying neither `correlationKey` nor `idempotencyKey`, with 200 and `created`, for compatibility with released Meshery Servers that treat any non-200 answer as failure. Clients accept any 2xx and read this header rather than the status code to tell created from replayed. A server that implements condition correlation sends it on every 200 and 201. A server that predates correlation omits it; there 201 means created and 200 means replayed. A browser client calling a server on another origin reads it only when that server lists it in `Access-Control-Expose-Headers`. */
@@ -2557,7 +1946,7 @@ export interface operations {
                         category: string;
                         /** @description Human-readable summary of what happened. */
                         description: string;
-                        /** @description Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent. `metadata.actors` is an optional list of EventActor entries naming the participants shown for the event; readers that find none fall back to `owner` (person) and `systemId` (system). */
+                        /** @description Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent. */
                         metadata: {
                             [key: string]: unknown;
                         } | null;
@@ -2669,7 +2058,7 @@ export interface operations {
                         category: string;
                         /** @description Human-readable summary of what happened. */
                         description: string;
-                        /** @description Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent. `metadata.actors` is an optional list of EventActor entries naming the participants shown for the event; readers that find none fall back to `owner` (person) and `systemId` (system). */
+                        /** @description Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent. */
                         metadata: {
                             [key: string]: unknown;
                         } | null;
@@ -2796,29 +2185,6 @@ export interface operations {
                         probableCause?: string[];
                         /** @description MeshKit's suggested remediations for the error. */
                         suggestedRemediation?: string[];
-                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
-                        planRequirement?: {
-                            /**
-                             * Format: uuid
-                             * @description The organization whose plan was checked, the acting organization of the call.
-                             */
-                            organizationId: string;
-                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
-                            feature?: string;
-                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
-                            featureTitle?: string;
-                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
-                            currentPlans: string[];
-                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
-                            eligiblePlans: string[];
-                            /**
-                             * Format: uri
-                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
-                             */
-                            upgradeUrl?: string;
-                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
-                            upgradeRoles: string[];
-                        };
                     };
                 };
             };
@@ -2844,15 +2210,12 @@ export interface operations {
                 search?: string;
                 /** @description Get ordered responses */
                 order?: string;
-                /** @description JSON-encoded filter string for getEvents; see EventsFilter for the shape. `createdAfter` and `createdBefore` bound `createdAt`, so a client can page one time window instead of the whole history, once the server applies them (meshery/schemas#1397). Until then the bounds are accepted and ignored. Unknown fields are ignored. */
+                /** @description Get filtered reponses */
                 filter?: string;
                 /** @description Which events are returned. `user` (default): only the caller's own events (unchanged behavior). `organization`: every member's events in the caller's session organization. Requires organization administration permission in the session organization; callers without it get 403. */
                 scope?: "user" | "organization";
             };
-            header?: {
-                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
-                "X-Current-Orgid"?: string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -2972,7 +2335,7 @@ export interface operations {
                             severity?: string;
                             /** @description Read state of the event (see Event.status). MeshKit records new events as `unread`, and acknowledged ones become `read`; consumers must tolerate other values. */
                             status?: string;
-                            /** @description Event-specific details, the same nullable free-form map as Event.metadata. `null` when the producer attached none. On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. `metadata.actors` is an optional list of EventActor entries naming the participants shown for the event; readers that find none fall back to `owner` (person) and `systemId` (system). */
+                            /** @description Event-specific details, the same nullable free-form map as Event.metadata. `null` when the producer attached none. On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. */
                             metadata?: {
                                 [key: string]: unknown;
                             } | null;
@@ -2988,15 +2351,6 @@ export interface operations {
                             deletedAt?: string | null;
                         }[];
                     };
-                };
-            };
-            /** @description Invalid request body or request param */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
                 };
             };
             /** @description Unauthorized */
@@ -3026,29 +2380,6 @@ export interface operations {
                         probableCause?: string[];
                         /** @description MeshKit's suggested remediations for the error. */
                         suggestedRemediation?: string[];
-                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
-                        planRequirement?: {
-                            /**
-                             * Format: uuid
-                             * @description The organization whose plan was checked, the acting organization of the call.
-                             */
-                            organizationId: string;
-                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
-                            feature?: string;
-                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
-                            featureTitle?: string;
-                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
-                            currentPlans: string[];
-                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
-                            eligiblePlans: string[];
-                            /**
-                             * Format: uri
-                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
-                             */
-                            upgradeUrl?: string;
-                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
-                            upgradeRoles: string[];
-                        };
                     };
                 };
             };
@@ -3058,35 +2389,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /**
-                         * @description Machine-readable reason. Always `organization_selection_required` for this body.
-                         * @enum {string}
-                         */
-                        code: "organization_selection_required";
-                        /** @description The sentence the caller is shown. */
-                        message: string;
-                        /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
-                        choices: {
-                            /**
-                             * Format: uuid
-                             * @description Organization ID.
-                             */
-                            id: string;
-                            /** @description Name of the organization. */
-                            name: string;
-                            /** @description Description of the organization. */
-                            description: string;
-                        }[];
-                    };
-                };
             };
             /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
             429: {
@@ -3110,29 +2412,6 @@ export interface operations {
                         probableCause?: string[];
                         /** @description MeshKit's suggested remediations for the error. */
                         suggestedRemediation?: string[];
-                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
-                        planRequirement?: {
-                            /**
-                             * Format: uuid
-                             * @description The organization whose plan was checked, the acting organization of the call.
-                             */
-                            organizationId: string;
-                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
-                            feature?: string;
-                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
-                            featureTitle?: string;
-                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
-                            currentPlans: string[];
-                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
-                            eligiblePlans: string[];
-                            /**
-                             * Format: uri
-                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
-                             */
-                            upgradeUrl?: string;
-                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
-                            upgradeRoles: string[];
-                        };
                     };
                 };
             };
@@ -3216,14 +2495,14 @@ export interface operations {
                             line: string;
                             /** @description Networks from ScheduleCompletedEventMetadata, when present. */
                             networks?: string[];
-                            /** @description The same value PublicUser.username carries for the owner. Never email. Resolved for every served owner; omitted when empty. */
+                            /** @description Public username, never a real name; present only for a public profile. */
                             displayName?: string;
                             /**
                              * Format: uri
-                             * @description Public avatar URL; resolved for every served owner, omitted when empty.
+                             * @description Public avatar URL; present only for a public profile.
                              */
                             avatarUrl?: string;
-                            /** @description Public organization name; omitted when organization memberships are not public to an anonymous caller. */
+                            /** @description Public organization name; present only for a public profile. */
                             organizationName?: string;
                             /**
                              * Format: uri
@@ -3265,29 +2544,6 @@ export interface operations {
                         probableCause?: string[];
                         /** @description MeshKit's suggested remediations for the error. */
                         suggestedRemediation?: string[];
-                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
-                        planRequirement?: {
-                            /**
-                             * Format: uuid
-                             * @description The organization whose plan was checked, the acting organization of the call.
-                             */
-                            organizationId: string;
-                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
-                            feature?: string;
-                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
-                            featureTitle?: string;
-                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
-                            currentPlans: string[];
-                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
-                            eligiblePlans: string[];
-                            /**
-                             * Format: uri
-                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
-                             */
-                            upgradeUrl?: string;
-                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
-                            upgradeRoles: string[];
-                        };
                     };
                 };
             };
@@ -3349,51 +2605,12 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Result not found */
+            /** @description Not found */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description The sentence the caller is shown. */
-                        error: string;
-                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
-                        code?: string;
-                        /**
-                         * @description MeshKit severity name. Omitted when MeshKit reports none.
-                         * @enum {string}
-                         */
-                        severity?: "emergency" | "alert" | "critical" | "fatal";
-                        /** @description MeshKit's probable causes of the error. */
-                        probableCause?: string[];
-                        /** @description MeshKit's suggested remediations for the error. */
-                        suggestedRemediation?: string[];
-                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
-                        planRequirement?: {
-                            /**
-                             * Format: uuid
-                             * @description The organization whose plan was checked, the acting organization of the call.
-                             */
-                            organizationId: string;
-                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
-                            feature?: string;
-                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
-                            featureTitle?: string;
-                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
-                            currentPlans: string[];
-                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
-                            eligiblePlans: string[];
-                            /**
-                             * Format: uri
-                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
-                             */
-                            upgradeUrl?: string;
-                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
-                            upgradeRoles: string[];
-                        };
-                    };
-                };
+                content?: never;
             };
             /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
             429: {
@@ -3417,77 +2634,15 @@ export interface operations {
                         probableCause?: string[];
                         /** @description MeshKit's suggested remediations for the error. */
                         suggestedRemediation?: string[];
-                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
-                        planRequirement?: {
-                            /**
-                             * Format: uuid
-                             * @description The organization whose plan was checked, the acting organization of the call.
-                             */
-                            organizationId: string;
-                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
-                            feature?: string;
-                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
-                            featureTitle?: string;
-                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
-                            currentPlans: string[];
-                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
-                            eligiblePlans: string[];
-                            /**
-                             * Format: uri
-                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
-                             */
-                            upgradeUrl?: string;
-                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
-                            upgradeRoles: string[];
-                        };
                     };
                 };
             };
-            /** @description Internal server error */
+            /** @description Server error */
             500: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description The sentence the caller is shown. */
-                        error: string;
-                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
-                        code?: string;
-                        /**
-                         * @description MeshKit severity name. Omitted when MeshKit reports none.
-                         * @enum {string}
-                         */
-                        severity?: "emergency" | "alert" | "critical" | "fatal";
-                        /** @description MeshKit's probable causes of the error. */
-                        probableCause?: string[];
-                        /** @description MeshKit's suggested remediations for the error. */
-                        suggestedRemediation?: string[];
-                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
-                        planRequirement?: {
-                            /**
-                             * Format: uuid
-                             * @description The organization whose plan was checked, the acting organization of the call.
-                             */
-                            organizationId: string;
-                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
-                            feature?: string;
-                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
-                            featureTitle?: string;
-                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
-                            currentPlans: string[];
-                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
-                            eligiblePlans: string[];
-                            /**
-                             * Format: uri
-                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
-                             */
-                            upgradeUrl?: string;
-                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
-                            upgradeRoles: string[];
-                        };
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -3560,29 +2715,6 @@ export interface operations {
                         probableCause?: string[];
                         /** @description MeshKit's suggested remediations for the error. */
                         suggestedRemediation?: string[];
-                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
-                        planRequirement?: {
-                            /**
-                             * Format: uuid
-                             * @description The organization whose plan was checked, the acting organization of the call.
-                             */
-                            organizationId: string;
-                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
-                            feature?: string;
-                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
-                            featureTitle?: string;
-                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
-                            currentPlans: string[];
-                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
-                            eligiblePlans: string[];
-                            /**
-                             * Format: uri
-                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
-                             */
-                            upgradeUrl?: string;
-                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
-                            upgradeRoles: string[];
-                        };
                     };
                 };
             };

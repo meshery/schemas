@@ -335,6 +335,7 @@ const DesignSchema: Record<string, unknown> = {
                               "provider",
                               "email",
                               "firstName",
+                              "lastName",
                               "status",
                               "createdAt",
                               "updatedAt",
@@ -404,10 +405,10 @@ const DesignSchema: Record<string, unknown> = {
                               "lastName": {
                                 "type": "string",
                                 "maxLength": 300,
-                                "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
+                                "description": "User's last name",
                                 "x-oapi-codegen-extra-tags": {
                                   "db": "last_name",
-                                  "json": "lastName,omitempty"
+                                  "json": "lastName"
                                 }
                               },
                               "avatarUrl": {
@@ -1086,7 +1087,7 @@ const DesignSchema: Record<string, unknown> = {
                           },
                           "visibility": {
                             "type": "string",
-                            "description": "Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.\n",
+                            "description": "Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.\n",
                             "enum": [
                               "private",
                               "public",
@@ -1096,24 +1097,6 @@ const DesignSchema: Record<string, unknown> = {
                             "maxLength": 32,
                             "x-oapi-codegen-extra-tags": {
                               "db": "visibility"
-                            }
-                          },
-                          "canEdit": {
-                            "type": "boolean",
-                            "readOnly": true,
-                            "description": "Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.\n",
-                            "x-oapi-codegen-extra-tags": {
-                              "db": "-",
-                              "json": "canEdit,omitempty"
-                            }
-                          },
-                          "canShare": {
-                            "type": "boolean",
-                            "readOnly": true,
-                            "description": "Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.\n",
-                            "x-oapi-codegen-extra-tags": {
-                              "db": "-",
-                              "json": "canShare,omitempty"
                             }
                           },
                           "designType": {
@@ -1414,7 +1397,7 @@ const DesignSchema: Record<string, unknown> = {
                       },
                       "visibility": {
                         "type": "string",
-                        "description": "Who may view the design - private, public (anyone with the link, view-only) or published (listed in the catalog).\n",
+                        "description": "Visibility scope of the design.",
                         "enum": [
                           "private",
                           "public",
@@ -1627,6 +1610,7 @@ const DesignSchema: Record<string, unknown> = {
                         "provider",
                         "email",
                         "firstName",
+                        "lastName",
                         "status",
                         "createdAt",
                         "updatedAt",
@@ -1696,10 +1680,10 @@ const DesignSchema: Record<string, unknown> = {
                         "lastName": {
                           "type": "string",
                           "maxLength": 300,
-                          "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
+                          "description": "User's last name",
                           "x-oapi-codegen-extra-tags": {
                             "db": "last_name",
-                            "json": "lastName,omitempty"
+                            "json": "lastName"
                           }
                         },
                         "avatarUrl": {
@@ -2378,7 +2362,7 @@ const DesignSchema: Record<string, unknown> = {
                     },
                     "visibility": {
                       "type": "string",
-                      "description": "Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.\n",
+                      "description": "Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.\n",
                       "enum": [
                         "private",
                         "public",
@@ -2388,24 +2372,6 @@ const DesignSchema: Record<string, unknown> = {
                       "maxLength": 32,
                       "x-oapi-codegen-extra-tags": {
                         "db": "visibility"
-                      }
-                    },
-                    "canEdit": {
-                      "type": "boolean",
-                      "readOnly": true,
-                      "description": "Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.\n",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "-",
-                        "json": "canEdit,omitempty"
-                      }
-                    },
-                    "canShare": {
-                      "type": "boolean",
-                      "readOnly": true,
-                      "description": "Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.\n",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "-",
-                        "json": "canShare,omitempty"
                       }
                     },
                     "designType": {
@@ -2523,120 +2489,6 @@ const DesignSchema: Record<string, unknown> = {
               "text/plain": {
                 "schema": {
                   "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "error": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The sentence the caller is shown."
-                    },
-                    "code": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
-                    },
-                    "severity": {
-                      "type": "string",
-                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
-                      "enum": [
-                        "emergency",
-                        "alert",
-                        "critical",
-                        "fatal"
-                      ]
-                    },
-                    "probableCause": {
-                      "type": "array",
-                      "description": "MeshKit's probable causes of the error.",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "suggestedRemediation": {
-                      "type": "array",
-                      "description": "MeshKit's suggested remediations for the error.",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "planRequirement": {
-                      "type": "object",
-                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
-                      "required": [
-                        "organizationId",
-                        "currentPlans",
-                        "eligiblePlans",
-                        "upgradeRoles"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "organizationId": {
-                          "type": "string",
-                          "format": "uuid",
-                          "x-go-type": "uuid.UUID",
-                          "x-go-type-import": {
-                            "path": "github.com/gofrs/uuid"
-                          },
-                          "x-go-name": "OrganizationID",
-                          "description": "The organization whose plan was checked, the acting organization of the call."
-                        },
-                        "feature": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
-                        },
-                        "featureTitle": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
-                        },
-                        "currentPlans": {
-                          "type": "array",
-                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "eligiblePlans": {
-                          "type": "array",
-                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "upgradeUrl": {
-                          "type": "string",
-                          "format": "uri",
-                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
-                        },
-                        "upgradeRoles": {
-                          "type": "array",
-                          "minItems": 1,
-                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        }
-                      }
-                    }
-                  }
                 }
               }
             }
@@ -2944,6 +2796,7 @@ const DesignSchema: Record<string, unknown> = {
                         "provider",
                         "email",
                         "firstName",
+                        "lastName",
                         "status",
                         "createdAt",
                         "updatedAt",
@@ -3013,10 +2866,10 @@ const DesignSchema: Record<string, unknown> = {
                         "lastName": {
                           "type": "string",
                           "maxLength": 300,
-                          "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
+                          "description": "User's last name",
                           "x-oapi-codegen-extra-tags": {
                             "db": "last_name",
-                            "json": "lastName,omitempty"
+                            "json": "lastName"
                           }
                         },
                         "avatarUrl": {
@@ -3695,7 +3548,7 @@ const DesignSchema: Record<string, unknown> = {
                     },
                     "visibility": {
                       "type": "string",
-                      "description": "Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.\n",
+                      "description": "Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.\n",
                       "enum": [
                         "private",
                         "public",
@@ -3705,24 +3558,6 @@ const DesignSchema: Record<string, unknown> = {
                       "maxLength": 32,
                       "x-oapi-codegen-extra-tags": {
                         "db": "visibility"
-                      }
-                    },
-                    "canEdit": {
-                      "type": "boolean",
-                      "readOnly": true,
-                      "description": "Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.\n",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "-",
-                        "json": "canEdit,omitempty"
-                      }
-                    },
-                    "canShare": {
-                      "type": "boolean",
-                      "readOnly": true,
-                      "description": "Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.\n",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "-",
-                        "json": "canShare,omitempty"
                       }
                     },
                     "designType": {
@@ -4133,6 +3968,7 @@ const DesignSchema: Record<string, unknown> = {
                         "provider",
                         "email",
                         "firstName",
+                        "lastName",
                         "status",
                         "createdAt",
                         "updatedAt",
@@ -4202,10 +4038,10 @@ const DesignSchema: Record<string, unknown> = {
                         "lastName": {
                           "type": "string",
                           "maxLength": 300,
-                          "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
+                          "description": "User's last name",
                           "x-oapi-codegen-extra-tags": {
                             "db": "last_name",
-                            "json": "lastName,omitempty"
+                            "json": "lastName"
                           }
                         },
                         "avatarUrl": {
@@ -4884,7 +4720,7 @@ const DesignSchema: Record<string, unknown> = {
                     },
                     "visibility": {
                       "type": "string",
-                      "description": "Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.\n",
+                      "description": "Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.\n",
                       "enum": [
                         "private",
                         "public",
@@ -4894,24 +4730,6 @@ const DesignSchema: Record<string, unknown> = {
                       "maxLength": 32,
                       "x-oapi-codegen-extra-tags": {
                         "db": "visibility"
-                      }
-                    },
-                    "canEdit": {
-                      "type": "boolean",
-                      "readOnly": true,
-                      "description": "Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.\n",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "-",
-                        "json": "canEdit,omitempty"
-                      }
-                    },
-                    "canShare": {
-                      "type": "boolean",
-                      "readOnly": true,
-                      "description": "Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.\n",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "-",
-                        "json": "canShare,omitempty"
                       }
                     },
                     "designType": {
@@ -5192,120 +5010,6 @@ const DesignSchema: Record<string, unknown> = {
               }
             }
           },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "error": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The sentence the caller is shown."
-                    },
-                    "code": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
-                    },
-                    "severity": {
-                      "type": "string",
-                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
-                      "enum": [
-                        "emergency",
-                        "alert",
-                        "critical",
-                        "fatal"
-                      ]
-                    },
-                    "probableCause": {
-                      "type": "array",
-                      "description": "MeshKit's probable causes of the error.",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "suggestedRemediation": {
-                      "type": "array",
-                      "description": "MeshKit's suggested remediations for the error.",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "planRequirement": {
-                      "type": "object",
-                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
-                      "required": [
-                        "organizationId",
-                        "currentPlans",
-                        "eligiblePlans",
-                        "upgradeRoles"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "organizationId": {
-                          "type": "string",
-                          "format": "uuid",
-                          "x-go-type": "uuid.UUID",
-                          "x-go-type-import": {
-                            "path": "github.com/gofrs/uuid"
-                          },
-                          "x-go-name": "OrganizationID",
-                          "description": "The organization whose plan was checked, the acting organization of the call."
-                        },
-                        "feature": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
-                        },
-                        "featureTitle": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
-                        },
-                        "currentPlans": {
-                          "type": "array",
-                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "eligiblePlans": {
-                          "type": "array",
-                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "upgradeUrl": {
-                          "type": "string",
-                          "format": "uri",
-                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
-                        },
-                        "upgradeRoles": {
-                          "type": "array",
-                          "minItems": 1,
-                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
           "404": {
             "description": "Result not found",
             "content": {
@@ -5524,6 +5228,7 @@ const DesignSchema: Record<string, unknown> = {
                         "provider",
                         "email",
                         "firstName",
+                        "lastName",
                         "status",
                         "createdAt",
                         "updatedAt",
@@ -5593,10 +5298,10 @@ const DesignSchema: Record<string, unknown> = {
                         "lastName": {
                           "type": "string",
                           "maxLength": 300,
-                          "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
+                          "description": "User's last name",
                           "x-oapi-codegen-extra-tags": {
                             "db": "last_name",
-                            "json": "lastName,omitempty"
+                            "json": "lastName"
                           }
                         },
                         "avatarUrl": {
@@ -6275,7 +5980,7 @@ const DesignSchema: Record<string, unknown> = {
                     },
                     "visibility": {
                       "type": "string",
-                      "description": "Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.\n",
+                      "description": "Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.\n",
                       "enum": [
                         "private",
                         "public",
@@ -6285,24 +5990,6 @@ const DesignSchema: Record<string, unknown> = {
                       "maxLength": 32,
                       "x-oapi-codegen-extra-tags": {
                         "db": "visibility"
-                      }
-                    },
-                    "canEdit": {
-                      "type": "boolean",
-                      "readOnly": true,
-                      "description": "Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.\n",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "-",
-                        "json": "canEdit,omitempty"
-                      }
-                    },
-                    "canShare": {
-                      "type": "boolean",
-                      "readOnly": true,
-                      "description": "Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.\n",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "-",
-                        "json": "canShare,omitempty"
                       }
                     },
                     "designType": {
@@ -6430,7 +6117,7 @@ const DesignSchema: Record<string, unknown> = {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
                   "required": [
                     "error"
                   ],
@@ -6468,69 +6155,6 @@ const DesignSchema: Record<string, unknown> = {
                       "description": "MeshKit's suggested remediations for the error.",
                       "items": {
                         "type": "string"
-                      }
-                    },
-                    "planRequirement": {
-                      "type": "object",
-                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
-                      "required": [
-                        "organizationId",
-                        "currentPlans",
-                        "eligiblePlans",
-                        "upgradeRoles"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "organizationId": {
-                          "type": "string",
-                          "format": "uuid",
-                          "x-go-type": "uuid.UUID",
-                          "x-go-type-import": {
-                            "path": "github.com/gofrs/uuid"
-                          },
-                          "x-go-name": "OrganizationID",
-                          "description": "The organization whose plan was checked, the acting organization of the call."
-                        },
-                        "feature": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
-                        },
-                        "featureTitle": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
-                        },
-                        "currentPlans": {
-                          "type": "array",
-                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "eligiblePlans": {
-                          "type": "array",
-                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "upgradeUrl": {
-                          "type": "string",
-                          "format": "uri",
-                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
-                        },
-                        "upgradeRoles": {
-                          "type": "array",
-                          "minItems": 1,
-                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        }
                       }
                     }
                   }
@@ -6574,7 +6198,7 @@ const DesignSchema: Record<string, unknown> = {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
                   "required": [
                     "error"
                   ],
@@ -6612,69 +6236,6 @@ const DesignSchema: Record<string, unknown> = {
                       "description": "MeshKit's suggested remediations for the error.",
                       "items": {
                         "type": "string"
-                      }
-                    },
-                    "planRequirement": {
-                      "type": "object",
-                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
-                      "required": [
-                        "organizationId",
-                        "currentPlans",
-                        "eligiblePlans",
-                        "upgradeRoles"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "organizationId": {
-                          "type": "string",
-                          "format": "uuid",
-                          "x-go-type": "uuid.UUID",
-                          "x-go-type-import": {
-                            "path": "github.com/gofrs/uuid"
-                          },
-                          "x-go-name": "OrganizationID",
-                          "description": "The organization whose plan was checked, the acting organization of the call."
-                        },
-                        "feature": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
-                        },
-                        "featureTitle": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
-                        },
-                        "currentPlans": {
-                          "type": "array",
-                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "eligiblePlans": {
-                          "type": "array",
-                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "upgradeUrl": {
-                          "type": "string",
-                          "format": "uri",
-                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
-                        },
-                        "upgradeRoles": {
-                          "type": "array",
-                          "minItems": 1,
-                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        }
                       }
                     }
                   }
@@ -6924,6 +6485,7 @@ const DesignSchema: Record<string, unknown> = {
                         "provider",
                         "email",
                         "firstName",
+                        "lastName",
                         "status",
                         "createdAt",
                         "updatedAt",
@@ -6993,10 +6555,10 @@ const DesignSchema: Record<string, unknown> = {
                         "lastName": {
                           "type": "string",
                           "maxLength": 300,
-                          "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
+                          "description": "User's last name",
                           "x-oapi-codegen-extra-tags": {
                             "db": "last_name",
-                            "json": "lastName,omitempty"
+                            "json": "lastName"
                           }
                         },
                         "avatarUrl": {
@@ -7675,7 +7237,7 @@ const DesignSchema: Record<string, unknown> = {
                     },
                     "visibility": {
                       "type": "string",
-                      "description": "Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.\n",
+                      "description": "Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.\n",
                       "enum": [
                         "private",
                         "public",
@@ -7685,24 +7247,6 @@ const DesignSchema: Record<string, unknown> = {
                       "maxLength": 32,
                       "x-oapi-codegen-extra-tags": {
                         "db": "visibility"
-                      }
-                    },
-                    "canEdit": {
-                      "type": "boolean",
-                      "readOnly": true,
-                      "description": "Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.\n",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "-",
-                        "json": "canEdit,omitempty"
-                      }
-                    },
-                    "canShare": {
-                      "type": "boolean",
-                      "readOnly": true,
-                      "description": "Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.\n",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "-",
-                        "json": "canShare,omitempty"
                       }
                     },
                     "designType": {
@@ -7830,7 +7374,7 @@ const DesignSchema: Record<string, unknown> = {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
                   "required": [
                     "error"
                   ],
@@ -7868,69 +7412,6 @@ const DesignSchema: Record<string, unknown> = {
                       "description": "MeshKit's suggested remediations for the error.",
                       "items": {
                         "type": "string"
-                      }
-                    },
-                    "planRequirement": {
-                      "type": "object",
-                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
-                      "required": [
-                        "organizationId",
-                        "currentPlans",
-                        "eligiblePlans",
-                        "upgradeRoles"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "organizationId": {
-                          "type": "string",
-                          "format": "uuid",
-                          "x-go-type": "uuid.UUID",
-                          "x-go-type-import": {
-                            "path": "github.com/gofrs/uuid"
-                          },
-                          "x-go-name": "OrganizationID",
-                          "description": "The organization whose plan was checked, the acting organization of the call."
-                        },
-                        "feature": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
-                        },
-                        "featureTitle": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
-                        },
-                        "currentPlans": {
-                          "type": "array",
-                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "eligiblePlans": {
-                          "type": "array",
-                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "upgradeUrl": {
-                          "type": "string",
-                          "format": "uri",
-                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
-                        },
-                        "upgradeRoles": {
-                          "type": "array",
-                          "minItems": 1,
-                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        }
                       }
                     }
                   }
@@ -7974,7 +7455,7 @@ const DesignSchema: Record<string, unknown> = {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
                   "required": [
                     "error"
                   ],
@@ -8012,69 +7493,6 @@ const DesignSchema: Record<string, unknown> = {
                       "description": "MeshKit's suggested remediations for the error.",
                       "items": {
                         "type": "string"
-                      }
-                    },
-                    "planRequirement": {
-                      "type": "object",
-                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
-                      "required": [
-                        "organizationId",
-                        "currentPlans",
-                        "eligiblePlans",
-                        "upgradeRoles"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "organizationId": {
-                          "type": "string",
-                          "format": "uuid",
-                          "x-go-type": "uuid.UUID",
-                          "x-go-type-import": {
-                            "path": "github.com/gofrs/uuid"
-                          },
-                          "x-go-name": "OrganizationID",
-                          "description": "The organization whose plan was checked, the acting organization of the call."
-                        },
-                        "feature": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
-                        },
-                        "featureTitle": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
-                        },
-                        "currentPlans": {
-                          "type": "array",
-                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "eligiblePlans": {
-                          "type": "array",
-                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "upgradeUrl": {
-                          "type": "string",
-                          "format": "uri",
-                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
-                        },
-                        "upgradeRoles": {
-                          "type": "array",
-                          "minItems": 1,
-                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        }
                       }
                     }
                   }
@@ -8329,6 +7747,7 @@ const DesignSchema: Record<string, unknown> = {
                           "provider",
                           "email",
                           "firstName",
+                          "lastName",
                           "status",
                           "createdAt",
                           "updatedAt",
@@ -8398,10 +7817,10 @@ const DesignSchema: Record<string, unknown> = {
                           "lastName": {
                             "type": "string",
                             "maxLength": 300,
-                            "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
+                            "description": "User's last name",
                             "x-oapi-codegen-extra-tags": {
                               "db": "last_name",
-                              "json": "lastName,omitempty"
+                              "json": "lastName"
                             }
                           },
                           "avatarUrl": {
@@ -9080,7 +8499,7 @@ const DesignSchema: Record<string, unknown> = {
                       },
                       "visibility": {
                         "type": "string",
-                        "description": "Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.\n",
+                        "description": "Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.\n",
                         "enum": [
                           "private",
                           "public",
@@ -9090,24 +8509,6 @@ const DesignSchema: Record<string, unknown> = {
                         "maxLength": 32,
                         "x-oapi-codegen-extra-tags": {
                           "db": "visibility"
-                        }
-                      },
-                      "canEdit": {
-                        "type": "boolean",
-                        "readOnly": true,
-                        "description": "Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.\n",
-                        "x-oapi-codegen-extra-tags": {
-                          "db": "-",
-                          "json": "canEdit,omitempty"
-                        }
-                      },
-                      "canShare": {
-                        "type": "boolean",
-                        "readOnly": true,
-                        "description": "Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.\n",
-                        "x-oapi-codegen-extra-tags": {
-                          "db": "-",
-                          "json": "canShare,omitempty"
                         }
                       },
                       "designType": {
@@ -9474,6 +8875,7 @@ const DesignSchema: Record<string, unknown> = {
                               "provider",
                               "email",
                               "firstName",
+                              "lastName",
                               "status",
                               "createdAt",
                               "updatedAt",
@@ -9543,10 +8945,10 @@ const DesignSchema: Record<string, unknown> = {
                               "lastName": {
                                 "type": "string",
                                 "maxLength": 300,
-                                "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
+                                "description": "User's last name",
                                 "x-oapi-codegen-extra-tags": {
                                   "db": "last_name",
-                                  "json": "lastName,omitempty"
+                                  "json": "lastName"
                                 }
                               },
                               "avatarUrl": {
@@ -10225,7 +9627,7 @@ const DesignSchema: Record<string, unknown> = {
                           },
                           "visibility": {
                             "type": "string",
-                            "description": "Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.\n",
+                            "description": "Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.\n",
                             "enum": [
                               "private",
                               "public",
@@ -10235,24 +9637,6 @@ const DesignSchema: Record<string, unknown> = {
                             "maxLength": 32,
                             "x-oapi-codegen-extra-tags": {
                               "db": "visibility"
-                            }
-                          },
-                          "canEdit": {
-                            "type": "boolean",
-                            "readOnly": true,
-                            "description": "Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.\n",
-                            "x-oapi-codegen-extra-tags": {
-                              "db": "-",
-                              "json": "canEdit,omitempty"
-                            }
-                          },
-                          "canShare": {
-                            "type": "boolean",
-                            "readOnly": true,
-                            "description": "Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.\n",
-                            "x-oapi-codegen-extra-tags": {
-                              "db": "-",
-                              "json": "canShare,omitempty"
                             }
                           },
                           "designType": {
@@ -10688,6 +10072,7 @@ const DesignSchema: Record<string, unknown> = {
                               "provider",
                               "email",
                               "firstName",
+                              "lastName",
                               "status",
                               "createdAt",
                               "updatedAt",
@@ -10757,10 +10142,10 @@ const DesignSchema: Record<string, unknown> = {
                               "lastName": {
                                 "type": "string",
                                 "maxLength": 300,
-                                "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
+                                "description": "User's last name",
                                 "x-oapi-codegen-extra-tags": {
                                   "db": "last_name",
-                                  "json": "lastName,omitempty"
+                                  "json": "lastName"
                                 }
                               },
                               "avatarUrl": {
@@ -11439,7 +10824,7 @@ const DesignSchema: Record<string, unknown> = {
                           },
                           "visibility": {
                             "type": "string",
-                            "description": "Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.\n",
+                            "description": "Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.\n",
                             "enum": [
                               "private",
                               "public",
@@ -11449,24 +10834,6 @@ const DesignSchema: Record<string, unknown> = {
                             "maxLength": 32,
                             "x-oapi-codegen-extra-tags": {
                               "db": "visibility"
-                            }
-                          },
-                          "canEdit": {
-                            "type": "boolean",
-                            "readOnly": true,
-                            "description": "Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.\n",
-                            "x-oapi-codegen-extra-tags": {
-                              "db": "-",
-                              "json": "canEdit,omitempty"
-                            }
-                          },
-                          "canShare": {
-                            "type": "boolean",
-                            "readOnly": true,
-                            "description": "Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.\n",
-                            "x-oapi-codegen-extra-tags": {
-                              "db": "-",
-                              "json": "canShare,omitempty"
                             }
                           },
                           "designType": {
@@ -11674,7 +11041,7 @@ const DesignSchema: Record<string, unknown> = {
                           },
                           "metadata": {
                             "type": "object",
-                            "description": "Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent. `metadata.actors` is an optional list of EventActor entries naming the participants shown for the event; readers that find none fall back to `owner` (person) and `systemId` (system).\n",
+                            "description": "Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent.\n",
                             "additionalProperties": true,
                             "nullable": true,
                             "x-go-type": "core.Map",
@@ -11956,7 +11323,7 @@ const DesignSchema: Record<string, unknown> = {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
                   "required": [
                     "error"
                   ],
@@ -11994,69 +11361,6 @@ const DesignSchema: Record<string, unknown> = {
                       "description": "MeshKit's suggested remediations for the error.",
                       "items": {
                         "type": "string"
-                      }
-                    },
-                    "planRequirement": {
-                      "type": "object",
-                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
-                      "required": [
-                        "organizationId",
-                        "currentPlans",
-                        "eligiblePlans",
-                        "upgradeRoles"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "organizationId": {
-                          "type": "string",
-                          "format": "uuid",
-                          "x-go-type": "uuid.UUID",
-                          "x-go-type-import": {
-                            "path": "github.com/gofrs/uuid"
-                          },
-                          "x-go-name": "OrganizationID",
-                          "description": "The organization whose plan was checked, the acting organization of the call."
-                        },
-                        "feature": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
-                        },
-                        "featureTitle": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
-                        },
-                        "currentPlans": {
-                          "type": "array",
-                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "eligiblePlans": {
-                          "type": "array",
-                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "upgradeUrl": {
-                          "type": "string",
-                          "format": "uri",
-                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
-                        },
-                        "upgradeRoles": {
-                          "type": "array",
-                          "minItems": 1,
-                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        }
                       }
                     }
                   }
@@ -12090,7 +11394,7 @@ const DesignSchema: Record<string, unknown> = {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
                   "required": [
                     "error"
                   ],
@@ -12128,69 +11432,6 @@ const DesignSchema: Record<string, unknown> = {
                       "description": "MeshKit's suggested remediations for the error.",
                       "items": {
                         "type": "string"
-                      }
-                    },
-                    "planRequirement": {
-                      "type": "object",
-                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
-                      "required": [
-                        "organizationId",
-                        "currentPlans",
-                        "eligiblePlans",
-                        "upgradeRoles"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "organizationId": {
-                          "type": "string",
-                          "format": "uuid",
-                          "x-go-type": "uuid.UUID",
-                          "x-go-type-import": {
-                            "path": "github.com/gofrs/uuid"
-                          },
-                          "x-go-name": "OrganizationID",
-                          "description": "The organization whose plan was checked, the acting organization of the call."
-                        },
-                        "feature": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
-                        },
-                        "featureTitle": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
-                        },
-                        "currentPlans": {
-                          "type": "array",
-                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "eligiblePlans": {
-                          "type": "array",
-                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "upgradeUrl": {
-                          "type": "string",
-                          "format": "uri",
-                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
-                        },
-                        "upgradeRoles": {
-                          "type": "array",
-                          "minItems": 1,
-                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        }
                       }
                     }
                   }
@@ -12348,7 +11589,7 @@ const DesignSchema: Record<string, unknown> = {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
                   "required": [
                     "error"
                   ],
@@ -12386,69 +11627,6 @@ const DesignSchema: Record<string, unknown> = {
                       "description": "MeshKit's suggested remediations for the error.",
                       "items": {
                         "type": "string"
-                      }
-                    },
-                    "planRequirement": {
-                      "type": "object",
-                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
-                      "required": [
-                        "organizationId",
-                        "currentPlans",
-                        "eligiblePlans",
-                        "upgradeRoles"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "organizationId": {
-                          "type": "string",
-                          "format": "uuid",
-                          "x-go-type": "uuid.UUID",
-                          "x-go-type-import": {
-                            "path": "github.com/gofrs/uuid"
-                          },
-                          "x-go-name": "OrganizationID",
-                          "description": "The organization whose plan was checked, the acting organization of the call."
-                        },
-                        "feature": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
-                        },
-                        "featureTitle": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
-                        },
-                        "currentPlans": {
-                          "type": "array",
-                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "eligiblePlans": {
-                          "type": "array",
-                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "upgradeUrl": {
-                          "type": "string",
-                          "format": "uri",
-                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
-                        },
-                        "upgradeRoles": {
-                          "type": "array",
-                          "minItems": 1,
-                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        }
                       }
                     }
                   }
@@ -12482,7 +11660,7 @@ const DesignSchema: Record<string, unknown> = {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
                   "required": [
                     "error"
                   ],
@@ -12520,69 +11698,6 @@ const DesignSchema: Record<string, unknown> = {
                       "description": "MeshKit's suggested remediations for the error.",
                       "items": {
                         "type": "string"
-                      }
-                    },
-                    "planRequirement": {
-                      "type": "object",
-                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
-                      "required": [
-                        "organizationId",
-                        "currentPlans",
-                        "eligiblePlans",
-                        "upgradeRoles"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "organizationId": {
-                          "type": "string",
-                          "format": "uuid",
-                          "x-go-type": "uuid.UUID",
-                          "x-go-type-import": {
-                            "path": "github.com/gofrs/uuid"
-                          },
-                          "x-go-name": "OrganizationID",
-                          "description": "The organization whose plan was checked, the acting organization of the call."
-                        },
-                        "feature": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
-                        },
-                        "featureTitle": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
-                        },
-                        "currentPlans": {
-                          "type": "array",
-                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "eligiblePlans": {
-                          "type": "array",
-                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "upgradeUrl": {
-                          "type": "string",
-                          "format": "uri",
-                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
-                        },
-                        "upgradeRoles": {
-                          "type": "array",
-                          "minItems": 1,
-                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        }
                       }
                     }
                   }
@@ -12908,6 +12023,7 @@ const DesignSchema: Record<string, unknown> = {
                               "provider",
                               "email",
                               "firstName",
+                              "lastName",
                               "status",
                               "createdAt",
                               "updatedAt",
@@ -12977,10 +12093,10 @@ const DesignSchema: Record<string, unknown> = {
                               "lastName": {
                                 "type": "string",
                                 "maxLength": 300,
-                                "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
+                                "description": "User's last name",
                                 "x-oapi-codegen-extra-tags": {
                                   "db": "last_name",
-                                  "json": "lastName,omitempty"
+                                  "json": "lastName"
                                 }
                               },
                               "avatarUrl": {
@@ -13659,7 +12775,7 @@ const DesignSchema: Record<string, unknown> = {
                           },
                           "visibility": {
                             "type": "string",
-                            "description": "Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.\n",
+                            "description": "Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.\n",
                             "enum": [
                               "private",
                               "public",
@@ -13669,24 +12785,6 @@ const DesignSchema: Record<string, unknown> = {
                             "maxLength": 32,
                             "x-oapi-codegen-extra-tags": {
                               "db": "visibility"
-                            }
-                          },
-                          "canEdit": {
-                            "type": "boolean",
-                            "readOnly": true,
-                            "description": "Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.\n",
-                            "x-oapi-codegen-extra-tags": {
-                              "db": "-",
-                              "json": "canEdit,omitempty"
-                            }
-                          },
-                          "canShare": {
-                            "type": "boolean",
-                            "readOnly": true,
-                            "description": "Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.\n",
-                            "x-oapi-codegen-extra-tags": {
-                              "db": "-",
-                              "json": "canShare,omitempty"
                             }
                           },
                           "designType": {
@@ -13868,7 +12966,7 @@ const DesignSchema: Record<string, unknown> = {
                             "x-go-type-skip-optional-pointer": true
                           },
                           "visibility": {
-                            "description": "Visibility scope (private, public, published). public is view-only; editing is reported by canEdit.",
+                            "description": "Visibility scope (private, public, published).",
                             "x-order": 7,
                             "type": "string",
                             "enum": [
@@ -13994,16 +13092,6 @@ const DesignSchema: Record<string, unknown> = {
                             "type": "string",
                             "format": "date-time",
                             "x-go-type-skip-optional-pointer": true
-                          },
-                          "canEdit": {
-                            "type": "boolean",
-                            "readOnly": true,
-                            "description": "Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.",
-                            "x-oapi-codegen-extra-tags": {
-                              "db": "-",
-                              "json": "canEdit,omitempty"
-                            },
-                            "x-order": 11
                           }
                         }
                       },
@@ -14211,6 +13299,7 @@ const DesignSchema: Record<string, unknown> = {
                         "provider",
                         "email",
                         "firstName",
+                        "lastName",
                         "status",
                         "createdAt",
                         "updatedAt",
@@ -14280,10 +13369,10 @@ const DesignSchema: Record<string, unknown> = {
                         "lastName": {
                           "type": "string",
                           "maxLength": 300,
-                          "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
+                          "description": "User's last name",
                           "x-oapi-codegen-extra-tags": {
                             "db": "last_name",
-                            "json": "lastName,omitempty"
+                            "json": "lastName"
                           }
                         },
                         "avatarUrl": {
@@ -15188,6 +14277,7 @@ const DesignSchema: Record<string, unknown> = {
                         "provider",
                         "email",
                         "firstName",
+                        "lastName",
                         "status",
                         "createdAt",
                         "updatedAt",
@@ -15257,10 +14347,10 @@ const DesignSchema: Record<string, unknown> = {
                         "lastName": {
                           "type": "string",
                           "maxLength": 300,
-                          "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
+                          "description": "User's last name",
                           "x-oapi-codegen-extra-tags": {
                             "db": "last_name",
-                            "json": "lastName,omitempty"
+                            "json": "lastName"
                           }
                         },
                         "avatarUrl": {
@@ -16233,13 +15323,11 @@ const DesignSchema: Record<string, unknown> = {
         ],
         "summary": "Share a resource",
         "operationId": "handleResourceShare",
-        "description": "Grants access to the actors listed in grantAccess, revokes access from the actors listed in revokeAccess, and optionally notifies the affected actors. Both lists are carried on a single request so a caller can grant and revoke in the same call. An actor is a user or a team, and a grant lets that user, or every member of that team, edit the resource. Visibility never grants editing: public is view-only.\n\nSharing takes edit access to the resource and the share permission for its type. On a design whose editorsCanShare setting is false, only the owner or a provider administrator may share it.\n\nThis one operation spans multiple resource types (design, filter, view), chosen at call time by resourceType, so the generated RTK Query client cannot auto-invalidate the affected resource's list cache the way a single-resource-type operation would: RTK Query cache tags are static per operation, derived from this operation's own OpenAPI tag, not from a runtime path parameter. A caller of the generated mutation must invalidate or refetch the relevant resource list itself after a successful share.",
         "parameters": [
           {
             "name": "resourceType",
             "in": "path",
             "required": true,
-            "description": "Kind of resource being shared - pattern (a design), filter or view.",
             "schema": {
               "type": "string"
             }
@@ -16248,7 +15336,6 @@ const DesignSchema: Record<string, unknown> = {
             "name": "resourceId",
             "in": "path",
             "required": true,
-            "description": "ID of the resource being shared.",
             "schema": {
               "type": "string"
             }
@@ -16260,271 +15347,19 @@ const DesignSchema: Record<string, unknown> = {
             "application/json": {
               "schema": {
                 "type": "object",
-                "additionalProperties": false,
-                "description": "Request body for POST /api/resource/{resourceType}/share/{resourceId}. Send both lists, empty when there is nothing to grant or revoke, and notifyUsers. The server drops a key it does not know without an error, so a misspelled key reports success and changes nothing.",
-                "required": [
-                  "grantAccess",
-                  "revokeAccess",
-                  "notifyUsers"
-                ],
-                "properties": {
-                  "grantAccess": {
-                    "type": "array",
-                    "description": "Actors to grant access to. May be empty.",
-                    "items": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "description": "One grant or revoke target in a ResourceAccessMappingPayload.",
-                      "required": [
-                        "actorId",
-                        "actorType"
-                      ],
-                      "properties": {
-                        "actorId": {
-                          "type": "string",
-                          "format": "uuid",
-                          "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-                          "x-go-type": "uuid.UUID",
-                          "x-go-type-import": {
-                            "path": "github.com/gofrs/uuid"
-                          },
-                          "x-go-name": "ActorId",
-                          "x-oapi-codegen-extra-tags": {
-                            "json": "actorId"
-                          }
-                        },
-                        "actorType": {
-                          "description": "Whether actorId names a user or a team.",
-                          "x-go-type": "ResourceAccessActorType",
-                          "x-go-name": "ActorType",
-                          "x-oapi-codegen-extra-tags": {
-                            "json": "actorType"
-                          },
-                          "type": "string",
-                          "enum": [
-                            "user",
-                            "team"
-                          ],
-                          "x-enum-varnames": [
-                            "ResourceAccessActorTypeUser",
-                            "ResourceAccessActorTypeTeam"
-                          ]
-                        }
-                      }
-                    },
-                    "x-go-name": "GrantAccess",
-                    "x-oapi-codegen-extra-tags": {
-                      "json": "grantAccess"
-                    }
-                  },
-                  "revokeAccess": {
-                    "type": "array",
-                    "description": "Actors to revoke access from. May be empty.",
-                    "items": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "description": "One grant or revoke target in a ResourceAccessMappingPayload.",
-                      "required": [
-                        "actorId",
-                        "actorType"
-                      ],
-                      "properties": {
-                        "actorId": {
-                          "type": "string",
-                          "format": "uuid",
-                          "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-                          "x-go-type": "uuid.UUID",
-                          "x-go-type-import": {
-                            "path": "github.com/gofrs/uuid"
-                          },
-                          "x-go-name": "ActorId",
-                          "x-oapi-codegen-extra-tags": {
-                            "json": "actorId"
-                          }
-                        },
-                        "actorType": {
-                          "description": "Whether actorId names a user or a team.",
-                          "x-go-type": "ResourceAccessActorType",
-                          "x-go-name": "ActorType",
-                          "x-oapi-codegen-extra-tags": {
-                            "json": "actorType"
-                          },
-                          "type": "string",
-                          "enum": [
-                            "user",
-                            "team"
-                          ],
-                          "x-enum-varnames": [
-                            "ResourceAccessActorTypeUser",
-                            "ResourceAccessActorTypeTeam"
-                          ]
-                        }
-                      }
-                    },
-                    "x-go-name": "RevokeAccess",
-                    "x-oapi-codegen-extra-tags": {
-                      "json": "revokeAccess"
-                    }
-                  },
-                  "notifyUsers": {
-                    "type": "boolean",
-                    "description": "Whether to notify the affected actors of the change.",
-                    "x-go-name": "NotifyUsers",
-                    "x-oapi-codegen-extra-tags": {
-                      "json": "notifyUsers"
-                    }
-                  },
-                  "editorsCanShare": {
-                    "type": "boolean",
-                    "description": "Sets the design's editorsCanShare setting; omit to leave it as stored. Designs only, and only the owner or a provider administrator may send it. A server refuses the whole request with 400 when the resource is not a design, and with 403 when the caller is anyone else. The answer lists access records only, so read the design to confirm the stored value.",
-                    "x-go-name": "EditorsCanShare",
-                    "x-oapi-codegen-extra-tags": {
-                      "json": "editorsCanShare,omitempty"
-                    }
-                  }
-                }
+                "additionalProperties": true
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "The access records this request granted and revoked. Null when the request changed no record.",
+            "description": "Resource access mapping",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "nullable": true,
-                  "items": {
-                    "x-go-type": "ResourceAccessMapping",
-                    "type": "object",
-                    "additionalProperties": false,
-                    "description": "One access record - the grant of a resource to a user or team. A revoked record is kept, with deletedAt set.",
-                    "required": [
-                      "id",
-                      "actorId",
-                      "actorType",
-                      "resourceId",
-                      "resourceType",
-                      "owner",
-                      "createdAt",
-                      "updatedAt"
-                    ],
-                    "properties": {
-                      "id": {
-                        "type": "string",
-                        "format": "uuid",
-                        "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-                        "x-go-type": "uuid.UUID",
-                        "x-go-type-import": {
-                          "path": "github.com/gofrs/uuid"
-                        },
-                        "x-go-name": "ID"
-                      },
-                      "actorId": {
-                        "type": "string",
-                        "format": "uuid",
-                        "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-                        "x-go-type": "uuid.UUID",
-                        "x-go-type-import": {
-                          "path": "github.com/gofrs/uuid"
-                        },
-                        "x-go-name": "ActorId",
-                        "x-oapi-codegen-extra-tags": {
-                          "db": "actor_id",
-                          "json": "actorId"
-                        }
-                      },
-                      "actorType": {
-                        "description": "Whether actorId names a user or a team.",
-                        "x-go-type": "ResourceAccessActorType",
-                        "x-oapi-codegen-extra-tags": {
-                          "db": "actor_type",
-                          "json": "actorType"
-                        },
-                        "type": "string",
-                        "enum": [
-                          "user",
-                          "team"
-                        ],
-                        "x-enum-varnames": [
-                          "ResourceAccessActorTypeUser",
-                          "ResourceAccessActorTypeTeam"
-                        ]
-                      },
-                      "resourceId": {
-                        "type": "string",
-                        "format": "uuid",
-                        "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-                        "x-go-type": "uuid.UUID",
-                        "x-go-type-import": {
-                          "path": "github.com/gofrs/uuid"
-                        },
-                        "x-go-name": "ResourceId",
-                        "x-oapi-codegen-extra-tags": {
-                          "db": "resource_id",
-                          "json": "resourceId"
-                        }
-                      },
-                      "resourceType": {
-                        "type": "string",
-                        "description": "Kind of the shared resource - pattern (a design), filter or view.",
-                        "maxLength": 255,
-                        "x-oapi-codegen-extra-tags": {
-                          "db": "resource_type",
-                          "json": "resourceType"
-                        }
-                      },
-                      "owner": {
-                        "type": "string",
-                        "format": "uuid",
-                        "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-                        "x-go-type": "uuid.UUID",
-                        "x-go-type-import": {
-                          "path": "github.com/gofrs/uuid"
-                        },
-                        "x-oapi-codegen-extra-tags": {
-                          "db": "owner",
-                          "json": "owner"
-                        }
-                      },
-                      "createdAt": {
-                        "description": "When the record was created.",
-                        "x-oapi-codegen-extra-tags": {
-                          "db": "created_at",
-                          "json": "createdAt"
-                        },
-                        "type": "string",
-                        "format": "date-time",
-                        "x-go-type-skip-optional-pointer": true
-                      },
-                      "updatedAt": {
-                        "description": "When the record was last changed.",
-                        "x-oapi-codegen-extra-tags": {
-                          "db": "updated_at",
-                          "json": "updatedAt"
-                        },
-                        "type": "string",
-                        "format": "date-time",
-                        "x-go-type-skip-optional-pointer": true
-                      },
-                      "deletedAt": {
-                        "type": "string",
-                        "format": "date-time",
-                        "nullable": true,
-                        "description": "When access was revoked. Null or absent while the grant is live.",
-                        "x-go-type": "meshcore.NullTime",
-                        "x-go-type-import": {
-                          "path": "github.com/meshery/schemas/models/core",
-                          "name": "meshcore"
-                        },
-                        "x-oapi-codegen-extra-tags": {
-                          "db": "deleted_at",
-                          "json": "deletedAt,omitempty"
-                        }
-                      }
-                    }
-                  }
+                  "type": "object",
+                  "additionalProperties": true
                 }
               }
             }
@@ -16545,120 +15380,6 @@ const DesignSchema: Record<string, unknown> = {
               "text/plain": {
                 "schema": {
                   "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "error": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The sentence the caller is shown."
-                    },
-                    "code": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
-                    },
-                    "severity": {
-                      "type": "string",
-                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
-                      "enum": [
-                        "emergency",
-                        "alert",
-                        "critical",
-                        "fatal"
-                      ]
-                    },
-                    "probableCause": {
-                      "type": "array",
-                      "description": "MeshKit's probable causes of the error.",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "suggestedRemediation": {
-                      "type": "array",
-                      "description": "MeshKit's suggested remediations for the error.",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "planRequirement": {
-                      "type": "object",
-                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
-                      "required": [
-                        "organizationId",
-                        "currentPlans",
-                        "eligiblePlans",
-                        "upgradeRoles"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "organizationId": {
-                          "type": "string",
-                          "format": "uuid",
-                          "x-go-type": "uuid.UUID",
-                          "x-go-type-import": {
-                            "path": "github.com/gofrs/uuid"
-                          },
-                          "x-go-name": "OrganizationID",
-                          "description": "The organization whose plan was checked, the acting organization of the call."
-                        },
-                        "feature": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
-                        },
-                        "featureTitle": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
-                        },
-                        "currentPlans": {
-                          "type": "array",
-                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "eligiblePlans": {
-                          "type": "array",
-                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "upgradeUrl": {
-                          "type": "string",
-                          "format": "uri",
-                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
-                        },
-                        "upgradeRoles": {
-                          "type": "array",
-                          "minItems": 1,
-                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        }
-                      }
-                    }
-                  }
                 }
               }
             }
@@ -16786,7 +15507,7 @@ const DesignSchema: Record<string, unknown> = {
         ],
         "summary": "Share a design, view, or filter by email",
         "operationId": "shareDesign",
-        "description": "Shares a design (pattern), view, or filter with a list of email\naddresses. When `share` is true, the content's visibility is flipped to\npublic, which lets anyone with the link view it and nobody else edit\nit, and an invitation email is sent to each recipient. When `share`\nis false, visibility is reverted to private. Changing the sharing\nmode takes edit access and the share permission; on a design whose\neditorsCanShare setting is false, only the owner or a provider\nadministrator may change it.\n",
+        "description": "Shares a design (pattern), view, or filter with a list of email\naddresses. When `share` is true, the content's visibility is flipped to\npublic and an invitation email is sent to each recipient. When `share`\nis false, visibility is reverted to private. Only the owner of the\ncontent may change its sharing mode.\n",
         "requestBody": {
           "description": "Body for sharing a design, filter, or view with recipients by email.",
           "required": true,
@@ -16830,7 +15551,7 @@ const DesignSchema: Record<string, unknown> = {
                   },
                   "share": {
                     "type": "boolean",
-                    "description": "When true, flip visibility to public (view-only) and send\ninvitation emails to the recipients. When false, revert visibility to private.\n"
+                    "description": "When true, flip visibility to public and send invitation emails to\nthe recipients. When false, revert visibility to private.\n"
                   }
                 }
               }
@@ -16862,7 +15583,7 @@ const DesignSchema: Record<string, unknown> = {
             }
           },
           "403": {
-            "description": "Caller may not change how this content is shared."
+            "description": "Caller is not the owner of the content."
           },
           "404": {
             "description": "Result not found",
@@ -17091,6 +15812,7 @@ const DesignSchema: Record<string, unknown> = {
                               "provider",
                               "email",
                               "firstName",
+                              "lastName",
                               "status",
                               "createdAt",
                               "updatedAt",
@@ -17160,10 +15882,10 @@ const DesignSchema: Record<string, unknown> = {
                               "lastName": {
                                 "type": "string",
                                 "maxLength": 300,
-                                "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
+                                "description": "User's last name",
                                 "x-oapi-codegen-extra-tags": {
                                   "db": "last_name",
-                                  "json": "lastName,omitempty"
+                                  "json": "lastName"
                                 }
                               },
                               "avatarUrl": {
@@ -17956,7 +16678,7 @@ const DesignSchema: Record<string, unknown> = {
           "application/json": {
             "schema": {
               "type": "object",
-              "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+              "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
               "required": [
                 "error"
               ],
@@ -17994,69 +16716,6 @@ const DesignSchema: Record<string, unknown> = {
                   "description": "MeshKit's suggested remediations for the error.",
                   "items": {
                     "type": "string"
-                  }
-                },
-                "planRequirement": {
-                  "type": "object",
-                  "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
-                  "required": [
-                    "organizationId",
-                    "currentPlans",
-                    "eligiblePlans",
-                    "upgradeRoles"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "organizationId": {
-                      "type": "string",
-                      "format": "uuid",
-                      "x-go-type": "uuid.UUID",
-                      "x-go-type-import": {
-                        "path": "github.com/gofrs/uuid"
-                      },
-                      "x-go-name": "OrganizationID",
-                      "description": "The organization whose plan was checked, the acting organization of the call."
-                    },
-                    "feature": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
-                    },
-                    "featureTitle": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
-                    },
-                    "currentPlans": {
-                      "type": "array",
-                      "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
-                      "items": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    },
-                    "eligiblePlans": {
-                      "type": "array",
-                      "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
-                      "items": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    },
-                    "upgradeUrl": {
-                      "type": "string",
-                      "format": "uri",
-                      "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
-                    },
-                    "upgradeRoles": {
-                      "type": "array",
-                      "minItems": 1,
-                      "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
-                      "items": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    }
                   }
                 }
               }
@@ -18070,7 +16729,7 @@ const DesignSchema: Record<string, unknown> = {
           "application/json": {
             "schema": {
               "type": "object",
-              "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+              "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
               "required": [
                 "error"
               ],
@@ -18108,69 +16767,6 @@ const DesignSchema: Record<string, unknown> = {
                   "description": "MeshKit's suggested remediations for the error.",
                   "items": {
                     "type": "string"
-                  }
-                },
-                "planRequirement": {
-                  "type": "object",
-                  "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
-                  "required": [
-                    "organizationId",
-                    "currentPlans",
-                    "eligiblePlans",
-                    "upgradeRoles"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "organizationId": {
-                      "type": "string",
-                      "format": "uuid",
-                      "x-go-type": "uuid.UUID",
-                      "x-go-type-import": {
-                        "path": "github.com/gofrs/uuid"
-                      },
-                      "x-go-name": "OrganizationID",
-                      "description": "The organization whose plan was checked, the acting organization of the call."
-                    },
-                    "feature": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
-                    },
-                    "featureTitle": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
-                    },
-                    "currentPlans": {
-                      "type": "array",
-                      "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
-                      "items": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    },
-                    "eligiblePlans": {
-                      "type": "array",
-                      "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
-                      "items": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    },
-                    "upgradeUrl": {
-                      "type": "string",
-                      "format": "uri",
-                      "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
-                    },
-                    "upgradeRoles": {
-                      "type": "array",
-                      "minItems": 1,
-                      "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
-                      "items": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    }
                   }
                 }
               }
@@ -18330,15 +16926,6 @@ const DesignSchema: Record<string, unknown> = {
             "x-order": 5,
             "additionalProperties": true,
             "properties": {
-              "editorsCanShare": {
-                "description": "Whether people who can edit this design, besides its owner, may also share it and change its visibility. Absent means true. Only the owner or a provider administrator changes it, through handleResourceShare; a server keeps the stored value on every other write to an existing design, a refresh from its source included, and a clone starts without it.",
-                "type": "boolean",
-                "x-go-name": "EditorsCanShare",
-                "x-oapi-codegen-extra-tags": {
-                  "json": "editorsCanShare,omitempty",
-                  "yaml": "editorsCanShare,omitempty"
-                }
-              },
               "resolvedAliases": {
                 "description": "Map of resolved aliases present in the design",
                 "type": "object",
@@ -18528,10 +17115,10 @@ const DesignSchema: Record<string, unknown> = {
                       }
                     },
                     "model": {
-                      "x-go-type": "*modelv1beta2.ModelDefinition",
+                      "x-go-type": "*modelv1beta1.ModelDefinition",
                       "x-go-type-import": {
-                        "path": "github.com/meshery/schemas/models/v1beta2/model",
-                        "name": "modelv1beta2"
+                        "path": "github.com/meshery/schemas/models/v1beta1/model",
+                        "name": "modelv1beta1"
                       },
                       "x-order": 7,
                       "description": "Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models",
@@ -18546,25 +17133,27 @@ const DesignSchema: Record<string, unknown> = {
                       "type": "object",
                       "properties": {
                         "id": {
+                          "description": "Uniquely identifies the entity (i.e. component) as defined in a declaration (i.e. design).",
+                          "x-order": 1,
+                          "x-oapi-codegen-extra-tags": {
+                            "yaml": "id",
+                            "json": "id"
+                          },
                           "type": "string",
                           "format": "uuid",
-                          "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
                           "x-go-type": "uuid.UUID",
                           "x-go-type-import": {
                             "path": "github.com/gofrs/uuid"
-                          },
-                          "x-order": 1,
-                          "x-oapi-codegen-extra-tags": {
-                            "json": "id"
                           }
                         },
                         "schemaVersion": {
                           "description": "Specifies the version of the schema used for the definition.",
                           "x-order": 2,
                           "x-oapi-codegen-extra-tags": {
+                            "yaml": "schemaVersion",
                             "json": "schemaVersion"
                           },
-                          "default": "models.meshery.io/v1beta2",
+                          "default": "models.meshery.io/v1beta1",
                           "type": "string",
                           "minLength": 2,
                           "maxLength": 100,
@@ -18583,6 +17172,7 @@ const DesignSchema: Record<string, unknown> = {
                           "type": "string",
                           "x-order": 3,
                           "x-oapi-codegen-extra-tags": {
+                            "yaml": "version",
                             "json": "version"
                           },
                           "minLength": 5,
@@ -18599,6 +17189,7 @@ const DesignSchema: Record<string, unknown> = {
                           ],
                           "x-order": 4,
                           "x-oapi-codegen-extra-tags": {
+                            "yaml": "name",
                             "json": "name"
                           },
                           "default": "untitled-model"
@@ -18615,6 +17206,7 @@ const DesignSchema: Record<string, unknown> = {
                           ],
                           "x-order": 5,
                           "x-oapi-codegen-extra-tags": {
+                            "yaml": "displayName",
                             "json": "displayName"
                           },
                           "default": "Untitled Model"
@@ -18627,6 +17219,7 @@ const DesignSchema: Record<string, unknown> = {
                           "maxLength": 1000,
                           "x-order": 6,
                           "x-oapi-codegen-extra-tags": {
+                            "yaml": "description,omitempty",
                             "json": "description,omitempty"
                           }
                         },
@@ -18640,24 +17233,26 @@ const DesignSchema: Record<string, unknown> = {
                           ],
                           "x-order": 7,
                           "x-oapi-codegen-extra-tags": {
+                            "yaml": "status",
                             "json": "status"
                           },
                           "default": "enabled"
                         },
                         "registrant": {
-                          "description": "Connection identifying the entity that registered this model.",
                           "x-oapi-codegen-extra-tags": {
+                            "yaml": "registrant",
                             "json": "registrant",
                             "gorm": "foreignKey:RegistrantId;references:ID"
                           },
                           "x-order": 8,
-                          "x-go-type": "connectionv1beta3.Connection",
+                          "x-go-type": "connectionv1beta1.Connection",
                           "x-go-type-import": {
-                            "path": "github.com/meshery/schemas/models/v1beta3/connection",
-                            "name": "connectionv1beta3"
+                            "path": "github.com/meshery/schemas/models/v1beta1/connection",
+                            "name": "connectionv1beta1"
                           },
                           "$id": "https://schemas.meshery.io/connection.yaml",
                           "$schema": "http://json-schema.org/draft-07/schema#",
+                          "description": "Meshery Connections are managed and unmanaged resources that either through discovery or manual entry are tracked by Meshery. Learn more at https://docs.meshery.io/concepts/logical/connections",
                           "additionalProperties": false,
                           "type": "object",
                           "required": [
@@ -18667,205 +17262,81 @@ const DesignSchema: Record<string, unknown> = {
                             "type",
                             "subType",
                             "kind",
-                            "status",
-                            "organizationId"
+                            "status"
                           ],
                           "properties": {
                             "id": {
-                              "type": "string",
-                              "format": "uuid",
-                              "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-                              "x-go-type": "uuid.UUID",
-                              "x-go-type-import": {
-                                "path": "github.com/gofrs/uuid"
-                              },
+                              "description": "Connection ID",
                               "x-order": 1,
                               "x-go-name": "ID",
                               "x-oapi-codegen-extra-tags": {
-                                "db": "id"
+                                "db": "id",
+                                "yaml": "id"
+                              },
+                              "type": "string",
+                              "format": "uuid",
+                              "x-go-type": "uuid.UUID",
+                              "x-go-type-import": {
+                                "path": "github.com/gofrs/uuid"
                               }
                             },
                             "name": {
                               "x-oapi-codegen-extra-tags": {
-                                "db": "name"
+                                "db": "name",
+                                "yaml": "name"
                               },
                               "x-order": 2,
                               "type": "string",
-                              "description": "Connection Name",
-                              "minLength": 1,
-                              "maxLength": 255
-                            },
-                            "description": {
-                              "x-oapi-codegen-extra-tags": {
-                                "db": "description",
-                                "json": "description,omitempty"
-                              },
-                              "x-order": 3,
-                              "type": "string",
-                              "description": "Human-readable description of the connection and its purpose.",
-                              "maxLength": 1000
-                            },
-                            "url": {
-                              "x-oapi-codegen-extra-tags": {
-                                "db": "url",
-                                "json": "url,omitempty"
-                              },
-                              "x-order": 4,
-                              "type": "string",
-                              "format": "uri",
-                              "description": "URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL).",
-                              "maxLength": 2048
+                              "description": "Connection Name"
                             },
                             "credentialId": {
-                              "type": "string",
-                              "format": "uuid",
-                              "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-                              "x-go-type": "uuid.UUID",
-                              "x-go-type-import": {
-                                "path": "github.com/gofrs/uuid"
-                              },
                               "x-go-name": "CredentialID",
                               "x-oapi-codegen-extra-tags": {
                                 "db": "credential_id",
-                                "json": "credentialId"
+                                "yaml": "credentialId"
                               },
-                              "x-order": 5
+                              "x-order": 3,
+                              "description": "Associated Credential ID",
+                              "type": "string",
+                              "format": "uuid",
+                              "x-go-type": "uuid.UUID",
+                              "x-go-type-import": {
+                                "path": "github.com/gofrs/uuid"
+                              }
                             },
                             "type": {
                               "x-oapi-codegen-extra-tags": {
                                 "db": "type",
-                                "gorm": "column:type",
-                                "json": "type",
                                 "yaml": "type"
                               },
-                              "x-go-name": "ConnectionType",
-                              "x-order": 6,
+                              "x-order": 4,
                               "type": "string",
-                              "description": "Connection Type (platform, telemetry, collaboration)",
-                              "maxLength": 255
+                              "description": "Connection Type (platform, telemetry, collaboration)"
                             },
                             "subType": {
                               "x-oapi-codegen-extra-tags": {
                                 "db": "sub_type",
-                                "json": "subType"
+                                "yaml": "subType"
                               },
-                              "x-order": 7,
+                              "x-order": 5,
                               "type": "string",
-                              "description": "Connection Subtype (cloud, identity, metrics, chat, git, orchestration)",
-                              "maxLength": 255
+                              "description": "Connection Subtype (cloud, identity, metrics, chat, git, orchestration)"
                             },
                             "kind": {
                               "x-oapi-codegen-extra-tags": {
-                                "db": "kind"
+                                "db": "kind",
+                                "yaml": "kind"
                               },
-                              "x-order": 8,
+                              "x-order": 6,
                               "type": "string",
-                              "description": "Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop)",
-                              "maxLength": 255
-                            },
-                            "modelReference": {
-                              "x-go-type": "modelv1beta1.ModelReference",
-                              "x-go-type-import": {
-                                "path": "github.com/meshery/schemas/models/v1beta1/model",
-                                "name": "modelv1beta1"
-                              },
-                              "x-order": 8,
-                              "description": "Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models",
-                              "x-oapi-codegen-extra-tags": {
-                                "gorm": "model_reference",
-                                "db": "model_reference",
-                                "json": "modelReference",
-                                "yaml": "modelReference"
-                              },
-                              "x-generate-db-helpers": true,
-                              "type": "object",
-                              "required": [
-                                "id",
-                                "name",
-                                "version",
-                                "displayName",
-                                "model",
-                                "registrant"
-                              ],
-                              "properties": {
-                                "id": {
-                                  "type": "string",
-                                  "format": "uuid",
-                                  "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-                                  "x-go-type": "uuid.UUID",
-                                  "x-go-type-import": {
-                                    "path": "github.com/gofrs/uuid"
-                                  }
-                                },
-                                "name": {
-                                  "type": "string",
-                                  "description": "The unique name for the model within the scope of a registrant.",
-                                  "pattern": "^[a-z0-9-]+$",
-                                  "examples": [
-                                    "cert-manager"
-                                  ]
-                                },
-                                "version": {
-                                  "description": "Version of the model definition.",
-                                  "type": "string",
-                                  "minLength": 5,
-                                  "maxLength": 100,
-                                  "pattern": "^[a-z0-9]+.[0-9]+.[0-9]+(-[0-9A-Za-z-]+(.[0-9A-Za-z-]+)*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$"
-                                },
-                                "displayName": {
-                                  "type": "string",
-                                  "description": "Human-readable name for the model.",
-                                  "minLength": 1,
-                                  "maxLength": 100,
-                                  "pattern": "^[a-zA-Z0-9 ]+$",
-                                  "examples": [
-                                    "Cert Manager"
-                                  ]
-                                },
-                                "model": {
-                                  "type": "object",
-                                  "description": "Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31).",
-                                  "required": [
-                                    "version"
-                                  ],
-                                  "properties": {
-                                    "version": {
-                                      "description": "Version of the model as defined by the registrant.",
-                                      "x-oapi-codegen-extra-tags": {
-                                        "json": "version"
-                                      },
-                                      "x-order": 1,
-                                      "type": "string",
-                                      "minLength": 5,
-                                      "maxLength": 100,
-                                      "pattern": "^[a-z0-9]+.[0-9]+.[0-9]+(-[0-9A-Za-z-]+(.[0-9A-Za-z-]+)*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$"
-                                    }
-                                  }
-                                },
-                                "registrant": {
-                                  "x-go-type": "RegistrantReference",
-                                  "x-oapi-codegen-extra-tags": {
-                                    "json": "registrant"
-                                  },
-                                  "type": "object",
-                                  "required": [
-                                    "kind"
-                                  ],
-                                  "properties": {
-                                    "kind": {
-                                      "type": "string",
-                                      "description": "Kind of the registrant.",
-                                      "maxLength": 255
-                                    }
-                                  }
-                                }
-                              }
+                              "description": "Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github)"
                             },
                             "metadata": {
                               "x-oapi-codegen-extra-tags": {
-                                "db": "metadata"
+                                "db": "metadata",
+                                "yaml": "metadata"
                               },
-                              "x-order": 9,
+                              "x-order": 7,
                               "x-go-type": "core.Map",
                               "x-go-type-import": {
                                 "path": "github.com/meshery/schemas/models/core"
@@ -18874,491 +17345,12 @@ const DesignSchema: Record<string, unknown> = {
                               "type": "object",
                               "description": "Additional connection metadata"
                             },
-                            "credentialSchema": {
-                              "x-oapi-codegen-extra-tags": {
-                                "db": "credential_schema"
-                              },
-                              "x-order": 9,
-                              "x-go-type": "core.Map",
-                              "x-go-type-import": {
-                                "path": "github.com/meshery/schemas/models/core"
-                              },
-                              "x-go-type-skip-optional-pointer": true,
-                              "type": "object",
-                              "description": "Schema for the credential Associated with the connection"
-                            },
-                            "connectionSchema": {
-                              "x-oapi-codegen-extra-tags": {
-                                "db": "connection_schema"
-                              },
-                              "x-order": 9,
-                              "x-go-type": "core.Map",
-                              "x-go-type-import": {
-                                "path": "github.com/meshery/schemas/models/core"
-                              },
-                              "x-go-type-skip-optional-pointer": true,
-                              "type": "object",
-                              "description": "Schema for the connection"
-                            },
-                            "styles": {
-                              "x-oapi-codegen-extra-tags": {
-                                "gorm": "type:bytes;serializer:json",
-                                "db": "-",
-                                "yaml": "styles",
-                                "json": "styles"
-                              },
-                              "x-go-type": "core.ComponentStyles",
-                              "x-go-type-import": {
-                                "path": "github.com/meshery/schemas/models/core",
-                                "name": "core"
-                              },
-                              "x-order": 17,
-                              "description": "Visualization styles for the connection, including svgColor and svgWhite used for UI representation.",
-                              "type": "object",
-                              "required": [
-                                "shape",
-                                "primaryColor",
-                                "svgColor",
-                                "svgWhite",
-                                "svgComplete"
-                              ],
-                              "allOf": [
-                                {
-                                  "type": "object",
-                                  "description": "Common styles for all entities",
-                                  "additionalProperties": true,
-                                  "required": [
-                                    "primaryColor",
-                                    "svgColor",
-                                    "svgWhite",
-                                    "svgComplete"
-                                  ],
-                                  "properties": {
-                                    "primaryColor": {
-                                      "type": "string",
-                                      "description": "Primary color of the component used for UI representation.",
-                                      "maxLength": 500
-                                    },
-                                    "secondaryColor": {
-                                      "type": "string",
-                                      "description": "Secondary color of the entity used for UI representation.",
-                                      "maxLength": 500
-                                    },
-                                    "svgWhite": {
-                                      "type": "string",
-                                      "description": "White SVG of the entity used for UI representation on dark background.",
-                                      "maxLength": 500
-                                    },
-                                    "svgColor": {
-                                      "type": "string",
-                                      "description": "Colored SVG of the entity used for UI representation on light background.",
-                                      "maxLength": 500
-                                    },
-                                    "svgComplete": {
-                                      "type": "string",
-                                      "description": "Complete SVG of the entity used for UI representation, often inclusive of background.",
-                                      "maxLength": 500
-                                    },
-                                    "color": {
-                                      "type": "string",
-                                      "description": "The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g.",
-                                      "maxLength": 500
-                                    },
-                                    "textOpacity": {
-                                      "type": "number",
-                                      "description": "The opacity of the label text, including its outline.",
-                                      "minimum": 0,
-                                      "maximum": 1
-                                    },
-                                    "fontFamily": {
-                                      "type": "string",
-                                      "description": "A comma-separated list of font names to use on the label text.",
-                                      "maxLength": 500
-                                    },
-                                    "fontSize": {
-                                      "type": "string",
-                                      "description": "The size of the label text.",
-                                      "maxLength": 500
-                                    },
-                                    "fontStyle": {
-                                      "type": "string",
-                                      "description": "A CSS font style to be applied to the label text.",
-                                      "maxLength": 500
-                                    },
-                                    "fontWeight": {
-                                      "type": "string",
-                                      "description": "A CSS font weight to be applied to the label text.",
-                                      "maxLength": 500
-                                    },
-                                    "textTransform": {
-                                      "type": "string",
-                                      "description": "A transformation to apply to the label text",
-                                      "enum": [
-                                        "none",
-                                        "uppercase",
-                                        "lowercase"
-                                      ]
-                                    },
-                                    "opacity": {
-                                      "type": "number",
-                                      "description": "The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children.",
-                                      "minimum": 0,
-                                      "maximum": 1
-                                    },
-                                    "zIndex": {
-                                      "type": "integer",
-                                      "description": "An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index.",
-                                      "minimum": 0
-                                    },
-                                    "label": {
-                                      "type": "string",
-                                      "description": "The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id",
-                                      "maxLength": 500
-                                    },
-                                    "animation": {
-                                      "type": "object",
-                                      "description": "The animation to apply to the element. example ripple,bounce,etc"
-                                    }
-                                  }
-                                },
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "shape": {
-                                      "type": "string",
-                                      "description": "The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes)",
-                                      "enum": [
-                                        "ellipse",
-                                        "triangle",
-                                        "round-triangle",
-                                        "rectangle",
-                                        "round-rectangle",
-                                        "bottom-round-rectangle",
-                                        "cut-rectangle",
-                                        "barrel",
-                                        "rhomboid",
-                                        "diamond",
-                                        "round-diamond",
-                                        "pentagon",
-                                        "round-pentagon",
-                                        "hexagon",
-                                        "round-hexagon",
-                                        "concave-hexagon",
-                                        "heptagon",
-                                        "round-heptagon",
-                                        "octagon",
-                                        "round-octagon",
-                                        "star",
-                                        "tag",
-                                        "round-tag",
-                                        "vee",
-                                        "polygon"
-                                      ]
-                                    },
-                                    "position": {
-                                      "type": "object",
-                                      "additionalProperties": false,
-                                      "required": [
-                                        "x",
-                                        "y"
-                                      ],
-                                      "description": "The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position.",
-                                      "properties": {
-                                        "x": {
-                                          "type": "number",
-                                          "description": "The x-coordinate of the node.",
-                                          "minimum": -1000000,
-                                          "maximum": 1000000,
-                                          "x-go-type": "float64"
-                                        },
-                                        "y": {
-                                          "type": "number",
-                                          "description": "The y-coordinate of the node.",
-                                          "minimum": -1000000,
-                                          "maximum": 1000000,
-                                          "x-go-type": "float64"
-                                        }
-                                      }
-                                    },
-                                    "bodyText": {
-                                      "type": "string",
-                                      "description": "The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id",
-                                      "maxLength": 500
-                                    },
-                                    "bodyTextWrap": {
-                                      "type": "string",
-                                      "description": "How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'.",
-                                      "enum": [
-                                        "none",
-                                        "wrap",
-                                        "ellipsis"
-                                      ]
-                                    },
-                                    "bodyTextMaxWidth": {
-                                      "type": "string",
-                                      "description": "The maximum width for wrapping text in the node.",
-                                      "maxLength": 50
-                                    },
-                                    "bodyTextOpacity": {
-                                      "type": "number",
-                                      "description": "The opacity of the node's body text, including its outline.",
-                                      "minimum": 0,
-                                      "maximum": 1
-                                    },
-                                    "bodyTextBackgroundColor": {
-                                      "type": "string",
-                                      "description": "The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g.",
-                                      "maxLength": 100
-                                    },
-                                    "bodyTextFontSize": {
-                                      "type": "number",
-                                      "description": "The size of the node's body text.",
-                                      "minimum": 0
-                                    },
-                                    "bodyTextColor": {
-                                      "type": "string",
-                                      "description": "The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g.",
-                                      "maxLength": 100
-                                    },
-                                    "bodyTextFontWeight": {
-                                      "type": "string",
-                                      "description": "A CSS font weight to be applied to the node's body text.",
-                                      "maxLength": 50
-                                    },
-                                    "bodyTextHorizontalAlign": {
-                                      "type": "string",
-                                      "description": "A CSS horizontal alignment to be applied to the node's body text.",
-                                      "maxLength": 50
-                                    },
-                                    "bodyTextDecoration": {
-                                      "type": "string",
-                                      "description": "A CSS text decoration to be applied to the node's body text.",
-                                      "maxLength": 100
-                                    },
-                                    "bodyTextVerticalAlign": {
-                                      "type": "string",
-                                      "description": "A CSS vertical alignment to be applied to the node's body text.",
-                                      "maxLength": 50
-                                    },
-                                    "width": {
-                                      "type": "number",
-                                      "description": "The width of the node's body or the width of an edge's line.",
-                                      "minimum": 0
-                                    },
-                                    "height": {
-                                      "type": "number",
-                                      "description": "The height of the node's body",
-                                      "minimum": 0
-                                    },
-                                    "backgroundImage": {
-                                      "type": "string",
-                                      "format": "uri",
-                                      "description": "The URL that points to the image to show in the node.",
-                                      "maxLength": 2048
-                                    },
-                                    "backgroundColor": {
-                                      "type": "string",
-                                      "description": "The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g.",
-                                      "maxLength": 100
-                                    },
-                                    "backgroundBlacken": {
-                                      "type": "number",
-                                      "description": "Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1.",
-                                      "maximum": 1,
-                                      "minimum": -1
-                                    },
-                                    "backgroundOpacity": {
-                                      "type": "number",
-                                      "description": "The opacity level of the node's background colour",
-                                      "maximum": 1,
-                                      "minimum": 0
-                                    },
-                                    "backgroundPositionX": {
-                                      "type": "string",
-                                      "description": "The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px)",
-                                      "maxLength": 50
-                                    },
-                                    "backgroundPositionY": {
-                                      "type": "string",
-                                      "description": "The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px)",
-                                      "maxLength": 50
-                                    },
-                                    "backgroundOffsetX": {
-                                      "type": "string",
-                                      "description": "The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px)",
-                                      "maxLength": 50
-                                    },
-                                    "backgroundOffsetY": {
-                                      "type": "string",
-                                      "description": "The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px)",
-                                      "maxLength": 50
-                                    },
-                                    "backgroundFit": {
-                                      "type": "string",
-                                      "description": "How the background image is fit to the node. Can be 'none', 'contain', or 'cover'.",
-                                      "enum": [
-                                        "none",
-                                        "contain",
-                                        "cover"
-                                      ]
-                                    },
-                                    "backgroundClip": {
-                                      "type": "string",
-                                      "description": "How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'.",
-                                      "enum": [
-                                        "none",
-                                        "node",
-                                        "node-border"
-                                      ]
-                                    },
-                                    "backgroundWidthRelativeTo": {
-                                      "type": "string",
-                                      "description": "How the background image's width is determined. Can be 'none', 'inner', or 'outer'.",
-                                      "enum": [
-                                        "none",
-                                        "inner",
-                                        "outer"
-                                      ]
-                                    },
-                                    "backgroundHeightRelativeTo": {
-                                      "type": "string",
-                                      "description": "How the background image's height is determined. Can be 'none', 'inner', or 'outer'.",
-                                      "enum": [
-                                        "none",
-                                        "inner",
-                                        "outer"
-                                      ]
-                                    },
-                                    "borderWidth": {
-                                      "type": "number",
-                                      "description": "The size of the node's border.",
-                                      "minimum": 0
-                                    },
-                                    "borderStyle": {
-                                      "type": "string",
-                                      "description": "The style of the node's border",
-                                      "enum": [
-                                        "solid",
-                                        "dotted",
-                                        "dashed",
-                                        "double"
-                                      ]
-                                    },
-                                    "borderColor": {
-                                      "type": "string",
-                                      "description": "The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g.",
-                                      "maxLength": 100
-                                    },
-                                    "borderOpacity": {
-                                      "type": "number",
-                                      "description": "The opacity of the node's border",
-                                      "minimum": 0,
-                                      "maximum": 1
-                                    },
-                                    "padding": {
-                                      "type": "number",
-                                      "description": "The amount of padding around all sides of the node.",
-                                      "minimum": 0
-                                    },
-                                    "textHalign": {
-                                      "type": "string",
-                                      "description": "The horizontal alignment of a node's label",
-                                      "enum": [
-                                        "left",
-                                        "center",
-                                        "right"
-                                      ]
-                                    },
-                                    "textValign": {
-                                      "type": "string",
-                                      "description": "The vertical alignment of a node's label",
-                                      "enum": [
-                                        "top",
-                                        "center",
-                                        "bottom"
-                                      ]
-                                    },
-                                    "ghost": {
-                                      "type": "string",
-                                      "description": "Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset.",
-                                      "default": "no",
-                                      "enum": [
-                                        "yes",
-                                        "no"
-                                      ]
-                                    },
-                                    "activeBgColor": {
-                                      "type": "string",
-                                      "description": "The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g.",
-                                      "maxLength": 100
-                                    },
-                                    "activeBgOpacity": {
-                                      "type": "string",
-                                      "description": "The opacity of the active background indicator. Selector needs to be *core*.",
-                                      "maxLength": 50
-                                    },
-                                    "activeBgSize": {
-                                      "type": "string",
-                                      "description": "The opacity of the active background indicator. Selector needs to be *core*.",
-                                      "maxLength": 50
-                                    },
-                                    "selectionBoxColor": {
-                                      "type": "string",
-                                      "description": "The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g.",
-                                      "maxLength": 100
-                                    },
-                                    "selectionBoxBorderWidth": {
-                                      "type": "number",
-                                      "description": "The size of the border on the selection box. Selector needs to be *core*",
-                                      "minimum": 0
-                                    },
-                                    "selectionBoxOpacity": {
-                                      "type": "number",
-                                      "description": "The opacity of the selection box. Selector needs to be *core*",
-                                      "minimum": 0,
-                                      "maximum": 1
-                                    },
-                                    "outsideTextureBgColor": {
-                                      "type": "string",
-                                      "description": "The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g.",
-                                      "maxLength": 100
-                                    },
-                                    "outsideTextureBgOpacity": {
-                                      "type": "number",
-                                      "description": "The opacity of the area outside the viewport texture. Selector needs to be *core*",
-                                      "minimum": 0,
-                                      "maximum": 1
-                                    },
-                                    "shapePolygonPoints": {
-                                      "type": "string",
-                                      "description": "An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 )",
-                                      "maxLength": 2000
-                                    },
-                                    "menuBackgroundColor": {
-                                      "type": "string",
-                                      "description": "The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g.",
-                                      "maxLength": 100
-                                    },
-                                    "menuBackgroundOpacity": {
-                                      "type": "number",
-                                      "description": "The opacity of the background of the component menu.",
-                                      "minimum": 0,
-                                      "maximum": 1
-                                    },
-                                    "menuForgroundColor": {
-                                      "type": "string",
-                                      "description": "The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g.",
-                                      "maxLength": 100
-                                    }
-                                  }
-                                }
-                              ]
-                            },
                             "status": {
                               "x-oapi-codegen-extra-tags": {
-                                "db": "status"
+                                "db": "status",
+                                "yaml": "status"
                               },
-                              "x-order": 10,
+                              "x-order": 8,
                               "description": "Connection Status",
                               "type": "string",
                               "enum": [
@@ -19372,99 +17364,48 @@ const DesignSchema: Record<string, unknown> = {
                                 "not found"
                               ]
                             },
-                            "transitionMap": {
-                              "type": "object",
-                              "description": "Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition.",
-                              "additionalProperties": {
-                                "type": "array",
-                                "items": {
-                                  "type": "object",
-                                  "additionalProperties": false,
-                                  "description": "A single permissible state transition for a connection, describing the next reachable state and the meaning of that transition.",
-                                  "required": [
-                                    "nextState"
-                                  ],
-                                  "properties": {
-                                    "nextState": {
-                                      "description": "The connection state reachable from the current state.",
-                                      "x-go-name": "NextState",
-                                      "x-order": 1,
-                                      "type": "string",
-                                      "enum": [
-                                        "discovered",
-                                        "registered",
-                                        "connected",
-                                        "ignored",
-                                        "maintenance",
-                                        "disconnected",
-                                        "deleted",
-                                        "not found"
-                                      ]
-                                    },
-                                    "description": {
-                                      "type": "string",
-                                      "description": "Human-readable explanation of when or why this transition occurs.",
-                                      "maxLength": 1000,
-                                      "x-oapi-codegen-extra-tags": {
-                                        "json": "description,omitempty"
-                                      },
-                                      "x-order": 2
-                                    }
-                                  }
-                                }
-                              },
-                              "x-go-type-skip-optional-pointer": true,
+                            "user_id": {
+                              "x-go-name": "UserID",
                               "x-oapi-codegen-extra-tags": {
-                                "gorm": "type:bytes;serializer:json",
-                                "db": "-",
-                                "json": "transitionMap,omitempty"
+                                "db": "owner",
+                                "yaml": "user_id"
                               },
-                              "x-order": 18
-                            },
-                            "owner": {
+                              "x-order": 9,
+                              "description": "User ID who owns this connection",
                               "type": "string",
                               "format": "uuid",
-                              "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
                               "x-go-type": "uuid.UUID",
                               "x-go-type-import": {
                                 "path": "github.com/gofrs/uuid"
-                              },
-                              "x-go-name": "Owner",
-                              "x-oapi-codegen-extra-tags": {
-                                "db": "owner",
-                                "json": "owner"
-                              },
-                              "x-order": 11
+                              }
                             },
-                            "createdAt": {
-                              "description": "Timestamp when the connection was created.",
+                            "created_at": {
                               "x-oapi-codegen-extra-tags": {
                                 "db": "created_at",
-                                "json": "createdAt"
+                                "yaml": "created_at"
                               },
-                              "x-order": 12,
+                              "x-order": 10,
                               "type": "string",
                               "format": "date-time",
                               "x-go-type-skip-optional-pointer": true
                             },
-                            "updatedAt": {
-                              "description": "Timestamp when the connection was last updated.",
+                            "updated_at": {
                               "x-oapi-codegen-extra-tags": {
                                 "db": "updated_at",
-                                "json": "updatedAt"
+                                "yaml": "updated_at"
                               },
-                              "x-order": 13,
+                              "x-order": 11,
                               "type": "string",
                               "format": "date-time",
                               "x-go-type-skip-optional-pointer": true
                             },
-                            "deletedAt": {
-                              "description": "Timestamp when the connection was soft-deleted, if applicable.",
+                            "deleted_at": {
                               "x-oapi-codegen-extra-tags": {
                                 "db": "deleted_at",
-                                "json": "deletedAt"
+                                "yaml": "deleted_at"
                               },
-                              "x-order": 14,
+                              "x-order": 12,
+                              "description": "SQL null Timestamp to handle null values of time.",
                               "x-go-type": "meshcore.NullTime",
                               "x-go-type-import": {
                                 "name": "meshcore",
@@ -19472,33 +17413,32 @@ const DesignSchema: Record<string, unknown> = {
                               },
                               "type": "string",
                               "format": "date-time",
-                              "nullable": true,
                               "x-go-type-skip-optional-pointer": true
                             },
                             "organizationId": {
+                              "description": "The organization the connection belongs to. The server sets it from the session organization. A client-supplied value is ignored. Optional on this superseded shape, which live model responses still embed as `registrant` (`additionalProperties: false`, so the field has to be declared for the server to return it). v1beta3 Connection requires it. Not marked readOnly: this connection is inlined into `POST /api/registry/relationships/evaluate` through a component model's registrant, and readOnly there drops the design field from the generated RTK client.\n",
+                              "x-go-name": "OrganizationID",
+                              "x-oapi-codegen-extra-tags": {
+                                "db": "organization_id",
+                                "json": "organizationId,omitempty",
+                                "yaml": "organizationId"
+                              },
+                              "x-order": 15,
                               "type": "string",
                               "format": "uuid",
-                              "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
                               "x-go-type": "uuid.UUID",
                               "x-go-type-import": {
                                 "path": "github.com/gofrs/uuid"
-                              },
-                              "x-go-name": "OrganizationID",
-                              "x-go-type-skip-optional-pointer": true,
-                              "x-oapi-codegen-extra-tags": {
-                                "db": "organization_id",
-                                "json": "organizationId"
-                              },
-                              "x-order": 19
+                              }
                             },
                             "environments": {
                               "type": "array",
                               "description": "Associated environments for this connection",
                               "items": {
-                                "x-go-type": "*environmentv1beta3.Environment",
+                                "x-go-type": "*environmentv1beta1.Environment",
                                 "x-go-type-import": {
-                                  "path": "github.com/meshery/schemas/models/v1beta3/environment",
-                                  "name": "environmentv1beta3"
+                                  "path": "github.com/meshery/schemas/models/v1beta1/environment",
+                                  "name": "environmentv1beta1"
                                 },
                                 "$id": "https://schemas.meshery.io/environment.yaml",
                                 "$schema": "http://json-schema.org/draft-07/schema#",
@@ -19508,23 +17448,22 @@ const DesignSchema: Record<string, unknown> = {
                                 "type": "object",
                                 "example": {
                                   "id": "00000000-0000-0000-0000-000000000000",
-                                  "schemaVersion": "environments.meshery.io/v1beta3",
+                                  "schemaVersion": "environments.meshery.io/v1beta1",
                                   "name": "Production Environment",
                                   "description": "Connections and credentials for the production cluster.",
-                                  "purpose": "user",
-                                  "organizationId": "00000000-0000-0000-0000-000000000000",
+                                  "organization_id": "00000000-0000-0000-0000-000000000000",
                                   "owner": "00000000-0000-0000-0000-000000000000",
-                                  "createdAt": "0001-01-01T00:00:00Z",
+                                  "created_at": "0001-01-01T00:00:00Z",
                                   "metadata": {},
-                                  "updatedAt": "0001-01-01T00:00:00Z",
-                                  "deletedAt": null
+                                  "updated_at": "0001-01-01T00:00:00Z",
+                                  "deleted_at": null
                                 },
                                 "required": [
                                   "id",
                                   "schemaVersion",
                                   "name",
                                   "description",
-                                  "organizationId"
+                                  "organization_id"
                                 ],
                                 "properties": {
                                   "id": {
@@ -19533,7 +17472,7 @@ const DesignSchema: Record<string, unknown> = {
                                     "x-go-name": "ID",
                                     "x-oapi-codegen-extra-tags": {
                                       "db": "id",
-                                      "json": "id"
+                                      "yaml": "id"
                                     },
                                     "type": "string",
                                     "format": "uuid",
@@ -19546,11 +17485,11 @@ const DesignSchema: Record<string, unknown> = {
                                     "description": "Specifies the version of the schema to which the environment conforms.",
                                     "x-order": 2,
                                     "x-oapi-codegen-extra-tags": {
-                                      "json": "schemaVersion",
+                                      "yaml": "schemaVersion",
                                       "db": "-",
                                       "gorm": "-"
                                     },
-                                    "default": "environments.meshery.io/v1beta3",
+                                    "default": "environments.meshery.io/v1beta1",
                                     "type": "string",
                                     "minLength": 2,
                                     "maxLength": 100,
@@ -19567,7 +17506,7 @@ const DesignSchema: Record<string, unknown> = {
                                   "name": {
                                     "x-oapi-codegen-extra-tags": {
                                       "db": "name",
-                                      "json": "name"
+                                      "yaml": "name"
                                     },
                                     "x-order": 3,
                                     "type": "string",
@@ -19577,18 +17516,18 @@ const DesignSchema: Record<string, unknown> = {
                                   "description": {
                                     "x-oapi-codegen-extra-tags": {
                                       "db": "description",
-                                      "json": "description"
+                                      "yaml": "description"
                                     },
                                     "x-order": 4,
                                     "type": "string",
                                     "maxLength": 1000,
                                     "description": "Environment description"
                                   },
-                                  "organizationId": {
+                                  "organization_id": {
                                     "x-go-name": "OrganizationID",
                                     "x-oapi-codegen-extra-tags": {
                                       "db": "organization_id",
-                                      "json": "organizationId"
+                                      "yaml": "organization_id"
                                     },
                                     "x-order": 5,
                                     "description": "Environment organization ID",
@@ -19602,7 +17541,7 @@ const DesignSchema: Record<string, unknown> = {
                                   "owner": {
                                     "x-oapi-codegen-extra-tags": {
                                       "db": "owner",
-                                      "json": "owner"
+                                      "yaml": "owner"
                                     },
                                     "x-order": 6,
                                     "description": "Environment owner",
@@ -19613,14 +17552,13 @@ const DesignSchema: Record<string, unknown> = {
                                       "path": "github.com/gofrs/uuid"
                                     }
                                   },
-                                  "createdAt": {
-                                    "description": "Timestamp when the environment was created.",
+                                  "created_at": {
                                     "x-oapi-codegen-extra-tags": {
                                       "db": "created_at",
-                                      "yaml": "created_at",
-                                      "json": "createdAt"
+                                      "yaml": "created_at"
                                     },
                                     "x-order": 7,
+                                    "description": "Timestamp when the resource was created.",
                                     "x-go-type": "time.Time",
                                     "type": "string",
                                     "format": "date-time",
@@ -19631,77 +17569,63 @@ const DesignSchema: Record<string, unknown> = {
                                     "description": "Additional metadata associated with the environment.",
                                     "x-oapi-codegen-extra-tags": {
                                       "db": "metadata",
-                                      "json": "metadata"
+                                      "yaml": "metadata"
                                     },
                                     "x-order": 8,
                                     "x-go-type": "core.Map",
                                     "x-go-type-skip-optional-pointer": true,
                                     "type": "object"
                                   },
-                                  "updatedAt": {
-                                    "description": "Timestamp when the environment was last updated.",
+                                  "updated_at": {
                                     "x-oapi-codegen-extra-tags": {
                                       "db": "updated_at",
-                                      "yaml": "updated_at",
-                                      "json": "updatedAt"
+                                      "yaml": "updated_at"
                                     },
                                     "x-order": 9,
+                                    "description": "Timestamp when the resource was updated.",
                                     "x-go-type": "time.Time",
                                     "type": "string",
                                     "format": "date-time",
                                     "x-go-name": "UpdatedAt",
                                     "x-go-type-skip-optional-pointer": true
                                   },
-                                  "deletedAt": {
+                                  "deleted_at": {
                                     "description": "Timestamp when the environment was soft deleted. Null while the environment remains active.",
                                     "nullable": true,
                                     "x-oapi-codegen-extra-tags": {
                                       "db": "deleted_at",
-                                      "json": "deletedAt"
+                                      "yaml": "deleted_at"
                                     },
                                     "x-go-type": "core.NullTime",
                                     "x-go-import": "database/sql",
                                     "x-order": 10,
+                                    "x-go-type-import": {
+                                      "name": "meshcore",
+                                      "path": "github.com/meshery/schemas/models/core"
+                                    },
                                     "type": "string",
                                     "format": "date-time",
                                     "x-go-type-skip-optional-pointer": true
-                                  },
-                                  "purpose": {
-                                    "type": "string",
-                                    "description": "What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).\n\nAbsent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for \"not user\", so the property fails closed.\n\nAt most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a \"not `user`\" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.\n\nPrivileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.\n\nThe database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.",
-                                    "enum": [
-                                      "user",
-                                      "administrative"
-                                    ],
-                                    "x-enum-varnames": [
-                                      "EnvironmentPurposeUser",
-                                      "EnvironmentPurposeAdministrative"
-                                    ],
-                                    "x-go-type-skip-optional-pointer": true,
-                                    "x-oapi-codegen-extra-tags": {
-                                      "db": "purpose",
-                                      "gorm": "not null;default:user",
-                                      "json": "purpose,omitempty"
-                                    },
-                                    "x-order": 11
                                   }
                                 }
                               },
                               "x-oapi-codegen-extra-tags": {
                                 "db": "-",
+                                "yaml": "environments",
                                 "gorm": "-"
                               },
                               "x-go-type-skip-optional-pointer": true,
-                              "x-order": 15
+                              "x-order": 13
                             },
                             "schemaVersion": {
                               "description": "Specifies the version of the schema used for the definition.",
-                              "x-order": 16,
+                              "x-order": 14,
                               "x-oapi-codegen-extra-tags": {
+                                "yaml": "schemaVersion",
                                 "db": "-",
                                 "gorm": "-"
                               },
-                              "default": "connections.meshery.io/v1beta3",
+                              "default": "connections.meshery.io/v1beta1",
                               "type": "string",
                               "minLength": 2,
                               "maxLength": 100,
@@ -19718,38 +17642,39 @@ const DesignSchema: Record<string, unknown> = {
                           }
                         },
                         "registrantId": {
-                          "type": "string",
-                          "format": "uuid",
-                          "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-                          "x-go-type": "uuid.UUID",
-                          "x-go-type-import": {
-                            "path": "github.com/gofrs/uuid"
-                          },
+                          "description": "ID of the registrant.",
                           "x-oapi-codegen-extra-tags": {
-                            "json": "registrantId",
+                            "yaml": "connection_id",
+                            "json": "connection_id",
                             "gorm": "column:connection_id"
                           },
-                          "x-order": 8
-                        },
-                        "categoryId": {
+                          "x-order": 8,
                           "type": "string",
                           "format": "uuid",
-                          "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
                           "x-go-type": "uuid.UUID",
                           "x-go-type-import": {
                             "path": "github.com/gofrs/uuid"
-                          },
+                          }
+                        },
+                        "categoryId": {
+                          "description": "ID of the category.",
                           "x-oapi-codegen-extra-tags": {
-                            "json": "-",
                             "yaml": "-",
+                            "json": "-",
                             "gorm": "categoryID"
                           },
-                          "x-order": 8
+                          "x-order": 8,
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          }
                         },
                         "category": {
-                          "description": "Category the model belongs to.",
                           "x-order": 9,
                           "x-oapi-codegen-extra-tags": {
+                            "yaml": "category",
                             "json": "category",
                             "gorm": "foreignKey:CategoryId;references:ID"
                           },
@@ -19762,6 +17687,7 @@ const DesignSchema: Record<string, unknown> = {
                           "$schema": "http://json-schema.org/draft-07/schema#",
                           "type": "object",
                           "additionalProperties": false,
+                          "description": "Category of the model.",
                           "required": [
                             "id",
                             "name",
@@ -19769,14 +17695,14 @@ const DesignSchema: Record<string, unknown> = {
                           ],
                           "properties": {
                             "id": {
+                              "x-order": 1,
                               "type": "string",
                               "format": "uuid",
                               "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
                               "x-go-type": "uuid.UUID",
                               "x-go-type-import": {
                                 "path": "github.com/gofrs/uuid"
-                              },
-                              "x-order": 1
+                              }
                             },
                             "name": {
                               "type": "string",
@@ -19822,12 +17748,7 @@ const DesignSchema: Record<string, unknown> = {
                           }
                         },
                         "subCategory": {
-                          "description": "Sub-category the model belongs to.",
                           "x-order": 10,
-                          "x-oapi-codegen-extra-tags": {
-                            "yaml": "subCategory",
-                            "json": "subCategory"
-                          },
                           "x-go-type": "subcategoryv1beta1.SubCategoryDefinition",
                           "x-go-type-import": {
                             "path": "github.com/meshery/schemas/models/v1beta1/subcategory",
@@ -19837,6 +17758,7 @@ const DesignSchema: Record<string, unknown> = {
                           "$schema": "http://json-schema.org/draft-07/schema#",
                           "type": "string",
                           "title": "SubCategory",
+                          "description": "Sub category of the model determines the secondary grouping.",
                           "default": "Uncategorized",
                           "enum": [
                             "API Gateway",
@@ -19887,7 +17809,11 @@ const DesignSchema: Record<string, unknown> = {
                             "Video Conferencing"
                           ],
                           "minLength": 1,
-                          "maxLength": 100
+                          "maxLength": 100,
+                          "x-oapi-codegen-extra-tags": {
+                            "yaml": "subCategory",
+                            "json": "subCategory"
+                          }
                         },
                         "metadata": {
                           "type": "object",
@@ -20025,7 +17951,65 @@ const DesignSchema: Record<string, unknown> = {
                                     "description": "Metadata contains additional information associated with the capability. Extension point.",
                                     "additionalProperties": true
                                   }
-                                }
+                                },
+                                "default": [
+                                  {
+                                    "description": "Configure the visual styles for the component",
+                                    "displayName": "Styling",
+                                    "entityState": [
+                                      "declaration"
+                                    ],
+                                    "key": "",
+                                    "kind": "mutate",
+                                    "schemaVersion": "capability.meshery.io/v1beta1",
+                                    "status": "enabled",
+                                    "subType": "",
+                                    "type": "style",
+                                    "version": "0.7.0"
+                                  },
+                                  {
+                                    "description": "Change the shape of the component",
+                                    "displayName": "Change Shape",
+                                    "entityState": [
+                                      "declaration"
+                                    ],
+                                    "key": "",
+                                    "kind": "mutate",
+                                    "schemaVersion": "capability.meshery.io/v1beta1",
+                                    "status": "enabled",
+                                    "subType": "shape",
+                                    "type": "style",
+                                    "version": "0.7.0"
+                                  },
+                                  {
+                                    "description": "Drag and Drop a component into a parent component in graph view",
+                                    "displayName": "Compound Drag And Drop",
+                                    "entityState": [
+                                      "declaration"
+                                    ],
+                                    "key": "",
+                                    "kind": "interaction",
+                                    "schemaVersion": "capability.meshery.io/v1beta1",
+                                    "status": "enabled",
+                                    "subType": "compoundDnd",
+                                    "type": "graph",
+                                    "version": "0.7.0"
+                                  },
+                                  {
+                                    "description": "Add text to nodes body",
+                                    "displayName": "Body Text",
+                                    "entityState": [
+                                      "declaration"
+                                    ],
+                                    "key": "",
+                                    "kind": "mutate",
+                                    "schemaVersion": "capability.meshery.io/v1beta1",
+                                    "status": "enabled",
+                                    "subType": "body-text",
+                                    "type": "style",
+                                    "version": "0.7.0"
+                                  }
+                                ]
                               },
                               "x-order": 1
                             },
@@ -20033,6 +18017,7 @@ const DesignSchema: Record<string, unknown> = {
                               "type": "boolean",
                               "description": "Indicates whether the model and its entities should be treated as deployable entities or as logical representations.",
                               "x-oapi-codegen-extra-tags": {
+                                "yaml": "isAnnotation",
                                 "json": "isAnnotation"
                               },
                               "x-order": 2,
@@ -20045,6 +18030,7 @@ const DesignSchema: Record<string, unknown> = {
                               "maxLength": 50,
                               "default": "#00b39f",
                               "x-oapi-codegen-extra-tags": {
+                                "yaml": "primaryColor",
                                 "json": "primaryColor"
                               },
                               "x-order": 3
@@ -20056,6 +18042,7 @@ const DesignSchema: Record<string, unknown> = {
                               "maxLength": 50,
                               "default": "#00D3A9",
                               "x-oapi-codegen-extra-tags": {
+                                "yaml": "secondaryColor",
                                 "json": "secondaryColor"
                               },
                               "x-order": 4
@@ -20065,6 +18052,7 @@ const DesignSchema: Record<string, unknown> = {
                               "description": "SVG representation of the model in white color.",
                               "minLength": 1,
                               "x-oapi-codegen-extra-tags": {
+                                "yaml": "svgWhite",
                                 "json": "svgWhite"
                               },
                               "x-order": 5,
@@ -20075,6 +18063,7 @@ const DesignSchema: Record<string, unknown> = {
                               "description": "SVG representation of the model in colored format.",
                               "minLength": 1,
                               "x-oapi-codegen-extra-tags": {
+                                "yaml": "svgColor",
                                 "json": "svgColor"
                               },
                               "x-order": 6,
@@ -20085,11 +18074,13 @@ const DesignSchema: Record<string, unknown> = {
                               "description": "SVG representation of the complete model.",
                               "minLength": 1,
                               "x-oapi-codegen-extra-tags": {
+                                "yaml": "svgComplete",
                                 "json": "svgComplete"
                               },
                               "x-order": 7
                             },
                             "shape": {
+                              "x-order": 8,
                               "type": "string",
                               "description": "The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes)",
                               "enum": [
@@ -20118,24 +18109,24 @@ const DesignSchema: Record<string, unknown> = {
                                 "round-tag",
                                 "vee",
                                 "polygon"
-                              ],
-                              "x-order": 8
+                              ]
                             }
                           },
                           "x-oapi-codegen-extra-tags": {
                             "gorm": "type:bytes;serializer:json",
-                            "json": "metadata"
+                            "json": "metadata",
+                            "yaml": "metadata"
                           },
                           "x-order": 11,
                           "additionalProperties": true
                         },
                         "model": {
-                          "description": "Registrant-defined data associated with the model.",
                           "x-oapi-codegen-extra-tags": {
                             "gorm": "type:bytes;serializer:json"
                           },
                           "x-order": 12,
                           "type": "object",
+                          "description": "Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31).",
                           "required": [
                             "version"
                           ],
@@ -20155,21 +18146,21 @@ const DesignSchema: Record<string, unknown> = {
                         },
                         "relationships": {
                           "type": "array",
-                          "items": {},
                           "x-go-type": "interface{}",
                           "x-oapi-codegen-extra-tags": {
                             "gorm": "-",
-                            "json": "relationships"
+                            "json": "relationships",
+                            "yaml": "relationships"
                           },
                           "description": "The relationships of the model."
                         },
                         "components": {
                           "type": "array",
-                          "items": {},
                           "x-go-type": "interface{}",
                           "x-oapi-codegen-extra-tags": {
                             "gorm": "-",
-                            "json": "components"
+                            "json": "components",
+                            "yaml": "components"
                           },
                           "description": "The components of the model."
                         },
@@ -20178,7 +18169,8 @@ const DesignSchema: Record<string, unknown> = {
                           "description": "Number of components associated with the model.",
                           "x-order": 13,
                           "x-oapi-codegen-extra-tags": {
-                            "json": "componentsCount",
+                            "json": "components_count",
+                            "yaml": "components_count",
                             "gorm": "-"
                           },
                           "default": 0,
@@ -20190,33 +18182,32 @@ const DesignSchema: Record<string, unknown> = {
                           "x-order": 13,
                           "x-oapi-codegen-extra-tags": {
                             "gorm": "-",
-                            "json": "relationshipsCount"
+                            "json": "relationships_count",
+                            "yaml": "relationships_count"
                           },
                           "default": 0,
                           "minimum": 0
                         },
-                        "createdAt": {
-                          "description": "Timestamp when the model was created.",
+                        "created_at": {
                           "x-oapi-codegen-extra-tags": {
                             "db": "created_at",
-                            "yaml": "created_at",
-                            "json": "createdAt"
+                            "yaml": "created_at"
                           },
                           "x-order": 14,
+                          "description": "Timestamp when the resource was created.",
                           "x-go-type": "time.Time",
                           "type": "string",
                           "format": "date-time",
                           "x-go-name": "CreatedAt",
                           "x-go-type-skip-optional-pointer": true
                         },
-                        "updatedAt": {
-                          "description": "Timestamp when the model was last updated.",
+                        "updated_at": {
                           "x-oapi-codegen-extra-tags": {
                             "db": "updated_at",
-                            "yaml": "updated_at",
-                            "json": "updatedAt"
+                            "yaml": "updated_at"
                           },
                           "x-order": 15,
+                          "description": "Timestamp when the resource was updated.",
                           "x-go-type": "time.Time",
                           "type": "string",
                           "format": "date-time",
@@ -20935,7 +18926,65 @@ const DesignSchema: Record<string, unknown> = {
                             "description": "Metadata contains additional information associated with the capability. Extension point.",
                             "additionalProperties": true
                           }
-                        }
+                        },
+                        "default": [
+                          {
+                            "description": "Configure the visual styles for the component",
+                            "displayName": "Styling",
+                            "entityState": [
+                              "declaration"
+                            ],
+                            "key": "",
+                            "kind": "mutate",
+                            "schemaVersion": "capability.meshery.io/v1beta1",
+                            "status": "enabled",
+                            "subType": "",
+                            "type": "style",
+                            "version": "0.7.0"
+                          },
+                          {
+                            "description": "Change the shape of the component",
+                            "displayName": "Change Shape",
+                            "entityState": [
+                              "declaration"
+                            ],
+                            "key": "",
+                            "kind": "mutate",
+                            "schemaVersion": "capability.meshery.io/v1beta1",
+                            "status": "enabled",
+                            "subType": "shape",
+                            "type": "style",
+                            "version": "0.7.0"
+                          },
+                          {
+                            "description": "Drag and Drop a component into a parent component in graph view",
+                            "displayName": "Compound Drag And Drop",
+                            "entityState": [
+                              "declaration"
+                            ],
+                            "key": "",
+                            "kind": "interaction",
+                            "schemaVersion": "capability.meshery.io/v1beta1",
+                            "status": "enabled",
+                            "subType": "compoundDnd",
+                            "type": "graph",
+                            "version": "0.7.0"
+                          },
+                          {
+                            "description": "Add text to nodes body",
+                            "displayName": "Body Text",
+                            "entityState": [
+                              "declaration"
+                            ],
+                            "key": "",
+                            "kind": "mutate",
+                            "schemaVersion": "capability.meshery.io/v1beta1",
+                            "status": "enabled",
+                            "subType": "body-text",
+                            "type": "style",
+                            "version": "0.7.0"
+                          }
+                        ]
                       },
                       "x-oapi-codegen-extra-tags": {
                         "gorm": "type:bytes;serializer:json",
@@ -21493,7 +19542,65 @@ const DesignSchema: Record<string, unknown> = {
                             "description": "Metadata contains additional information associated with the capability. Extension point.",
                             "additionalProperties": true
                           }
-                        }
+                        },
+                        "default": [
+                          {
+                            "description": "Configure the visual styles for the component",
+                            "displayName": "Styling",
+                            "entityState": [
+                              "declaration"
+                            ],
+                            "key": "",
+                            "kind": "mutate",
+                            "schemaVersion": "capability.meshery.io/v1beta1",
+                            "status": "enabled",
+                            "subType": "",
+                            "type": "style",
+                            "version": "0.7.0"
+                          },
+                          {
+                            "description": "Change the shape of the component",
+                            "displayName": "Change Shape",
+                            "entityState": [
+                              "declaration"
+                            ],
+                            "key": "",
+                            "kind": "mutate",
+                            "schemaVersion": "capability.meshery.io/v1beta1",
+                            "status": "enabled",
+                            "subType": "shape",
+                            "type": "style",
+                            "version": "0.7.0"
+                          },
+                          {
+                            "description": "Drag and Drop a component into a parent component in graph view",
+                            "displayName": "Compound Drag And Drop",
+                            "entityState": [
+                              "declaration"
+                            ],
+                            "key": "",
+                            "kind": "interaction",
+                            "schemaVersion": "capability.meshery.io/v1beta1",
+                            "status": "enabled",
+                            "subType": "compoundDnd",
+                            "type": "graph",
+                            "version": "0.7.0"
+                          },
+                          {
+                            "description": "Add text to nodes body",
+                            "displayName": "Body Text",
+                            "entityState": [
+                              "declaration"
+                            ],
+                            "key": "",
+                            "kind": "mutate",
+                            "schemaVersion": "capability.meshery.io/v1beta1",
+                            "status": "enabled",
+                            "subType": "body-text",
+                            "type": "style",
+                            "version": "0.7.0"
+                          }
+                        ]
                       },
                       "x-oapi-codegen-extra-tags": {
                         "yaml": "capabilities",
@@ -23607,6 +21714,7 @@ const DesignSchema: Record<string, unknown> = {
               "provider",
               "email",
               "firstName",
+              "lastName",
               "status",
               "createdAt",
               "updatedAt",
@@ -23676,10 +21784,10 @@ const DesignSchema: Record<string, unknown> = {
               "lastName": {
                 "type": "string",
                 "maxLength": 300,
-                "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
+                "description": "User's last name",
                 "x-oapi-codegen-extra-tags": {
                   "db": "last_name",
-                  "json": "lastName,omitempty"
+                  "json": "lastName"
                 }
               },
               "avatarUrl": {
@@ -24358,7 +22466,7 @@ const DesignSchema: Record<string, unknown> = {
           },
           "visibility": {
             "type": "string",
-            "description": "Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.\n",
+            "description": "Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.\n",
             "enum": [
               "private",
               "public",
@@ -24368,24 +22476,6 @@ const DesignSchema: Record<string, unknown> = {
             "maxLength": 32,
             "x-oapi-codegen-extra-tags": {
               "db": "visibility"
-            }
-          },
-          "canEdit": {
-            "type": "boolean",
-            "readOnly": true,
-            "description": "Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.\n",
-            "x-oapi-codegen-extra-tags": {
-              "db": "-",
-              "json": "canEdit,omitempty"
-            }
-          },
-          "canShare": {
-            "type": "boolean",
-            "readOnly": true,
-            "description": "Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.\n",
-            "x-oapi-codegen-extra-tags": {
-              "db": "-",
-              "json": "canShare,omitempty"
             }
           },
           "designType": {
@@ -24668,6 +22758,7 @@ const DesignSchema: Record<string, unknown> = {
                     "provider",
                     "email",
                     "firstName",
+                    "lastName",
                     "status",
                     "createdAt",
                     "updatedAt",
@@ -24737,10 +22828,10 @@ const DesignSchema: Record<string, unknown> = {
                     "lastName": {
                       "type": "string",
                       "maxLength": 300,
-                      "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
+                      "description": "User's last name",
                       "x-oapi-codegen-extra-tags": {
                         "db": "last_name",
-                        "json": "lastName,omitempty"
+                        "json": "lastName"
                       }
                     },
                     "avatarUrl": {
@@ -25419,7 +23510,7 @@ const DesignSchema: Record<string, unknown> = {
                 },
                 "visibility": {
                   "type": "string",
-                  "description": "Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.\n",
+                  "description": "Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.\n",
                   "enum": [
                     "private",
                     "public",
@@ -25429,24 +23520,6 @@ const DesignSchema: Record<string, unknown> = {
                   "maxLength": 32,
                   "x-oapi-codegen-extra-tags": {
                     "db": "visibility"
-                  }
-                },
-                "canEdit": {
-                  "type": "boolean",
-                  "readOnly": true,
-                  "description": "Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.\n",
-                  "x-oapi-codegen-extra-tags": {
-                    "db": "-",
-                    "json": "canEdit,omitempty"
-                  }
-                },
-                "canShare": {
-                  "type": "boolean",
-                  "readOnly": true,
-                  "description": "Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.\n",
-                  "x-oapi-codegen-extra-tags": {
-                    "db": "-",
-                    "json": "canShare,omitempty"
                   }
                 },
                 "designType": {
@@ -25742,7 +23815,7 @@ const DesignSchema: Record<string, unknown> = {
           },
           "visibility": {
             "type": "string",
-            "description": "Who may view the design - private, public (anyone with the link, view-only) or published (listed in the catalog).\n",
+            "description": "Visibility scope of the design.",
             "enum": [
               "private",
               "public",
@@ -25920,7 +23993,7 @@ const DesignSchema: Record<string, unknown> = {
               },
               "visibility": {
                 "type": "string",
-                "description": "Who may view the design - private, public (anyone with the link, view-only) or published (listed in the catalog).\n",
+                "description": "Visibility scope of the design.",
                 "enum": [
                   "private",
                   "public",
@@ -26394,6 +24467,7 @@ const DesignSchema: Record<string, unknown> = {
                     "provider",
                     "email",
                     "firstName",
+                    "lastName",
                     "status",
                     "createdAt",
                     "updatedAt",
@@ -26463,10 +24537,10 @@ const DesignSchema: Record<string, unknown> = {
                     "lastName": {
                       "type": "string",
                       "maxLength": 300,
-                      "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
+                      "description": "User's last name",
                       "x-oapi-codegen-extra-tags": {
                         "db": "last_name",
-                        "json": "lastName,omitempty"
+                        "json": "lastName"
                       }
                     },
                     "avatarUrl": {
@@ -27145,7 +25219,7 @@ const DesignSchema: Record<string, unknown> = {
                 },
                 "visibility": {
                   "type": "string",
-                  "description": "Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.\n",
+                  "description": "Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.\n",
                   "enum": [
                     "private",
                     "public",
@@ -27155,24 +25229,6 @@ const DesignSchema: Record<string, unknown> = {
                   "maxLength": 32,
                   "x-oapi-codegen-extra-tags": {
                     "db": "visibility"
-                  }
-                },
-                "canEdit": {
-                  "type": "boolean",
-                  "readOnly": true,
-                  "description": "Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.\n",
-                  "x-oapi-codegen-extra-tags": {
-                    "db": "-",
-                    "json": "canEdit,omitempty"
-                  }
-                },
-                "canShare": {
-                  "type": "boolean",
-                  "readOnly": true,
-                  "description": "Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.\n",
-                  "x-oapi-codegen-extra-tags": {
-                    "db": "-",
-                    "json": "canShare,omitempty"
                   }
                 },
                 "designType": {
@@ -27380,7 +25436,7 @@ const DesignSchema: Record<string, unknown> = {
                 },
                 "metadata": {
                   "type": "object",
-                  "description": "Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent. `metadata.actors` is an optional list of EventActor entries naming the participants shown for the event; readers that find none fall back to `owner` (person) and `systemId` (system).\n",
+                  "description": "Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent.\n",
                   "additionalProperties": true,
                   "nullable": true,
                   "x-go-type": "core.Map",
@@ -27979,6 +26035,7 @@ const DesignSchema: Record<string, unknown> = {
                     "provider",
                     "email",
                     "firstName",
+                    "lastName",
                     "status",
                     "createdAt",
                     "updatedAt",
@@ -28048,10 +26105,10 @@ const DesignSchema: Record<string, unknown> = {
                     "lastName": {
                       "type": "string",
                       "maxLength": 300,
-                      "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
+                      "description": "User's last name",
                       "x-oapi-codegen-extra-tags": {
                         "db": "last_name",
-                        "json": "lastName,omitempty"
+                        "json": "lastName"
                       }
                     },
                     "avatarUrl": {
@@ -28730,7 +26787,7 @@ const DesignSchema: Record<string, unknown> = {
                 },
                 "visibility": {
                   "type": "string",
-                  "description": "Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.\n",
+                  "description": "Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.\n",
                   "enum": [
                     "private",
                     "public",
@@ -28740,24 +26797,6 @@ const DesignSchema: Record<string, unknown> = {
                   "maxLength": 32,
                   "x-oapi-codegen-extra-tags": {
                     "db": "visibility"
-                  }
-                },
-                "canEdit": {
-                  "type": "boolean",
-                  "readOnly": true,
-                  "description": "Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.\n",
-                  "x-oapi-codegen-extra-tags": {
-                    "db": "-",
-                    "json": "canEdit,omitempty"
-                  }
-                },
-                "canShare": {
-                  "type": "boolean",
-                  "readOnly": true,
-                  "description": "Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.\n",
-                  "x-oapi-codegen-extra-tags": {
-                    "db": "-",
-                    "json": "canShare,omitempty"
                   }
                 },
                 "designType": {
@@ -28939,7 +26978,7 @@ const DesignSchema: Record<string, unknown> = {
                   "x-go-type-skip-optional-pointer": true
                 },
                 "visibility": {
-                  "description": "Visibility scope (private, public, published). public is view-only; editing is reported by canEdit.",
+                  "description": "Visibility scope (private, public, published).",
                   "x-order": 7,
                   "type": "string",
                   "enum": [
@@ -29065,16 +27104,6 @@ const DesignSchema: Record<string, unknown> = {
                   "type": "string",
                   "format": "date-time",
                   "x-go-type-skip-optional-pointer": true
-                },
-                "canEdit": {
-                  "type": "boolean",
-                  "readOnly": true,
-                  "description": "Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.",
-                  "x-oapi-codegen-extra-tags": {
-                    "db": "-",
-                    "json": "canEdit,omitempty"
-                  },
-                  "x-order": 11
                 }
               }
             },
@@ -29248,6 +27277,7 @@ const DesignSchema: Record<string, unknown> = {
               "provider",
               "email",
               "firstName",
+              "lastName",
               "status",
               "createdAt",
               "updatedAt",
@@ -29317,10 +27347,10 @@ const DesignSchema: Record<string, unknown> = {
               "lastName": {
                 "type": "string",
                 "maxLength": 300,
-                "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
+                "description": "User's last name",
                 "x-oapi-codegen-extra-tags": {
                   "db": "last_name",
-                  "json": "lastName,omitempty"
+                  "json": "lastName"
                 }
               },
               "avatarUrl": {
@@ -30161,6 +28191,7 @@ const DesignSchema: Record<string, unknown> = {
                     "provider",
                     "email",
                     "firstName",
+                    "lastName",
                     "status",
                     "createdAt",
                     "updatedAt",
@@ -30230,10 +28261,10 @@ const DesignSchema: Record<string, unknown> = {
                     "lastName": {
                       "type": "string",
                       "maxLength": 300,
-                      "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
+                      "description": "User's last name",
                       "x-oapi-codegen-extra-tags": {
                         "db": "last_name",
-                        "json": "lastName,omitempty"
+                        "json": "lastName"
                       }
                     },
                     "avatarUrl": {
@@ -30950,313 +28981,9 @@ const DesignSchema: Record<string, unknown> = {
         },
         "additionalProperties": true
       },
-      "ResourceAccessActorType": {
-        "type": "string",
-        "description": "Kind of actor a resource is shared with - a single user, or a team, whose members share the access.",
-        "enum": [
-          "user",
-          "team"
-        ],
-        "x-enum-varnames": [
-          "ResourceAccessActorTypeUser",
-          "ResourceAccessActorTypeTeam"
-        ]
-      },
-      "Actor": {
-        "type": "object",
-        "additionalProperties": false,
-        "description": "One grant or revoke target in a ResourceAccessMappingPayload.",
-        "required": [
-          "actorId",
-          "actorType"
-        ],
-        "properties": {
-          "actorId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-            "x-go-type": "uuid.UUID",
-            "x-go-type-import": {
-              "path": "github.com/gofrs/uuid"
-            },
-            "x-go-name": "ActorId",
-            "x-oapi-codegen-extra-tags": {
-              "json": "actorId"
-            }
-          },
-          "actorType": {
-            "description": "Whether actorId names a user or a team.",
-            "x-go-type": "ResourceAccessActorType",
-            "x-go-name": "ActorType",
-            "x-oapi-codegen-extra-tags": {
-              "json": "actorType"
-            },
-            "type": "string",
-            "enum": [
-              "user",
-              "team"
-            ],
-            "x-enum-varnames": [
-              "ResourceAccessActorTypeUser",
-              "ResourceAccessActorTypeTeam"
-            ]
-          }
-        }
-      },
-      "ResourceAccessMappingPayload": {
-        "type": "object",
-        "additionalProperties": false,
-        "description": "Request body for POST /api/resource/{resourceType}/share/{resourceId}. Send both lists, empty when there is nothing to grant or revoke, and notifyUsers. The server drops a key it does not know without an error, so a misspelled key reports success and changes nothing.",
-        "required": [
-          "grantAccess",
-          "revokeAccess",
-          "notifyUsers"
-        ],
-        "properties": {
-          "grantAccess": {
-            "type": "array",
-            "description": "Actors to grant access to. May be empty.",
-            "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "description": "One grant or revoke target in a ResourceAccessMappingPayload.",
-              "required": [
-                "actorId",
-                "actorType"
-              ],
-              "properties": {
-                "actorId": {
-                  "type": "string",
-                  "format": "uuid",
-                  "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-                  "x-go-type": "uuid.UUID",
-                  "x-go-type-import": {
-                    "path": "github.com/gofrs/uuid"
-                  },
-                  "x-go-name": "ActorId",
-                  "x-oapi-codegen-extra-tags": {
-                    "json": "actorId"
-                  }
-                },
-                "actorType": {
-                  "description": "Whether actorId names a user or a team.",
-                  "x-go-type": "ResourceAccessActorType",
-                  "x-go-name": "ActorType",
-                  "x-oapi-codegen-extra-tags": {
-                    "json": "actorType"
-                  },
-                  "type": "string",
-                  "enum": [
-                    "user",
-                    "team"
-                  ],
-                  "x-enum-varnames": [
-                    "ResourceAccessActorTypeUser",
-                    "ResourceAccessActorTypeTeam"
-                  ]
-                }
-              }
-            },
-            "x-go-name": "GrantAccess",
-            "x-oapi-codegen-extra-tags": {
-              "json": "grantAccess"
-            }
-          },
-          "revokeAccess": {
-            "type": "array",
-            "description": "Actors to revoke access from. May be empty.",
-            "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "description": "One grant or revoke target in a ResourceAccessMappingPayload.",
-              "required": [
-                "actorId",
-                "actorType"
-              ],
-              "properties": {
-                "actorId": {
-                  "type": "string",
-                  "format": "uuid",
-                  "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-                  "x-go-type": "uuid.UUID",
-                  "x-go-type-import": {
-                    "path": "github.com/gofrs/uuid"
-                  },
-                  "x-go-name": "ActorId",
-                  "x-oapi-codegen-extra-tags": {
-                    "json": "actorId"
-                  }
-                },
-                "actorType": {
-                  "description": "Whether actorId names a user or a team.",
-                  "x-go-type": "ResourceAccessActorType",
-                  "x-go-name": "ActorType",
-                  "x-oapi-codegen-extra-tags": {
-                    "json": "actorType"
-                  },
-                  "type": "string",
-                  "enum": [
-                    "user",
-                    "team"
-                  ],
-                  "x-enum-varnames": [
-                    "ResourceAccessActorTypeUser",
-                    "ResourceAccessActorTypeTeam"
-                  ]
-                }
-              }
-            },
-            "x-go-name": "RevokeAccess",
-            "x-oapi-codegen-extra-tags": {
-              "json": "revokeAccess"
-            }
-          },
-          "notifyUsers": {
-            "type": "boolean",
-            "description": "Whether to notify the affected actors of the change.",
-            "x-go-name": "NotifyUsers",
-            "x-oapi-codegen-extra-tags": {
-              "json": "notifyUsers"
-            }
-          },
-          "editorsCanShare": {
-            "type": "boolean",
-            "description": "Sets the design's editorsCanShare setting; omit to leave it as stored. Designs only, and only the owner or a provider administrator may send it. A server refuses the whole request with 400 when the resource is not a design, and with 403 when the caller is anyone else. The answer lists access records only, so read the design to confirm the stored value.",
-            "x-go-name": "EditorsCanShare",
-            "x-oapi-codegen-extra-tags": {
-              "json": "editorsCanShare,omitempty"
-            }
-          }
-        }
-      },
       "ResourceAccessMapping": {
         "type": "object",
-        "additionalProperties": false,
-        "description": "One access record - the grant of a resource to a user or team. A revoked record is kept, with deletedAt set.",
-        "required": [
-          "id",
-          "actorId",
-          "actorType",
-          "resourceId",
-          "resourceType",
-          "owner",
-          "createdAt",
-          "updatedAt"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-            "x-go-type": "uuid.UUID",
-            "x-go-type-import": {
-              "path": "github.com/gofrs/uuid"
-            },
-            "x-go-name": "ID"
-          },
-          "actorId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-            "x-go-type": "uuid.UUID",
-            "x-go-type-import": {
-              "path": "github.com/gofrs/uuid"
-            },
-            "x-go-name": "ActorId",
-            "x-oapi-codegen-extra-tags": {
-              "db": "actor_id",
-              "json": "actorId"
-            }
-          },
-          "actorType": {
-            "description": "Whether actorId names a user or a team.",
-            "x-go-type": "ResourceAccessActorType",
-            "x-oapi-codegen-extra-tags": {
-              "db": "actor_type",
-              "json": "actorType"
-            },
-            "type": "string",
-            "enum": [
-              "user",
-              "team"
-            ],
-            "x-enum-varnames": [
-              "ResourceAccessActorTypeUser",
-              "ResourceAccessActorTypeTeam"
-            ]
-          },
-          "resourceId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-            "x-go-type": "uuid.UUID",
-            "x-go-type-import": {
-              "path": "github.com/gofrs/uuid"
-            },
-            "x-go-name": "ResourceId",
-            "x-oapi-codegen-extra-tags": {
-              "db": "resource_id",
-              "json": "resourceId"
-            }
-          },
-          "resourceType": {
-            "type": "string",
-            "description": "Kind of the shared resource - pattern (a design), filter or view.",
-            "maxLength": 255,
-            "x-oapi-codegen-extra-tags": {
-              "db": "resource_type",
-              "json": "resourceType"
-            }
-          },
-          "owner": {
-            "type": "string",
-            "format": "uuid",
-            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-            "x-go-type": "uuid.UUID",
-            "x-go-type-import": {
-              "path": "github.com/gofrs/uuid"
-            },
-            "x-oapi-codegen-extra-tags": {
-              "db": "owner",
-              "json": "owner"
-            }
-          },
-          "createdAt": {
-            "description": "When the record was created.",
-            "x-oapi-codegen-extra-tags": {
-              "db": "created_at",
-              "json": "createdAt"
-            },
-            "type": "string",
-            "format": "date-time",
-            "x-go-type-skip-optional-pointer": true
-          },
-          "updatedAt": {
-            "description": "When the record was last changed.",
-            "x-oapi-codegen-extra-tags": {
-              "db": "updated_at",
-              "json": "updatedAt"
-            },
-            "type": "string",
-            "format": "date-time",
-            "x-go-type-skip-optional-pointer": true
-          },
-          "deletedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true,
-            "description": "When access was revoked. Null or absent while the grant is live.",
-            "x-go-type": "meshcore.NullTime",
-            "x-go-type-import": {
-              "path": "github.com/meshery/schemas/models/core",
-              "name": "meshcore"
-            },
-            "x-oapi-codegen-extra-tags": {
-              "db": "deleted_at",
-              "json": "deletedAt,omitempty"
-            }
-          }
-        }
+        "additionalProperties": true
       },
       "ResourceAccessActorsResponse": {
         "type": "object",
@@ -31309,7 +29036,7 @@ const DesignSchema: Record<string, unknown> = {
           },
           "share": {
             "type": "boolean",
-            "description": "When true, flip visibility to public (view-only) and send\ninvitation emails to the recipients. When false, revert visibility to private.\n"
+            "description": "When true, flip visibility to public and send invitation emails to\nthe recipients. When false, revert visibility to private.\n"
           }
         }
       }
@@ -31332,129 +29059,7 @@ const DesignSchema: Record<string, unknown> = {
           "application/json": {
             "schema": {
               "type": "object",
-              "additionalProperties": false,
-              "description": "Request body for POST /api/resource/{resourceType}/share/{resourceId}. Send both lists, empty when there is nothing to grant or revoke, and notifyUsers. The server drops a key it does not know without an error, so a misspelled key reports success and changes nothing.",
-              "required": [
-                "grantAccess",
-                "revokeAccess",
-                "notifyUsers"
-              ],
-              "properties": {
-                "grantAccess": {
-                  "type": "array",
-                  "description": "Actors to grant access to. May be empty.",
-                  "items": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "description": "One grant or revoke target in a ResourceAccessMappingPayload.",
-                    "required": [
-                      "actorId",
-                      "actorType"
-                    ],
-                    "properties": {
-                      "actorId": {
-                        "type": "string",
-                        "format": "uuid",
-                        "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-                        "x-go-type": "uuid.UUID",
-                        "x-go-type-import": {
-                          "path": "github.com/gofrs/uuid"
-                        },
-                        "x-go-name": "ActorId",
-                        "x-oapi-codegen-extra-tags": {
-                          "json": "actorId"
-                        }
-                      },
-                      "actorType": {
-                        "description": "Whether actorId names a user or a team.",
-                        "x-go-type": "ResourceAccessActorType",
-                        "x-go-name": "ActorType",
-                        "x-oapi-codegen-extra-tags": {
-                          "json": "actorType"
-                        },
-                        "type": "string",
-                        "enum": [
-                          "user",
-                          "team"
-                        ],
-                        "x-enum-varnames": [
-                          "ResourceAccessActorTypeUser",
-                          "ResourceAccessActorTypeTeam"
-                        ]
-                      }
-                    }
-                  },
-                  "x-go-name": "GrantAccess",
-                  "x-oapi-codegen-extra-tags": {
-                    "json": "grantAccess"
-                  }
-                },
-                "revokeAccess": {
-                  "type": "array",
-                  "description": "Actors to revoke access from. May be empty.",
-                  "items": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "description": "One grant or revoke target in a ResourceAccessMappingPayload.",
-                    "required": [
-                      "actorId",
-                      "actorType"
-                    ],
-                    "properties": {
-                      "actorId": {
-                        "type": "string",
-                        "format": "uuid",
-                        "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-                        "x-go-type": "uuid.UUID",
-                        "x-go-type-import": {
-                          "path": "github.com/gofrs/uuid"
-                        },
-                        "x-go-name": "ActorId",
-                        "x-oapi-codegen-extra-tags": {
-                          "json": "actorId"
-                        }
-                      },
-                      "actorType": {
-                        "description": "Whether actorId names a user or a team.",
-                        "x-go-type": "ResourceAccessActorType",
-                        "x-go-name": "ActorType",
-                        "x-oapi-codegen-extra-tags": {
-                          "json": "actorType"
-                        },
-                        "type": "string",
-                        "enum": [
-                          "user",
-                          "team"
-                        ],
-                        "x-enum-varnames": [
-                          "ResourceAccessActorTypeUser",
-                          "ResourceAccessActorTypeTeam"
-                        ]
-                      }
-                    }
-                  },
-                  "x-go-name": "RevokeAccess",
-                  "x-oapi-codegen-extra-tags": {
-                    "json": "revokeAccess"
-                  }
-                },
-                "notifyUsers": {
-                  "type": "boolean",
-                  "description": "Whether to notify the affected actors of the change.",
-                  "x-go-name": "NotifyUsers",
-                  "x-oapi-codegen-extra-tags": {
-                    "json": "notifyUsers"
-                  }
-                },
-                "editorsCanShare": {
-                  "type": "boolean",
-                  "description": "Sets the design's editorsCanShare setting; omit to leave it as stored. Designs only, and only the owner or a provider administrator may send it. A server refuses the whole request with 400 when the resource is not a design, and with 403 when the caller is anyone else. The answer lists access records only, so read the design to confirm the stored value.",
-                  "x-go-name": "EditorsCanShare",
-                  "x-oapi-codegen-extra-tags": {
-                    "json": "editorsCanShare,omitempty"
-                  }
-                }
-              }
+              "additionalProperties": true
             }
           }
         }
@@ -31502,7 +29107,7 @@ const DesignSchema: Record<string, unknown> = {
                 },
                 "share": {
                   "type": "boolean",
-                  "description": "When true, flip visibility to public (view-only) and send\ninvitation emails to the recipients. When false, revert visibility to private.\n"
+                  "description": "When true, flip visibility to public and send invitation emails to\nthe recipients. When false, revert visibility to private.\n"
                 }
               }
             }

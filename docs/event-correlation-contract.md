@@ -51,8 +51,6 @@ this order:
    A server MAY instead answer a legacy create, one carrying neither
    `correlationKey` nor `idempotencyKey`, with `200` and
    `Event-Disposition: created` (see [Event-Disposition](#event-disposition)).
-   A server MAY answer a public special token call with `200` and no body,
-   whichever keys it carries.
 3. **`correlationKey` without `resolvedAt`**, only when the call identifies a
    user:
    - When the caller has an **open** event with that key (one with no
@@ -89,19 +87,8 @@ this order:
 ### Scope and invariant
 
 Correlation is scoped like `idempotencyKey`: to the authenticated caller's
-organization and user, never to the client-settable `owner`. On `createEvent`
-the organization is the one the full order in `event-organization-contract.md`
-resolves to. That order starts with `X-Current-Orgid` (an organization the
-caller is a live member of, or any for a View All Organizations holder), and on
-a custom domain the domain's step comes before the selected organization. So a
-client must send the same explicit `X-Current-Orgid` value
-with a retry, an occurrence and a resolution. Without the header the later steps
-decide, and their answer can change. A header naming an organization the caller
-has since left gives no organization and skips the custom-domain step, so the
-later steps decide the same way. A call whose
-resolved organization differs from the open event's neither matches it nor
-closes it. A caller has at most one open event per `correlationKey` for each
-organization and user. Servers enforce this atomically, for
+organization and user, never to the client-settable `owner`. A caller has at
+most one open event per `correlationKey`. Servers enforce this atomically, for
 example with a unique index on (organization, user, `correlation_key`) over
 rows whose `resolved_at` is null, so two concurrent first occurrences cannot
 both open the condition. A call that identifies no user (such as the public
