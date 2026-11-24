@@ -23,7 +23,7 @@ import (
 
 func main() {
 	warn := flag.Bool("warn", false, "Include advisory warnings in output (exit 0)")
-	warnFail := flag.Bool("warn-fail", false, "Include advisory warnings and exit non-zero on unbaselined advisories (takes precedence over --warn)")
+	warnFail := flag.Bool("warn-fail", false, "Include advisory warnings and exit non-zero on unbaselined advisories")
 	noBaseline := flag.Bool("no-baseline", false, "Ignore advisory baseline file")
 	styleDebt := flag.Bool("style-debt", false, "Include legacy style debt")
 	contractDebt := flag.Bool("contract-debt", false, "Include legacy contract debt")
@@ -93,12 +93,10 @@ func main() {
 	os.Exit(exitCode(*warn, *warnFail, result))
 }
 
-// exitCode returns the process exit status for the selected mode. It is a pure
-// function (no side effects, no os.Exit calls). The actual os.Exit() call is
-// exclusively in main() via: os.Exit(exitCode(*warn, *warnFail, result)).
-// --warn keeps its historical contract and always exits 0. --warn-fail fails on
-// any blocking violation or any advisory that is not covered by the baseline. The
-// default mode fails on blocking violations only.
+// exitCode returns the process exit status for the selected mode. --warn keeps
+// its historical contract and always exits 0. --warn-fail fails on any blocking
+// violation or any advisory that is not covered by the baseline. The default
+// mode fails on blocking violations only.
 func exitCode(warn, warnFail bool, result validation.AuditResult) int {
 	if warnFail {
 		if result.HasBlocking() || len(result.Advisory) > 0 {

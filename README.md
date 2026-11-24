@@ -387,7 +387,14 @@ func (m *MyComplexType) Scan(value interface{}) error {
     if err != nil {
         return err
     }
-    return core.MapToStruct(mapVal, m)
+    // Decode into a fresh value so a reused receiver keeps nothing from a
+    // previous row (see docs/schema-authoring-reference.md).
+    var decoded MyComplexType
+    if err := core.MapToStruct(mapVal, &decoded); err != nil {
+        return err
+    }
+    *m = decoded
+    return nil
 }
 
 // Value implements driver.Valuer interface for writing to database
@@ -656,7 +663,12 @@ func (value *Quiz) Scan(src interface{}) error {
     if err := mapVal.Scan(src); err != nil {
         return err
     }
-    return core.MapToStruct(mapVal, value)
+    var decoded Quiz
+    if err := core.MapToStruct(mapVal, &decoded); err != nil {
+        return err
+    }
+    *value = decoded
+    return nil
 }
 
 func (value Quiz) Value() (driver.Value, error) {
@@ -920,15 +932,16 @@ The `validation/` Go package (invoked via `go run ./cmd/validate-schemas`) enfor
 | --- | --- | --- | --- | --- | --- |
 | Build default | `make validate-schemas` | Exit 1 | Silent | Silent | Silent |
 | Advisory audit | `make audit-schemas` | Exit 0 | Silent | Visible | Visible |
+| Advisory gate | `make audit-schemas-gate` | Exit 1 | Silent | Exit 1 | Exit 1 |
 | Full advisory backlog | `make audit-schemas-full` | Exit 0 | Silent | Visible | Visible |
 | Style debt report | `make audit-schemas-style-full` | Exit 0 | Visible | Visible | Visible |
 | Full debt report | `make audit-schemas-debt-full` | Exit 0 | Visible | Visible | Visible |
 | Strict CI gate | `make validate-schemas-strict` | Exit 1 | Error | Error | Error |
 
-- **Blocking** (Rules 1-2, 5, 11-22, 27, 33): Always enforced for active constructs. Break code generation or violate structural contracts. Deprecated constructs (`x-deprecated: true`) have a narrower audit scope: only blocking findings from Rules 1-2, 5, 11-17, 20, 22, and 27 are reported, so Rules 18, 21, 33, 34, 35, and 48 do not run for them (see the [schema review checklist](docs/schema-review-checklist.md)). In `--strict-consistency` mode the manual `yaml:` tag finding of Rule 27 is also blocking for deprecated constructs.
-- **Style** (Rules 3-4, 6-10, 19): Naming conventions. Silent by default; visible with `--style-debt`; blocking with `--strict-consistency`.
-- **Design** (Rules 23-26, 30-31): API design patterns. Visible as advisories in `--warn` mode.
-- **Contract** (Rules 28-29): Published API contract checks (response codes, duplicate schemas). Visible as advisories in `--warn` mode.
+- **Blocking** (Rules 1-2, 5, 11-22, 27): Always enforced for active constructs. Break code generation or violate structural contracts. Deprecated constructs are audited with a narrower blocking-only rule set; see the [schema review checklist](docs/schema-review-checklist.md) for its scope.
+- **Style** (Rules 3-4, 6-10): Naming conventions. Silent by default; visible with `--style-debt`; blocking with `--strict-consistency`.
+- **Design** (Rules 23-26, 30-31): API design patterns. Visible as advisories in `--warn` mode; `--warn-fail` fails on any advisory not covered by the baseline.
+- **Contract** (Rules 28-29): Published API contract checks (response codes, duplicate schemas). Visible as advisories in `--warn` mode; `--warn-fail` fails on any advisory not covered by the baseline.
 
 Run unit tests for the validation logic:
 

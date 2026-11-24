@@ -47,7 +47,7 @@ generate-site-index: site-data-generate
 #-----------------------------------------------------------------------------
 # OpenAPI spec
 #-----------------------------------------------------------------------------
-.PHONY: setup generate-ts generate-enums-ts test-enums-ts test-generated-outputs publish-ts bundle-openapi generate-golang test-gofmt generate-rtk test-rtk generate-python test-python test-ts golangci validate-schemas validate-schemas-strict audit-schemas audit-schemas-full audit-schemas-style-full audit-schemas-debt-full
+.PHONY: setup generate-ts test-generate-ts generate-enums-ts test-enums-ts test-generated-outputs publish-ts bundle-openapi generate-golang test-gofmt generate-rtk test-rtk generate-python test-python generate-rust test-rust test-ts golangci validate-schemas validate-schemas-strict audit-schemas audit-schemas-full audit-schemas-style-full audit-schemas-debt-full audit-schemas-gate
 
 ## (Re)Initialize Golang (go.mod) and Node (package.json) manifests
 setup:
@@ -57,6 +57,11 @@ setup:
 ## Generate typescript library, json templates, yaml templates
 generate-ts:
 	npm run generate:types
+	$(MAKE) --no-print-directory test-generate-ts
+
+## Run TypeScript type generation regression tests (reads schema sources, needs no bundle)
+test-generate-ts:
+	node --test tests/generate-typescript.test.js
 
 ## Generate TypeScript runtime constants for `x-ts-const` OpenAPI enums (requires bundle-openapi)
 generate-enums-ts:
@@ -118,7 +123,20 @@ test-python: bundle-openapi
 	python3 -m pip install ./python/generated
 	python3 -m pytest python/tests -q
 
-## Run TypeScript unit tests (node --test with native type-stripping; needs Node >= 22.6)
+## Generate Rust models and client, pilot constructs only (requires bundle-openapi and the toolchain pinned in rust-toolchain.toml)
+generate-rust: bundle-openapi
+	node build/generate-rust.js
+
+## Guard the committed Rust crate against its manifest, then fmt, clippy, test it and build it for wasm32 (refresh with generate-rust)
+test-rust: bundle-openapi
+	node --test tests/generate-rust.test.js
+	cd build/rust-gen && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings
+	cd rust && cargo fmt --check
+	cd rust && cargo clippy --locked --all-targets -- -D warnings
+	cd rust && cargo test --locked
+	cd rust && cargo build --locked --lib --target wasm32-unknown-unknown
+
+## Run TypeScript unit tests (node --test with native type-stripping; needs Node >= 22.18, where it is on by default)
 test-ts:
 	npm test
 
@@ -128,7 +146,7 @@ golang-generate: generate-golang
 #-----------------------------------------------------------------------------
 # Permissions
 #-----------------------------------------------------------------------------
-.PHONY: generate-permissions generate-permissions-go generate-permissions-ts test-golang
+.PHONY: generate-permissions generate-permissions-go generate-permissions-ts test-oauth-scopes test-oauth-verified-clients test-golang
 
 ## Generate Go permission key constants from permissions.csv
 generate-permissions-go:
@@ -140,6 +158,16 @@ generate-permissions-ts:
 
 ## Generate both Go and TypeScript permission key constants
 generate-permissions: generate-permissions-go generate-permissions-ts
+	$(MAKE) --no-print-directory test-oauth-scopes
+	$(MAKE) --no-print-directory test-oauth-verified-clients
+
+## Run OAuth scope map regression tests (scope -> keychain -> permission keys)
+test-oauth-scopes:
+	node --test tests/oauth-scopes.test.js
+
+## Run verified-client list regression tests (entry rules, generated Go/TS equal the JSON)
+test-oauth-verified-clients:
+	node --test tests/oauth-verified-clients.test.js
 
 ## Run Go tests
 test-golang:
@@ -161,6 +189,10 @@ validate-schemas-strict:
 ## Report new advisory schema issues without failing the build (uses advisory baseline)
 audit-schemas:
 	go run ./cmd/validate-schemas --warn
+
+## Fail on any blocking violation or unbaselined advisory schema issue
+audit-schemas-gate:
+	go run ./cmd/validate-schemas --warn-fail
 
 ## Report the full actionable advisory schema backlog without failing the build
 audit-schemas-full:
