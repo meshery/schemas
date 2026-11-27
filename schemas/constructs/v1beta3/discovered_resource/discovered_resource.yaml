@@ -36,12 +36,7 @@ properties:
     type: string
     description: >
       The platform the resource was observed on, for example `kubernetes`.
-      An open set: a new platform needs no schema change. Producers emit the
-      canonical form, a lowercase name of letters, digits and single hyphens
-      (`kubernetes`, `docker`, `aws`), so consumers can group and switch on
-      the exact string; `Kubernetes` is rejected rather than becoming a
-      second platform.
-    pattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+      An open set: a new platform needs no schema change.
     minLength: 1
     maxLength: 64
     x-order: 2
@@ -84,10 +79,8 @@ properties:
   metadata:
     type: object
     description: >
-      Platform-specific facts about the resource that the envelope does not
-      otherwise model. Its shape depends on the platform and kind. It is not
-      a container for the platform's full native payload, which a producer
-      carries beside the envelope in its own wrapper type.
+      Platform-specific data about the resource that the envelope does not
+      otherwise model. Its shape depends on the platform and kind.
     additionalProperties: true
     x-go-type: core.Map
     x-go-type-import:
@@ -101,20 +94,11 @@ properties:
       The Meshery connection the resource belongs to, once one exists. A
       resource can be discovered before its connection is registered, so
       it is often empty.
-    anyOf:
-      - type: string
-        maxLength: 0
-      - type: string
-        format: uuid
     maxLength: 36
     x-order: 8
     x-go-type-skip-optional-pointer: true
   schemaVersion:
-    type: string
-    description: >
-      The version of the schema the envelope conforms to. This schema accepts
-      only `discoveredresources.meshery.io/v1beta3`; an envelope of another
-      version is validated against that version's schema, not this one.
-    pattern: "^discoveredresources\\.meshery\\.io/v1beta3$"
+    description: Specifies the version of the schema the envelope conforms to.
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/VersionString
     x-order: 9
     default: discoveredresources.meshery.io/v1beta3

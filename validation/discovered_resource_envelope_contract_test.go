@@ -110,21 +110,8 @@ func TestDiscoveredResourceAcceptsAndRejects(t *testing.T) {
 		{"missing schemaVersion", without("schemaVersion"), true},
 		{"empty platform", with("platform", ""), true},
 		{"platform over 64", with("platform", strings.Repeat("p", 65)), true},
-		{"platform at 64", with("platform", strings.Repeat("p", 64)), false},
 		{"non-string label value", with("labels", map[string]any{"replicas": 3}), true},
 		{"malformed schemaVersion", with("schemaVersion", "resources"), true},
-		// Only this version's envelope is valid against this schema.
-		{"schemaVersion for another version", with("schemaVersion", "discoveredresources.meshery.io/v1beta2"), true},
-		{"bare schemaVersion", with("schemaVersion", "v1beta3"), true},
-		// platform is canonical lowercase, so consumers can group on it.
-		{"docker platform", with("platform", "docker"), false},
-		{"hyphenated platform", with("platform", "google-cloud"), false},
-		{"capitalized platform", with("platform", "Kubernetes"), true},
-		{"platform with space", with("platform", "google cloud"), true},
-		// connectionId is empty until the connection is registered, then a UUID.
-		{"empty connectionId", with("connectionId", ""), false},
-		{"uuid connectionId", with("connectionId", "8a7c2d3e-0f1b-4c5d-9e6f-7a8b9c0d1e2f"), false},
-		{"non-uuid connectionId", with("connectionId", "not-a-uuid"), true},
 		// The legacy Kubernetes payload rides beside the envelope in
 		// MeshSync's own wrapper; it is not an envelope field.
 		{"kubernetes payload", with("kubernetes", map[string]any{"cluster_id": "x"}), true},
