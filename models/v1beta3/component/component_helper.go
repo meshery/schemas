@@ -3,9 +3,12 @@
 package component
 
 import (
+	"crypto/md5"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 
 	"github.com/gofrs/uuid"
 	"github.com/meshery/meshkit/database"
@@ -14,6 +17,12 @@ import (
 	core "github.com/meshery/schemas/models/core"
 	"gorm.io/gorm/clause"
 )
+
+// componentCreationLock serializes the check for an existing row and the
+// insert in Create, so two registrations of the same component in one
+// process cannot both try to insert it. Same idea as modelCreationLock in
+// the model package.
+var componentCreationLock sync.Mutex
 
 type Styles = core.ComponentStyles
 
@@ -25,8 +34,42 @@ func (c ComponentDefinition) Type() entity.EntityType {
 	return entity.ComponentDefinition
 }
 
+// componentIdentity holds the fields that GenerateID hashes. It is its own
+// struct instead of a ComponentDefinition because ModelID is json:"-" on the
+// entity, so marshalling the entity would drop it and the same kind in two
+// different models would get the same ID.
+type componentIdentity struct {
+	SchemaVersion core.VersionString `json:"schemaVersion"`
+	Version       core.SemverString  `json:"version"`
+	ModelID       *core.Uuid         `json:"modelId"`
+	Kind          string             `json:"kind"`
+	APIVersion    string             `json:"apiVersion"`
+}
+
+// GenerateID returns an ID built from the model the component belongs to and
+// the component's kind and apiVersion, the same way ModelDefinition.GenerateID
+// works. Registering the same component again (for example when the server
+// seeds the registry on every start) then gives the same ID instead of a new
+// random one, so Create can find the existing row. ModelID has to be set
+// before calling it, otherwise the same kind would get the same ID in every
+// model; Create does that.
 func (c *ComponentDefinition) GenerateID() (uuid.UUID, error) {
-	return uuid.NewV4()
+	if c.ModelID == nil {
+		return uuid.UUID{}, fmt.Errorf("component %q (%s %s) has no model ID, so its ID cannot be generated", c.DisplayName, c.Component.Kind, c.Component.Version)
+	}
+	byt, err := json.Marshal(componentIdentity{
+		SchemaVersion: c.SchemaVersion,
+		Version:       c.Version,
+		ModelID:       c.ModelID,
+		Kind:          c.Component.Kind,
+		APIVersion:    c.Component.Version,
+	})
+	if err != nil {
+		return uuid.UUID{}, err
+	}
+
+	hash := md5.Sum(byt)
+	return uuid.UUID(hash), nil
 }
 
 func (c ComponentDefinition) GetID() uuid.UUID {
@@ -42,12 +85,6 @@ func (c *ComponentDefinition) GetEntityDetail() string {
 }
 
 func (c *ComponentDefinition) Create(db *database.Handler, hostID uuid.UUID) (uuid.UUID, error) {
-	generatedID, err := c.GenerateID()
-	if err != nil {
-		return uuid.Nil, err
-	}
-	c.ID = generatedID
-
 	isAnnotation := c.Metadata.IsAnnotation
 
 	if c.Component.Schema == "" && !isAnnotation { //For components which has an empty schema and is not an annotation, return error
@@ -73,8 +110,44 @@ func (c *ComponentDefinition) Create(db *database.Handler, hostID uuid.UUID) (uu
 
 	modelID := core.Uuid(mid)
 	c.ModelID = &modelID
-	err = db.Omit(clause.Associations).Create(&c).Error
-	return c.ID, err
+
+	// The ID depends on the model ID, so it can only be generated now.
+	generatedID, err := c.GenerateID()
+	if err != nil {
+		return uuid.Nil, err
+	}
+	c.ID = generatedID
+
+	componentCreationLock.Lock()
+	defer componentCreationLock.Unlock()
+
+	// Find with Limit(1) instead of First, because First logs "record not
+	// found" for every component that is not registered yet, which on a
+	// fresh database is all of them.
+	var existing ComponentDefinition
+	result := db.Select("id").Where("id = ?", c.ID).Limit(1).Find(&existing)
+	if result.Error != nil {
+		return uuid.Nil, result.Error
+	}
+	if result.RowsAffected > 0 {
+		// Already registered, nothing to insert.
+		return existing.ID, nil
+	}
+
+	// The lock only covers this process. Two processes sharing one database
+	// can both get past the check above, so a duplicate key on the component
+	// insert is ignored. The ID comes from the component's identity, so the
+	// row that is already there is the same component.
+	if err := c.insertIgnoringConflict(db); err != nil {
+		return uuid.Nil, err
+	}
+	return c.ID, nil
+}
+
+// insertIgnoringConflict inserts the component and does nothing if a row
+// with the same ID already exists.
+func (c *ComponentDefinition) insertIgnoringConflict(db *database.Handler) error {
+	return db.Omit(clause.Associations).Clauses(clause.OnConflict{DoNothing: true}).Create(c).Error
 }
 
 func (m *ComponentDefinition) UpdateStatus(db *database.Handler, status entity.EntityStatus) error {
