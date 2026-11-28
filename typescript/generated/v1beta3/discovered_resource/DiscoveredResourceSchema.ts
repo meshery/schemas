@@ -51,7 +51,8 @@ const DiscoveredResourceSchema: Record<string, unknown> = {
           },
           "platform": {
             "type": "string",
-            "description": "The platform the resource was observed on, for example `kubernetes`. An open set: a new platform needs no schema change.\n",
+            "description": "The platform the resource was observed on, for example `kubernetes`. An open set: a new platform needs no schema change. Producers emit the canonical form, a lowercase name of letters, digits and single hyphens (`kubernetes`, `docker`, `aws`), so consumers can group and switch on the exact string; `Kubernetes` is rejected rather than becoming a second platform.\n",
+            "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
             "minLength": 1,
             "maxLength": 64,
             "x-order": 2
@@ -90,7 +91,7 @@ const DiscoveredResourceSchema: Record<string, unknown> = {
           },
           "metadata": {
             "type": "object",
-            "description": "Platform-specific data about the resource that the envelope does not otherwise model. Its shape depends on the platform and kind.\n",
+            "description": "Platform-specific facts about the resource that the envelope does not otherwise model. Its shape depends on the platform and kind. It is not a container for the platform's full native payload, which a producer carries beside the envelope in its own wrapper type.\n",
             "additionalProperties": true,
             "x-go-type": "core.Map",
             "x-go-type-import": {
@@ -103,26 +104,24 @@ const DiscoveredResourceSchema: Record<string, unknown> = {
             "type": "string",
             "x-go-name": "ConnectionID",
             "description": "The Meshery connection the resource belongs to, once one exists. A resource can be discovered before its connection is registered, so it is often empty.\n",
+            "anyOf": [
+              {
+                "maxLength": 0
+              },
+              {
+                "format": "uuid"
+              }
+            ],
             "maxLength": 36,
             "x-order": 8,
             "x-go-type-skip-optional-pointer": true
           },
           "schemaVersion": {
-            "description": "Specifies the version of the schema the envelope conforms to.",
-            "x-order": 9,
-            "default": "discoveredresources.meshery.io/v1beta3",
             "type": "string",
-            "minLength": 2,
-            "maxLength": 100,
-            "pattern": "^([a-z][a-z0-9.-]*\\/)?v(alpha|beta|[0-9]+(alpha[0-9]*|beta[0-9]*|rc[0-9]*)?)([.-][a-z0-9]+)*$",
-            "example": [
-              "v1",
-              "v1alpha1",
-              "v2beta3",
-              "v1.custom-suffix",
-              "models.meshery.io/v1beta1",
-              "capability.meshery.io/v1alpha1"
-            ]
+            "description": "The version of the schema the envelope conforms to. This schema accepts only `discoveredresources.meshery.io/v1beta3`; an envelope of another version is validated against that version's schema, not this one.\n",
+            "pattern": "^discoveredresources\\.meshery\\.io/v1beta3$",
+            "x-order": 9,
+            "default": "discoveredresources.meshery.io/v1beta3"
           }
         }
       }

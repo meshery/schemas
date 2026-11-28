@@ -11,7 +11,7 @@ export interface components {
         DiscoveredResource: {
             /** @description Identifier of the resource as its discoverer assigns it, when it has one. It is not a Meshery UUID and its format depends on the platform. MeshSync's Kubernetes discoverer derives it from the cluster, kind, API version, namespace and name, and assigns it only when the resource is persisted, so the envelope a discoverer emits usually leaves it empty. */
             id?: string;
-            /** @description The platform the resource was observed on, for example `kubernetes`. An open set: a new platform needs no schema change. */
+            /** @description The platform the resource was observed on, for example `kubernetes`. An open set: a new platform needs no schema change. Producers emit the canonical form, a lowercase name of letters, digits and single hyphens (`kubernetes`, `docker`, `aws`), so consumers can group and switch on the exact string; `Kubernetes` is rejected rather than becoming a second platform. */
             platform: string;
             /** @description Identity of the platform scope the resource belongs to: a Kubernetes cluster's ID, a Docker daemon's ID, a cloud account and region. It generalizes MeshSync's Kubernetes-only `cluster_id`; for Kubernetes resources MeshSync sets both to the same value during the migration window. Its format is the platform's own. */
             scopeId?: string;
@@ -23,23 +23,15 @@ export interface components {
             labels?: {
                 [key: string]: string;
             };
-            /** @description Platform-specific data about the resource that the envelope does not otherwise model. Its shape depends on the platform and kind. */
+            /** @description Platform-specific facts about the resource that the envelope does not otherwise model. Its shape depends on the platform and kind. It is not a container for the platform's full native payload, which a producer carries beside the envelope in its own wrapper type. */
             metadata?: {
                 [key: string]: unknown;
             };
             /** @description The Meshery connection the resource belongs to, once one exists. A resource can be discovered before its connection is registered, so it is often empty. */
-            connectionId?: string;
+            connectionId?: string | unknown | unknown;
             /**
-             * @description Specifies the version of the schema the envelope conforms to.
+             * @description The version of the schema the envelope conforms to. This schema accepts only `discoveredresources.meshery.io/v1beta3`; an envelope of another version is validated against that version's schema, not this one.
              * @default discoveredresources.meshery.io/v1beta3
-             * @example [
-             *       "v1",
-             *       "v1alpha1",
-             *       "v2beta3",
-             *       "v1.custom-suffix",
-             *       "models.meshery.io/v1beta1",
-             *       "capability.meshery.io/v1alpha1"
-             *     ]
              */
             schemaVersion: string;
         };

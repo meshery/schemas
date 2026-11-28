@@ -121,6 +121,10 @@ func TestDiscoveredResourceAcceptsAndRejects(t *testing.T) {
 		{"hyphenated platform", with("platform", "google-cloud"), false},
 		{"capitalized platform", with("platform", "Kubernetes"), true},
 		{"platform with space", with("platform", "google cloud"), true},
+		// connectionId is empty until the connection is registered, then a UUID.
+		{"empty connectionId", with("connectionId", ""), false},
+		{"uuid connectionId", with("connectionId", "8a7c2d3e-0f1b-4c5d-9e6f-7a8b9c0d1e2f"), false},
+		{"non-uuid connectionId", with("connectionId", "not-a-uuid"), true},
 		// The legacy Kubernetes payload rides beside the envelope in
 		// MeshSync's own wrapper; it is not an envelope field.
 		{"kubernetes payload", with("kubernetes", map[string]any{"cluster_id": "x"}), true},

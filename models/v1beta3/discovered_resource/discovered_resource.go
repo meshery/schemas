@@ -12,7 +12,7 @@ type DiscoveredResource struct {
 	// Id Identifier of the resource as its discoverer assigns it, when it has one. It is not a Meshery UUID and its format depends on the platform. MeshSync's Kubernetes discoverer derives it from the cluster, kind, API version, namespace and name, and assigns it only when the resource is persisted, so the envelope a discoverer emits usually leaves it empty.
 	ID string `json:"id,omitempty" yaml:"id,omitempty"`
 
-	// Platform The platform the resource was observed on, for example `kubernetes`. An open set: a new platform needs no schema change.
+	// Platform The platform the resource was observed on, for example `kubernetes`. An open set: a new platform needs no schema change. Producers emit the canonical form, a lowercase name of letters, digits and single hyphens (`kubernetes`, `docker`, `aws`), so consumers can group and switch on the exact string; `Kubernetes` is rejected rather than becoming a second platform.
 	Platform string `json:"platform" yaml:"platform"`
 
 	// ScopeID Identity of the platform scope the resource belongs to: a Kubernetes cluster's ID, a Docker daemon's ID, a cloud account and region. It generalizes MeshSync's Kubernetes-only `cluster_id`; for Kubernetes resources MeshSync sets both to the same value during the migration window. Its format is the platform's own.
@@ -27,12 +27,12 @@ type DiscoveredResource struct {
 	// Labels Platform-native labels or tags on the resource, as a flat map of string keys to string values.
 	Labels map[string]string `json:"labels,omitempty" yaml:"labels,omitempty"`
 
-	// Metadata Platform-specific data about the resource that the envelope does not otherwise model. Its shape depends on the platform and kind.
+	// Metadata Platform-specific facts about the resource that the envelope does not otherwise model. Its shape depends on the platform and kind. It is not a container for the platform's full native payload, which a producer carries beside the envelope in its own wrapper type.
 	Metadata core.Map `json:"metadata,omitempty" yaml:"metadata,omitempty"`
 
 	// ConnectionID The Meshery connection the resource belongs to, once one exists. A resource can be discovered before its connection is registered, so it is often empty.
 	ConnectionID string `json:"connectionId,omitempty" yaml:"connectionId,omitempty"`
 
-	// SchemaVersion API version of the object, optionally prefixed with an API group (e.g. "group.example.io/v1beta1" or bare "v1beta1").
-	SchemaVersion core.VersionString `json:"schemaVersion" yaml:"schemaVersion"`
+	// SchemaVersion The version of the schema the envelope conforms to. This schema accepts only `discoveredresources.meshery.io/v1beta3`; an envelope of another version is validated against that version's schema, not this one.
+	SchemaVersion string `json:"schemaVersion" yaml:"schemaVersion"`
 }
