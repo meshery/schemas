@@ -772,7 +772,7 @@ The validator (`validation/` Go package, using kin-openapi for spec parsing) che
 
 - **Agent guidelines**: `.claude/agents/code-contributor.md` - detailed contributor rules
 - **Repository guidelines**: `AGENTS.md` - complete checklist for schema changes
-- **Existing skill**: `.github/skills/create-openapi-schemas-from-golang-models/` - specialized workflow for creating schemas from Go models in `layer5io/meshery-cloud`
+- **Existing skill**: `.agents/skills/create-openapi-schemas-from-golang-models/` - specialized workflow for creating schemas from Go models in `layer5io/meshery-cloud`
 - **Build scripts**: `build/` directory - the bundler and all code generators
 - **Core schemas**: `schemas/constructs/v1alpha1/core/api.yml` - reusable building blocks
 - **Example constructs**: `schemas/constructs/v1beta1/model/`, `schemas/constructs/v1beta1/environment/` - well-established patterns to follow
