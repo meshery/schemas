@@ -94,6 +94,9 @@ properties:
       The Meshery connection the resource belongs to, once one exists. A
       resource can be discovered before its connection is registered, so
       it is often empty.
+    anyOf:
+      - maxLength: 0
+      - format: uuid
     maxLength: 36
     x-order: 8
     x-go-type-skip-optional-pointer: true
