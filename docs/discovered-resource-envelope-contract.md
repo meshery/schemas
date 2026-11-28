@@ -21,16 +21,22 @@ envelope promises and how producers carry what it does not model.
   `metadata`. `platform` and `kind` are open sets: a new platform or kind needs
   no schema change.
 - **Required:** `platform`, `kind` and `schemaVersion`. Every other field may be
-  omitted. `schemaVersion` defaults to `discoveredresources.meshery.io/v1beta3`.
+  omitted.
+- **One version per schema.** `schemaVersion` defaults to, and accepts only,
+  `discoveredresources.meshery.io/v1beta3`. A well-formed version for another
+  release (`discoveredresources.meshery.io/v1beta2`, bare `v1beta3`) is
+  rejected. A consumer that handles several versions reads `schemaVersion`
+  first and validates against the matching version's schema.
 
 ## Field notes
 
 | Field | Notes |
 |---|---|
+| `platform` | Canonical lowercase: letters, digits and single hyphens, starting with a letter (`kubernetes`, `docker`, `aws`, `google-cloud`). Consumers group and switch on the exact string, so `Kubernetes` is rejected rather than becoming a second platform. |
 | `id` | Assigned by the discoverer, not a Meshery UUID (`x-id-format: external`). MeshSync's Kubernetes discoverer derives it (base64 of cluster, kind, API version, namespace and name) only when it persists the resource, so an emitted envelope usually leaves it empty. |
 | `scopeId` | The platform's own scope identity: a Kubernetes cluster ID, a Docker daemon ID, a cloud account and region. It generalizes MeshSync's Kubernetes-only `cluster_id`. For Kubernetes resources, MeshSync writes the same value to both during the migration window, so consumers can move from `cluster_id` to `scopeId` at their own pace. |
 | `labels` | `map[string]string` in Go. Non-string values are rejected. |
-| `metadata` | `core.Map` in Go (`map[string]any`). Any JSON object. |
+| `metadata` | `core.Map` in Go (`map[string]any`). Any JSON object, for platform-specific facts the envelope does not model; a platform's full native payload belongs beside the envelope, not in `metadata`. |
 | `connectionId` | The Meshery connection the resource belongs to, once one is registered. Often empty, because a resource can be discovered before its connection exists. |
 
 ## Platform payloads beside the envelope
