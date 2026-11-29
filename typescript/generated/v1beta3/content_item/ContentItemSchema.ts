@@ -444,7 +444,7 @@ const ContentItemSchema: Record<string, unknown> = {
                               "format": "uuid",
                               "description": "ID of a media_asset in the same organization."
                             },
-                            "description": "The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file.\n",
+                            "description": "The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.\n",
                             "x-oapi-codegen-extra-tags": {
                               "db": "media_asset_ids",
                               "json": "mediaAssetIds,omitempty"
@@ -755,7 +755,7 @@ const ContentItemSchema: Record<string, unknown> = {
             }
           }
         ],
-        "description": "Inserts a new content item. Insert-only: any supplied\n`id` and `expectedFingerprint` are ignored; existing rows change\nonly through the conditional `updateContentItem`. The\n`fingerprint` is server-computed. Row numbers are unique across\nthe live content items of the organization, whatever their\n`profile`. When `rowNumber` is omitted the server assigns the next\nrow number of the organization (one more than the highest row\nnumber the organization has used, counting soft-deleted content\nitems so a deleted item's number is not handed out again by\nassignment), atomically with the insert, so\nconcurrent inserts never receive the same number. An organization\nthat has never had a content item is assigned row number 1 first.\nA supplied\n`rowNumber` that another live content item of the organization\nalready holds refuses the insert with a 409 (`code`\n`row_number_taken`).\nA `rulesOfEngagement` outside its schema (an unknown preset or\ndial, or a value out of range) is refused with a 400, on insert\nand on update alike.\nEach `mediaAssetIds` entry must name a media asset of the session\norganization, else 400 (the same 400 for a missing, another\norganization's and a deleted asset), on insert and on update alike.\nThe server does not require the asset to be ready at write time:\ndeleting an asset does not check content item references, and such\nan item is refused by name when it posts, so the posting client\nchecks readiness.\nThread fields are checked against the organization's live content\nitems in the same transaction as the insert, and a violation is\nrefused with a 400: `threadId` must name a live item of the\norganization that is not itself part of a thread; `replyToId`\nrequires `threadId` and must name that root or a live item of the\nsame thread; `threadIndex` is required exactly when `threadId` is\ngiven and must exceed the position of the item `replyToId` names\n(the root counts as 0). An item of another organization, a deleted\nitem and a missing one receive the same 400. A `threadIndex` that\nanother live item of the same thread already holds refuses the\ninsert with a 409 (`code` `thread_index_taken`).\nThe optional `Idempotency-Key` header makes the insert safe to\nretry: within 24 hours the same key with the same request hash\nreturns the first response without inserting again, and the same\nkey with a different request hash answers 422 and inserts nothing.\nA retry with the same key that arrives while the first request with\nthat key is still being processed answers 409 with the body `code`\n`idempotency_key_in_flight` and inserts nothing. Once the first request\nhas finished without a 5xx, a retry receives the stored response; after\na 5xx, a retry is processed as new. Precedence: while the\nfirst request with a key is in flight, every retry with that key\nanswers 409 whatever its body; only once the first request has finished\ndoes a retry with a different body answer 422. An in-flight claim on a\nrequest that never finished expires 24 hours after it was taken, the\nsame TTL as the stored response (no shorter in-flight lease applies),\nand a retry after that is processed as new. The permanent 409s of\nthis operation carry `row_number_taken` and `thread_index_taken`, so\na client tells the in-flight case by its `code`.\nA caller whose effective keys lack Decide Content Item Approvals in\nthe session organization who sends `approvalPolicy` `required` or\n`not_required` gets a 403 and nothing is inserted; a caller holding\nthat key may send any value. Omitted or `inherit`, the item inherits\n(the server stores both as null, so they are the same value). The server resolves the effective approval once,\nhere: when it is required the item lands `approved` false with a\npending `content_item_approval` request; when it is not required the\nserver sets `approved` true and opens no request. Interim: until the\nupstream policies exist, inherit resolves to required.\n`approved` is never in the payload (docs/content-item-contract.md,\nApproval policy).\n",
+        "description": "Inserts a new content item. Insert-only: any supplied\n`id` and `expectedFingerprint` are ignored; existing rows change\nonly through the conditional `updateContentItem`. The\n`fingerprint` is server-computed. Row numbers are unique across\nthe live content items of the organization, whatever their\n`profile`. When `rowNumber` is omitted the server assigns the next\nrow number of the organization (one more than the highest row\nnumber the organization has used, counting soft-deleted content\nitems so a deleted item's number is not handed out again by\nassignment), atomically with the insert, so\nconcurrent inserts never receive the same number. An organization\nthat has never had a content item is assigned row number 1 first.\nA supplied\n`rowNumber` that another live content item of the organization\nalready holds refuses the insert with a 409 (`code`\n`row_number_taken`).\nA `rulesOfEngagement` outside its schema (an unknown preset or\ndial, or a value out of range) is refused with a 400, on insert\nand on update alike.\nEach `mediaAssetIds` entry must name a media asset of the session\norganization, else 400 (the same 400 for a missing, another\norganization's and a deleted asset), on insert and on update alike.\nEach must also be a `ready` asset: a `pending`, `rejected` or\n`expired` asset answers 400 too, so an approver always reviews media\nwhose bytes are final (a `ready` asset's bytes never change).\nDeleting an asset afterwards does not check content item\nreferences, so the posting client still checks readiness when the\nitem posts.\nThread fields are checked against the organization's live content\nitems in the same transaction as the insert, and a violation is\nrefused with a 400: `threadId` must name a live item of the\norganization that is not itself part of a thread; `replyToId`\nrequires `threadId` and must name that root or a live item of the\nsame thread; `threadIndex` is required exactly when `threadId` is\ngiven and must exceed the position of the item `replyToId` names\n(the root counts as 0). An item of another organization, a deleted\nitem and a missing one receive the same 400. A `threadIndex` that\nanother live item of the same thread already holds refuses the\ninsert with a 409 (`code` `thread_index_taken`).\nThe optional `Idempotency-Key` header makes the insert safe to\nretry: within 24 hours the same key with the same request hash\nreturns the first response without inserting again, and the same\nkey with a different request hash answers 422 and inserts nothing.\nA retry with the same key that arrives while the first request with\nthat key is still being processed answers 409 with the body `code`\n`idempotency_key_in_flight` and inserts nothing. Once the first request\nhas finished without a 5xx, a retry receives the stored response; after\na 5xx, a retry is processed as new. Precedence: while the\nfirst request with a key is in flight, every retry with that key\nanswers 409 whatever its body; only once the first request has finished\ndoes a retry with a different body answer 422. An in-flight claim on a\nrequest that never finished expires 24 hours after it was taken, the\nsame TTL as the stored response (no shorter in-flight lease applies),\nand a retry after that is processed as new. The permanent 409s of\nthis operation carry `row_number_taken` and `thread_index_taken`, so\na client tells the in-flight case by its `code`.\nA caller whose effective keys lack Decide Content Item Approvals in\nthe session organization who sends `approvalPolicy` `required` or\n`not_required` gets a 403 and nothing is inserted; a caller holding\nthat key may send any value. Omitted or `inherit`, the item inherits\n(the server stores both as null, so they are the same value). The server resolves the effective approval once,\nhere: when it is required the item lands `approved` false with a\npending `content_item_approval` request; when it is not required the\nserver sets `approved` true and opens no request. Interim: until the\nupstream policies exist, inherit resolves to required.\n`approved` is never in the payload (docs/content-item-contract.md,\nApproval policy).\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -950,7 +950,7 @@ const ContentItemSchema: Record<string, unknown> = {
                       "format": "uuid",
                       "description": "ID of a media_asset in the same organization."
                     },
-                    "description": "The media assets the item posts, in posting order. Omitted on\ninsert means none; omitted on update keeps the stored list (old\nclients send the whole item without it); an empty array clears it.\n",
+                    "description": "The media assets the item posts, in posting order. Omitted on\ninsert means none; omitted on update keeps the stored list (old\nclients send the whole item without it); an empty array clears it.\nEvery id must name a live `ready` media asset of the session\norganization, else 400.\n",
                     "x-oapi-codegen-extra-tags": {
                       "json": "mediaAssetIds,omitempty"
                     }
@@ -1269,7 +1269,7 @@ const ContentItemSchema: Record<string, unknown> = {
                         "format": "uuid",
                         "description": "ID of a media_asset in the same organization."
                       },
-                      "description": "The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file.\n",
+                      "description": "The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.\n",
                       "x-oapi-codegen-extra-tags": {
                         "db": "media_asset_ids",
                         "json": "mediaAssetIds,omitempty"
@@ -1935,7 +1935,7 @@ const ContentItemSchema: Record<string, unknown> = {
                         "format": "uuid",
                         "description": "ID of a media_asset in the same organization."
                       },
-                      "description": "The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file.\n",
+                      "description": "The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.\n",
                       "x-oapi-codegen-extra-tags": {
                         "db": "media_asset_ids",
                         "json": "mediaAssetIds,omitempty"
@@ -2441,7 +2441,7 @@ const ContentItemSchema: Record<string, unknown> = {
                       "format": "uuid",
                       "description": "ID of a media_asset in the same organization."
                     },
-                    "description": "The media assets the item posts, in posting order. Omitted on\ninsert means none; omitted on update keeps the stored list (old\nclients send the whole item without it); an empty array clears it.\n",
+                    "description": "The media assets the item posts, in posting order. Omitted on\ninsert means none; omitted on update keeps the stored list (old\nclients send the whole item without it); an empty array clears it.\nEvery id must name a live `ready` media asset of the session\norganization, else 400.\n",
                     "x-oapi-codegen-extra-tags": {
                       "json": "mediaAssetIds,omitempty"
                     }
@@ -2760,7 +2760,7 @@ const ContentItemSchema: Record<string, unknown> = {
                         "format": "uuid",
                         "description": "ID of a media_asset in the same organization."
                       },
-                      "description": "The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file.\n",
+                      "description": "The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.\n",
                       "x-oapi-codegen-extra-tags": {
                         "db": "media_asset_ids",
                         "json": "mediaAssetIds,omitempty"
@@ -3990,7 +3990,7 @@ const ContentItemSchema: Record<string, unknown> = {
               "format": "uuid",
               "description": "ID of a media_asset in the same organization."
             },
-            "description": "The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file.\n",
+            "description": "The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.\n",
             "x-oapi-codegen-extra-tags": {
               "db": "media_asset_ids",
               "json": "mediaAssetIds,omitempty"
@@ -4265,7 +4265,7 @@ const ContentItemSchema: Record<string, unknown> = {
               "format": "uuid",
               "description": "ID of a media_asset in the same organization."
             },
-            "description": "The media assets the item posts, in posting order. Omitted on\ninsert means none; omitted on update keeps the stored list (old\nclients send the whole item without it); an empty array clears it.\n",
+            "description": "The media assets the item posts, in posting order. Omitted on\ninsert means none; omitted on update keeps the stored list (old\nclients send the whole item without it); an empty array clears it.\nEvery id must name a live `ready` media asset of the session\norganization, else 400.\n",
             "x-oapi-codegen-extra-tags": {
               "json": "mediaAssetIds,omitempty"
             }
@@ -4810,7 +4810,7 @@ const ContentItemSchema: Record<string, unknown> = {
                     "format": "uuid",
                     "description": "ID of a media_asset in the same organization."
                   },
-                  "description": "The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file.\n",
+                  "description": "The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.\n",
                   "x-oapi-codegen-extra-tags": {
                     "db": "media_asset_ids",
                     "json": "mediaAssetIds,omitempty"

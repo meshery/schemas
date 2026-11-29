@@ -112,7 +112,7 @@ type ContentItem struct {
 	// ThreadIndex Position of the item in its thread, counting the root as 0. Present exactly when `threadId` is, unique among the live items of the thread, and greater than the position of the item named by `replyToId`. Set on insert only.
 	ThreadIndex *int `db:"thread_index" json:"threadIndex,omitempty" yaml:"threadIndex,omitempty"`
 
-	// MediaAssetIds The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file.
+	// MediaAssetIds The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
 	MediaAssetIds pq.StringArray `db:"media_asset_ids" json:"mediaAssetIds,omitempty" yaml:"mediaAssetIds,omitempty"`
 
 	// Approved Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item. The client that runs the queue reads this field. For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
@@ -217,6 +217,8 @@ type ContentItemPayload struct {
 	// MediaAssetIds The media assets the item posts, in posting order. Omitted on
 	// insert means none; omitted on update keeps the stored list (old
 	// clients send the whole item without it); an empty array clears it.
+	// Every id must name a live `ready` media asset of the session
+	// organization, else 400.
 	MediaAssetIds pq.StringArray `json:"mediaAssetIds,omitempty" yaml:"mediaAssetIds,omitempty"`
 
 	// Profile Subject of the owning profile.
