@@ -106,9 +106,11 @@ const DiscoveredResourceSchema: Record<string, unknown> = {
             "description": "The Meshery connection the resource belongs to, once one exists. A resource can be discovered before its connection is registered, so it is often empty.\n",
             "anyOf": [
               {
+                "type": "string",
                 "maxLength": 0
               },
               {
+                "type": "string",
                 "format": "uuid"
               }
             ],

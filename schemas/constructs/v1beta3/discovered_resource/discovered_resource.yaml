@@ -102,8 +102,10 @@ properties:
       resource can be discovered before its connection is registered, so
       it is often empty.
     anyOf:
-      - maxLength: 0
-      - format: uuid
+      - type: string
+        maxLength: 0
+      - type: string
+        format: uuid
     maxLength: 36
     x-order: 8
     x-go-type-skip-optional-pointer: true

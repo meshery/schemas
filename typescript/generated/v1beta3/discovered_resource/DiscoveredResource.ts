@@ -28,7 +28,7 @@ export interface components {
                 [key: string]: unknown;
             };
             /** @description The Meshery connection the resource belongs to, once one exists. A resource can be discovered before its connection is registered, so it is often empty. */
-            connectionId?: string | unknown | unknown;
+            connectionId?: string;
             /**
              * @description The version of the schema the envelope conforms to. This schema accepts only `discoveredresources.meshery.io/v1beta3`; an envelope of another version is validated against that version's schema, not this one.
              * @default discoveredresources.meshery.io/v1beta3
