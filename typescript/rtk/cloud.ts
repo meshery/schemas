@@ -18,6 +18,7 @@ export const addTagTypes = [
   "User_users",
   "View_views",
   "Academy_API_Academy",
+  "AccountSignup_accountSignups",
   "BlowhornHealth_blowhornHealth",
   "Claim_claims",
   "Connection_API_Connections",
@@ -925,6 +926,33 @@ const injectedRtkApi = api
       getCertificateById: build.query<GetCertificateByIdApiResponse, GetCertificateByIdApiArg>({
         query: (queryArg) => ({ url: `/api/academy/certificates/${queryArg.certificateId}` }),
         providesTags: ["Academy_API_Academy"],
+      }),
+      createAccountSignupChallenge: build.mutation<
+        CreateAccountSignupChallengeApiResponse,
+        CreateAccountSignupChallengeApiArg
+      >({
+        query: () => ({ url: `/api/identity/signup-challenges`, method: "POST" }),
+        invalidatesTags: ["AccountSignup_accountSignups"],
+      }),
+      createAccountSignup: build.mutation<CreateAccountSignupApiResponse, CreateAccountSignupApiArg>({
+        query: (queryArg) => ({ url: `/api/identity/signups`, method: "POST", body: queryArg.body }),
+        invalidatesTags: ["AccountSignup_accountSignups"],
+      }),
+      verifyAccountSignup: build.mutation<VerifyAccountSignupApiResponse, VerifyAccountSignupApiArg>({
+        query: (queryArg) => ({
+          url: `/api/identity/signups/${queryArg.signupId}/verify`,
+          method: "POST",
+          body: queryArg.body,
+        }),
+        invalidatesTags: ["AccountSignup_accountSignups"],
+      }),
+      resendAccountSignupCode: build.mutation<ResendAccountSignupCodeApiResponse, ResendAccountSignupCodeApiArg>({
+        query: (queryArg) => ({
+          url: `/api/identity/signups/${queryArg.signupId}/resend-code`,
+          method: "POST",
+          body: queryArg.body,
+        }),
+        invalidatesTags: ["AccountSignup_accountSignups"],
       }),
       getBlowhornHealth: build.query<GetBlowhornHealthApiResponse, GetBlowhornHealthApiArg>({
         query: () => ({ url: `/api/blowhorn/health` }),
@@ -9556,6 +9584,187 @@ export type GetCertificateByIdApiResponse = /** status 200 A single certificate 
 export type GetCertificateByIdApiArg = {
   /** The ID of the certificate to retrieve */
   certificateId: string;
+};
+export type CreateAccountSignupChallengeApiResponse = /** status 201 The proof-of-work challenge. */ {
+  /** Opaque signed challenge. Echo it back unchanged in `proofOfWork.challenge`. */
+  challenge: string;
+  /** The proof-of-work algorithm. */
+  algorithm: "sha256-leading-zero-bits";
+  /** Number of leading zero bits the digest must have. */
+  difficulty: number;
+  /** When the challenge stops being accepted. */
+  expiresAt: string;
+};
+export type CreateAccountSignupChallengeApiArg = void;
+export type CreateAccountSignupApiResponse =
+  /** status 202 The sign-up was accepted and a verification code was sent. */ {
+    /** Server-generated sign-up ID. This is the `signupId` path parameter of the later operations. */
+    id: string;
+    /** Where the sign-up stands. */
+    status: "pending_verification" | "provisioning" | "completed" | "locked" | "expired";
+    /** The email address as submitted. The caller already knows it. */
+    email: string;
+    /** Name of the calling client, as submitted. It names the minted API token. */
+    clientName: string;
+    /** The state of the email verification. */
+    verification: {
+      /** How the address is verified. */
+      method: "code";
+      /** Where the code is sent. */
+      channel: "email";
+      /** Wrong codes still allowed before the sign-up locks. */
+      attemptsRemaining: number;
+      /** Resends still allowed for this sign-up. */
+      resendsRemaining: number;
+      /** Earliest time resendAccountSignupCode is accepted. */
+      resendAvailableAt: string;
+    };
+    /** The sign-up must be verified before this time. */
+    expiresAt: string;
+    /** When the sign-up was created. */
+    createdAt: string;
+    /** When the sign-up last changed. */
+    updatedAt: string;
+  };
+export type CreateAccountSignupApiArg = {
+  body: {
+    /** Email address of the new account. The verification code is sent here. */
+    email: string;
+    /** Given name of the new user. */
+    firstName: string;
+    /** Family name of the new user. */
+    lastName: string;
+    /** Password of the new account. The identity provider's policy is authoritative; a violation answers 422 `password_rejected`. */
+    password: string;
+    /** Name of the calling client, as for native sign-in. It names the minted API token and is recorded on the sign-up. */
+    clientName: string;
+    /** BASE64URL(SHA256(codeVerifier)), without padding. */
+    codeChallenge: string;
+    /** The PKCE challenge method. Only `S256` is accepted. */
+    codeChallengeMethod: "S256";
+    /** The solved proof-of-work challenge. */
+    proofOfWork: {
+      /** The challenge exactly as AccountSignupChallenge issued it. */
+      challenge: string;
+      /** The string that makes the digest meet the difficulty. */
+      solution: string;
+    };
+  };
+};
+export type VerifyAccountSignupApiResponse =
+  /** status 201 The email address was verified and an API token was minted. */
+    | {
+        /** ID of the completed sign-up. */
+        signupId: string;
+        /** Always `completed`. */
+        status: "completed";
+        /** ID of the new user. */
+        userId: string;
+        /** The minted API token. `token.accessToken` is shown once. */
+        token: {
+          /** Unique identifier for the token. */
+          id: string;
+          /** UUID of the user who owns the token. */
+          owner: string;
+          /** Authentication provider associated with the token. */
+          provider: string;
+          /** Access token value. */
+          accessToken: string;
+          /** Refresh token value when applicable. */
+          refreshToken?: string;
+          /** Human-readable token name. */
+          name: string;
+          /** Purpose for which the token was created. */
+          purpose: string;
+          /** Whether this entry represents an OAuth session. */
+          isOauth: boolean;
+          /** Timestamp when the token was created. */
+          createdAt: string;
+          /** Timestamp when the token was last updated. */
+          updatedAt: string;
+          /** IDs of the keychains this token is limited to. A token is unrestricted only when keychainScoped is false or absent and keychainIds is empty or absent, so every token issued before this field existed keeps working unchanged. A non-empty list always makes the token scoped, whatever keychainScoped says. A scoped token may use only keys that belong to these keychains, intersected with the owner's keys in the organization of the request: the effective keys are never more than the user's own. A scoped token with an empty list holds no keys; it is not unrestricted. A server that stores keychainIds always stores keychainScoped true. Unknown keychain IDs are refused when the token is created. */
+          keychainIds?: string[];
+          /** Time after which the token is no longer accepted. Absent or null means the token never expires, which is the case for every token issued before this field existed. Set when the token is created and not changed afterwards. */
+          expiresAt?: string | null;
+          /** Whether the token is limited to the keys of its keychains. Set by the server at creation: true when the create has a non-empty `keychainIds`. A re-consent that narrows an unrestricted token (false) changes it to true; no other operation changes it, and it is never reset to false. It is read-only to clients. It is stored on the token and never reset, so a scoped token whose keychains have all been deleted stays scoped and holds no keys; a non-empty set of keychain mappings also always means scoped. A token is unrestricted only when keychainScoped is false or absent and keychainIds is empty or absent. A true flag is never unrestricted, even with an empty list. */
+          keychainScoped?: boolean;
+        };
+      }
+    | /** status 202 The account is still being provisioned. Repeat the request after `Retry-After` seconds. */ {
+        /** Server-generated sign-up ID. This is the `signupId` path parameter of the later operations. */
+        id: string;
+        /** Where the sign-up stands. */
+        status: "pending_verification" | "provisioning" | "completed" | "locked" | "expired";
+        /** The email address as submitted. The caller already knows it. */
+        email: string;
+        /** Name of the calling client, as submitted. It names the minted API token. */
+        clientName: string;
+        /** The state of the email verification. */
+        verification: {
+          /** How the address is verified. */
+          method: "code";
+          /** Where the code is sent. */
+          channel: "email";
+          /** Wrong codes still allowed before the sign-up locks. */
+          attemptsRemaining: number;
+          /** Resends still allowed for this sign-up. */
+          resendsRemaining: number;
+          /** Earliest time resendAccountSignupCode is accepted. */
+          resendAvailableAt: string;
+        };
+        /** The sign-up must be verified before this time. */
+        expiresAt: string;
+        /** When the sign-up was created. */
+        createdAt: string;
+        /** When the sign-up last changed. */
+        updatedAt: string;
+      };
+export type VerifyAccountSignupApiArg = {
+  /** Account sign-up ID, as returned by createAccountSignup. */
+  signupId: string;
+  body: {
+    /** The six-digit code from the verification email. */
+    code: string;
+    /** The PKCE code verifier whose S256 challenge createAccountSignup received. */
+    codeVerifier: string;
+  };
+};
+export type ResendAccountSignupCodeApiResponse = /** status 202 A new verification code was sent. */ {
+  /** Server-generated sign-up ID. This is the `signupId` path parameter of the later operations. */
+  id: string;
+  /** Where the sign-up stands. */
+  status: "pending_verification" | "provisioning" | "completed" | "locked" | "expired";
+  /** The email address as submitted. The caller already knows it. */
+  email: string;
+  /** Name of the calling client, as submitted. It names the minted API token. */
+  clientName: string;
+  /** The state of the email verification. */
+  verification: {
+    /** How the address is verified. */
+    method: "code";
+    /** Where the code is sent. */
+    channel: "email";
+    /** Wrong codes still allowed before the sign-up locks. */
+    attemptsRemaining: number;
+    /** Resends still allowed for this sign-up. */
+    resendsRemaining: number;
+    /** Earliest time resendAccountSignupCode is accepted. */
+    resendAvailableAt: string;
+  };
+  /** The sign-up must be verified before this time. */
+  expiresAt: string;
+  /** When the sign-up was created. */
+  createdAt: string;
+  /** When the sign-up last changed. */
+  updatedAt: string;
+};
+export type ResendAccountSignupCodeApiArg = {
+  /** Account sign-up ID, as returned by createAccountSignup. */
+  signupId: string;
+  body: {
+    /** The PKCE code verifier whose S256 challenge createAccountSignup received. */
+    codeVerifier: string;
+  };
 };
 export type GetBlowhornHealthApiResponse = /** status 200 Blowhorn health response */ {
   /** Frozen Blowhorn contract version the server speaks. */
@@ -25017,6 +25226,10 @@ export const {
   useLazyGetAcademyAdminRegistrationsQuery,
   useGetCertificateByIdQuery,
   useLazyGetCertificateByIdQuery,
+  useCreateAccountSignupChallengeMutation,
+  useCreateAccountSignupMutation,
+  useVerifyAccountSignupMutation,
+  useResendAccountSignupCodeMutation,
   useGetBlowhornHealthQuery,
   useLazyGetBlowhornHealthQuery,
   useListClaimsQuery,
