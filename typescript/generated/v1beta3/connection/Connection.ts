@@ -340,6 +340,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/integrations/gdrive/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Start a Google Drive connection (browser navigation)
+         * @description Browser navigation, not a data call. Issues a single-use state bound to the signed-in user, the acting organization and the request host, then redirects to Google's authorization page with PKCE. The UI never links to Google directly.
+         *
+         *     The `redirect_uri` sent to Google is the request host plus `/api/integrations/gdrive/callback` when that host is a served Cloud host (the canonical host, a product Cloud host, or a registered custom domain); otherwise it is the configured fallback redirect URL. The later code exchange uses the same URI. Failures redirect to `/connect/gdrive?gdriveError=<reason>`, as the callback does.
+         *
+         *     An unauthenticated caller is refused with `401`. A guest (anonymous) session is refused with a MeshKit `403`.
+         */
+        get: operations["startGDriveAuthorization"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/gdrive/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Google's Drive authorization callback (browser navigation)
+         * @description Browser navigation, not a data call. Google returns the browser here with the `state` issued by `startGDriveAuthorization` and either a one-time `code` or Google's `error` query parameter (`error` keeps Google's name). Nothing is stored until that state is redeemed for this user, organization and host. A missing, expired, reused or foreign `state`, a `state` issued to another user or organization, or a `state` issued for another host, is refused (`gdriveError=authorization-stale`). The state is consumed on the first redemption attempt, including when the session belongs to a different user, so a later retry with the original user also answers `authorization-stale` and the flow must be started again.
+         *
+         *     The server then exchanges the code, using the same `redirect_uri` rule as `startGDriveAuthorization`, and stores the tokens on a `gdrive` connection. Always answers a `302`: to `/connect/gdrive?gdriveConnected=1&id=<connectionId>` on success, else to `/connect/gdrive?gdriveError=<reason>`, `reason` one of `authorization-failed`, `authorization-stale`, `authorization-unavailable`, `account-identity`, `connection-failed`, `organization-unresolved`, `drive-access-not-granted`. Google's `error` (or a missing `code`) is reported as `authorization-failed` after a valid state is redeemed.
+         *
+         *     An unauthenticated caller is refused with `401`. A guest (anonymous) session is refused with a MeshKit `403`.
+         */
+        get: operations["handleGDriveCallback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2344,6 +2392,29 @@ export interface components {
                 reachable?: boolean;
             }[];
         };
+        /**
+         * @description Reason on `/connect/gdrive?gdriveError=<reason>` when a Google Drive authorization attempt does not store a connection.
+         * @enum {string}
+         */
+        GDriveCallbackError: "authorization-failed" | "authorization-stale" | "authorization-unavailable" | "account-identity" | "connection-failed" | "organization-unresolved" | "drive-access-not-granted";
+        /** @description Query string of the `/connect/gdrive` landing that `startGDriveAuthorization` and `handleGDriveCallback` redirect to. Success sets `gdriveConnected=1` and `id`. Failure sets `gdriveError`. */
+        GDriveCallbackLanding: {
+            /**
+             * @description Set to `1` when a Google Drive connection was stored.
+             * @enum {string}
+             */
+            gdriveConnected?: "1";
+            /**
+             * Format: uuid
+             * @description The stored connection id. Present only with `gdriveConnected=1`.
+             */
+            id?: string;
+            /**
+             * @description Reason on `/connect/gdrive?gdriveError=<reason>` when a Google Drive authorization attempt does not store a connection.
+             * @enum {string}
+             */
+            gdriveError?: "authorization-failed" | "authorization-stale" | "authorization-unavailable" | "account-identity" | "connection-failed" | "organization-unresolved" | "drive-access-not-granted";
+        };
     };
     responses: {
         /** @description Invalid request body or request param */
@@ -2436,6 +2507,29 @@ export interface components {
                 };
             };
         };
+        /** @description Forbidden */
+        MeshkitError403: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @description The sentence the caller is shown. */
+                    error: string;
+                    /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                    code?: string;
+                    /**
+                     * @description MeshKit severity name. Omitted when MeshKit reports none.
+                     * @enum {string}
+                     */
+                    severity?: "emergency" | "alert" | "critical" | "fatal";
+                    /** @description MeshKit's probable causes of the error. */
+                    probableCause?: string[];
+                    /** @description MeshKit's suggested remediations for the error. */
+                    suggestedRemediation?: string[];
+                };
+            };
+        };
         /** @description Conflict */
         MeshkitError409: {
             headers: {
@@ -2463,6 +2557,14 @@ export interface components {
     parameters: {
         /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
         currentOrgId: string;
+        /** @description Space-separated extra OAuth scopes to request, each of which must be allowlisted. The server always requests `drive.file`, `openid` and `email`. An unknown scope redirects to `/connect/gdrive` with `gdriveError=authorization-failed` and does not call Google. */
+        gdriveScope: string;
+        /** @description The single-use state `startGDriveAuthorization` issued. */
+        gdriveState: string;
+        /** @description Google's one-time authorization code. Absent when `error` is set. */
+        gdriveCode: string;
+        /** @description Google's error query parameter (Google's parameter name) when authorization is not granted. After a valid state is redeemed this is reported as `gdriveError=authorization-failed`. */
+        gdriveProviderError: string;
         /** @description Connection ID */
         connectionId: string;
         /** @description Connection definition ID */
@@ -7761,6 +7863,120 @@ export interface operations {
                 };
                 content: {
                     "text/plain": string;
+                };
+            };
+        };
+    };
+    startGDriveAuthorization: {
+        parameters: {
+            query?: {
+                /** @description Space-separated extra OAuth scopes to request, each of which must be allowlisted. The server always requests `drive.file`, `openid` and `email`. An unknown scope redirects to `/connect/gdrive` with `gdriveError=authorization-failed` and does not call Google. */
+                scope?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to Google's authorization page, or to `/connect/gdrive` with a `gdriveError` reason when the trip cannot be started. */
+            302: {
+                headers: {
+                    /** @description On success, Google's authorization URL (`https://accounts.google.com/o/oauth2/v2/auth`) whose query includes `client_id`, `redirect_uri` (as described), `response_type=code`, `scope` (always `drive.file`, `openid` and `email`, plus any allowlisted extras), `access_type=offline`, `prompt=consent`, `state`, `code_challenge`, `code_challenge_method=S256` and `include_granted_scopes=true`. On failure, `/connect/gdrive?gdriveError=<reason>`, whose query is a GDriveCallbackLanding. */
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Expired JWT token used or insufficient privilege */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                    };
+                };
+            };
+        };
+    };
+    handleGDriveCallback: {
+        parameters: {
+            query: {
+                /** @description The single-use state `startGDriveAuthorization` issued. */
+                state: string;
+                /** @description Google's one-time authorization code. Absent when `error` is set. */
+                code?: string;
+                /** @description Google's error query parameter (Google's parameter name) when authorization is not granted. After a valid state is redeemed this is reported as `gdriveError=authorization-failed`. */
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to `/connect/gdrive` with a GDriveCallbackLanding query. */
+            302: {
+                headers: {
+                    /** @description `/connect/gdrive?gdriveConnected=1&id=<connectionId>` on success, or `/connect/gdrive?gdriveError=<reason>` on failure. */
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Expired JWT token used or insufficient privilege */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                    };
                 };
             };
         };

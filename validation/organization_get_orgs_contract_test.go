@@ -9,7 +9,7 @@ import (
 // and an empty organizations array. A bodiless 204 would make "you belong to
 // no organizations" indistinguishable from a failed fetch, and the provider
 // never emits one, so the operation must not declare it (#1153;
-// schema-review-checklist Common Mistake 35).
+// schema-review-checklist Common Mistake 36).
 func TestGetOrgsDeclaresNoBodiless204(t *testing.T) {
 	doc, err := loadAPISpec(filepath.Join(repoRootDir(t), organizationSpec))
 	if err != nil {

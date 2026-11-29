@@ -357,6 +357,9 @@ type CoreMeshkitError429 = core.MeshkitError
 // CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
 type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError
 
+// UpdateConflict The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
+type UpdateConflict = core.OrganizationSelectionRequiredError
+
 // AsContentItemInsertConflict returns the union data inside the InsertConflict as a ContentItemInsertConflict
 func (t InsertConflict) AsContentItemInsertConflict() (ContentItemInsertConflict, error) {
 	var body ContentItemInsertConflict
@@ -399,6 +402,32 @@ func (t *InsertConflict) FromExternalRef0IdempotencyKeyInFlightError(v core.Idem
 
 // MergeExternalRef0IdempotencyKeyInFlightError performs a merge with any union data inside the InsertConflict, using the provided core.IdempotencyKeyInFlightError
 func (t *InsertConflict) MergeExternalRef0IdempotencyKeyInFlightError(v core.IdempotencyKeyInFlightError) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsExternalRef0OrganizationSelectionRequiredError returns the union data inside the InsertConflict as a core.OrganizationSelectionRequiredError
+func (t InsertConflict) AsExternalRef0OrganizationSelectionRequiredError() (core.OrganizationSelectionRequiredError, error) {
+	var body core.OrganizationSelectionRequiredError
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromExternalRef0OrganizationSelectionRequiredError overwrites any union data inside the InsertConflict as the provided core.OrganizationSelectionRequiredError
+func (t *InsertConflict) FromExternalRef0OrganizationSelectionRequiredError(v core.OrganizationSelectionRequiredError) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeExternalRef0OrganizationSelectionRequiredError performs a merge with any union data inside the InsertConflict, using the provided core.OrganizationSelectionRequiredError
+func (t *InsertConflict) MergeExternalRef0OrganizationSelectionRequiredError(v core.OrganizationSelectionRequiredError) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err
