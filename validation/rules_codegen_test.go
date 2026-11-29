@@ -9,6 +9,21 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 )
 
+// loadTestAPISpec writes yamlContent to a temporary api.yml and loads it the
+// way the audit does.
+func loadTestAPISpec(t *testing.T, yamlContent string) *openapi3.T {
+	t.Helper()
+	apiPath := filepath.Join(t.TempDir(), "api.yml")
+	if err := os.WriteFile(apiPath, []byte(yamlContent), 0644); err != nil {
+		t.Fatal(err)
+	}
+	doc, err := loadAPISpec(apiPath)
+	if err != nil {
+		t.Fatalf("loadAPISpec: %v", err)
+	}
+	return doc
+}
+
 // ---------------------------------------------------------------------------
 // Rule 11: x-generate-db-helpers at component level only
 // ---------------------------------------------------------------------------
@@ -151,6 +166,35 @@ func TestCheckRule11_MultipleProperties(t *testing.T) {
 	vs := checkRule11("api.yml", doc, AuditOptions{})
 	if len(vs) != 2 {
 		t.Errorf("expected 2 violations for two annotated properties, got %d", len(vs))
+	}
+}
+
+func TestCheckRule11_RefSiblingFlagged(t *testing.T) {
+	// An annotation written next to a $ref is still on the property, not on
+	// the referenced component.
+	doc := loadTestAPISpec(t, `openapi: "3.0.0"
+info:
+  title: Test
+  version: v1
+paths: {}
+components:
+  schemas:
+    Metadata:
+      type: object
+    MySchema:
+      type: object
+      properties:
+        metadata:
+          $ref: "#/components/schemas/Metadata"
+          x-generate-db-helpers: true
+`)
+
+	vs := checkRule11("api.yml", doc, AuditOptions{})
+	if len(vs) != 1 {
+		t.Fatalf("expected 1 violation for annotation next to a $ref, got %d", len(vs))
+	}
+	if !strings.Contains(vs[0].Message, `property "metadata"`) {
+		t.Errorf("expected message to name the property, got %q", vs[0].Message)
 	}
 }
 
@@ -820,6 +864,96 @@ func TestCheckRule27_JSONTagWithOmitempty(t *testing.T) {
 	}
 }
 
+func TestCheckRule27_RefSiblingExtraTags(t *testing.T) {
+	// Tags written next to a $ref override the referenced schema's tags one
+	// key at a time.
+	tests := []struct {
+		name       string
+		targetTags string
+		property   string
+		wantMsg    string
+	}{
+		{
+			name: "json mismatch",
+			property: `ownerId:
+          $ref: "#/components/schemas/Uuid"
+          x-oapi-codegen-extra-tags:
+            json: ownerID`,
+			wantMsg: "does not match the schema property name",
+		},
+		{
+			name: "db not snake_case",
+			property: `ownerId:
+          $ref: "#/components/schemas/Uuid"
+          x-oapi-codegen-extra-tags:
+            db: ownerId`,
+			wantMsg: "non-snake_case",
+		},
+		{
+			name: "json overrides target json",
+			targetTags: `
+      x-oapi-codegen-extra-tags:
+        json: owner_id`,
+			property: `ownerId:
+          $ref: "#/components/schemas/Uuid"
+          x-oapi-codegen-extra-tags:
+            json: ownerId`,
+		},
+		{
+			name: "target db kept when only json is overridden",
+			targetTags: `
+      x-oapi-codegen-extra-tags:
+        db: OwnerID`,
+			property: `ownerId:
+          $ref: "#/components/schemas/Uuid"
+          x-oapi-codegen-extra-tags:
+            json: ownerId`,
+			wantMsg: "non-snake_case",
+		},
+		{
+			name: "json matches gorm column",
+			property: `registrantId:
+          $ref: "#/components/schemas/Uuid"
+          x-oapi-codegen-extra-tags:
+            json: connection_id
+            gorm: column:connection_id`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			doc := loadTestAPISpec(t, `openapi: "3.0.0"
+info:
+  title: Test
+  version: v1
+paths: {}
+components:
+  schemas:
+    Uuid:
+      type: string
+      format: uuid`+tt.targetTags+`
+    MySchema:
+      type: object
+      properties:
+        `+tt.property+`
+`)
+
+			vs := checkRule27("api.yml", doc, AuditOptions{})
+			if tt.wantMsg == "" {
+				if len(vs) != 0 {
+					t.Errorf("expected 0 violations, got %d: %+v", len(vs), vs)
+				}
+				return
+			}
+			if len(vs) != 1 {
+				t.Fatalf("expected 1 violation, got %d: %+v", len(vs), vs)
+			}
+			if !strings.Contains(vs[0].Message, tt.wantMsg) {
+				t.Errorf("expected message containing %q, got %q", tt.wantMsg, vs[0].Message)
+			}
+		})
+	}
+}
+
 // ---------------------------------------------------------------------------
 // Rule 17: core.Map must pair with x-go-type-skip-optional-pointer
 // ---------------------------------------------------------------------------
@@ -1000,5 +1134,59 @@ func TestCheckRule17_SkipPointerFalse(t *testing.T) {
 	vs := checkRule17("api.yml", doc, AuditOptions{})
 	if len(vs) != 1 {
 		t.Errorf("expected 1 violation when skip-optional-pointer is false, got %d", len(vs))
+	}
+}
+
+func TestCheckRule17_RefSiblingCoreMap(t *testing.T) {
+	// Extensions written next to a $ref override the referenced schema's one
+	// key at a time, so skip-optional-pointer may come from either.
+	tests := []struct {
+		name       string
+		targetExt  string
+		siblingExt string
+		want       int
+	}{
+		{
+			name:       "sibling core.Map without skip-optional-pointer",
+			siblingExt: "x-go-type: core.Map",
+			want:       1,
+		},
+		{
+			name: "sibling core.Map with skip-optional-pointer",
+			siblingExt: `x-go-type: core.Map
+          x-go-type-skip-optional-pointer: true`,
+			want: 0,
+		},
+		{
+			name:       "skip-optional-pointer on referenced schema",
+			targetExt:  "\n      x-go-type-skip-optional-pointer: true",
+			siblingExt: "x-go-type: core.Map",
+			want:       0,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			doc := loadTestAPISpec(t, `openapi: "3.0.0"
+info:
+  title: Test
+  version: v1
+paths: {}
+components:
+  schemas:
+    Certificate:
+      type: object`+tt.targetExt+`
+    MySchema:
+      type: object
+      properties:
+        certificate:
+          $ref: "#/components/schemas/Certificate"
+          `+tt.siblingExt+`
+`)
+
+			vs := checkRule17("api.yml", doc, AuditOptions{})
+			if len(vs) != tt.want {
+				t.Errorf("expected %d violations, got %d: %+v", tt.want, len(vs), vs)
+			}
+		})
 	}
 }

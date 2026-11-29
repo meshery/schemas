@@ -335,6 +335,33 @@ func TestEffectiveWireName(t *testing.T) {
 	}
 }
 
+func TestEffectiveWireName_RefSibling(t *testing.T) {
+	// kin-openapi keeps tags written next to a $ref on the SchemaRef; Value
+	// is the referenced schema.
+	cases := []struct {
+		name, override, want string
+	}{
+		{"orgId", "org_id", "org_id"},
+		{"model_id", "-", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name+"/"+tc.override, func(t *testing.T) {
+			ref := &openapi3.SchemaRef{
+				Ref: "#/components/schemas/Uuid",
+				Extensions: map[string]any{
+					"x-oapi-codegen-extra-tags": map[string]any{"json": tc.override},
+				},
+				Value: &openapi3.Schema{Type: &openapi3.Types{"string"}},
+			}
+			got := effectiveWireName(ref, tc.name)
+			if got != tc.want {
+				t.Errorf("effectiveWireName(%q, sibling override=%q) = %q; want %q",
+					tc.name, tc.override, got, tc.want)
+			}
+		})
+	}
+}
+
 // TestCheckRule45ForAPI_JSONDashExcluded confirms that a DB-only
 // snake_case property with `json:"-"` does NOT contribute a snake-family
 // member to Rule 45's mixing check, because it is not on the wire.
