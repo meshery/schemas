@@ -115,8 +115,15 @@ paths:
         - contentItems
       summary: Insert a content item
       operationId: insertContentItem
+      x-mcp:
+        expose: true
+        title: Queue a content item for approval
+        scope: content:write
+        description: >-
+          Queues a new content item for human approval. It lands unapproved with a pending approval request; only a person approves it in the app, and no tool can. Send `profile` and the content `data`. Send an `Idempotency-Key` so a retry is safe: the same key with the same request returns the first result and creates nothing again, and the same key with a different request answers 422. An `approvalPolicy` of `required` or `not_required` answers 403 for an AI app, so omit it. A per-organization daily limit on items created by AI apps answers 429. An `X-Current-Orgid` that is not a UUID answers 400.
       parameters:
         - $ref: "#/components/parameters/idempotencyKey"
+        - $ref: "#/components/parameters/currentOrgId"
       description: |
         Inserts a new content item. Insert-only: any supplied
         `id` and `expectedFingerprint` are ignored; existing rows change
@@ -256,6 +263,12 @@ paths:
         - contentItems
       summary: Update a content item
       operationId: updateContentItem
+      x-mcp:
+        expose: true
+        title: Edit a content item and re-queue it for approval
+        scope: content:write
+        description: >-
+          Edits the content item with the given ID and sends it back for human approval. Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing. An edit to the content of an approved item makes it unapproved again with a new pending approval request, unless a person set the item's stored approval policy to `not_required`, in which case it stays approved and no request opens. Only a person approves an item in the app, and no tool can. An `approvalPolicy` that differs from the stored one answers 403 for an AI app, so omit it or send the stored value. An `X-Current-Orgid` that is not a UUID answers 400.
       description: |
         Conditionally updates the content item. When
         `expectedFingerprint` is supplied and stale, the update is
@@ -321,6 +334,7 @@ paths:
         change. This applies to every writer, a person included.
       parameters:
         - $ref: "#/components/parameters/contentItemId"
+        - $ref: "#/components/parameters/currentOrgId"
       requestBody:
         required: true
         content:
@@ -343,7 +357,7 @@ paths:
         "404":
           $ref: "#/components/responses/404"
         "409":
-          $ref: "#/components/responses/409"
+          $ref: "#/components/responses/UpdateConflict"
         "429":
           $ref: "#/components/responses/MeshkitError429"
         "500":
@@ -412,6 +426,24 @@ components:
         text/plain:
           schema:
             type: string
+    UpdateConflict:
+      description: >
+        Conflict on update. A text body means the stale expectedFingerprint
+        precondition no longer matches the stored content fingerprint, or
+        another live content item of the organization already holds the same
+        rowNumber; nothing changes. A JSON body whose `code` is
+        `organization_selection_required` means the call needs an
+        organization, none was named, and more than one of the caller's
+        organizations qualifies: repeat the call with one of `choices[].id`
+        as `X-Current-Orgid` (the `organizationId` tool argument). Nothing
+        changes in either case.
+      content:
+        text/plain:
+          schema:
+            type: string
+        application/json:
+          schema:
+            $ref: "../../v1beta2/core/api.yml#/components/schemas/OrganizationSelectionRequiredError"
     InsertConflict:
       description: >
         Conflict on insert. The body's `code` says which: `row_number_taken`
@@ -419,13 +451,19 @@ components:
         `idempotency_key_in_flight` is a retry whose first request with the
         same Idempotency-Key is still being processed. Once the first request
         has finished without a 5xx, a retry receives the stored response; after
-        a 5xx, a retry is processed as new. Nothing is inserted in any case.
+        a 5xx, a retry is processed as new. A body whose `code` is
+        `organization_selection_required` means the call needs an organization,
+        none was named, and more than one of the caller's organizations
+        qualifies: repeat the call with one of `choices[].id` as
+        `X-Current-Orgid` (the `organizationId` tool argument). Nothing is
+        inserted in any case.
       content:
         application/json:
           schema:
             oneOf:
               - $ref: "#/components/schemas/ContentItemInsertConflict"
               - $ref: "../../v1beta2/core/api.yml#/components/schemas/IdempotencyKeyInFlightError"
+              - $ref: "../../v1beta2/core/api.yml#/components/schemas/OrganizationSelectionRequiredError"
     MeshkitError429:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
     500:

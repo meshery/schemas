@@ -93,7 +93,7 @@ cannot hide unchecked operations; only a spec that loads and carries
 `validation/rules_mcp_test.go` (each failure case and the passing case) and
 `validation/mcp_operation_contract_test.go` (the real tree).
 
-## The nine operations that carry it
+## The eleven operations that carry it
 
 | `operationId` | Version | Route | Scope |
 | --- | --- | --- | --- |
@@ -106,9 +106,48 @@ cannot hide unchecked operations; only a spec that loads and carries
 | `getUser` | v1beta2/user | `GET /api/identity/users/profile` | `account:read` |
 | `getFeaturesByOrganization` | v1beta1/feature | `GET /api/entitlement/subscriptions/organizations/{orgId}/features` | `account:read` |
 | `getPlatformSessions` | v1beta3/connection | `GET /api/integrations/platform-sessions` | `connections:read` |
+| `insertContentItem` | v1beta3/content_item | `POST /api/content-items` | `content:write` |
+| `updateContentItem` | v1beta3/content_item | `PUT /api/content-items/{contentItemId}` | `content:write` |
 
 `getPlatformSessions` answers "where is this social account signed in?"; its
 contract is [platform-session-contract.md](platform-session-contract.md).
+
+**The two writes queue content for approval.** `insertContentItem` and
+`updateContentItem` are the only tools that write. They never publish and never
+approve: an AI app's write lands unapproved with a pending
+`content_item_approval` request (an inherited policy resolves to required), and only a person holding Decide Content Item
+Approvals approves it in the app (`approveRequest` carries no `x-mcp`, and no
+scope carries that key). The one exception is an edit to an item whose stored
+`approvalPolicy` a person set to `not_required`: it stays approved and opens no
+request. The profile preference `agentsActWithoutApproval` is not consulted
+during the interim. The rules the schema states and a test pins:
+
+- The scope is `content:write`, whose keychain (Content Edit) carries Create
+  Content Item and Edit Content Item and no decide key.
+- No payload field sets approval. `approved`, `createdByClient`,
+  `approvalRequired` and `approvalPolicySource` are not in `ContentItemPayload`.
+  `createdByClient` is set by the server from the access token's OAuth client.
+  `approvalPolicy` is the one approval field a write carries, and a caller
+  without Decide Content Item Approvals who sends a value other than the stored
+  one (or `required` or `not_required` on insert) gets `403`.
+- An edit to the content of an approved item resets it to unapproved with a
+  new pending request, as for every writer (the open-request invariant in
+  [content-item-contract.md](content-item-contract.md)).
+- `insertContentItem` is idempotent through `Idempotency-Key`, and an update
+  is conditional through `expectedFingerprint`: a stale value answers `409`
+  and changes nothing. A client should always send it; the schema keeps it
+  optional because people's writers share the payload.
+- A per-organization daily limit on items created by AI apps (counted by
+  `createdByClient`) answers `429` on `insertContentItem`, which declares it
+  (every operation declares the shared `429` for rate limits).
+- Both accept `X-Current-Orgid`. Where more than one organization qualifies and
+  none is named, the `409` carries the `OrganizationSelectionRequiredError`
+  body: `insertContentItem` adds it to the `InsertConflict` bodies, and
+  `updateContentItem` declares `UpdateConflict`, the stale-fingerprint text
+  beside the selection body.
+- The hosted server enforces the write policy, the idempotency store and the
+  daily limit; this repository only declares the contract. Multi-tenancy and
+  token and audience validation stay in the server that owns the route.
 
 `getUser` is the account profile read. Its published `operationId` is
 `getUser`, and renaming a published operation changes generated client names,
@@ -279,9 +318,11 @@ in-flight case by that `code`.
 - `createSchedule` declares the shared `IdempotencyKeyInFlight` response, which
   carries that body.
 - `insertContentItem` declares its own `InsertConflict` response. Its body is
-  either `ContentItemInsertConflict`, whose `code` is one of the two permanent
-  codes, or the shared `IdempotencyKeyInFlightError` from `v1beta2/core`, whose
-  `code` is `idempotency_key_in_flight`. The permanent codes are the insert's
+  one of three bodies: `ContentItemInsertConflict`, whose `code` is one of the
+  two permanent codes; the shared `IdempotencyKeyInFlightError` from
+  `v1beta2/core`, whose `code` is `idempotency_key_in_flight`; or the shared
+  `OrganizationSelectionRequiredError`, whose `code` is
+  `organization_selection_required`. The permanent codes are the insert's
   other `409`s: `row_number_taken` for a `rowNumber` a live item holds, and
   `thread_index_taken` for a `threadIndex` a live item of the same thread holds.
   The in-flight code is distinct from both.
@@ -296,7 +337,8 @@ insert codes.
 1. Add `x-mcp` to the operation, with a `scope` from the table.
 2. Add the optional `currentOrgId` parameter.
 3. Run `make validate-schemas`. Rule 48 names anything missing.
-4. Add the operation to `hostedMcpReads` in
+4. Add the operation to `hostedMcpReads` (a GET) or `hostedMcpWrites` (a POST
+   or PUT that queues content for approval) in
    `validation/mcp_operation_contract_test.go`.
 
 A new scope is a new keychain: add the keychain and keys to
