@@ -63,12 +63,12 @@ var (
 // knownLowercaseSuffixViolations was an allowlist of historical compound
 // property names that ended in an all-lowercase suffix (`userid`,
 // `orgid`, `pageurl`, …). Phase 4.D retired it: every entry referred to
-// a property that only survived in a deprecated legacy directory, and
-// those directories are skipped by the audit walker (see file-level doc
-// above). The empty map is retained so `HasLowercaseSuffix` keeps its
-// public signature — callers inside `GetCamelCaseIssues` still
-// type-check and simply never append a lowercase-suffix issue. See
-// docs/schema-tooling.md.
+// a property that only survived in a deprecated legacy directory, which
+// the audit walker visits with blocking rules only - casing rules are not
+// in that set (see file-level doc above). The empty map is retained so
+// `HasLowercaseSuffix` keeps its public signature — callers inside
+// `GetCamelCaseIssues` still type-check and simply never append a
+// lowercase-suffix issue. See docs/schema-tooling.md.
 var knownLowercaseSuffixViolations = map[string]bool{}
 
 // dbBackedExtraTags reports whether an x-oapi-codegen-extra-tags map marks
