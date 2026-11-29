@@ -866,7 +866,7 @@ func TestCheckRule27_JSONTagWithOmitempty(t *testing.T) {
 
 func TestCheckRule27_RefSiblingExtraTags(t *testing.T) {
 	// Tags written next to a $ref override the referenced schema's tags one
-	// key at a time.
+	// key at a time, unless the referenced schema renames the json field.
 	tests := []struct {
 		name       string
 		targetTags string
@@ -890,7 +890,7 @@ func TestCheckRule27_RefSiblingExtraTags(t *testing.T) {
 			wantMsg: "non-snake_case",
 		},
 		{
-			name: "json overrides target json",
+			name: "target json mismatch is not overridden",
 			targetTags: `
       x-oapi-codegen-extra-tags:
         json: owner_id`,
@@ -898,6 +898,7 @@ func TestCheckRule27_RefSiblingExtraTags(t *testing.T) {
           $ref: "#/components/schemas/Uuid"
           x-oapi-codegen-extra-tags:
             json: ownerId`,
+			wantMsg: `has json: "owner_id"`,
 		},
 		{
 			name: "target db kept when only json is overridden",
@@ -917,6 +918,42 @@ func TestCheckRule27_RefSiblingExtraTags(t *testing.T) {
           x-oapi-codegen-extra-tags:
             json: connection_id
             gorm: column:connection_id`,
+		},
+		{
+			name: "json matches neither property nor gorm column",
+			property: `registrantId:
+          $ref: "#/components/schemas/Uuid"
+          x-oapi-codegen-extra-tags:
+            json: connection_id
+            gorm: column:registrant_id`,
+			wantMsg: "does not match the schema property name",
+		},
+		{
+			name: "db takes precedence over gorm column",
+			property: `registrantId:
+          $ref: "#/components/schemas/Uuid"
+          x-oapi-codegen-extra-tags:
+            json: connection_id
+            db: registrant_id
+            gorm: column:connection_id`,
+			wantMsg: "does not match the schema property name",
+		},
+		{
+			name: "gorm column key is case-insensitive",
+			property: `registrantId:
+          $ref: "#/components/schemas/Uuid"
+          x-oapi-codegen-extra-tags:
+            json: connection_id
+            gorm: COLUMN:connection_id`,
+		},
+		{
+			name: "last gorm column wins",
+			property: `registrantId:
+          $ref: "#/components/schemas/Uuid"
+          x-oapi-codegen-extra-tags:
+            json: connection_id
+            gorm: column:connection_id;column:other_id`,
+			wantMsg: "does not match the schema property name",
 		},
 	}
 	for _, tt := range tests {

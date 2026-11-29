@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
+	"gorm.io/gorm/schema"
 )
 
 // --- Rule 11: x-generate-db-helpers at component level only ---
@@ -298,7 +299,7 @@ func checkRule27(filePath string, doc *openapi3.T, opts AuditOptions) []Violatio
 			if propRef == nil || propRef.Value == nil {
 				continue
 			}
-			tags := propExtraTags(propRef)
+			tags := propExtraTags(propRef, propName)
 			if tags == nil {
 				continue
 			}
@@ -325,7 +326,7 @@ func checkRule27(filePath string, doc *openapi3.T, opts AuditOptions) []Violatio
 					gormVal, _ := tags["gorm"].(string)
 					gormExcluded := gormVal == "-"
 					if dbCol == "" {
-						dbCol = gormColumn(gormVal)
+						dbCol = schema.ParseTagSetting(gormVal, ";")["COLUMN"]
 					}
 					if (dbCol == "" || base != dbCol) && !gormExcluded {
 						out = append(out, Violation{File: filePath,
@@ -347,8 +348,14 @@ func checkRule27(filePath string, doc *openapi3.T, opts AuditOptions) []Violatio
 
 // propExtraTags returns the x-oapi-codegen-extra-tags of a property. Tags
 // written next to a $ref are kept on the SchemaRef and override the
-// referenced schema's tags, as they do in the generated struct.
-func propExtraTags(ref *openapi3.SchemaRef) map[string]any {
+// referenced schema's tags, as they do in the generated struct. The generator
+// finds the field by its json name, so it skips them when the referenced
+// schema sets a json name that matches neither the property nor the override.
+func propExtraTags(ref *openapi3.SchemaRef, propName string) map[string]any {
+	targetJSON := getExtraTag(ref.Value.Extensions, "json")
+	if targetJSON != "" && targetJSON != propName && targetJSON != getExtraTag(ref.Extensions, "json") {
+		return extraTagsOf(ref.Value.Extensions)
+	}
 	return mergeExtensions(extraTagsOf(ref.Value.Extensions), extraTagsOf(ref.Extensions))
 }
 
@@ -365,17 +372,6 @@ func mergeExtensions(base, override map[string]any) map[string]any {
 		merged[k] = v
 	}
 	return merged
-}
-
-// gormColumn returns the column:xxx value of a gorm tag.
-func gormColumn(gormTag string) string {
-	for _, part := range strings.Split(gormTag, ";") {
-		part = strings.TrimSpace(part)
-		if strings.HasPrefix(part, "column:") {
-			return strings.TrimPrefix(part, "column:")
-		}
-	}
-	return ""
 }
 
 // --- Rule 35: x-go-type/x-go-type-import consistency ---

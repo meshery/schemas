@@ -735,7 +735,7 @@ func effectiveWireName(propRef *openapi3.SchemaRef, propName string) string {
 	// getExtraTag strips any `,omitempty` after the first comma, but does
 	// not distinguish "no override" from "override is `-`". Consult the
 	// raw extension map for the dash case.
-	if raw := propExtraTags(propRef); raw != nil {
+	if raw := propExtraTags(propRef, propName); raw != nil {
 		if js, ok := raw["json"].(string); ok {
 			head := js
 			if idx := strings.Index(js, ","); idx >= 0 {
