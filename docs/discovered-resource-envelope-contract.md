@@ -37,7 +37,7 @@ envelope promises and how producers carry what it does not model.
 | `scopeId` | The platform's own scope identity: a Kubernetes cluster ID, a Docker daemon ID, a cloud account and region. It generalizes MeshSync's Kubernetes-only `cluster_id`. For Kubernetes resources, MeshSync writes the same value to both during the migration window, so consumers can move from `cluster_id` to `scopeId` at their own pace. |
 | `labels` | `map[string]string` in Go. Non-string values are rejected. |
 | `metadata` | `core.Map` in Go (`map[string]any`). Any JSON object, for platform-specific facts the envelope does not model; a platform's full native payload belongs beside the envelope, not in `metadata`. |
-| `connectionId` | The Meshery connection the resource belongs to, once one is registered. Often empty, because a resource can be discovered before its connection exists. |
+| `connectionId` | The Meshery connection the resource belongs to, once one is registered. Often empty, because a resource can be discovered before its connection exists. Either empty or a UUID: any other non-empty value is rejected. |
 
 ## Platform payloads beside the envelope
 
