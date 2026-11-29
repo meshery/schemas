@@ -82,7 +82,7 @@ error for every refusal. Codes are lowercase snake_case, pinned by
 | `proof_of_work_reused` | 409 | 2 | Fetch a new challenge |
 | `signup_in_progress` | 409 | 3, 4 | Registration is still being written. Retry after 2 s |
 | `verification_locked` | 409 | 3 | Call resend-code for a new code, which resets the attempts |
-| `resend_limit_reached` | 409 | 4 | Resend budget spent. Start over after `expiresAt` |
+| `resend_limit_reached` | 409 | 4 | Resend budget spent. Finish through web verification or account recovery |
 | `signup_verified_elsewhere` | 409 | 3 | Verified through the emailed link. No token is issued; sign in |
 | `signup_completed` | 409 | 3, 4 | Completed and the 15 minute replay window has passed. Sign in |
 | `signup_expired` | 410 | 3, 4 | Past `expiresAt`. Finish through web verification or recovery |
