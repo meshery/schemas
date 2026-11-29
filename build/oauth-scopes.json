@@ -3,12 +3,12 @@
   "scopes": {
     "content:read": {
       "keychain": "Content View",
-      "description": "Read the content items of the organization.",
+      "description": "Read the content items and media assets of the organization.",
       "keys": ["CatalogManagementViewContentItems"]
     },
     "content:write": {
       "keychain": "Content Edit",
-      "description": "Create and edit content items of the organization. Never approves them.",
+      "description": "Create and edit content items and media assets of the organization. Never approves them.",
       "keys": ["CatalogManagementCreateContentItem", "CatalogManagementEditContentItem"]
     },
     "schedule:read": {

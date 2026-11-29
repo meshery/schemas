@@ -31,14 +31,20 @@ var hostedMcpReads = map[string]string{
 	"getUser":                   "account:read",
 	"getFeaturesByOrganization": "account:read",
 	"getPlatformSessions":       "connections:read",
+	"listMediaAssets":           "content:read",
+	"getMediaAsset":             "content:read",
+	"getMediaAssetQuota":        "content:read",
 }
 
 // hostedMcpWrites is every operation that carries x-mcp and writes: the two
 // content item writes that queue content for human approval (U6 of the hosted
 // MCP design). No tool approves, so an AI app's write is never final.
 var hostedMcpWrites = map[string]string{
-	"insertContentItem": "content:write",
-	"updateContentItem": "content:write",
+	"insertContentItem":  "content:write",
+	"updateContentItem":  "content:write",
+	"createMediaAsset":   "content:write",
+	"completeMediaAsset": "content:write",
+	"updateMediaAsset":   "content:write",
 }
 
 // hostedMcpTools is every x-mcp operation, reads and writes.
@@ -861,6 +867,9 @@ func TestOperationsWithUuidParametersDeclare400(t *testing.T) {
 		"getEvents": true, "getUser": true, "getFeaturesByOrganization": true,
 		"getRequest": true, "getPlatformSessions": true,
 		"insertContentItem": true, "updateContentItem": true,
+		"listMediaAssets": true, "getMediaAsset": true, "getMediaAssetQuota": true,
+		"createMediaAsset": true, "completeMediaAsset": true, "updateMediaAsset": true,
+		"deleteMediaAsset": true, "getMediaAssetDownload": true,
 	}
 	seen := map[string]bool{}
 	walkBundledConstructDocs(root, func(relPath string, doc *openapi3.T, loadErr error) {

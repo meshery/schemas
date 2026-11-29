@@ -93,7 +93,7 @@ cannot hide unchecked operations; only a spec that loads and carries
 `validation/rules_mcp_test.go` (each failure case and the passing case) and
 `validation/mcp_operation_contract_test.go` (the real tree).
 
-## The eleven operations that carry it
+## The seventeen operations that carry it
 
 | `operationId` | Version | Route | Scope |
 | --- | --- | --- | --- |
@@ -108,7 +108,15 @@ cannot hide unchecked operations; only a spec that loads and carries
 | `getPlatformSessions` | v1beta3/connection | `GET /api/integrations/platform-sessions` | `connections:read` |
 | `insertContentItem` | v1beta3/content_item | `POST /api/content-items` | `content:write` |
 | `updateContentItem` | v1beta3/content_item | `PUT /api/content-items/{contentItemId}` | `content:write` |
+| `listMediaAssets` | v1beta3/media_asset | `GET /api/media-assets` | `content:read` |
+| `getMediaAsset` | v1beta3/media_asset | `GET /api/media-assets/{mediaAssetId}` | `content:read` |
+| `getMediaAssetQuota` | v1beta3/media_asset | `GET /api/media-assets/quota` | `content:read` |
+| `createMediaAsset` | v1beta3/media_asset | `POST /api/media-assets` | `content:write` |
+| `completeMediaAsset` | v1beta3/media_asset | `POST /api/media-assets/{mediaAssetId}/complete` | `content:write` |
+| `updateMediaAsset` | v1beta3/media_asset | `PUT /api/media-assets/{mediaAssetId}` | `content:write` |
 
+The media asset tools let a client upload a file that a content item then
+posts; see "Hosted MCP tools" in [media-asset-contract.md](media-asset-contract.md).
 `getPlatformSessions` answers "where is this social account signed in?"; its
 contract is [platform-session-contract.md](platform-session-contract.md).
 

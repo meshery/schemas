@@ -124,6 +124,49 @@ example a video whose location the client could not remove.
   in the session organization answers `404`.
 - Every operation declares `429` (`MeshkitError429`), as the other posting-client route families do.
 
+## Hosted MCP tools
+
+Six operations are tools of the hosted MCP server, so a third-party OAuth
+client can upload a file that a content item then posts through its
+`mediaAssetIds` (see [mcp-operation-contract.md](mcp-operation-contract.md)).
+Every operation but `getMediaAssetContent` also takes the optional
+`X-Current-Orgid` header, and answers `409` with the organization selection
+body when no organization was named and several qualify.
+
+| Tool | Scope | Key |
+| --- | --- | --- |
+| `listMediaAssets` | `content:read` | View Content Items |
+| `getMediaAsset` | `content:read` | View Content Items |
+| `getMediaAssetQuota` | `content:read` | View Content Items |
+| `createMediaAsset` | `content:write` | Create Content Item |
+| `completeMediaAsset` | `content:write` | Create Content Item |
+| `updateMediaAsset` | `content:write` | Edit Content Item |
+
+The flow a tool client follows: read `getMediaAssetQuota` and pick a backend
+from `backends`; call `createMediaAsset` (for `gdrive`, with the `connectionId`
+of the caller's own live Google Drive connection, found with `getConnections`
+and `kind` `gdrive`); send the bytes in one request using `upload.method` to
+`upload.url` with exactly `upload.headers` before `upload.expiresAt`; call
+`completeMediaAsset` (`ready`, or `rejected` with a `rejectionReason` and a
+`409`; completing a `ready` asset is idempotent); then put the asset id in the
+`mediaAssetIds` of `insertContentItem` or `updateContentItem`.
+
+Three operations are not tools:
+
+- `deleteMediaAsset`: the hosted server exposes no delete tool (Rule 48).
+- `getMediaAssetDownload`: it mints a download grant for the reader that posts
+  the file, which is the provider's own worker, not an AI app. A tool that
+  answered it would hand the app a bearer URL for the bytes.
+- `getMediaAssetContent`: the signed relay takes no session; the signature is
+  the whole grant, so it has no scope and no organization header.
+
+**`upload.url` is a secret.** It is a one-file bearer grant, so a tool client
+never stores, logs, shows or posts it, and the `createMediaAsset` tool
+description says so. The scopes add no key: Create Content Item, Edit Content
+Item and View Content Items are already in the Content Edit and Content View
+keychains, and no scope carries Delete Content Item.
+
 `validation/media_asset_contract_test.go` pins the absence of credential
 and URL fields, the payload's server-owned exclusions, each operation's
-success schema and security, and the nullable `bytesUsed`.
+success schema and security, the nullable `bytesUsed`, and the hosted tools
+(which operations carry `x-mcp`, their scopes and the header).

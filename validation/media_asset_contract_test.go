@@ -170,6 +170,98 @@ func TestMediaAssetOperations(t *testing.T) {
 
 // bytesUsed must be able to say "not measured" rather than publish a 0
 // nobody measured (schema-review-checklist Common Mistake 34).
+// The hosted MCP surface of media assets (docs/media-asset-contract.md,
+// "Hosted MCP tools"): every operation but the signed relay takes the optional
+// X-Current-Orgid header; six carry x-mcp with the content scopes; delete, the
+// download mint and the relay carry none; and the create tool description
+// teaches the whole upload flow and names no product client.
+func TestMediaAssetHostedMcpTools(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), mediaAssetDir, "api.yml"))
+
+	cases := []struct {
+		path, method, id, scope string // scope "" means no x-mcp
+		header                  bool
+	}{
+		{"/api/media-assets", "get", "listMediaAssets", "content:read", true},
+		{"/api/media-assets", "post", "createMediaAsset", "content:write", true},
+		{"/api/media-assets/quota", "get", "getMediaAssetQuota", "content:read", true},
+		{"/api/media-assets/{mediaAssetId}", "get", "getMediaAsset", "content:read", true},
+		{"/api/media-assets/{mediaAssetId}", "put", "updateMediaAsset", "content:write", true},
+		{"/api/media-assets/{mediaAssetId}", "delete", "deleteMediaAsset", "", true},
+		{"/api/media-assets/{mediaAssetId}/complete", "post", "completeMediaAsset", "content:write", true},
+		{"/api/media-assets/{mediaAssetId}/download", "get", "getMediaAssetDownload", "", true},
+		{"/api/media-assets/{mediaAssetId}/content", "get", "getMediaAssetContent", "", false},
+	}
+	const orgRef = "#/components/parameters/currentOrgId"
+	for _, c := range cases {
+		op := mustLookup(t, doc, "paths", c.path, c.method)
+		hasHeader := false
+		if params, ok := mappingValue(op, "parameters"); ok {
+			for _, p := range params.([]any) {
+				if ref, _ := mappingValue(p, "$ref"); ref == orgRef {
+					hasHeader = true
+				}
+			}
+		}
+		if hasHeader != c.header {
+			t.Errorf("%s takes X-Current-Orgid = %v, want %v", c.id, hasHeader, c.header)
+		}
+		mcp, annotated := mappingValue(op, "x-mcp")
+		if (c.scope != "") != annotated {
+			t.Errorf("%s carries x-mcp = %v, want %v", c.id, annotated, c.scope != "")
+			continue
+		}
+		if !annotated {
+			continue
+		}
+		if got := mustValue(mcp, "expose"); got != true {
+			t.Errorf("%s x-mcp.expose = %v, want true", c.id, got)
+		}
+		if got := mustValue(mcp, "scope"); got != c.scope {
+			t.Errorf("%s x-mcp.scope = %v, want %s", c.id, got, c.scope)
+		}
+		desc := mustValue(mcp, "description").(string)
+		if c.method == "get" && !strings.HasPrefix(desc, "Read-only.") {
+			t.Errorf("%s x-mcp.description must start with \"Read-only.\"", c.id)
+		}
+		if len(desc) > 2000 {
+			t.Errorf("%s x-mcp.description is %d characters, want at most 2000", c.id, len(desc))
+		}
+		for _, banned := range []string{"ETag"} {
+			if strings.Contains(desc, banned) {
+				t.Errorf("%s x-mcp.description must not mention %q", c.id, banned)
+			}
+		}
+		// A caller that names no organization may be asked to pick one.
+		if ref, _ := mappingValue(mustLookup(t, op, "responses", "409"), "$ref"); c.method != "post" && c.method != "put" && ref != "#/components/responses/OrganizationSelectionRequired" {
+			t.Errorf("%s 409 $ref = %v, want OrganizationSelectionRequired", c.id, ref)
+		}
+	}
+
+	conflict := mustLookup(t, doc, "components", "responses", "409", "content")
+	if _, ok := mappingValue(conflict, "application/json"); !ok {
+		t.Error("the shared 409 must declare the organization selection JSON body")
+	}
+
+	create := mustValue(mustLookup(t, doc, "paths", "/api/media-assets", "post", "x-mcp"), "description").(string)
+	for _, want := range []string{
+		"getMediaAssetQuota", "backends", "gdrive", "connectionId", "getConnections",
+		"upload.method", "upload.url", "upload.headers", "upload.expiresAt",
+		"never store, log, show or post it", "completeMediaAsset", "mediaAssetIds",
+		"insertContentItem", "updateContentItem",
+	} {
+		if !strings.Contains(create, want) {
+			t.Errorf("createMediaAsset x-mcp.description must mention %q", want)
+		}
+	}
+	complete := mustValue(mustLookup(t, doc, "paths", "/api/media-assets/{mediaAssetId}/complete", "post", "x-mcp"), "description").(string)
+	for _, want := range []string{"`ready`", "`rejected`", "rejectionReason", "409", "unchanged"} {
+		if !strings.Contains(complete, want) {
+			t.Errorf("completeMediaAsset x-mcp.description must mention %q", want)
+		}
+	}
+}
+
 func TestMediaAssetQuotaUsageCanBeUnmeasured(t *testing.T) {
 	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), mediaAssetDir, "api.yml"))
 	used := mustLookup(t, doc, "components", "schemas", "MediaAssetQuota", "properties", "bytesUsed")

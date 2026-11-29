@@ -55,6 +55,12 @@ paths:
         - mediaAssets
       summary: List media assets
       operationId: listMediaAssets
+      x-mcp:
+        expose: true
+        title: List media assets
+        scope: content:read
+        description: >-
+          Read-only. Returns a paginated list of the live media assets (uploaded image and video files) in the organization of the authenticated session, newest first unless `order` names another column (`createdAt`, `expiresAt`, `bytes`). `search` matches `name`, case-insensitively; `status` filters by `pending`, `ready`, `rejected` or `expired`. An `X-Current-Orgid` that is not a UUID answers 400.
       description: |
         Returns a paginated list of the live media assets in the
         organization of the authenticated session, newest first unless
@@ -73,6 +79,7 @@ paths:
           description: Filter by status, evaluated at read time (a `ready` asset past `expiresAt` matches `expired`).
           schema:
             $ref: "#/components/schemas/MediaAssetStatus"
+        - $ref: "#/components/parameters/currentOrgId"
       responses:
         "200":
           description: Media asset page
@@ -88,6 +95,8 @@ paths:
           $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
         "429":
           $ref: "#/components/responses/MeshkitError429"
         "500":
@@ -98,6 +107,12 @@ paths:
         - mediaAssets
       summary: Create a media asset and its upload URL
       operationId: createMediaAsset
+      x-mcp:
+        expose: true
+        title: Create a media asset and get its one-file upload URL
+        scope: content:write
+        description: >-
+          Starts the upload of an image or video file so a content item can post it. Read `getMediaAssetQuota` first and pick a backend from its `backends`; send `backend`, `contentType`, `bytes` and the file's `sha256`. For `gdrive`, also pass `connectionId`: the id of the caller's own live Google Drive connection (find it with `getConnections` and `kind` `gdrive`); never pass `connectionId` with `r2`. The answer carries an `upload` object. Send the file's bytes in one request, using `upload.method` to `upload.url` with exactly `upload.headers`, before `upload.expiresAt`. `upload.url` is a secret that grants one file transfer: never store, log, show or post it. Then call `completeMediaAsset` with the asset id. When the asset is `ready`, reference its id in the `mediaAssetIds` of `insertContentItem` or `updateContentItem`. A create that is never completed lapses when the upload window ends. A 400 means the type, size, backend, `connectionId` or `retainUntil` is not accepted; a 409 means the organization is past its storage limit or no organization was named and several qualify (repeat with one of `choices[].id` as `X-Current-Orgid`).
       description: |
         Records a new `pending` asset from the declared `contentType`,
         `bytes` and `sha256`, and answers it with a short-lived upload URL.
@@ -118,6 +133,8 @@ paths:
         Every create is a new asset; nothing is deduplicated by `sha256`. A
         create that is never completed is reaped when its upload window
         ends.
+      parameters:
+        - $ref: "#/components/parameters/currentOrgId"
       requestBody:
         required: true
         content:
@@ -155,11 +172,19 @@ paths:
         - mediaAssets
       summary: Get the media asset limits and usage of the organization
       operationId: getMediaAssetQuota
+      x-mcp:
+        expose: true
+        title: Get the media asset limits and usage
+        scope: content:read
+        description: >-
+          Read-only. Returns the limits `createMediaAsset` and `updateMediaAsset` enforce in the organization of the authenticated session, and how much of its storage is in use: the accepted `contentTypes`, the per-kind byte limits, the retention limit, the storage limit and the `backends` the provider serves. Read it before uploading, pick a backend from `backends`, and refuse an oversized or unsupported file before calling `createMediaAsset`. An `X-Current-Orgid` that is not a UUID answers 400.
       description: |
         Answers the limits `createMediaAsset` and `updateMediaAsset`
         enforce in the session organization, and how much of its storage
         is in use. A client reads it before uploading so it refuses an
         oversized or unsupported file by name instead of meeting a 400.
+      parameters:
+        - $ref: "#/components/parameters/currentOrgId"
       responses:
         "200":
           description: Media asset quota
@@ -167,12 +192,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MediaAssetQuota"
+        "400":
+          $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
         "403":
           $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
         "429":
           $ref: "#/components/responses/MeshkitError429"
         "500":
@@ -185,8 +214,15 @@ paths:
         - mediaAssets
       summary: Get a media asset by ID
       operationId: getMediaAsset
+      x-mcp:
+        expose: true
+        title: Get a media asset
+        scope: content:read
+        description: >-
+          Read-only. Returns the media asset with the given ID in the organization of the authenticated session, including its status (`pending`, `ready`, `rejected` or `expired`) and, for a rejected asset, its `rejectionReason`. It carries no download or upload URL. An `X-Current-Orgid` that is not a UUID answers 400.
       parameters:
         - $ref: "#/components/parameters/mediaAssetId"
+        - $ref: "#/components/parameters/currentOrgId"
       responses:
         "200":
           description: Media asset response
@@ -202,6 +238,8 @@ paths:
           $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
         "429":
           $ref: "#/components/responses/MeshkitError429"
         "500":
@@ -212,6 +250,12 @@ paths:
         - mediaAssets
       summary: Change how long a media asset is kept
       operationId: updateMediaAsset
+      x-mcp:
+        expose: true
+        title: Change how long a media asset is kept
+        scope: content:write
+        description: >-
+          Sets `retainUntil`, the only field of an asset that changes after create, for example when the post that uses it is rescheduled. On a `ready` asset the asset expires at `retainUntil`, so retention can be shortened as well as extended. A `retainUntil` that is not in the future or lies beyond the retention limit of `getMediaAssetQuota` answers 400; a `rejected` or `expired` asset answers 409. An `X-Current-Orgid` that is not a UUID answers 400.
       description: |
         Sets `retainUntil`, the only field of an asset that changes after
         create, for example when the post that uses it is rescheduled. On a
@@ -223,6 +267,7 @@ paths:
         `rejected` or `expired`.
       parameters:
         - $ref: "#/components/parameters/mediaAssetId"
+        - $ref: "#/components/parameters/currentOrgId"
       requestBody:
         required: true
         content:
@@ -265,6 +310,7 @@ paths:
         name when it is posted.
       parameters:
         - $ref: "#/components/parameters/mediaAssetId"
+        - $ref: "#/components/parameters/currentOrgId"
       responses:
         "204":
           description: Media asset deleted
@@ -276,6 +322,8 @@ paths:
           $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
         "429":
           $ref: "#/components/responses/MeshkitError429"
         "500":
@@ -288,6 +336,12 @@ paths:
         - mediaAssets
       summary: Complete a media asset upload
       operationId: completeMediaAsset
+      x-mcp:
+        expose: true
+        title: Complete a media asset upload
+        scope: content:write
+        description: >-
+          Call after the file bytes were sent to `upload.url`. Checks the stored bytes against the declared size, content type and SHA-256. On a match the asset becomes `ready` and its id can go in the `mediaAssetIds` of `insertContentItem` or `updateContentItem`. On a mismatch, or when nothing was uploaded, the asset becomes `rejected` with a `rejectionReason`, its bytes are removed, and the call answers 409: create a new asset to try again. Completing an asset that is already `ready` answers it unchanged, so a retry is safe. Completing a `rejected` or `expired` asset answers 409. An `X-Current-Orgid` that is not a UUID answers 400.
       description: |
         Checks the stored bytes of a `pending` asset against its
         declaration: the size must equal `bytes`, the type sniffed from the
@@ -303,6 +357,7 @@ paths:
         refused with 409.
       parameters:
         - $ref: "#/components/parameters/mediaAssetId"
+        - $ref: "#/components/parameters/currentOrgId"
       responses:
         "200":
           description: Media asset ready
@@ -346,6 +401,7 @@ paths:
         and `sha256` before using them.
       parameters:
         - $ref: "#/components/parameters/mediaAssetId"
+        - $ref: "#/components/parameters/currentOrgId"
       responses:
         "200":
           description: Media asset download
@@ -454,11 +510,21 @@ components:
         Conflict - the asset is not in a status the operation accepts, the
         uploaded bytes did not match the declared size, type or SHA-256 (or
         nothing was uploaded), or the asset would take the organization
-        past its storage limit
+        past its storage limit. A JSON body whose `code` is
+        `organization_selection_required` means the call needs an
+        organization, none was named, and more than one of the caller's
+        organizations qualifies: repeat the call with one of `choices[].id`
+        as `X-Current-Orgid` (the `organizationId` tool argument). Nothing
+        changes in either case.
       content:
         text/plain:
           schema:
             type: string
+        application/json:
+          schema:
+            $ref: "../../v1beta2/core/api.yml#/components/schemas/OrganizationSelectionRequiredError"
+    OrganizationSelectionRequired:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
     MeshkitError429:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
     500:
@@ -467,6 +533,8 @@ components:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError502"
 
   parameters:
+    currentOrgId:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/currentOrgId"
     mediaAssetId:
       name: mediaAssetId
       in: path

@@ -61,8 +61,8 @@ definitions:
       - events:read
       - account:read
     x-enumDescriptions:
-      content:read: Read the content items of the organization.
-      content:write: Create and edit content items of the organization. Never approves them.
+      content:read: Read the content items and media assets of the organization.
+      content:write: Create and edit content items and media assets of the organization. Never approves them.
       schedule:read: Read the schedules of the organization.
       schedule:write: Create and change schedules of the organization, and set or lift its schedule pause.
       connections:read: Read the connections of the organization.
