@@ -3,6 +3,7 @@ package validation
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -869,17 +870,36 @@ components:
 		StyleDebt: true,
 	})
 
-	// Verify a blocking violation was reported with the exact expected attributes
-	var found bool
+	// The Rule 12 diagnostic must carry the underlying load error, not just a
+	// bare "Failed to load api.yml". Use the loader itself as the oracle so the
+	// assertion does not hard-code parser wording.
+	apiPath := filepath.Join(versionDir, "api.yml")
+	_, loadErr := loadAPISpec(apiPath)
+	if loadErr == nil {
+		t.Fatal("expected loadAPISpec to fail for the malformed api.yml")
+	}
+	wantMessage := "Failed to load api.yml: " + loadErr.Error()
+	wantFile := "schemas/constructs/v1beta1/malformed-construct/api.yml"
+
+	// Verify exactly one blocking Rule 12 violation with the expected
+	// attributes, and that Rule 48 is not reintroduced for the same file.
+	var rule12Count int
 	for _, v := range result.Blocking {
-		if v.Severity == SeverityBlocking && v.RuleNumber == 12 && v.Message == "Failed to load api.yml" && v.File == "schemas/constructs/v1beta1/malformed-construct/api.yml" {
-			found = true
-			break
+		if v.File != wantFile {
+			continue
+		}
+		if v.RuleNumber == 48 {
+			t.Errorf("unexpected Rule 48 finding for malformed api.yml: %+v", v)
+		}
+		if v.Severity == SeverityBlocking && v.RuleNumber == 12 {
+			rule12Count++
+			if v.Message != wantMessage {
+				t.Errorf("Rule 12 message = %q, want %q", v.Message, wantMessage)
+			}
 		}
 	}
-
-	if !found {
-		t.Error("expected a blocking violation: File=malformed-construct/api.yml, RuleNumber=12, Message=Failed to load api.yml")
+	if rule12Count != 1 {
+		t.Errorf("expected exactly one blocking Rule 12 violation for %s, got %d", wantFile, rule12Count)
 	}
 }
 
@@ -932,7 +952,7 @@ func TestAuditMalformedAPIAppliesOnlyScopedBlockingRules(t *testing.T) {
 			entityFile := relativeToRoot(entityPath, root)
 			var rule12, rule1, rule20 bool
 			for _, v := range result.Blocking {
-				if v.File == apiFile && v.RuleNumber == 12 && v.Message == "Failed to load api.yml" {
+				if v.File == apiFile && v.RuleNumber == 12 && strings.HasPrefix(v.Message, "Failed to load api.yml") {
 					rule12 = true
 				}
 				if v.File == entityFile && v.RuleNumber == 1 {
@@ -990,7 +1010,7 @@ func TestAuditMalformedNewerAPIDoesNotHideOlderActive(t *testing.T) {
 
 	var malformedRule12, activeRule1, activeRule20, deprecatedRule1, deprecatedRule20 bool
 	for _, v := range result.Blocking {
-		if v.File == relativeToRoot(malformedPath, root) && v.RuleNumber == 12 && v.Message == "Failed to load api.yml" {
+		if v.File == relativeToRoot(malformedPath, root) && v.RuleNumber == 12 && strings.HasPrefix(v.Message, "Failed to load api.yml") {
 			malformedRule12 = true
 		}
 		if v.File == relativeToRoot(activeEntity, root) && v.RuleNumber == 1 {

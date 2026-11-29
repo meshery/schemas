@@ -390,10 +390,16 @@ func auditAPISpec(apiYmlPath, constructDir string, opts AuditOptions,
 	relPath := relativeToRoot(apiYmlPath, opts.RootDir)
 
 	if doc == nil {
-		// Structural load failure — report as blocking.
+		// Structural load failure — report as blocking. Callers pass a nil
+		// doc rather than the load error, so reload to recover the underlying
+		// parse/load error and keep it in the Rule 12 diagnostic.
+		msg := "Failed to load api.yml"
+		if _, loadErr := loadAPISpec(apiYmlPath); loadErr != nil {
+			msg += ": " + loadErr.Error()
+		}
 		addViolation(result, Violation{
 			File:       relPath,
-			Message:    "Failed to load api.yml",
+			Message:    msg,
 			Severity:   SeverityBlocking,
 			RuleNumber: 12,
 		}, baseline)
@@ -413,6 +419,11 @@ func auditAPISpec(apiYmlPath, constructDir string, opts AuditOptions,
 		// auditHelperFiles. Rules 18, 21, 34, 35, 48 are not added for
 		// deprecated constructs. Rule 32 is retired under the canonical naming
 		// contract and is not called.
+		//
+		// Strict mode: the filter below keeps every SeverityBlocking finding,
+		// so under Strict the manual `yaml:` tag finding in Rule 27 (advisory
+		// in normal mode) is promoted to blocking and is retained here by
+		// design. The db/json tag findings are always blocking.
 		blockingOnly := func(vs []Violation) {
 			for _, v := range vs {
 				if v.Severity == SeverityBlocking {
