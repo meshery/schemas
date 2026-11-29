@@ -93,7 +93,7 @@ cannot hide unchecked operations; only a spec that loads and carries
 `validation/rules_mcp_test.go` (each failure case and the passing case) and
 `validation/mcp_operation_contract_test.go` (the real tree).
 
-## The eleven operations that carry it
+## The sixteen operations that carry it
 
 | `operationId` | Version | Route | Scope |
 | --- | --- | --- | --- |
@@ -108,12 +108,23 @@ cannot hide unchecked operations; only a spec that loads and carries
 | `getPlatformSessions` | v1beta3/connection | `GET /api/integrations/platform-sessions` | `connections:read` |
 | `insertContentItem` | v1beta3/content_item | `POST /api/content-items` | `content:write` |
 | `updateContentItem` | v1beta3/content_item | `PUT /api/content-items/{contentItemId}` | `content:write` |
+| `listMediaAssets` | v1beta3/media_asset | `GET /api/media-assets` | `content:read` |
+| `getMediaAsset` | v1beta3/media_asset | `GET /api/media-assets/{mediaAssetId}` | `content:read` |
+| `getMediaAssetQuota` | v1beta3/media_asset | `GET /api/media-assets/quota` | `content:read` |
+| `createMediaAsset` | v1beta3/media_asset | `POST /api/media-assets` | `content:write` |
+| `completeMediaAsset` | v1beta3/media_asset | `POST /api/media-assets/{mediaAssetId}/complete` | `content:write` |
+
+The media asset tools let a client upload a file that a content item then
+posts; see "Hosted MCP tools" in [media-asset-contract.md](media-asset-contract.md).
+`updateMediaAsset` carries no `x-mcp`: it can shorten retention, which is a de
+facto delete.
 
 `getPlatformSessions` answers "where is this social account signed in?"; its
 contract is [platform-session-contract.md](platform-session-contract.md).
 
-**The two writes queue content for approval.** `insertContentItem` and
-`updateContentItem` are the only tools that write. They never publish and never
+**The two content writes queue content for approval.** `insertContentItem` and
+`updateContentItem` are the only tools that write content items (the media
+asset tools write files, never a post). They never publish and never
 approve: an AI app's write lands unapproved with a pending
 `content_item_approval` request (an inherited policy resolves to required), and only a person holding Decide Content Item
 Approvals approves it in the app (`approveRequest` carries no `x-mcp`, and no
@@ -165,7 +176,7 @@ organization intersected with the keys of the keychains its scopes name.
 | Scope | Keychain | Keys it carries |
 | --- | --- | --- |
 | `content:read` | Content View | View Content Items |
-| `content:write` | Content Edit | Create Content Item, Edit Content Item |
+| `content:write` | Content Edit | Create Content Item, Edit Content Item (its description names the upload of files to the person's connected Google Drive) |
 | `schedule:read` | Schedule View | View Schedules |
 | `schedule:write` | Schedule Edit | Create schedule, Edit schedule, Pause schedules |
 | `connections:read` | Connection View | View Connections (Workspace Management) |
@@ -337,8 +348,10 @@ insert codes.
 1. Add `x-mcp` to the operation, with a `scope` from the table.
 2. Add the optional `currentOrgId` parameter.
 3. Run `make validate-schemas`. Rule 48 names anything missing.
-4. Add the operation to `hostedMcpReads` (a GET) or `hostedMcpWrites` (a POST
-   or PUT that queues content for approval) in
+4. Add the operation to `hostedMcpReads` (a GET) or `hostedMcpWrites` (every
+   POST or PUT tool: the two content item writes that queue content for
+   approval, and the media asset writes `createMediaAsset` and
+   `completeMediaAsset`) in
    `validation/mcp_operation_contract_test.go`.
 
 A new scope is a new keychain: add the keychain and keys to
