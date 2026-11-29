@@ -120,7 +120,7 @@ paths:
         title: Queue a content item for approval
         scope: content:write
         description: >-
-          Queues a new content item for human approval. It lands unapproved with a pending approval request unless a person has turned on auto-approval for AI apps in the organization; only a person approves it in the app, and no tool can. Send `profile` and the content `data`. Send an `Idempotency-Key` so a retry is safe: the same key with the same request returns the first result and creates nothing again, and the same key with a different request answers 422. An `approvalPolicy` of `required` or `not_required` answers 403 for an AI app, so omit it. A per-organization daily limit on items created by AI apps answers 429. An `X-Current-Orgid` that is not a UUID answers 400.
+          Queues a new content item for human approval. It lands unapproved with a pending approval request; only a person approves it in the app, and no tool can. Send `profile` and the content `data`. Send an `Idempotency-Key` so a retry is safe: the same key with the same request returns the first result and creates nothing again, and the same key with a different request answers 422. An `approvalPolicy` of `required` or `not_required` answers 403 for an AI app, so omit it. A per-organization daily limit on items created by AI apps answers 429. An `X-Current-Orgid` that is not a UUID answers 400.
       parameters:
         - $ref: "#/components/parameters/idempotencyKey"
         - $ref: "#/components/parameters/currentOrgId"
@@ -268,7 +268,7 @@ paths:
         title: Edit a content item and re-queue it for approval
         scope: content:write
         description: >-
-          Edits the content item with the given ID and sends it back for human approval. Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing. An edit to the content of an approved item makes it unapproved again with a new pending approval request, unless a person has turned on auto-approval for AI apps in the organization. Only a person approves an item in the app, and no tool can. An `approvalPolicy` that differs from the stored one answers 403 for an AI app, so omit it or send the stored value. An `X-Current-Orgid` that is not a UUID answers 400.
+          Edits the content item with the given ID and sends it back for human approval. Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing. An edit to the content of an approved item makes it unapproved again with a new pending approval request, unless a person set the item's stored approval policy to `not_required`, in which case it stays approved and no request opens. Only a person approves an item in the app, and no tool can. An `approvalPolicy` that differs from the stored one answers 403 for an AI app, so omit it or send the stored value. An `X-Current-Orgid` that is not a UUID answers 400.
       description: |
         Conditionally updates the content item. When
         `expectedFingerprint` is supplied and stale, the update is

@@ -464,7 +464,7 @@ scope is a keychain. Full contract:
 - Every `x-mcp` operation accepts the optional `X-Current-Orgid` header, the
   shared `currentOrgId` parameter in `v1beta2/core/api.yml`.
 - `insertContentItem` and `updateContentItem` are the only `x-mcp` writes
-  (`content:write`). They queue content for a person's approval and never
+  (`content:write`). They queue content for a person's approval (barring an item whose stored policy is `not_required`) and never
   approve; see [`mcp-operation-contract.md`](mcp-operation-contract.md).
 - A create that is safe to retry takes the optional `Idempotency-Key` header
   (the shared `idempotencyKey` parameter): within 24 hours the same key and the

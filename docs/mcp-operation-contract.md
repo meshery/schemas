@@ -115,9 +115,12 @@ contract is [platform-session-contract.md](platform-session-contract.md).
 **The two writes queue content for approval.** `insertContentItem` and
 `updateContentItem` are the only tools that write. They never publish and never
 approve: an AI app's write lands unapproved with a pending
-`content_item_approval` request, and only a person holding Decide Content Item
+`content_item_approval` request (an inherited policy resolves to required), and only a person holding Decide Content Item
 Approvals approves it in the app (`approveRequest` carries no `x-mcp`, and no
-scope carries that key). The rules the schema states and a test pins:
+scope carries that key). The one exception is an edit to an item whose stored
+`approvalPolicy` a person set to `not_required`: it stays approved and opens no
+request. The profile preference `agentsActWithoutApproval` is not consulted
+during the interim. The rules the schema states and a test pins:
 
 - The scope is `content:write`, whose keychain (Content Edit) carries Create
   Content Item and Edit Content Item and no decide key.
