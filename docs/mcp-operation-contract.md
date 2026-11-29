@@ -117,11 +117,13 @@ cannot hide unchecked operations; only a spec that loads and carries
 
 The media asset tools let a client upload a file that a content item then
 posts; see "Hosted MCP tools" in [media-asset-contract.md](media-asset-contract.md).
+
 `getPlatformSessions` answers "where is this social account signed in?"; its
 contract is [platform-session-contract.md](platform-session-contract.md).
 
-**The two writes queue content for approval.** `insertContentItem` and
-`updateContentItem` are the only tools that write. They never publish and never
+**The two content writes queue content for approval.** `insertContentItem` and
+`updateContentItem` are the only tools that write content items (the media
+asset tools write files, never a post). They never publish and never
 approve: an AI app's write lands unapproved with a pending
 `content_item_approval` request (an inherited policy resolves to required), and only a person holding Decide Content Item
 Approvals approves it in the app (`approveRequest` carries no `x-mcp`, and no
