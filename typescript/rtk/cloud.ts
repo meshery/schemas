@@ -22,6 +22,7 @@ export const addTagTypes = [
   "Claim_claims",
   "Connection_API_Connections",
   "Connection_API_ConnectionDefinitions",
+  "Connection_API_gdrive",
   "ContentItem_contentItems",
   "Design_designs",
   "Design_github",
@@ -1153,6 +1154,26 @@ const injectedRtkApi = api
           method: "DELETE",
         }),
         invalidatesTags: ["Connection_API_ConnectionDefinitions"],
+      }),
+      startGDriveAuthorization: build.query<StartGDriveAuthorizationApiResponse, StartGDriveAuthorizationApiArg>({
+        query: (queryArg) => ({
+          url: `/api/integrations/gdrive/authorize`,
+          params: {
+            scope: queryArg?.scope,
+          },
+        }),
+        providesTags: ["Connection_API_gdrive"],
+      }),
+      handleGDriveCallback: build.query<HandleGDriveCallbackApiResponse, HandleGDriveCallbackApiArg>({
+        query: (queryArg) => ({
+          url: `/api/integrations/gdrive/callback`,
+          params: {
+            state: queryArg?.state,
+            code: queryArg?.code,
+            error: queryArg?.error,
+          },
+        }),
+        providesTags: ["Connection_API_gdrive"],
       }),
       listContentItems: build.query<ListContentItemsApiResponse, ListContentItemsApiArg>({
         query: (queryArg) => ({
@@ -12699,6 +12720,20 @@ export type DeleteConnectionDefinitionApiResponse = unknown;
 export type DeleteConnectionDefinitionApiArg = {
   /** Connection definition ID */
   connectionDefinitionId: string;
+};
+export type StartGDriveAuthorizationApiResponse = unknown;
+export type StartGDriveAuthorizationApiArg = {
+  /** Space-separated extra OAuth scopes to request, each of which must be allowlisted. The server always requests `drive.file`, `openid` and `email`. An unknown scope redirects to `/connect/gdrive` with `gdriveError=authorization-failed` and does not call Google. */
+  scope?: string;
+};
+export type HandleGDriveCallbackApiResponse = unknown;
+export type HandleGDriveCallbackApiArg = {
+  /** The single-use state `startGDriveAuthorization` issued. */
+  state: string;
+  /** Google's one-time authorization code. Absent when `error` is set. */
+  code?: string;
+  /** Google's error query parameter (Google's parameter name) when authorization is not granted. After a valid state is redeemed this is reported as `gdriveError=authorization-failed`. */
+  error?: string;
 };
 export type ListContentItemsApiResponse = /** status 200 Content item page */ {
   /** Current page number of the result set. */
@@ -25009,6 +25044,10 @@ export const {
   useLazyGetConnectionDefinitionQuery,
   useUpdateConnectionDefinitionMutation,
   useDeleteConnectionDefinitionMutation,
+  useStartGDriveAuthorizationQuery,
+  useLazyStartGDriveAuthorizationQuery,
+  useHandleGDriveCallbackQuery,
+  useLazyHandleGDriveCallbackQuery,
   useListContentItemsQuery,
   useLazyListContentItemsQuery,
   useInsertContentItemMutation,
