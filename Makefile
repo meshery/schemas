@@ -93,6 +93,7 @@ bundle-openapi: dep-check
 generate-golang: bundle-openapi
 	node build/generate-golang.js
 	$(MAKE) --no-print-directory test-gofmt
+	node --test tests/validate-schemas-generate-golang.test.js
 
 ## Run gofmt helper regression tests
 test-gofmt:
