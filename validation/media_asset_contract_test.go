@@ -168,8 +168,6 @@ func TestMediaAssetOperations(t *testing.T) {
 	}
 }
 
-// bytesUsed must be able to say "not measured" rather than publish a 0
-// nobody measured (schema-review-checklist Common Mistake 34).
 // The hosted MCP surface of media assets (docs/media-asset-contract.md,
 // "Hosted MCP tools"): every operation but the signed relay takes the optional
 // X-Current-Orgid header; six carry x-mcp with the content scopes; delete, the
@@ -262,6 +260,8 @@ func TestMediaAssetHostedMcpTools(t *testing.T) {
 	}
 }
 
+// bytesUsed must be able to say "not measured" rather than publish a 0
+// nobody measured (schema-review-checklist Common Mistake 34).
 func TestMediaAssetQuotaUsageCanBeUnmeasured(t *testing.T) {
 	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), mediaAssetDir, "api.yml"))
 	used := mustLookup(t, doc, "components", "schemas", "MediaAssetQuota", "properties", "bytesUsed")
