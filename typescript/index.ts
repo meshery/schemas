@@ -44,6 +44,9 @@ import { components as V1Beta2SubscriptionComponents } from "./generated/v1beta2
 import { components as V1Beta2TokenComponents } from "./generated/v1beta2/token/Token";
 
 // v1beta3
+import { components as V1Beta3DiscoveredResourceComponents } from "./generated/v1beta3/discovered_resource/DiscoveredResource";
+import { components as V1Beta3ErrorComponents } from "./generated/v1beta3/errorcode/Errorcode";
+import { components as V1Beta3EventComponents } from "./generated/v1beta3/event/Event";
 import { components as V1Beta3UserComponents } from "./generated/v1beta3/user/User";
 
 /**
@@ -104,6 +107,15 @@ import type * as core from "./generated/v1alpha1/core/Core";
 // Includes CoreConnectionKinds - note that a connection's `kind` stays an
 // open-ended string; that enum only names the kinds with bespoke handling.
 export * from "./constants";
+// Error definition helpers (docs/error-definition-contract.md).
+export {
+  effectiveActionPolicy,
+  flattenProbableCauses,
+  validateErrorDefinition,
+  validateErrorReferenceIndex,
+  validateEventError,
+} from "./errors/errorDefinition";
+export type { ErrorContractViolation, FlattenedCauses } from "./errors/errorDefinition";
 
 /**
  * @deprecated Version-ambiguous. Resolves to the retired v1beta1 badge
@@ -205,6 +217,44 @@ export namespace v1beta1 {
 export {
   CatalogPublishRjsfSchemaV1Beta2,
   CatalogPublishRjsfUiSchemaV1Beta2,
+  GithubCredentialRjsfSchemaV1Beta1,
+  GithubCredentialRjsfUiSchemaV1Beta1,
+  XCredentialRjsfSchemaV1Beta1,
+  XCredentialRjsfUiSchemaV1Beta1,
+  RedditCredentialRjsfSchemaV1Beta1,
+  RedditCredentialRjsfUiSchemaV1Beta1,
+  LinkedinCredentialRjsfSchemaV1Beta1,
+  LinkedinCredentialRjsfUiSchemaV1Beta1,
+  BlueskyCredentialRjsfSchemaV1Beta1,
+  BlueskyCredentialRjsfUiSchemaV1Beta1,
+  HnCredentialRjsfSchemaV1Beta1,
+  HnCredentialRjsfUiSchemaV1Beta1,
+  SlackCredentialRjsfSchemaV1Beta1,
+  SlackCredentialRjsfUiSchemaV1Beta1,
+  YoutubeCredentialRjsfSchemaV1Beta1,
+  YoutubeCredentialRjsfUiSchemaV1Beta1,
+  MonitoringCredentialRjsfSchemaV1Beta1,
+  MonitoringCredentialRjsfUiSchemaV1Beta1,
+  ObservabilityAndAnalysisCredentialRjsfSchemaV1Beta1,
+  ObservabilityAndAnalysisCredentialRjsfUiSchemaV1Beta1,
+  BlogCredentialRjsfSchemaV1Beta1,
+  BlogCredentialRjsfUiSchemaV1Beta1,
+  TiktokCredentialRjsfSchemaV1Beta1,
+  TiktokCredentialRjsfUiSchemaV1Beta1,
+  InstagramCredentialRjsfSchemaV1Beta1,
+  InstagramCredentialRjsfUiSchemaV1Beta1,
+  FacebookCredentialRjsfSchemaV1Beta1,
+  FacebookCredentialRjsfUiSchemaV1Beta1,
+  SmtpCredentialRjsfSchemaV1Beta1,
+  SmtpCredentialRjsfUiSchemaV1Beta1,
+  GithubOauthCredentialRjsfSchemaV1Beta1,
+  GithubOauthCredentialRjsfUiSchemaV1Beta1,
+  GoogleOauthCredentialRjsfSchemaV1Beta1,
+  GoogleOauthCredentialRjsfUiSchemaV1Beta1,
+  OidcOauthCredentialRjsfSchemaV1Beta1,
+  OidcOauthCredentialRjsfUiSchemaV1Beta1,
+  CredentialRjsfSchemasV1Beta1,
+  CredentialRjsfUiSchemasV1Beta1,
   ConnectionHelmCreateRjsfSchemaV1Beta3,
   ConnectionHelmCreateRjsfUiSchemaV1Beta3,
   DesignImportRjsfSchemaV1Beta3,
@@ -259,6 +309,47 @@ export namespace v1beta2 {
 }
 
 export namespace v1beta3 {
+  // The platform-agnostic envelope MeshSync's discoverers emit
+  // (docs/discovered-resource-envelope-contract.md).
+  export type DiscoveredResource =
+    V1Beta3DiscoveredResourceComponents["schemas"]["DiscoveredResource"];
+  // Error definitions and an error event's metadata.error
+  // (docs/error-definition-contract.md).
+  export type ErrorDefinition =
+    V1Beta3ErrorComponents["schemas"]["ErrorDefinition"];
+  export type ErrorComponent =
+    V1Beta3ErrorComponents["schemas"]["ErrorComponent"];
+  export type ErrorSeverity =
+    V1Beta3ErrorComponents["schemas"]["ErrorSeverity"];
+  export type ProbableCause =
+    V1Beta3ErrorComponents["schemas"]["ProbableCause"];
+  export type Remediation = V1Beta3ErrorComponents["schemas"]["Remediation"];
+  export type ActionPolicy = V1Beta3ErrorComponents["schemas"]["ActionPolicy"];
+  export type ErrorReferenceIndex =
+    V1Beta3ErrorComponents["schemas"]["ErrorReferenceIndex"];
+  export type EventError = V1Beta3EventComponents["schemas"]["EventError"];
+  export type EventMatchedCause =
+    V1Beta3EventComponents["schemas"]["EventMatchedCause"];
+  // Events (docs/event-correlation-contract.md).
+  export type Event = V1Beta3EventComponents["schemas"]["Event"];
+  export type EventPayload = V1Beta3EventComponents["schemas"]["EventPayload"];
+  export type EventSpecVersion =
+    V1Beta3EventComponents["schemas"]["EventSpecVersion"];
+  // Design event metadata shapes (docs/design-event-metadata-contract.md).
+  export type DesignEventIdentity =
+    V1Beta3EventComponents["schemas"]["DesignEventIdentity"];
+  export type RelationshipEvaluationEventMetadata =
+    V1Beta3EventComponents["schemas"]["RelationshipEvaluationEventMetadata"];
+  export type DesignValidationEventMetadata =
+    V1Beta3EventComponents["schemas"]["DesignValidationEventMetadata"];
+  export type DesignValidationEventError =
+    V1Beta3EventComponents["schemas"]["DesignValidationEventError"];
+  export type DesignEventOperationError =
+    V1Beta3EventComponents["schemas"]["DesignEventOperationError"];
+  export type DesignSavedEventMetadata =
+    V1Beta3EventComponents["schemas"]["DesignSavedEventMetadata"];
+  export type DesignSavedEventDesign =
+    V1Beta3EventComponents["schemas"]["DesignSavedEventDesign"];
   export type User = V1Beta3UserComponents["schemas"]["User"];
   export type PublicUser = V1Beta3UserComponents["schemas"]["PublicUser"];
   export type PublicUsersPage =

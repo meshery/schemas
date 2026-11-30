@@ -143,7 +143,19 @@ schemas/
     rtk/                            # RTK Query client configurations
       cloud.ts
       meshery.ts
-  
+
+  python/                           # Python source and generated files
+    generated/                      # Auto-generated distribution (commit regenerated output when a bundled pilot spec changes)
+      pyproject.toml                # Hand-maintained scaffold (hatchling, meshery-schemas)
+      src/meshery_schemas/
+        <construct>/                # Generated client per pilot construct
+    tests/                          # Hand-maintained pytest suites
+
+  rust/                             # meshery-schemas crate (commit regenerated output when a bundled pilot spec changes)
+    Cargo.toml, Cargo.lock          # Hand-maintained scaffold (crate identity, dependencies, features)
+    src/lib.rs                      # Hand-maintained scaffold (declares the construct modules)
+    src/<construct>/                # Generated models (types/) and async client (mod.rs) per pilot construct
+    tests/                          # Hand-maintained cargo integration tests
   dist/                             # Built distribution (do NOT commit)
     index.js, index.d.ts
     cloudApi.js, mesheryApi.js
@@ -490,6 +502,8 @@ Meshery supports **automated code generation** from schemas for:
 * **TypeScript Types**: Interfaces and type definitions → `typescript/generated/<version>/<package>/<Package>.d.ts`
 * **TypeScript Schemas**: OpenAPI schemas as const JS objects → `typescript/generated/<version>/<package>/<Package>Schema.ts`
 * **RTK Query**: Clients generated from OpenAPI for use with Redux → `typescript/rtk/`
+* **Python**: Typed clients generated from OpenAPI (pilot: key construct) → `python/generated/` (`meshery-schemas` distribution)
+* **Rust**: Models and a typed async client generated from OpenAPI with progenitor (pilot: key construct) → `rust/` (`meshery-schemas` crate)
 * **JSON/YAML**: Templates with defaults and resolved references.
 
 ### TypeScript Schema Exports
@@ -775,6 +789,16 @@ export const store = configureStore({
 // Set up listeners for RTK Query cache behaviors like refetchOnFocus/refetchOnReconnect
 setupListeners(store.dispatch);
 ```
+
+### Organization Scope
+
+The Cloud client sends the `X-Current-Orgid` header on every request, taken from `state.organization.value.id` in your store. An endpoint that declares the header as an argument (`registerConnection`, `deregisterDesktopConnection`, `getProviderCapabilities`) sends the value you pass instead, for example `all` to deregister an install from every organization:
+
+```javascript
+deregisterDesktopConnection({ installationId, "X-Current-Orgid": "all" });
+```
+
+Omit the argument to use the selected organization. With no organization selected and no argument, the header is not sent.
 
 ## Using API Hooks
 

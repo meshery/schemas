@@ -1,0 +1,71 @@
+$schema: http://json-schema.org/draft-07/schema#
+title: Account Signup Schema
+description: |
+  Server-returned account sign-up: one attempt to create an account over REST
+  and verify its email address with a six-digit code. The caller proves it is
+  the same party that started the sign-up with a PKCE code verifier, so the
+  object never carries a secret.
+
+  `status` moves `pending_verification` to `provisioning` to `completed`. A
+  sign-up that takes too many wrong codes reads `locked` until a new code is
+  requested, and one past `expiresAt` reads `expired`. Expiry is evaluated when
+  the sign-up is read.
+type: object
+additionalProperties: false
+required:
+  - id
+  - status
+  - email
+  - clientName
+  - verification
+  - expiresAt
+  - createdAt
+  - updatedAt
+properties:
+  id:
+    type: string
+    format: uuid
+    description: Server-generated sign-up ID. This is the `signupId` path parameter of the later operations.
+    x-go-name: ID
+    x-order: 1
+  status:
+    type: string
+    description: Where the sign-up stands.
+    enum:
+      - pending_verification
+      - provisioning
+      - completed
+      - locked
+      - expired
+    x-order: 2
+  email:
+    type: string
+    format: email
+    description: The email address as submitted. The caller already knows it.
+    maxLength: 254
+    x-order: 3
+  clientName:
+    type: string
+    description: Name of the calling client, as submitted. It names the minted API token.
+    pattern: '^[A-Za-z0-9][A-Za-z0-9 ._-]{0,62}$'
+    maxLength: 63
+    x-order: 4
+  verification:
+    $ref: "./api.yml#/components/schemas/AccountSignupVerificationState"
+    description: The state of the email verification.
+    x-order: 5
+  expiresAt:
+    type: string
+    format: date-time
+    description: The sign-up must be verified before this time.
+    x-order: 6
+  createdAt:
+    type: string
+    format: date-time
+    description: When the sign-up was created.
+    x-order: 7
+  updatedAt:
+    type: string
+    format: date-time
+    description: When the sign-up last changed.
+    x-order: 8

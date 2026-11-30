@@ -169,8 +169,8 @@ const PatternSchema: Record<string, unknown> = {
                                 "description": "Tracks the specific content version that has been made available in the Catalog.",
                                 "type": "string"
                               },
-                              "class": {
-                                "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability.",
+                              "contentClass": {
+                                "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content.",
                                 "type": "string",
                                 "oneOf": [
                                   {
@@ -182,8 +182,8 @@ const PatternSchema: Record<string, unknown> = {
                                     "description": "Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility."
                                   },
                                   {
-                                    "const": "reference architecture",
-                                    "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Reference architecture content may have varying levels of support and reliability."
+                                    "const": "community",
+                                    "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability."
                                   }
                                 ]
                               },
@@ -200,12 +200,12 @@ const PatternSchema: Record<string, unknown> = {
                                 "minItems": 1,
                                 "description": "One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential."
                               },
-                              "pattern_caveats": {
+                              "patternCaveats": {
                                 "type": "string",
                                 "title": "Caveats and Considerations",
                                 "description": "Specific stipulations to consider and known behaviors to be aware of when using this design."
                               },
-                              "pattern_info": {
+                              "patternInfo": {
                                 "type": "string",
                                 "title": "Description",
                                 "minLength": 1,
@@ -227,7 +227,7 @@ const PatternSchema: Record<string, unknown> = {
                                 "default": "Deployment",
                                 "description": "Categorization of the type of design or operational flow depicted in this design."
                               },
-                              "snapshotURL": {
+                              "imageURL": {
                                 "type": "array",
                                 "items": {
                                   "type": "string",
@@ -239,8 +239,8 @@ const PatternSchema: Record<string, unknown> = {
                             },
                             "required": [
                               "compatibility",
-                              "pattern_caveats",
-                              "pattern_info",
+                              "patternCaveats",
+                              "patternInfo",
                               "type"
                             ]
                           },
@@ -257,6 +257,21 @@ const PatternSchema: Record<string, unknown> = {
                               "path": "github.com/gofrs/uuid"
                             },
                             "x-go-type-skip-optional-pointer": true
+                          },
+                          "organizationId": {
+                            "description": "The organization the design belongs to. The server sets it from the session organization. Never accepted from clients. Optional on this superseded shape, which workspace design lists still return. v1beta3 MesheryPattern requires it. A client value on the deprecated design write is ignored. A workspace this design is assigned to must belong to this same organization.\n",
+                            "readOnly": true,
+                            "x-go-name": "OrganizationID",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "organization_id",
+                              "json": "organizationId,omitempty"
+                            },
+                            "type": "string",
+                            "format": "uuid",
+                            "x-go-type": "uuid.UUID",
+                            "x-go-type-import": {
+                              "path": "github.com/gofrs/uuid"
+                            }
                           },
                           "location": {
                             "type": "object",
@@ -807,6 +822,22 @@ const PatternSchema: Record<string, unknown> = {
                                                   "format": "date-time",
                                                   "x-go-type-skip-optional-pointer": true
                                                 },
+                                                "organizationId": {
+                                                  "type": "string",
+                                                  "format": "uuid",
+                                                  "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                                                  "x-go-type": "uuid.UUID",
+                                                  "x-go-type-import": {
+                                                    "path": "github.com/gofrs/uuid"
+                                                  },
+                                                  "x-go-name": "OrganizationID",
+                                                  "x-oapi-codegen-extra-tags": {
+                                                    "db": "organization_id",
+                                                    "json": "organizationId,omitempty",
+                                                    "yaml": "organizationId"
+                                                  },
+                                                  "x-order": 15
+                                                },
                                                 "environments": {
                                                   "type": "array",
                                                   "description": "Associated environments for this connection",
@@ -929,16 +960,16 @@ const PatternSchema: Record<string, unknown> = {
                                                         "x-order": 6
                                                       },
                                                       "created_at": {
+                                                        "x-oapi-codegen-extra-tags": {
+                                                          "db": "created_at",
+                                                          "yaml": "created_at"
+                                                        },
                                                         "x-order": 7,
                                                         "description": "Timestamp when the resource was created.",
                                                         "x-go-type": "time.Time",
                                                         "type": "string",
                                                         "format": "date-time",
                                                         "x-go-name": "CreatedAt",
-                                                        "x-oapi-codegen-extra-tags": {
-                                                          "db": "created_at",
-                                                          "yaml": "created_at"
-                                                        },
                                                         "x-go-type-skip-optional-pointer": true
                                                       },
                                                       "metadata": {
@@ -953,16 +984,16 @@ const PatternSchema: Record<string, unknown> = {
                                                         "type": "object"
                                                       },
                                                       "updated_at": {
+                                                        "x-oapi-codegen-extra-tags": {
+                                                          "db": "updated_at",
+                                                          "yaml": "updated_at"
+                                                        },
                                                         "x-order": 9,
                                                         "description": "Timestamp when the resource was updated.",
                                                         "x-go-type": "time.Time",
                                                         "type": "string",
                                                         "format": "date-time",
                                                         "x-go-name": "UpdatedAt",
-                                                        "x-oapi-codegen-extra-tags": {
-                                                          "db": "updated_at",
-                                                          "yaml": "updated_at"
-                                                        },
                                                         "x-go-type-skip-optional-pointer": true
                                                       },
                                                       "deleted_at": {
@@ -1327,65 +1358,7 @@ const PatternSchema: Record<string, unknown> = {
                                                         "description": "Metadata contains additional information associated with the capability. Extension point.",
                                                         "additionalProperties": true
                                                       }
-                                                    },
-                                                    "default": [
-                                                      {
-                                                        "description": "Configure the visual styles for the component",
-                                                        "displayName": "Styling",
-                                                        "entityState": [
-                                                          "declaration"
-                                                        ],
-                                                        "key": "",
-                                                        "kind": "mutate",
-                                                        "schemaVersion": "capability.meshery.io/v1beta1",
-                                                        "status": "enabled",
-                                                        "subType": "",
-                                                        "type": "style",
-                                                        "version": "0.7.0"
-                                                      },
-                                                      {
-                                                        "description": "Change the shape of the component",
-                                                        "displayName": "Change Shape",
-                                                        "entityState": [
-                                                          "declaration"
-                                                        ],
-                                                        "key": "",
-                                                        "kind": "mutate",
-                                                        "schemaVersion": "capability.meshery.io/v1beta1",
-                                                        "status": "enabled",
-                                                        "subType": "shape",
-                                                        "type": "style",
-                                                        "version": "0.7.0"
-                                                      },
-                                                      {
-                                                        "description": "Drag and Drop a component into a parent component in graph view",
-                                                        "displayName": "Compound Drag And Drop",
-                                                        "entityState": [
-                                                          "declaration"
-                                                        ],
-                                                        "key": "",
-                                                        "kind": "interaction",
-                                                        "schemaVersion": "capability.meshery.io/v1beta1",
-                                                        "status": "enabled",
-                                                        "subType": "compoundDnd",
-                                                        "type": "graph",
-                                                        "version": "0.7.0"
-                                                      },
-                                                      {
-                                                        "description": "Add text to nodes body",
-                                                        "displayName": "Body Text",
-                                                        "entityState": [
-                                                          "declaration"
-                                                        ],
-                                                        "key": "",
-                                                        "kind": "mutate",
-                                                        "schemaVersion": "capability.meshery.io/v1beta1",
-                                                        "status": "enabled",
-                                                        "subType": "body-text",
-                                                        "type": "style",
-                                                        "version": "0.7.0"
-                                                      }
-                                                    ]
+                                                    }
                                                   },
                                                   "x-order": 1
                                                 },
@@ -1522,6 +1495,7 @@ const PatternSchema: Record<string, unknown> = {
                                             },
                                             "relationships": {
                                               "type": "array",
+                                              "items": {},
                                               "x-go-type": "interface{}",
                                               "x-oapi-codegen-extra-tags": {
                                                 "gorm": "-",
@@ -1532,6 +1506,7 @@ const PatternSchema: Record<string, unknown> = {
                                             },
                                             "components": {
                                               "type": "array",
+                                              "items": {},
                                               "x-go-type": "interface{}",
                                               "x-oapi-codegen-extra-tags": {
                                                 "gorm": "-",
@@ -1565,29 +1540,29 @@ const PatternSchema: Record<string, unknown> = {
                                               "minimum": 0
                                             },
                                             "created_at": {
+                                              "x-oapi-codegen-extra-tags": {
+                                                "db": "created_at",
+                                                "yaml": "created_at"
+                                              },
                                               "x-order": 14,
                                               "description": "Timestamp when the resource was created.",
                                               "x-go-type": "time.Time",
                                               "type": "string",
                                               "format": "date-time",
                                               "x-go-name": "CreatedAt",
-                                              "x-oapi-codegen-extra-tags": {
-                                                "db": "created_at",
-                                                "yaml": "created_at"
-                                              },
                                               "x-go-type-skip-optional-pointer": true
                                             },
                                             "updated_at": {
+                                              "x-oapi-codegen-extra-tags": {
+                                                "db": "updated_at",
+                                                "yaml": "updated_at"
+                                              },
                                               "x-order": 15,
                                               "description": "Timestamp when the resource was updated.",
                                               "x-go-type": "time.Time",
                                               "type": "string",
                                               "format": "date-time",
                                               "x-go-name": "UpdatedAt",
-                                              "x-oapi-codegen-extra-tags": {
-                                                "db": "updated_at",
-                                                "yaml": "updated_at"
-                                              },
                                               "x-go-type-skip-optional-pointer": true
                                             }
                                           },
@@ -2233,65 +2208,7 @@ const PatternSchema: Record<string, unknown> = {
                                                 "description": "Metadata contains additional information associated with the capability. Extension point.",
                                                 "additionalProperties": true
                                               }
-                                            },
-                                            "default": [
-                                              {
-                                                "description": "Configure the visual styles for the component",
-                                                "displayName": "Styling",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "mutate",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "",
-                                                "type": "style",
-                                                "version": "0.7.0"
-                                              },
-                                              {
-                                                "description": "Change the shape of the component",
-                                                "displayName": "Change Shape",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "mutate",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "shape",
-                                                "type": "style",
-                                                "version": "0.7.0"
-                                              },
-                                              {
-                                                "description": "Drag and Drop a component into a parent component in graph view",
-                                                "displayName": "Compound Drag And Drop",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "interaction",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "compoundDnd",
-                                                "type": "graph",
-                                                "version": "0.7.0"
-                                              },
-                                              {
-                                                "description": "Add text to nodes body",
-                                                "displayName": "Body Text",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "mutate",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "body-text",
-                                                "type": "style",
-                                                "version": "0.7.0"
-                                              }
-                                            ]
+                                            }
                                           },
                                           "x-oapi-codegen-extra-tags": {
                                             "gorm": "type:bytes;serializer:json",
@@ -2531,29 +2448,29 @@ const PatternSchema: Record<string, unknown> = {
                                           ]
                                         },
                                         "created_at": {
+                                          "x-oapi-codegen-extra-tags": {
+                                            "db": "created_at",
+                                            "yaml": "created_at"
+                                          },
                                           "x-order": 14,
                                           "description": "Timestamp when the resource was created.",
                                           "x-go-type": "time.Time",
                                           "type": "string",
                                           "format": "date-time",
                                           "x-go-name": "CreatedAt",
-                                          "x-oapi-codegen-extra-tags": {
-                                            "db": "created_at",
-                                            "yaml": "created_at"
-                                          },
                                           "x-go-type-skip-optional-pointer": true
                                         },
                                         "updated_at": {
+                                          "x-oapi-codegen-extra-tags": {
+                                            "db": "updated_at",
+                                            "yaml": "updated_at"
+                                          },
                                           "x-order": 15,
                                           "description": "Timestamp when the resource was updated.",
                                           "x-go-type": "time.Time",
                                           "type": "string",
                                           "format": "date-time",
                                           "x-go-name": "UpdatedAt",
-                                          "x-oapi-codegen-extra-tags": {
-                                            "db": "updated_at",
-                                            "yaml": "updated_at"
-                                          },
                                           "x-go-type-skip-optional-pointer": true
                                         }
                                       },
@@ -2841,65 +2758,7 @@ const PatternSchema: Record<string, unknown> = {
                                                 "description": "Metadata contains additional information associated with the capability. Extension point.",
                                                 "additionalProperties": true
                                               }
-                                            },
-                                            "default": [
-                                              {
-                                                "description": "Configure the visual styles for the component",
-                                                "displayName": "Styling",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "mutate",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "",
-                                                "type": "style",
-                                                "version": "0.7.0"
-                                              },
-                                              {
-                                                "description": "Change the shape of the component",
-                                                "displayName": "Change Shape",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "mutate",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "shape",
-                                                "type": "style",
-                                                "version": "0.7.0"
-                                              },
-                                              {
-                                                "description": "Drag and Drop a component into a parent component in graph view",
-                                                "displayName": "Compound Drag And Drop",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "interaction",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "compoundDnd",
-                                                "type": "graph",
-                                                "version": "0.7.0"
-                                              },
-                                              {
-                                                "description": "Add text to nodes body",
-                                                "displayName": "Body Text",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "mutate",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "body-text",
-                                                "type": "style",
-                                                "version": "0.7.0"
-                                              }
-                                            ]
+                                            }
                                           },
                                           "x-oapi-codegen-extra-tags": {
                                             "yaml": "capabilities",
@@ -4989,8 +4848,8 @@ const PatternSchema: Record<string, unknown> = {
                             "description": "Tracks the specific content version that has been made available in the Catalog.",
                             "type": "string"
                           },
-                          "class": {
-                            "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability.",
+                          "contentClass": {
+                            "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content.",
                             "type": "string",
                             "oneOf": [
                               {
@@ -5002,8 +4861,8 @@ const PatternSchema: Record<string, unknown> = {
                                 "description": "Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility."
                               },
                               {
-                                "const": "reference architecture",
-                                "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Reference architecture content may have varying levels of support and reliability."
+                                "const": "community",
+                                "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability."
                               }
                             ]
                           },
@@ -5020,12 +4879,12 @@ const PatternSchema: Record<string, unknown> = {
                             "minItems": 1,
                             "description": "One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential."
                           },
-                          "pattern_caveats": {
+                          "patternCaveats": {
                             "type": "string",
                             "title": "Caveats and Considerations",
                             "description": "Specific stipulations to consider and known behaviors to be aware of when using this design."
                           },
-                          "pattern_info": {
+                          "patternInfo": {
                             "type": "string",
                             "title": "Description",
                             "minLength": 1,
@@ -5047,7 +4906,7 @@ const PatternSchema: Record<string, unknown> = {
                             "default": "Deployment",
                             "description": "Categorization of the type of design or operational flow depicted in this design."
                           },
-                          "snapshotURL": {
+                          "imageURL": {
                             "type": "array",
                             "items": {
                               "type": "string",
@@ -5059,8 +4918,8 @@ const PatternSchema: Record<string, unknown> = {
                         },
                         "required": [
                           "compatibility",
-                          "pattern_caveats",
-                          "pattern_info",
+                          "patternCaveats",
+                          "patternInfo",
                           "type"
                         ]
                       },
@@ -5077,6 +4936,21 @@ const PatternSchema: Record<string, unknown> = {
                           "path": "github.com/gofrs/uuid"
                         },
                         "x-go-type-skip-optional-pointer": true
+                      },
+                      "organizationId": {
+                        "description": "The organization the design belongs to. The server sets it from the session organization. Never accepted from clients. Optional on this superseded shape, which workspace design lists still return. v1beta3 MesheryPattern requires it. A client value on the deprecated design write is ignored. A workspace this design is assigned to must belong to this same organization.\n",
+                        "readOnly": true,
+                        "x-go-name": "OrganizationID",
+                        "x-oapi-codegen-extra-tags": {
+                          "db": "organization_id",
+                          "json": "organizationId,omitempty"
+                        },
+                        "type": "string",
+                        "format": "uuid",
+                        "x-go-type": "uuid.UUID",
+                        "x-go-type-import": {
+                          "path": "github.com/gofrs/uuid"
+                        }
                       },
                       "location": {
                         "type": "object",
@@ -5627,6 +5501,22 @@ const PatternSchema: Record<string, unknown> = {
                                               "format": "date-time",
                                               "x-go-type-skip-optional-pointer": true
                                             },
+                                            "organizationId": {
+                                              "type": "string",
+                                              "format": "uuid",
+                                              "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                                              "x-go-type": "uuid.UUID",
+                                              "x-go-type-import": {
+                                                "path": "github.com/gofrs/uuid"
+                                              },
+                                              "x-go-name": "OrganizationID",
+                                              "x-oapi-codegen-extra-tags": {
+                                                "db": "organization_id",
+                                                "json": "organizationId,omitempty",
+                                                "yaml": "organizationId"
+                                              },
+                                              "x-order": 15
+                                            },
                                             "environments": {
                                               "type": "array",
                                               "description": "Associated environments for this connection",
@@ -5749,16 +5639,16 @@ const PatternSchema: Record<string, unknown> = {
                                                     "x-order": 6
                                                   },
                                                   "created_at": {
+                                                    "x-oapi-codegen-extra-tags": {
+                                                      "db": "created_at",
+                                                      "yaml": "created_at"
+                                                    },
                                                     "x-order": 7,
                                                     "description": "Timestamp when the resource was created.",
                                                     "x-go-type": "time.Time",
                                                     "type": "string",
                                                     "format": "date-time",
                                                     "x-go-name": "CreatedAt",
-                                                    "x-oapi-codegen-extra-tags": {
-                                                      "db": "created_at",
-                                                      "yaml": "created_at"
-                                                    },
                                                     "x-go-type-skip-optional-pointer": true
                                                   },
                                                   "metadata": {
@@ -5773,16 +5663,16 @@ const PatternSchema: Record<string, unknown> = {
                                                     "type": "object"
                                                   },
                                                   "updated_at": {
+                                                    "x-oapi-codegen-extra-tags": {
+                                                      "db": "updated_at",
+                                                      "yaml": "updated_at"
+                                                    },
                                                     "x-order": 9,
                                                     "description": "Timestamp when the resource was updated.",
                                                     "x-go-type": "time.Time",
                                                     "type": "string",
                                                     "format": "date-time",
                                                     "x-go-name": "UpdatedAt",
-                                                    "x-oapi-codegen-extra-tags": {
-                                                      "db": "updated_at",
-                                                      "yaml": "updated_at"
-                                                    },
                                                     "x-go-type-skip-optional-pointer": true
                                                   },
                                                   "deleted_at": {
@@ -6147,65 +6037,7 @@ const PatternSchema: Record<string, unknown> = {
                                                     "description": "Metadata contains additional information associated with the capability. Extension point.",
                                                     "additionalProperties": true
                                                   }
-                                                },
-                                                "default": [
-                                                  {
-                                                    "description": "Configure the visual styles for the component",
-                                                    "displayName": "Styling",
-                                                    "entityState": [
-                                                      "declaration"
-                                                    ],
-                                                    "key": "",
-                                                    "kind": "mutate",
-                                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                                    "status": "enabled",
-                                                    "subType": "",
-                                                    "type": "style",
-                                                    "version": "0.7.0"
-                                                  },
-                                                  {
-                                                    "description": "Change the shape of the component",
-                                                    "displayName": "Change Shape",
-                                                    "entityState": [
-                                                      "declaration"
-                                                    ],
-                                                    "key": "",
-                                                    "kind": "mutate",
-                                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                                    "status": "enabled",
-                                                    "subType": "shape",
-                                                    "type": "style",
-                                                    "version": "0.7.0"
-                                                  },
-                                                  {
-                                                    "description": "Drag and Drop a component into a parent component in graph view",
-                                                    "displayName": "Compound Drag And Drop",
-                                                    "entityState": [
-                                                      "declaration"
-                                                    ],
-                                                    "key": "",
-                                                    "kind": "interaction",
-                                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                                    "status": "enabled",
-                                                    "subType": "compoundDnd",
-                                                    "type": "graph",
-                                                    "version": "0.7.0"
-                                                  },
-                                                  {
-                                                    "description": "Add text to nodes body",
-                                                    "displayName": "Body Text",
-                                                    "entityState": [
-                                                      "declaration"
-                                                    ],
-                                                    "key": "",
-                                                    "kind": "mutate",
-                                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                                    "status": "enabled",
-                                                    "subType": "body-text",
-                                                    "type": "style",
-                                                    "version": "0.7.0"
-                                                  }
-                                                ]
+                                                }
                                               },
                                               "x-order": 1
                                             },
@@ -6342,6 +6174,7 @@ const PatternSchema: Record<string, unknown> = {
                                         },
                                         "relationships": {
                                           "type": "array",
+                                          "items": {},
                                           "x-go-type": "interface{}",
                                           "x-oapi-codegen-extra-tags": {
                                             "gorm": "-",
@@ -6352,6 +6185,7 @@ const PatternSchema: Record<string, unknown> = {
                                         },
                                         "components": {
                                           "type": "array",
+                                          "items": {},
                                           "x-go-type": "interface{}",
                                           "x-oapi-codegen-extra-tags": {
                                             "gorm": "-",
@@ -6385,29 +6219,29 @@ const PatternSchema: Record<string, unknown> = {
                                           "minimum": 0
                                         },
                                         "created_at": {
+                                          "x-oapi-codegen-extra-tags": {
+                                            "db": "created_at",
+                                            "yaml": "created_at"
+                                          },
                                           "x-order": 14,
                                           "description": "Timestamp when the resource was created.",
                                           "x-go-type": "time.Time",
                                           "type": "string",
                                           "format": "date-time",
                                           "x-go-name": "CreatedAt",
-                                          "x-oapi-codegen-extra-tags": {
-                                            "db": "created_at",
-                                            "yaml": "created_at"
-                                          },
                                           "x-go-type-skip-optional-pointer": true
                                         },
                                         "updated_at": {
+                                          "x-oapi-codegen-extra-tags": {
+                                            "db": "updated_at",
+                                            "yaml": "updated_at"
+                                          },
                                           "x-order": 15,
                                           "description": "Timestamp when the resource was updated.",
                                           "x-go-type": "time.Time",
                                           "type": "string",
                                           "format": "date-time",
                                           "x-go-name": "UpdatedAt",
-                                          "x-oapi-codegen-extra-tags": {
-                                            "db": "updated_at",
-                                            "yaml": "updated_at"
-                                          },
                                           "x-go-type-skip-optional-pointer": true
                                         }
                                       },
@@ -7053,65 +6887,7 @@ const PatternSchema: Record<string, unknown> = {
                                             "description": "Metadata contains additional information associated with the capability. Extension point.",
                                             "additionalProperties": true
                                           }
-                                        },
-                                        "default": [
-                                          {
-                                            "description": "Configure the visual styles for the component",
-                                            "displayName": "Styling",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Change the shape of the component",
-                                            "displayName": "Change Shape",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "shape",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Drag and Drop a component into a parent component in graph view",
-                                            "displayName": "Compound Drag And Drop",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "interaction",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "compoundDnd",
-                                            "type": "graph",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Add text to nodes body",
-                                            "displayName": "Body Text",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "body-text",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          }
-                                        ]
+                                        }
                                       },
                                       "x-oapi-codegen-extra-tags": {
                                         "gorm": "type:bytes;serializer:json",
@@ -7351,29 +7127,29 @@ const PatternSchema: Record<string, unknown> = {
                                       ]
                                     },
                                     "created_at": {
+                                      "x-oapi-codegen-extra-tags": {
+                                        "db": "created_at",
+                                        "yaml": "created_at"
+                                      },
                                       "x-order": 14,
                                       "description": "Timestamp when the resource was created.",
                                       "x-go-type": "time.Time",
                                       "type": "string",
                                       "format": "date-time",
                                       "x-go-name": "CreatedAt",
-                                      "x-oapi-codegen-extra-tags": {
-                                        "db": "created_at",
-                                        "yaml": "created_at"
-                                      },
                                       "x-go-type-skip-optional-pointer": true
                                     },
                                     "updated_at": {
+                                      "x-oapi-codegen-extra-tags": {
+                                        "db": "updated_at",
+                                        "yaml": "updated_at"
+                                      },
                                       "x-order": 15,
                                       "description": "Timestamp when the resource was updated.",
                                       "x-go-type": "time.Time",
                                       "type": "string",
                                       "format": "date-time",
                                       "x-go-name": "UpdatedAt",
-                                      "x-oapi-codegen-extra-tags": {
-                                        "db": "updated_at",
-                                        "yaml": "updated_at"
-                                      },
                                       "x-go-type-skip-optional-pointer": true
                                     }
                                   },
@@ -7661,65 +7437,7 @@ const PatternSchema: Record<string, unknown> = {
                                             "description": "Metadata contains additional information associated with the capability. Extension point.",
                                             "additionalProperties": true
                                           }
-                                        },
-                                        "default": [
-                                          {
-                                            "description": "Configure the visual styles for the component",
-                                            "displayName": "Styling",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Change the shape of the component",
-                                            "displayName": "Change Shape",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "shape",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Drag and Drop a component into a parent component in graph view",
-                                            "displayName": "Compound Drag And Drop",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "interaction",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "compoundDnd",
-                                            "type": "graph",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Add text to nodes body",
-                                            "displayName": "Body Text",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "body-text",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          }
-                                        ]
+                                        }
                                       },
                                       "x-oapi-codegen-extra-tags": {
                                         "yaml": "capabilities",
@@ -9776,8 +9494,8 @@ const PatternSchema: Record<string, unknown> = {
                           "description": "Tracks the specific content version that has been made available in the Catalog.",
                           "type": "string"
                         },
-                        "class": {
-                          "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability.",
+                        "contentClass": {
+                          "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content.",
                           "type": "string",
                           "oneOf": [
                             {
@@ -9789,8 +9507,8 @@ const PatternSchema: Record<string, unknown> = {
                               "description": "Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility."
                             },
                             {
-                              "const": "reference architecture",
-                              "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Reference architecture content may have varying levels of support and reliability."
+                              "const": "community",
+                              "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability."
                             }
                           ]
                         },
@@ -9807,12 +9525,12 @@ const PatternSchema: Record<string, unknown> = {
                           "minItems": 1,
                           "description": "One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential."
                         },
-                        "pattern_caveats": {
+                        "patternCaveats": {
                           "type": "string",
                           "title": "Caveats and Considerations",
                           "description": "Specific stipulations to consider and known behaviors to be aware of when using this design."
                         },
-                        "pattern_info": {
+                        "patternInfo": {
                           "type": "string",
                           "title": "Description",
                           "minLength": 1,
@@ -9834,7 +9552,7 @@ const PatternSchema: Record<string, unknown> = {
                           "default": "Deployment",
                           "description": "Categorization of the type of design or operational flow depicted in this design."
                         },
-                        "snapshotURL": {
+                        "imageURL": {
                           "type": "array",
                           "items": {
                             "type": "string",
@@ -9846,8 +9564,8 @@ const PatternSchema: Record<string, unknown> = {
                       },
                       "required": [
                         "compatibility",
-                        "pattern_caveats",
-                        "pattern_info",
+                        "patternCaveats",
+                        "patternInfo",
                         "type"
                       ]
                     },
@@ -9864,6 +9582,21 @@ const PatternSchema: Record<string, unknown> = {
                         "path": "github.com/gofrs/uuid"
                       },
                       "x-go-type-skip-optional-pointer": true
+                    },
+                    "organizationId": {
+                      "description": "The organization the design belongs to. The server sets it from the session organization. Never accepted from clients. Optional on this superseded shape, which workspace design lists still return. v1beta3 MesheryPattern requires it. A client value on the deprecated design write is ignored. A workspace this design is assigned to must belong to this same organization.\n",
+                      "readOnly": true,
+                      "x-go-name": "OrganizationID",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "organization_id",
+                        "json": "organizationId,omitempty"
+                      },
+                      "type": "string",
+                      "format": "uuid",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      }
                     },
                     "location": {
                       "type": "object",
@@ -10414,6 +10147,22 @@ const PatternSchema: Record<string, unknown> = {
                                             "format": "date-time",
                                             "x-go-type-skip-optional-pointer": true
                                           },
+                                          "organizationId": {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                                            "x-go-type": "uuid.UUID",
+                                            "x-go-type-import": {
+                                              "path": "github.com/gofrs/uuid"
+                                            },
+                                            "x-go-name": "OrganizationID",
+                                            "x-oapi-codegen-extra-tags": {
+                                              "db": "organization_id",
+                                              "json": "organizationId,omitempty",
+                                              "yaml": "organizationId"
+                                            },
+                                            "x-order": 15
+                                          },
                                           "environments": {
                                             "type": "array",
                                             "description": "Associated environments for this connection",
@@ -10536,16 +10285,16 @@ const PatternSchema: Record<string, unknown> = {
                                                   "x-order": 6
                                                 },
                                                 "created_at": {
+                                                  "x-oapi-codegen-extra-tags": {
+                                                    "db": "created_at",
+                                                    "yaml": "created_at"
+                                                  },
                                                   "x-order": 7,
                                                   "description": "Timestamp when the resource was created.",
                                                   "x-go-type": "time.Time",
                                                   "type": "string",
                                                   "format": "date-time",
                                                   "x-go-name": "CreatedAt",
-                                                  "x-oapi-codegen-extra-tags": {
-                                                    "db": "created_at",
-                                                    "yaml": "created_at"
-                                                  },
                                                   "x-go-type-skip-optional-pointer": true
                                                 },
                                                 "metadata": {
@@ -10560,16 +10309,16 @@ const PatternSchema: Record<string, unknown> = {
                                                   "type": "object"
                                                 },
                                                 "updated_at": {
+                                                  "x-oapi-codegen-extra-tags": {
+                                                    "db": "updated_at",
+                                                    "yaml": "updated_at"
+                                                  },
                                                   "x-order": 9,
                                                   "description": "Timestamp when the resource was updated.",
                                                   "x-go-type": "time.Time",
                                                   "type": "string",
                                                   "format": "date-time",
                                                   "x-go-name": "UpdatedAt",
-                                                  "x-oapi-codegen-extra-tags": {
-                                                    "db": "updated_at",
-                                                    "yaml": "updated_at"
-                                                  },
                                                   "x-go-type-skip-optional-pointer": true
                                                 },
                                                 "deleted_at": {
@@ -10934,65 +10683,7 @@ const PatternSchema: Record<string, unknown> = {
                                                   "description": "Metadata contains additional information associated with the capability. Extension point.",
                                                   "additionalProperties": true
                                                 }
-                                              },
-                                              "default": [
-                                                {
-                                                  "description": "Configure the visual styles for the component",
-                                                  "displayName": "Styling",
-                                                  "entityState": [
-                                                    "declaration"
-                                                  ],
-                                                  "key": "",
-                                                  "kind": "mutate",
-                                                  "schemaVersion": "capability.meshery.io/v1beta1",
-                                                  "status": "enabled",
-                                                  "subType": "",
-                                                  "type": "style",
-                                                  "version": "0.7.0"
-                                                },
-                                                {
-                                                  "description": "Change the shape of the component",
-                                                  "displayName": "Change Shape",
-                                                  "entityState": [
-                                                    "declaration"
-                                                  ],
-                                                  "key": "",
-                                                  "kind": "mutate",
-                                                  "schemaVersion": "capability.meshery.io/v1beta1",
-                                                  "status": "enabled",
-                                                  "subType": "shape",
-                                                  "type": "style",
-                                                  "version": "0.7.0"
-                                                },
-                                                {
-                                                  "description": "Drag and Drop a component into a parent component in graph view",
-                                                  "displayName": "Compound Drag And Drop",
-                                                  "entityState": [
-                                                    "declaration"
-                                                  ],
-                                                  "key": "",
-                                                  "kind": "interaction",
-                                                  "schemaVersion": "capability.meshery.io/v1beta1",
-                                                  "status": "enabled",
-                                                  "subType": "compoundDnd",
-                                                  "type": "graph",
-                                                  "version": "0.7.0"
-                                                },
-                                                {
-                                                  "description": "Add text to nodes body",
-                                                  "displayName": "Body Text",
-                                                  "entityState": [
-                                                    "declaration"
-                                                  ],
-                                                  "key": "",
-                                                  "kind": "mutate",
-                                                  "schemaVersion": "capability.meshery.io/v1beta1",
-                                                  "status": "enabled",
-                                                  "subType": "body-text",
-                                                  "type": "style",
-                                                  "version": "0.7.0"
-                                                }
-                                              ]
+                                              }
                                             },
                                             "x-order": 1
                                           },
@@ -11129,6 +10820,7 @@ const PatternSchema: Record<string, unknown> = {
                                       },
                                       "relationships": {
                                         "type": "array",
+                                        "items": {},
                                         "x-go-type": "interface{}",
                                         "x-oapi-codegen-extra-tags": {
                                           "gorm": "-",
@@ -11139,6 +10831,7 @@ const PatternSchema: Record<string, unknown> = {
                                       },
                                       "components": {
                                         "type": "array",
+                                        "items": {},
                                         "x-go-type": "interface{}",
                                         "x-oapi-codegen-extra-tags": {
                                           "gorm": "-",
@@ -11172,29 +10865,29 @@ const PatternSchema: Record<string, unknown> = {
                                         "minimum": 0
                                       },
                                       "created_at": {
+                                        "x-oapi-codegen-extra-tags": {
+                                          "db": "created_at",
+                                          "yaml": "created_at"
+                                        },
                                         "x-order": 14,
                                         "description": "Timestamp when the resource was created.",
                                         "x-go-type": "time.Time",
                                         "type": "string",
                                         "format": "date-time",
                                         "x-go-name": "CreatedAt",
-                                        "x-oapi-codegen-extra-tags": {
-                                          "db": "created_at",
-                                          "yaml": "created_at"
-                                        },
                                         "x-go-type-skip-optional-pointer": true
                                       },
                                       "updated_at": {
+                                        "x-oapi-codegen-extra-tags": {
+                                          "db": "updated_at",
+                                          "yaml": "updated_at"
+                                        },
                                         "x-order": 15,
                                         "description": "Timestamp when the resource was updated.",
                                         "x-go-type": "time.Time",
                                         "type": "string",
                                         "format": "date-time",
                                         "x-go-name": "UpdatedAt",
-                                        "x-oapi-codegen-extra-tags": {
-                                          "db": "updated_at",
-                                          "yaml": "updated_at"
-                                        },
                                         "x-go-type-skip-optional-pointer": true
                                       }
                                     },
@@ -11840,65 +11533,7 @@ const PatternSchema: Record<string, unknown> = {
                                           "description": "Metadata contains additional information associated with the capability. Extension point.",
                                           "additionalProperties": true
                                         }
-                                      },
-                                      "default": [
-                                        {
-                                          "description": "Configure the visual styles for the component",
-                                          "displayName": "Styling",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Change the shape of the component",
-                                          "displayName": "Change Shape",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "shape",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Drag and Drop a component into a parent component in graph view",
-                                          "displayName": "Compound Drag And Drop",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "interaction",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "compoundDnd",
-                                          "type": "graph",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Add text to nodes body",
-                                          "displayName": "Body Text",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "body-text",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        }
-                                      ]
+                                      }
                                     },
                                     "x-oapi-codegen-extra-tags": {
                                       "gorm": "type:bytes;serializer:json",
@@ -12138,29 +11773,29 @@ const PatternSchema: Record<string, unknown> = {
                                     ]
                                   },
                                   "created_at": {
+                                    "x-oapi-codegen-extra-tags": {
+                                      "db": "created_at",
+                                      "yaml": "created_at"
+                                    },
                                     "x-order": 14,
                                     "description": "Timestamp when the resource was created.",
                                     "x-go-type": "time.Time",
                                     "type": "string",
                                     "format": "date-time",
                                     "x-go-name": "CreatedAt",
-                                    "x-oapi-codegen-extra-tags": {
-                                      "db": "created_at",
-                                      "yaml": "created_at"
-                                    },
                                     "x-go-type-skip-optional-pointer": true
                                   },
                                   "updated_at": {
+                                    "x-oapi-codegen-extra-tags": {
+                                      "db": "updated_at",
+                                      "yaml": "updated_at"
+                                    },
                                     "x-order": 15,
                                     "description": "Timestamp when the resource was updated.",
                                     "x-go-type": "time.Time",
                                     "type": "string",
                                     "format": "date-time",
                                     "x-go-name": "UpdatedAt",
-                                    "x-oapi-codegen-extra-tags": {
-                                      "db": "updated_at",
-                                      "yaml": "updated_at"
-                                    },
                                     "x-go-type-skip-optional-pointer": true
                                   }
                                 },
@@ -12448,65 +12083,7 @@ const PatternSchema: Record<string, unknown> = {
                                           "description": "Metadata contains additional information associated with the capability. Extension point.",
                                           "additionalProperties": true
                                         }
-                                      },
-                                      "default": [
-                                        {
-                                          "description": "Configure the visual styles for the component",
-                                          "displayName": "Styling",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Change the shape of the component",
-                                          "displayName": "Change Shape",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "shape",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Drag and Drop a component into a parent component in graph view",
-                                          "displayName": "Compound Drag And Drop",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "interaction",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "compoundDnd",
-                                          "type": "graph",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Add text to nodes body",
-                                          "displayName": "Body Text",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "body-text",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        }
-                                      ]
+                                      }
                                     },
                                     "x-oapi-codegen-extra-tags": {
                                       "yaml": "capabilities",
@@ -14934,8 +14511,8 @@ const PatternSchema: Record<string, unknown> = {
                           "description": "Tracks the specific content version that has been made available in the Catalog.",
                           "type": "string"
                         },
-                        "class": {
-                          "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability.",
+                        "contentClass": {
+                          "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content.",
                           "type": "string",
                           "oneOf": [
                             {
@@ -14947,8 +14524,8 @@ const PatternSchema: Record<string, unknown> = {
                               "description": "Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility."
                             },
                             {
-                              "const": "reference architecture",
-                              "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Reference architecture content may have varying levels of support and reliability."
+                              "const": "community",
+                              "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability."
                             }
                           ]
                         },
@@ -14965,12 +14542,12 @@ const PatternSchema: Record<string, unknown> = {
                           "minItems": 1,
                           "description": "One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential."
                         },
-                        "pattern_caveats": {
+                        "patternCaveats": {
                           "type": "string",
                           "title": "Caveats and Considerations",
                           "description": "Specific stipulations to consider and known behaviors to be aware of when using this design."
                         },
-                        "pattern_info": {
+                        "patternInfo": {
                           "type": "string",
                           "title": "Description",
                           "minLength": 1,
@@ -14992,7 +14569,7 @@ const PatternSchema: Record<string, unknown> = {
                           "default": "Deployment",
                           "description": "Categorization of the type of design or operational flow depicted in this design."
                         },
-                        "snapshotURL": {
+                        "imageURL": {
                           "type": "array",
                           "items": {
                             "type": "string",
@@ -15004,8 +14581,8 @@ const PatternSchema: Record<string, unknown> = {
                       },
                       "required": [
                         "compatibility",
-                        "pattern_caveats",
-                        "pattern_info",
+                        "patternCaveats",
+                        "patternInfo",
                         "type"
                       ]
                     },
@@ -15022,6 +14599,21 @@ const PatternSchema: Record<string, unknown> = {
                         "path": "github.com/gofrs/uuid"
                       },
                       "x-go-type-skip-optional-pointer": true
+                    },
+                    "organizationId": {
+                      "description": "The organization the design belongs to. The server sets it from the session organization. Never accepted from clients. Optional on this superseded shape, which workspace design lists still return. v1beta3 MesheryPattern requires it. A client value on the deprecated design write is ignored. A workspace this design is assigned to must belong to this same organization.\n",
+                      "readOnly": true,
+                      "x-go-name": "OrganizationID",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "organization_id",
+                        "json": "organizationId,omitempty"
+                      },
+                      "type": "string",
+                      "format": "uuid",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      }
                     },
                     "location": {
                       "type": "object",
@@ -15572,6 +15164,22 @@ const PatternSchema: Record<string, unknown> = {
                                             "format": "date-time",
                                             "x-go-type-skip-optional-pointer": true
                                           },
+                                          "organizationId": {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                                            "x-go-type": "uuid.UUID",
+                                            "x-go-type-import": {
+                                              "path": "github.com/gofrs/uuid"
+                                            },
+                                            "x-go-name": "OrganizationID",
+                                            "x-oapi-codegen-extra-tags": {
+                                              "db": "organization_id",
+                                              "json": "organizationId,omitempty",
+                                              "yaml": "organizationId"
+                                            },
+                                            "x-order": 15
+                                          },
                                           "environments": {
                                             "type": "array",
                                             "description": "Associated environments for this connection",
@@ -15694,16 +15302,16 @@ const PatternSchema: Record<string, unknown> = {
                                                   "x-order": 6
                                                 },
                                                 "created_at": {
+                                                  "x-oapi-codegen-extra-tags": {
+                                                    "db": "created_at",
+                                                    "yaml": "created_at"
+                                                  },
                                                   "x-order": 7,
                                                   "description": "Timestamp when the resource was created.",
                                                   "x-go-type": "time.Time",
                                                   "type": "string",
                                                   "format": "date-time",
                                                   "x-go-name": "CreatedAt",
-                                                  "x-oapi-codegen-extra-tags": {
-                                                    "db": "created_at",
-                                                    "yaml": "created_at"
-                                                  },
                                                   "x-go-type-skip-optional-pointer": true
                                                 },
                                                 "metadata": {
@@ -15718,16 +15326,16 @@ const PatternSchema: Record<string, unknown> = {
                                                   "type": "object"
                                                 },
                                                 "updated_at": {
+                                                  "x-oapi-codegen-extra-tags": {
+                                                    "db": "updated_at",
+                                                    "yaml": "updated_at"
+                                                  },
                                                   "x-order": 9,
                                                   "description": "Timestamp when the resource was updated.",
                                                   "x-go-type": "time.Time",
                                                   "type": "string",
                                                   "format": "date-time",
                                                   "x-go-name": "UpdatedAt",
-                                                  "x-oapi-codegen-extra-tags": {
-                                                    "db": "updated_at",
-                                                    "yaml": "updated_at"
-                                                  },
                                                   "x-go-type-skip-optional-pointer": true
                                                 },
                                                 "deleted_at": {
@@ -16092,65 +15700,7 @@ const PatternSchema: Record<string, unknown> = {
                                                   "description": "Metadata contains additional information associated with the capability. Extension point.",
                                                   "additionalProperties": true
                                                 }
-                                              },
-                                              "default": [
-                                                {
-                                                  "description": "Configure the visual styles for the component",
-                                                  "displayName": "Styling",
-                                                  "entityState": [
-                                                    "declaration"
-                                                  ],
-                                                  "key": "",
-                                                  "kind": "mutate",
-                                                  "schemaVersion": "capability.meshery.io/v1beta1",
-                                                  "status": "enabled",
-                                                  "subType": "",
-                                                  "type": "style",
-                                                  "version": "0.7.0"
-                                                },
-                                                {
-                                                  "description": "Change the shape of the component",
-                                                  "displayName": "Change Shape",
-                                                  "entityState": [
-                                                    "declaration"
-                                                  ],
-                                                  "key": "",
-                                                  "kind": "mutate",
-                                                  "schemaVersion": "capability.meshery.io/v1beta1",
-                                                  "status": "enabled",
-                                                  "subType": "shape",
-                                                  "type": "style",
-                                                  "version": "0.7.0"
-                                                },
-                                                {
-                                                  "description": "Drag and Drop a component into a parent component in graph view",
-                                                  "displayName": "Compound Drag And Drop",
-                                                  "entityState": [
-                                                    "declaration"
-                                                  ],
-                                                  "key": "",
-                                                  "kind": "interaction",
-                                                  "schemaVersion": "capability.meshery.io/v1beta1",
-                                                  "status": "enabled",
-                                                  "subType": "compoundDnd",
-                                                  "type": "graph",
-                                                  "version": "0.7.0"
-                                                },
-                                                {
-                                                  "description": "Add text to nodes body",
-                                                  "displayName": "Body Text",
-                                                  "entityState": [
-                                                    "declaration"
-                                                  ],
-                                                  "key": "",
-                                                  "kind": "mutate",
-                                                  "schemaVersion": "capability.meshery.io/v1beta1",
-                                                  "status": "enabled",
-                                                  "subType": "body-text",
-                                                  "type": "style",
-                                                  "version": "0.7.0"
-                                                }
-                                              ]
+                                              }
                                             },
                                             "x-order": 1
                                           },
@@ -16287,6 +15837,7 @@ const PatternSchema: Record<string, unknown> = {
                                       },
                                       "relationships": {
                                         "type": "array",
+                                        "items": {},
                                         "x-go-type": "interface{}",
                                         "x-oapi-codegen-extra-tags": {
                                           "gorm": "-",
@@ -16297,6 +15848,7 @@ const PatternSchema: Record<string, unknown> = {
                                       },
                                       "components": {
                                         "type": "array",
+                                        "items": {},
                                         "x-go-type": "interface{}",
                                         "x-oapi-codegen-extra-tags": {
                                           "gorm": "-",
@@ -16330,29 +15882,29 @@ const PatternSchema: Record<string, unknown> = {
                                         "minimum": 0
                                       },
                                       "created_at": {
+                                        "x-oapi-codegen-extra-tags": {
+                                          "db": "created_at",
+                                          "yaml": "created_at"
+                                        },
                                         "x-order": 14,
                                         "description": "Timestamp when the resource was created.",
                                         "x-go-type": "time.Time",
                                         "type": "string",
                                         "format": "date-time",
                                         "x-go-name": "CreatedAt",
-                                        "x-oapi-codegen-extra-tags": {
-                                          "db": "created_at",
-                                          "yaml": "created_at"
-                                        },
                                         "x-go-type-skip-optional-pointer": true
                                       },
                                       "updated_at": {
+                                        "x-oapi-codegen-extra-tags": {
+                                          "db": "updated_at",
+                                          "yaml": "updated_at"
+                                        },
                                         "x-order": 15,
                                         "description": "Timestamp when the resource was updated.",
                                         "x-go-type": "time.Time",
                                         "type": "string",
                                         "format": "date-time",
                                         "x-go-name": "UpdatedAt",
-                                        "x-oapi-codegen-extra-tags": {
-                                          "db": "updated_at",
-                                          "yaml": "updated_at"
-                                        },
                                         "x-go-type-skip-optional-pointer": true
                                       }
                                     },
@@ -16998,65 +16550,7 @@ const PatternSchema: Record<string, unknown> = {
                                           "description": "Metadata contains additional information associated with the capability. Extension point.",
                                           "additionalProperties": true
                                         }
-                                      },
-                                      "default": [
-                                        {
-                                          "description": "Configure the visual styles for the component",
-                                          "displayName": "Styling",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Change the shape of the component",
-                                          "displayName": "Change Shape",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "shape",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Drag and Drop a component into a parent component in graph view",
-                                          "displayName": "Compound Drag And Drop",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "interaction",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "compoundDnd",
-                                          "type": "graph",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Add text to nodes body",
-                                          "displayName": "Body Text",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "body-text",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        }
-                                      ]
+                                      }
                                     },
                                     "x-oapi-codegen-extra-tags": {
                                       "gorm": "type:bytes;serializer:json",
@@ -17296,29 +16790,29 @@ const PatternSchema: Record<string, unknown> = {
                                     ]
                                   },
                                   "created_at": {
+                                    "x-oapi-codegen-extra-tags": {
+                                      "db": "created_at",
+                                      "yaml": "created_at"
+                                    },
                                     "x-order": 14,
                                     "description": "Timestamp when the resource was created.",
                                     "x-go-type": "time.Time",
                                     "type": "string",
                                     "format": "date-time",
                                     "x-go-name": "CreatedAt",
-                                    "x-oapi-codegen-extra-tags": {
-                                      "db": "created_at",
-                                      "yaml": "created_at"
-                                    },
                                     "x-go-type-skip-optional-pointer": true
                                   },
                                   "updated_at": {
+                                    "x-oapi-codegen-extra-tags": {
+                                      "db": "updated_at",
+                                      "yaml": "updated_at"
+                                    },
                                     "x-order": 15,
                                     "description": "Timestamp when the resource was updated.",
                                     "x-go-type": "time.Time",
                                     "type": "string",
                                     "format": "date-time",
                                     "x-go-name": "UpdatedAt",
-                                    "x-oapi-codegen-extra-tags": {
-                                      "db": "updated_at",
-                                      "yaml": "updated_at"
-                                    },
                                     "x-go-type-skip-optional-pointer": true
                                   }
                                 },
@@ -17606,65 +17100,7 @@ const PatternSchema: Record<string, unknown> = {
                                           "description": "Metadata contains additional information associated with the capability. Extension point.",
                                           "additionalProperties": true
                                         }
-                                      },
-                                      "default": [
-                                        {
-                                          "description": "Configure the visual styles for the component",
-                                          "displayName": "Styling",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Change the shape of the component",
-                                          "displayName": "Change Shape",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "shape",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Drag and Drop a component into a parent component in graph view",
-                                          "displayName": "Compound Drag And Drop",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "interaction",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "compoundDnd",
-                                          "type": "graph",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Add text to nodes body",
-                                          "displayName": "Body Text",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "body-text",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        }
-                                      ]
+                                      }
                                     },
                                     "x-oapi-codegen-extra-tags": {
                                       "yaml": "capabilities",
@@ -19829,8 +19265,8 @@ const PatternSchema: Record<string, unknown> = {
                           "description": "Tracks the specific content version that has been made available in the Catalog.",
                           "type": "string"
                         },
-                        "class": {
-                          "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability.",
+                        "contentClass": {
+                          "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content.",
                           "type": "string",
                           "oneOf": [
                             {
@@ -19842,8 +19278,8 @@ const PatternSchema: Record<string, unknown> = {
                               "description": "Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility."
                             },
                             {
-                              "const": "reference architecture",
-                              "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Reference architecture content may have varying levels of support and reliability."
+                              "const": "community",
+                              "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability."
                             }
                           ]
                         },
@@ -19860,12 +19296,12 @@ const PatternSchema: Record<string, unknown> = {
                           "minItems": 1,
                           "description": "One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential."
                         },
-                        "pattern_caveats": {
+                        "patternCaveats": {
                           "type": "string",
                           "title": "Caveats and Considerations",
                           "description": "Specific stipulations to consider and known behaviors to be aware of when using this design."
                         },
-                        "pattern_info": {
+                        "patternInfo": {
                           "type": "string",
                           "title": "Description",
                           "minLength": 1,
@@ -19887,7 +19323,7 @@ const PatternSchema: Record<string, unknown> = {
                           "default": "Deployment",
                           "description": "Categorization of the type of design or operational flow depicted in this design."
                         },
-                        "snapshotURL": {
+                        "imageURL": {
                           "type": "array",
                           "items": {
                             "type": "string",
@@ -19899,8 +19335,8 @@ const PatternSchema: Record<string, unknown> = {
                       },
                       "required": [
                         "compatibility",
-                        "pattern_caveats",
-                        "pattern_info",
+                        "patternCaveats",
+                        "patternInfo",
                         "type"
                       ]
                     },
@@ -19917,6 +19353,21 @@ const PatternSchema: Record<string, unknown> = {
                         "path": "github.com/gofrs/uuid"
                       },
                       "x-go-type-skip-optional-pointer": true
+                    },
+                    "organizationId": {
+                      "description": "The organization the design belongs to. The server sets it from the session organization. Never accepted from clients. Optional on this superseded shape, which workspace design lists still return. v1beta3 MesheryPattern requires it. A client value on the deprecated design write is ignored. A workspace this design is assigned to must belong to this same organization.\n",
+                      "readOnly": true,
+                      "x-go-name": "OrganizationID",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "organization_id",
+                        "json": "organizationId,omitempty"
+                      },
+                      "type": "string",
+                      "format": "uuid",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      }
                     },
                     "location": {
                       "type": "object",
@@ -20467,6 +19918,22 @@ const PatternSchema: Record<string, unknown> = {
                                             "format": "date-time",
                                             "x-go-type-skip-optional-pointer": true
                                           },
+                                          "organizationId": {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                                            "x-go-type": "uuid.UUID",
+                                            "x-go-type-import": {
+                                              "path": "github.com/gofrs/uuid"
+                                            },
+                                            "x-go-name": "OrganizationID",
+                                            "x-oapi-codegen-extra-tags": {
+                                              "db": "organization_id",
+                                              "json": "organizationId,omitempty",
+                                              "yaml": "organizationId"
+                                            },
+                                            "x-order": 15
+                                          },
                                           "environments": {
                                             "type": "array",
                                             "description": "Associated environments for this connection",
@@ -20589,16 +20056,16 @@ const PatternSchema: Record<string, unknown> = {
                                                   "x-order": 6
                                                 },
                                                 "created_at": {
+                                                  "x-oapi-codegen-extra-tags": {
+                                                    "db": "created_at",
+                                                    "yaml": "created_at"
+                                                  },
                                                   "x-order": 7,
                                                   "description": "Timestamp when the resource was created.",
                                                   "x-go-type": "time.Time",
                                                   "type": "string",
                                                   "format": "date-time",
                                                   "x-go-name": "CreatedAt",
-                                                  "x-oapi-codegen-extra-tags": {
-                                                    "db": "created_at",
-                                                    "yaml": "created_at"
-                                                  },
                                                   "x-go-type-skip-optional-pointer": true
                                                 },
                                                 "metadata": {
@@ -20613,16 +20080,16 @@ const PatternSchema: Record<string, unknown> = {
                                                   "type": "object"
                                                 },
                                                 "updated_at": {
+                                                  "x-oapi-codegen-extra-tags": {
+                                                    "db": "updated_at",
+                                                    "yaml": "updated_at"
+                                                  },
                                                   "x-order": 9,
                                                   "description": "Timestamp when the resource was updated.",
                                                   "x-go-type": "time.Time",
                                                   "type": "string",
                                                   "format": "date-time",
                                                   "x-go-name": "UpdatedAt",
-                                                  "x-oapi-codegen-extra-tags": {
-                                                    "db": "updated_at",
-                                                    "yaml": "updated_at"
-                                                  },
                                                   "x-go-type-skip-optional-pointer": true
                                                 },
                                                 "deleted_at": {
@@ -20987,65 +20454,7 @@ const PatternSchema: Record<string, unknown> = {
                                                   "description": "Metadata contains additional information associated with the capability. Extension point.",
                                                   "additionalProperties": true
                                                 }
-                                              },
-                                              "default": [
-                                                {
-                                                  "description": "Configure the visual styles for the component",
-                                                  "displayName": "Styling",
-                                                  "entityState": [
-                                                    "declaration"
-                                                  ],
-                                                  "key": "",
-                                                  "kind": "mutate",
-                                                  "schemaVersion": "capability.meshery.io/v1beta1",
-                                                  "status": "enabled",
-                                                  "subType": "",
-                                                  "type": "style",
-                                                  "version": "0.7.0"
-                                                },
-                                                {
-                                                  "description": "Change the shape of the component",
-                                                  "displayName": "Change Shape",
-                                                  "entityState": [
-                                                    "declaration"
-                                                  ],
-                                                  "key": "",
-                                                  "kind": "mutate",
-                                                  "schemaVersion": "capability.meshery.io/v1beta1",
-                                                  "status": "enabled",
-                                                  "subType": "shape",
-                                                  "type": "style",
-                                                  "version": "0.7.0"
-                                                },
-                                                {
-                                                  "description": "Drag and Drop a component into a parent component in graph view",
-                                                  "displayName": "Compound Drag And Drop",
-                                                  "entityState": [
-                                                    "declaration"
-                                                  ],
-                                                  "key": "",
-                                                  "kind": "interaction",
-                                                  "schemaVersion": "capability.meshery.io/v1beta1",
-                                                  "status": "enabled",
-                                                  "subType": "compoundDnd",
-                                                  "type": "graph",
-                                                  "version": "0.7.0"
-                                                },
-                                                {
-                                                  "description": "Add text to nodes body",
-                                                  "displayName": "Body Text",
-                                                  "entityState": [
-                                                    "declaration"
-                                                  ],
-                                                  "key": "",
-                                                  "kind": "mutate",
-                                                  "schemaVersion": "capability.meshery.io/v1beta1",
-                                                  "status": "enabled",
-                                                  "subType": "body-text",
-                                                  "type": "style",
-                                                  "version": "0.7.0"
-                                                }
-                                              ]
+                                              }
                                             },
                                             "x-order": 1
                                           },
@@ -21182,6 +20591,7 @@ const PatternSchema: Record<string, unknown> = {
                                       },
                                       "relationships": {
                                         "type": "array",
+                                        "items": {},
                                         "x-go-type": "interface{}",
                                         "x-oapi-codegen-extra-tags": {
                                           "gorm": "-",
@@ -21192,6 +20602,7 @@ const PatternSchema: Record<string, unknown> = {
                                       },
                                       "components": {
                                         "type": "array",
+                                        "items": {},
                                         "x-go-type": "interface{}",
                                         "x-oapi-codegen-extra-tags": {
                                           "gorm": "-",
@@ -21225,29 +20636,29 @@ const PatternSchema: Record<string, unknown> = {
                                         "minimum": 0
                                       },
                                       "created_at": {
+                                        "x-oapi-codegen-extra-tags": {
+                                          "db": "created_at",
+                                          "yaml": "created_at"
+                                        },
                                         "x-order": 14,
                                         "description": "Timestamp when the resource was created.",
                                         "x-go-type": "time.Time",
                                         "type": "string",
                                         "format": "date-time",
                                         "x-go-name": "CreatedAt",
-                                        "x-oapi-codegen-extra-tags": {
-                                          "db": "created_at",
-                                          "yaml": "created_at"
-                                        },
                                         "x-go-type-skip-optional-pointer": true
                                       },
                                       "updated_at": {
+                                        "x-oapi-codegen-extra-tags": {
+                                          "db": "updated_at",
+                                          "yaml": "updated_at"
+                                        },
                                         "x-order": 15,
                                         "description": "Timestamp when the resource was updated.",
                                         "x-go-type": "time.Time",
                                         "type": "string",
                                         "format": "date-time",
                                         "x-go-name": "UpdatedAt",
-                                        "x-oapi-codegen-extra-tags": {
-                                          "db": "updated_at",
-                                          "yaml": "updated_at"
-                                        },
                                         "x-go-type-skip-optional-pointer": true
                                       }
                                     },
@@ -21893,65 +21304,7 @@ const PatternSchema: Record<string, unknown> = {
                                           "description": "Metadata contains additional information associated with the capability. Extension point.",
                                           "additionalProperties": true
                                         }
-                                      },
-                                      "default": [
-                                        {
-                                          "description": "Configure the visual styles for the component",
-                                          "displayName": "Styling",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Change the shape of the component",
-                                          "displayName": "Change Shape",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "shape",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Drag and Drop a component into a parent component in graph view",
-                                          "displayName": "Compound Drag And Drop",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "interaction",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "compoundDnd",
-                                          "type": "graph",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Add text to nodes body",
-                                          "displayName": "Body Text",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "body-text",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        }
-                                      ]
+                                      }
                                     },
                                     "x-oapi-codegen-extra-tags": {
                                       "gorm": "type:bytes;serializer:json",
@@ -22191,29 +21544,29 @@ const PatternSchema: Record<string, unknown> = {
                                     ]
                                   },
                                   "created_at": {
+                                    "x-oapi-codegen-extra-tags": {
+                                      "db": "created_at",
+                                      "yaml": "created_at"
+                                    },
                                     "x-order": 14,
                                     "description": "Timestamp when the resource was created.",
                                     "x-go-type": "time.Time",
                                     "type": "string",
                                     "format": "date-time",
                                     "x-go-name": "CreatedAt",
-                                    "x-oapi-codegen-extra-tags": {
-                                      "db": "created_at",
-                                      "yaml": "created_at"
-                                    },
                                     "x-go-type-skip-optional-pointer": true
                                   },
                                   "updated_at": {
+                                    "x-oapi-codegen-extra-tags": {
+                                      "db": "updated_at",
+                                      "yaml": "updated_at"
+                                    },
                                     "x-order": 15,
                                     "description": "Timestamp when the resource was updated.",
                                     "x-go-type": "time.Time",
                                     "type": "string",
                                     "format": "date-time",
                                     "x-go-name": "UpdatedAt",
-                                    "x-oapi-codegen-extra-tags": {
-                                      "db": "updated_at",
-                                      "yaml": "updated_at"
-                                    },
                                     "x-go-type-skip-optional-pointer": true
                                   }
                                 },
@@ -22501,65 +21854,7 @@ const PatternSchema: Record<string, unknown> = {
                                           "description": "Metadata contains additional information associated with the capability. Extension point.",
                                           "additionalProperties": true
                                         }
-                                      },
-                                      "default": [
-                                        {
-                                          "description": "Configure the visual styles for the component",
-                                          "displayName": "Styling",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Change the shape of the component",
-                                          "displayName": "Change Shape",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "shape",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Drag and Drop a component into a parent component in graph view",
-                                          "displayName": "Compound Drag And Drop",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "interaction",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "compoundDnd",
-                                          "type": "graph",
-                                          "version": "0.7.0"
-                                        },
-                                        {
-                                          "description": "Add text to nodes body",
-                                          "displayName": "Body Text",
-                                          "entityState": [
-                                            "declaration"
-                                          ],
-                                          "key": "",
-                                          "kind": "mutate",
-                                          "schemaVersion": "capability.meshery.io/v1beta1",
-                                          "status": "enabled",
-                                          "subType": "body-text",
-                                          "type": "style",
-                                          "version": "0.7.0"
-                                        }
-                                      ]
+                                      }
                                     },
                                     "x-oapi-codegen-extra-tags": {
                                       "yaml": "capabilities",
@@ -24875,8 +24170,8 @@ const PatternSchema: Record<string, unknown> = {
                             "description": "Tracks the specific content version that has been made available in the Catalog.",
                             "type": "string"
                           },
-                          "class": {
-                            "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability.",
+                          "contentClass": {
+                            "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content.",
                             "type": "string",
                             "oneOf": [
                               {
@@ -24888,8 +24183,8 @@ const PatternSchema: Record<string, unknown> = {
                                 "description": "Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility."
                               },
                               {
-                                "const": "reference architecture",
-                                "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Reference architecture content may have varying levels of support and reliability."
+                                "const": "community",
+                                "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability."
                               }
                             ]
                           },
@@ -24906,12 +24201,12 @@ const PatternSchema: Record<string, unknown> = {
                             "minItems": 1,
                             "description": "One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential."
                           },
-                          "pattern_caveats": {
+                          "patternCaveats": {
                             "type": "string",
                             "title": "Caveats and Considerations",
                             "description": "Specific stipulations to consider and known behaviors to be aware of when using this design."
                           },
-                          "pattern_info": {
+                          "patternInfo": {
                             "type": "string",
                             "title": "Description",
                             "minLength": 1,
@@ -24933,7 +24228,7 @@ const PatternSchema: Record<string, unknown> = {
                             "default": "Deployment",
                             "description": "Categorization of the type of design or operational flow depicted in this design."
                           },
-                          "snapshotURL": {
+                          "imageURL": {
                             "type": "array",
                             "items": {
                               "type": "string",
@@ -24945,8 +24240,8 @@ const PatternSchema: Record<string, unknown> = {
                         },
                         "required": [
                           "compatibility",
-                          "pattern_caveats",
-                          "pattern_info",
+                          "patternCaveats",
+                          "patternInfo",
                           "type"
                         ]
                       },
@@ -24963,6 +24258,21 @@ const PatternSchema: Record<string, unknown> = {
                           "path": "github.com/gofrs/uuid"
                         },
                         "x-go-type-skip-optional-pointer": true
+                      },
+                      "organizationId": {
+                        "description": "The organization the design belongs to. The server sets it from the session organization. Never accepted from clients. Optional on this superseded shape, which workspace design lists still return. v1beta3 MesheryPattern requires it. A client value on the deprecated design write is ignored. A workspace this design is assigned to must belong to this same organization.\n",
+                        "readOnly": true,
+                        "x-go-name": "OrganizationID",
+                        "x-oapi-codegen-extra-tags": {
+                          "db": "organization_id",
+                          "json": "organizationId,omitempty"
+                        },
+                        "type": "string",
+                        "format": "uuid",
+                        "x-go-type": "uuid.UUID",
+                        "x-go-type-import": {
+                          "path": "github.com/gofrs/uuid"
+                        }
                       },
                       "location": {
                         "type": "object",
@@ -25513,6 +24823,22 @@ const PatternSchema: Record<string, unknown> = {
                                               "format": "date-time",
                                               "x-go-type-skip-optional-pointer": true
                                             },
+                                            "organizationId": {
+                                              "type": "string",
+                                              "format": "uuid",
+                                              "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                                              "x-go-type": "uuid.UUID",
+                                              "x-go-type-import": {
+                                                "path": "github.com/gofrs/uuid"
+                                              },
+                                              "x-go-name": "OrganizationID",
+                                              "x-oapi-codegen-extra-tags": {
+                                                "db": "organization_id",
+                                                "json": "organizationId,omitempty",
+                                                "yaml": "organizationId"
+                                              },
+                                              "x-order": 15
+                                            },
                                             "environments": {
                                               "type": "array",
                                               "description": "Associated environments for this connection",
@@ -25635,16 +24961,16 @@ const PatternSchema: Record<string, unknown> = {
                                                     "x-order": 6
                                                   },
                                                   "created_at": {
+                                                    "x-oapi-codegen-extra-tags": {
+                                                      "db": "created_at",
+                                                      "yaml": "created_at"
+                                                    },
                                                     "x-order": 7,
                                                     "description": "Timestamp when the resource was created.",
                                                     "x-go-type": "time.Time",
                                                     "type": "string",
                                                     "format": "date-time",
                                                     "x-go-name": "CreatedAt",
-                                                    "x-oapi-codegen-extra-tags": {
-                                                      "db": "created_at",
-                                                      "yaml": "created_at"
-                                                    },
                                                     "x-go-type-skip-optional-pointer": true
                                                   },
                                                   "metadata": {
@@ -25659,16 +24985,16 @@ const PatternSchema: Record<string, unknown> = {
                                                     "type": "object"
                                                   },
                                                   "updated_at": {
+                                                    "x-oapi-codegen-extra-tags": {
+                                                      "db": "updated_at",
+                                                      "yaml": "updated_at"
+                                                    },
                                                     "x-order": 9,
                                                     "description": "Timestamp when the resource was updated.",
                                                     "x-go-type": "time.Time",
                                                     "type": "string",
                                                     "format": "date-time",
                                                     "x-go-name": "UpdatedAt",
-                                                    "x-oapi-codegen-extra-tags": {
-                                                      "db": "updated_at",
-                                                      "yaml": "updated_at"
-                                                    },
                                                     "x-go-type-skip-optional-pointer": true
                                                   },
                                                   "deleted_at": {
@@ -26033,65 +25359,7 @@ const PatternSchema: Record<string, unknown> = {
                                                     "description": "Metadata contains additional information associated with the capability. Extension point.",
                                                     "additionalProperties": true
                                                   }
-                                                },
-                                                "default": [
-                                                  {
-                                                    "description": "Configure the visual styles for the component",
-                                                    "displayName": "Styling",
-                                                    "entityState": [
-                                                      "declaration"
-                                                    ],
-                                                    "key": "",
-                                                    "kind": "mutate",
-                                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                                    "status": "enabled",
-                                                    "subType": "",
-                                                    "type": "style",
-                                                    "version": "0.7.0"
-                                                  },
-                                                  {
-                                                    "description": "Change the shape of the component",
-                                                    "displayName": "Change Shape",
-                                                    "entityState": [
-                                                      "declaration"
-                                                    ],
-                                                    "key": "",
-                                                    "kind": "mutate",
-                                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                                    "status": "enabled",
-                                                    "subType": "shape",
-                                                    "type": "style",
-                                                    "version": "0.7.0"
-                                                  },
-                                                  {
-                                                    "description": "Drag and Drop a component into a parent component in graph view",
-                                                    "displayName": "Compound Drag And Drop",
-                                                    "entityState": [
-                                                      "declaration"
-                                                    ],
-                                                    "key": "",
-                                                    "kind": "interaction",
-                                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                                    "status": "enabled",
-                                                    "subType": "compoundDnd",
-                                                    "type": "graph",
-                                                    "version": "0.7.0"
-                                                  },
-                                                  {
-                                                    "description": "Add text to nodes body",
-                                                    "displayName": "Body Text",
-                                                    "entityState": [
-                                                      "declaration"
-                                                    ],
-                                                    "key": "",
-                                                    "kind": "mutate",
-                                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                                    "status": "enabled",
-                                                    "subType": "body-text",
-                                                    "type": "style",
-                                                    "version": "0.7.0"
-                                                  }
-                                                ]
+                                                }
                                               },
                                               "x-order": 1
                                             },
@@ -26228,6 +25496,7 @@ const PatternSchema: Record<string, unknown> = {
                                         },
                                         "relationships": {
                                           "type": "array",
+                                          "items": {},
                                           "x-go-type": "interface{}",
                                           "x-oapi-codegen-extra-tags": {
                                             "gorm": "-",
@@ -26238,6 +25507,7 @@ const PatternSchema: Record<string, unknown> = {
                                         },
                                         "components": {
                                           "type": "array",
+                                          "items": {},
                                           "x-go-type": "interface{}",
                                           "x-oapi-codegen-extra-tags": {
                                             "gorm": "-",
@@ -26271,29 +25541,29 @@ const PatternSchema: Record<string, unknown> = {
                                           "minimum": 0
                                         },
                                         "created_at": {
+                                          "x-oapi-codegen-extra-tags": {
+                                            "db": "created_at",
+                                            "yaml": "created_at"
+                                          },
                                           "x-order": 14,
                                           "description": "Timestamp when the resource was created.",
                                           "x-go-type": "time.Time",
                                           "type": "string",
                                           "format": "date-time",
                                           "x-go-name": "CreatedAt",
-                                          "x-oapi-codegen-extra-tags": {
-                                            "db": "created_at",
-                                            "yaml": "created_at"
-                                          },
                                           "x-go-type-skip-optional-pointer": true
                                         },
                                         "updated_at": {
+                                          "x-oapi-codegen-extra-tags": {
+                                            "db": "updated_at",
+                                            "yaml": "updated_at"
+                                          },
                                           "x-order": 15,
                                           "description": "Timestamp when the resource was updated.",
                                           "x-go-type": "time.Time",
                                           "type": "string",
                                           "format": "date-time",
                                           "x-go-name": "UpdatedAt",
-                                          "x-oapi-codegen-extra-tags": {
-                                            "db": "updated_at",
-                                            "yaml": "updated_at"
-                                          },
                                           "x-go-type-skip-optional-pointer": true
                                         }
                                       },
@@ -26939,65 +26209,7 @@ const PatternSchema: Record<string, unknown> = {
                                             "description": "Metadata contains additional information associated with the capability. Extension point.",
                                             "additionalProperties": true
                                           }
-                                        },
-                                        "default": [
-                                          {
-                                            "description": "Configure the visual styles for the component",
-                                            "displayName": "Styling",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Change the shape of the component",
-                                            "displayName": "Change Shape",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "shape",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Drag and Drop a component into a parent component in graph view",
-                                            "displayName": "Compound Drag And Drop",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "interaction",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "compoundDnd",
-                                            "type": "graph",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Add text to nodes body",
-                                            "displayName": "Body Text",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "body-text",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          }
-                                        ]
+                                        }
                                       },
                                       "x-oapi-codegen-extra-tags": {
                                         "gorm": "type:bytes;serializer:json",
@@ -27237,29 +26449,29 @@ const PatternSchema: Record<string, unknown> = {
                                       ]
                                     },
                                     "created_at": {
+                                      "x-oapi-codegen-extra-tags": {
+                                        "db": "created_at",
+                                        "yaml": "created_at"
+                                      },
                                       "x-order": 14,
                                       "description": "Timestamp when the resource was created.",
                                       "x-go-type": "time.Time",
                                       "type": "string",
                                       "format": "date-time",
                                       "x-go-name": "CreatedAt",
-                                      "x-oapi-codegen-extra-tags": {
-                                        "db": "created_at",
-                                        "yaml": "created_at"
-                                      },
                                       "x-go-type-skip-optional-pointer": true
                                     },
                                     "updated_at": {
+                                      "x-oapi-codegen-extra-tags": {
+                                        "db": "updated_at",
+                                        "yaml": "updated_at"
+                                      },
                                       "x-order": 15,
                                       "description": "Timestamp when the resource was updated.",
                                       "x-go-type": "time.Time",
                                       "type": "string",
                                       "format": "date-time",
                                       "x-go-name": "UpdatedAt",
-                                      "x-oapi-codegen-extra-tags": {
-                                        "db": "updated_at",
-                                        "yaml": "updated_at"
-                                      },
                                       "x-go-type-skip-optional-pointer": true
                                     }
                                   },
@@ -27547,65 +26759,7 @@ const PatternSchema: Record<string, unknown> = {
                                             "description": "Metadata contains additional information associated with the capability. Extension point.",
                                             "additionalProperties": true
                                           }
-                                        },
-                                        "default": [
-                                          {
-                                            "description": "Configure the visual styles for the component",
-                                            "displayName": "Styling",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Change the shape of the component",
-                                            "displayName": "Change Shape",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "shape",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Drag and Drop a component into a parent component in graph view",
-                                            "displayName": "Compound Drag And Drop",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "interaction",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "compoundDnd",
-                                            "type": "graph",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Add text to nodes body",
-                                            "displayName": "Body Text",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "body-text",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          }
-                                        ]
+                                        }
                                       },
                                       "x-oapi-codegen-extra-tags": {
                                         "yaml": "capabilities",
@@ -29806,8 +28960,8 @@ const PatternSchema: Record<string, unknown> = {
                                 "description": "Tracks the specific content version that has been made available in the Catalog.",
                                 "type": "string"
                               },
-                              "class": {
-                                "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability.",
+                              "contentClass": {
+                                "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content.",
                                 "type": "string",
                                 "oneOf": [
                                   {
@@ -29819,8 +28973,8 @@ const PatternSchema: Record<string, unknown> = {
                                     "description": "Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility."
                                   },
                                   {
-                                    "const": "reference architecture",
-                                    "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Reference architecture content may have varying levels of support and reliability."
+                                    "const": "community",
+                                    "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability."
                                   }
                                 ]
                               },
@@ -29837,12 +28991,12 @@ const PatternSchema: Record<string, unknown> = {
                                 "minItems": 1,
                                 "description": "One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential."
                               },
-                              "pattern_caveats": {
+                              "patternCaveats": {
                                 "type": "string",
                                 "title": "Caveats and Considerations",
                                 "description": "Specific stipulations to consider and known behaviors to be aware of when using this design."
                               },
-                              "pattern_info": {
+                              "patternInfo": {
                                 "type": "string",
                                 "title": "Description",
                                 "minLength": 1,
@@ -29864,7 +29018,7 @@ const PatternSchema: Record<string, unknown> = {
                                 "default": "Deployment",
                                 "description": "Categorization of the type of design or operational flow depicted in this design."
                               },
-                              "snapshotURL": {
+                              "imageURL": {
                                 "type": "array",
                                 "items": {
                                   "type": "string",
@@ -29876,8 +29030,8 @@ const PatternSchema: Record<string, unknown> = {
                             },
                             "required": [
                               "compatibility",
-                              "pattern_caveats",
-                              "pattern_info",
+                              "patternCaveats",
+                              "patternInfo",
                               "type"
                             ]
                           },
@@ -29894,6 +29048,21 @@ const PatternSchema: Record<string, unknown> = {
                               "path": "github.com/gofrs/uuid"
                             },
                             "x-go-type-skip-optional-pointer": true
+                          },
+                          "organizationId": {
+                            "description": "The organization the design belongs to. The server sets it from the session organization. Never accepted from clients. Optional on this superseded shape, which workspace design lists still return. v1beta3 MesheryPattern requires it. A client value on the deprecated design write is ignored. A workspace this design is assigned to must belong to this same organization.\n",
+                            "readOnly": true,
+                            "x-go-name": "OrganizationID",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "organization_id",
+                              "json": "organizationId,omitempty"
+                            },
+                            "type": "string",
+                            "format": "uuid",
+                            "x-go-type": "uuid.UUID",
+                            "x-go-type-import": {
+                              "path": "github.com/gofrs/uuid"
+                            }
                           },
                           "location": {
                             "type": "object",
@@ -30444,6 +29613,22 @@ const PatternSchema: Record<string, unknown> = {
                                                   "format": "date-time",
                                                   "x-go-type-skip-optional-pointer": true
                                                 },
+                                                "organizationId": {
+                                                  "type": "string",
+                                                  "format": "uuid",
+                                                  "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                                                  "x-go-type": "uuid.UUID",
+                                                  "x-go-type-import": {
+                                                    "path": "github.com/gofrs/uuid"
+                                                  },
+                                                  "x-go-name": "OrganizationID",
+                                                  "x-oapi-codegen-extra-tags": {
+                                                    "db": "organization_id",
+                                                    "json": "organizationId,omitempty",
+                                                    "yaml": "organizationId"
+                                                  },
+                                                  "x-order": 15
+                                                },
                                                 "environments": {
                                                   "type": "array",
                                                   "description": "Associated environments for this connection",
@@ -30566,16 +29751,16 @@ const PatternSchema: Record<string, unknown> = {
                                                         "x-order": 6
                                                       },
                                                       "created_at": {
+                                                        "x-oapi-codegen-extra-tags": {
+                                                          "db": "created_at",
+                                                          "yaml": "created_at"
+                                                        },
                                                         "x-order": 7,
                                                         "description": "Timestamp when the resource was created.",
                                                         "x-go-type": "time.Time",
                                                         "type": "string",
                                                         "format": "date-time",
                                                         "x-go-name": "CreatedAt",
-                                                        "x-oapi-codegen-extra-tags": {
-                                                          "db": "created_at",
-                                                          "yaml": "created_at"
-                                                        },
                                                         "x-go-type-skip-optional-pointer": true
                                                       },
                                                       "metadata": {
@@ -30590,16 +29775,16 @@ const PatternSchema: Record<string, unknown> = {
                                                         "type": "object"
                                                       },
                                                       "updated_at": {
+                                                        "x-oapi-codegen-extra-tags": {
+                                                          "db": "updated_at",
+                                                          "yaml": "updated_at"
+                                                        },
                                                         "x-order": 9,
                                                         "description": "Timestamp when the resource was updated.",
                                                         "x-go-type": "time.Time",
                                                         "type": "string",
                                                         "format": "date-time",
                                                         "x-go-name": "UpdatedAt",
-                                                        "x-oapi-codegen-extra-tags": {
-                                                          "db": "updated_at",
-                                                          "yaml": "updated_at"
-                                                        },
                                                         "x-go-type-skip-optional-pointer": true
                                                       },
                                                       "deleted_at": {
@@ -30964,65 +30149,7 @@ const PatternSchema: Record<string, unknown> = {
                                                         "description": "Metadata contains additional information associated with the capability. Extension point.",
                                                         "additionalProperties": true
                                                       }
-                                                    },
-                                                    "default": [
-                                                      {
-                                                        "description": "Configure the visual styles for the component",
-                                                        "displayName": "Styling",
-                                                        "entityState": [
-                                                          "declaration"
-                                                        ],
-                                                        "key": "",
-                                                        "kind": "mutate",
-                                                        "schemaVersion": "capability.meshery.io/v1beta1",
-                                                        "status": "enabled",
-                                                        "subType": "",
-                                                        "type": "style",
-                                                        "version": "0.7.0"
-                                                      },
-                                                      {
-                                                        "description": "Change the shape of the component",
-                                                        "displayName": "Change Shape",
-                                                        "entityState": [
-                                                          "declaration"
-                                                        ],
-                                                        "key": "",
-                                                        "kind": "mutate",
-                                                        "schemaVersion": "capability.meshery.io/v1beta1",
-                                                        "status": "enabled",
-                                                        "subType": "shape",
-                                                        "type": "style",
-                                                        "version": "0.7.0"
-                                                      },
-                                                      {
-                                                        "description": "Drag and Drop a component into a parent component in graph view",
-                                                        "displayName": "Compound Drag And Drop",
-                                                        "entityState": [
-                                                          "declaration"
-                                                        ],
-                                                        "key": "",
-                                                        "kind": "interaction",
-                                                        "schemaVersion": "capability.meshery.io/v1beta1",
-                                                        "status": "enabled",
-                                                        "subType": "compoundDnd",
-                                                        "type": "graph",
-                                                        "version": "0.7.0"
-                                                      },
-                                                      {
-                                                        "description": "Add text to nodes body",
-                                                        "displayName": "Body Text",
-                                                        "entityState": [
-                                                          "declaration"
-                                                        ],
-                                                        "key": "",
-                                                        "kind": "mutate",
-                                                        "schemaVersion": "capability.meshery.io/v1beta1",
-                                                        "status": "enabled",
-                                                        "subType": "body-text",
-                                                        "type": "style",
-                                                        "version": "0.7.0"
-                                                      }
-                                                    ]
+                                                    }
                                                   },
                                                   "x-order": 1
                                                 },
@@ -31159,6 +30286,7 @@ const PatternSchema: Record<string, unknown> = {
                                             },
                                             "relationships": {
                                               "type": "array",
+                                              "items": {},
                                               "x-go-type": "interface{}",
                                               "x-oapi-codegen-extra-tags": {
                                                 "gorm": "-",
@@ -31169,6 +30297,7 @@ const PatternSchema: Record<string, unknown> = {
                                             },
                                             "components": {
                                               "type": "array",
+                                              "items": {},
                                               "x-go-type": "interface{}",
                                               "x-oapi-codegen-extra-tags": {
                                                 "gorm": "-",
@@ -31202,29 +30331,29 @@ const PatternSchema: Record<string, unknown> = {
                                               "minimum": 0
                                             },
                                             "created_at": {
+                                              "x-oapi-codegen-extra-tags": {
+                                                "db": "created_at",
+                                                "yaml": "created_at"
+                                              },
                                               "x-order": 14,
                                               "description": "Timestamp when the resource was created.",
                                               "x-go-type": "time.Time",
                                               "type": "string",
                                               "format": "date-time",
                                               "x-go-name": "CreatedAt",
-                                              "x-oapi-codegen-extra-tags": {
-                                                "db": "created_at",
-                                                "yaml": "created_at"
-                                              },
                                               "x-go-type-skip-optional-pointer": true
                                             },
                                             "updated_at": {
+                                              "x-oapi-codegen-extra-tags": {
+                                                "db": "updated_at",
+                                                "yaml": "updated_at"
+                                              },
                                               "x-order": 15,
                                               "description": "Timestamp when the resource was updated.",
                                               "x-go-type": "time.Time",
                                               "type": "string",
                                               "format": "date-time",
                                               "x-go-name": "UpdatedAt",
-                                              "x-oapi-codegen-extra-tags": {
-                                                "db": "updated_at",
-                                                "yaml": "updated_at"
-                                              },
                                               "x-go-type-skip-optional-pointer": true
                                             }
                                           },
@@ -31870,65 +30999,7 @@ const PatternSchema: Record<string, unknown> = {
                                                 "description": "Metadata contains additional information associated with the capability. Extension point.",
                                                 "additionalProperties": true
                                               }
-                                            },
-                                            "default": [
-                                              {
-                                                "description": "Configure the visual styles for the component",
-                                                "displayName": "Styling",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "mutate",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "",
-                                                "type": "style",
-                                                "version": "0.7.0"
-                                              },
-                                              {
-                                                "description": "Change the shape of the component",
-                                                "displayName": "Change Shape",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "mutate",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "shape",
-                                                "type": "style",
-                                                "version": "0.7.0"
-                                              },
-                                              {
-                                                "description": "Drag and Drop a component into a parent component in graph view",
-                                                "displayName": "Compound Drag And Drop",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "interaction",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "compoundDnd",
-                                                "type": "graph",
-                                                "version": "0.7.0"
-                                              },
-                                              {
-                                                "description": "Add text to nodes body",
-                                                "displayName": "Body Text",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "mutate",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "body-text",
-                                                "type": "style",
-                                                "version": "0.7.0"
-                                              }
-                                            ]
+                                            }
                                           },
                                           "x-oapi-codegen-extra-tags": {
                                             "gorm": "type:bytes;serializer:json",
@@ -32168,29 +31239,29 @@ const PatternSchema: Record<string, unknown> = {
                                           ]
                                         },
                                         "created_at": {
+                                          "x-oapi-codegen-extra-tags": {
+                                            "db": "created_at",
+                                            "yaml": "created_at"
+                                          },
                                           "x-order": 14,
                                           "description": "Timestamp when the resource was created.",
                                           "x-go-type": "time.Time",
                                           "type": "string",
                                           "format": "date-time",
                                           "x-go-name": "CreatedAt",
-                                          "x-oapi-codegen-extra-tags": {
-                                            "db": "created_at",
-                                            "yaml": "created_at"
-                                          },
                                           "x-go-type-skip-optional-pointer": true
                                         },
                                         "updated_at": {
+                                          "x-oapi-codegen-extra-tags": {
+                                            "db": "updated_at",
+                                            "yaml": "updated_at"
+                                          },
                                           "x-order": 15,
                                           "description": "Timestamp when the resource was updated.",
                                           "x-go-type": "time.Time",
                                           "type": "string",
                                           "format": "date-time",
                                           "x-go-name": "UpdatedAt",
-                                          "x-oapi-codegen-extra-tags": {
-                                            "db": "updated_at",
-                                            "yaml": "updated_at"
-                                          },
                                           "x-go-type-skip-optional-pointer": true
                                         }
                                       },
@@ -32478,65 +31549,7 @@ const PatternSchema: Record<string, unknown> = {
                                                 "description": "Metadata contains additional information associated with the capability. Extension point.",
                                                 "additionalProperties": true
                                               }
-                                            },
-                                            "default": [
-                                              {
-                                                "description": "Configure the visual styles for the component",
-                                                "displayName": "Styling",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "mutate",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "",
-                                                "type": "style",
-                                                "version": "0.7.0"
-                                              },
-                                              {
-                                                "description": "Change the shape of the component",
-                                                "displayName": "Change Shape",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "mutate",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "shape",
-                                                "type": "style",
-                                                "version": "0.7.0"
-                                              },
-                                              {
-                                                "description": "Drag and Drop a component into a parent component in graph view",
-                                                "displayName": "Compound Drag And Drop",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "interaction",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "compoundDnd",
-                                                "type": "graph",
-                                                "version": "0.7.0"
-                                              },
-                                              {
-                                                "description": "Add text to nodes body",
-                                                "displayName": "Body Text",
-                                                "entityState": [
-                                                  "declaration"
-                                                ],
-                                                "key": "",
-                                                "kind": "mutate",
-                                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                                "status": "enabled",
-                                                "subType": "body-text",
-                                                "type": "style",
-                                                "version": "0.7.0"
-                                              }
-                                            ]
+                                            }
                                           },
                                           "x-oapi-codegen-extra-tags": {
                                             "yaml": "capabilities",
@@ -36110,6 +35123,22 @@ const PatternSchema: Record<string, unknown> = {
                               "format": "date-time",
                               "x-go-type-skip-optional-pointer": true
                             },
+                            "organizationId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                              "x-go-type": "uuid.UUID",
+                              "x-go-type-import": {
+                                "path": "github.com/gofrs/uuid"
+                              },
+                              "x-go-name": "OrganizationID",
+                              "x-oapi-codegen-extra-tags": {
+                                "db": "organization_id",
+                                "json": "organizationId,omitempty",
+                                "yaml": "organizationId"
+                              },
+                              "x-order": 15
+                            },
                             "environments": {
                               "type": "array",
                               "description": "Associated environments for this connection",
@@ -36232,16 +35261,16 @@ const PatternSchema: Record<string, unknown> = {
                                     "x-order": 6
                                   },
                                   "created_at": {
+                                    "x-oapi-codegen-extra-tags": {
+                                      "db": "created_at",
+                                      "yaml": "created_at"
+                                    },
                                     "x-order": 7,
                                     "description": "Timestamp when the resource was created.",
                                     "x-go-type": "time.Time",
                                     "type": "string",
                                     "format": "date-time",
                                     "x-go-name": "CreatedAt",
-                                    "x-oapi-codegen-extra-tags": {
-                                      "db": "created_at",
-                                      "yaml": "created_at"
-                                    },
                                     "x-go-type-skip-optional-pointer": true
                                   },
                                   "metadata": {
@@ -36256,16 +35285,16 @@ const PatternSchema: Record<string, unknown> = {
                                     "type": "object"
                                   },
                                   "updated_at": {
+                                    "x-oapi-codegen-extra-tags": {
+                                      "db": "updated_at",
+                                      "yaml": "updated_at"
+                                    },
                                     "x-order": 9,
                                     "description": "Timestamp when the resource was updated.",
                                     "x-go-type": "time.Time",
                                     "type": "string",
                                     "format": "date-time",
                                     "x-go-name": "UpdatedAt",
-                                    "x-oapi-codegen-extra-tags": {
-                                      "db": "updated_at",
-                                      "yaml": "updated_at"
-                                    },
                                     "x-go-type-skip-optional-pointer": true
                                   },
                                   "deleted_at": {
@@ -36630,65 +35659,7 @@ const PatternSchema: Record<string, unknown> = {
                                     "description": "Metadata contains additional information associated with the capability. Extension point.",
                                     "additionalProperties": true
                                   }
-                                },
-                                "default": [
-                                  {
-                                    "description": "Configure the visual styles for the component",
-                                    "displayName": "Styling",
-                                    "entityState": [
-                                      "declaration"
-                                    ],
-                                    "key": "",
-                                    "kind": "mutate",
-                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                    "status": "enabled",
-                                    "subType": "",
-                                    "type": "style",
-                                    "version": "0.7.0"
-                                  },
-                                  {
-                                    "description": "Change the shape of the component",
-                                    "displayName": "Change Shape",
-                                    "entityState": [
-                                      "declaration"
-                                    ],
-                                    "key": "",
-                                    "kind": "mutate",
-                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                    "status": "enabled",
-                                    "subType": "shape",
-                                    "type": "style",
-                                    "version": "0.7.0"
-                                  },
-                                  {
-                                    "description": "Drag and Drop a component into a parent component in graph view",
-                                    "displayName": "Compound Drag And Drop",
-                                    "entityState": [
-                                      "declaration"
-                                    ],
-                                    "key": "",
-                                    "kind": "interaction",
-                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                    "status": "enabled",
-                                    "subType": "compoundDnd",
-                                    "type": "graph",
-                                    "version": "0.7.0"
-                                  },
-                                  {
-                                    "description": "Add text to nodes body",
-                                    "displayName": "Body Text",
-                                    "entityState": [
-                                      "declaration"
-                                    ],
-                                    "key": "",
-                                    "kind": "mutate",
-                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                    "status": "enabled",
-                                    "subType": "body-text",
-                                    "type": "style",
-                                    "version": "0.7.0"
-                                  }
-                                ]
+                                }
                               },
                               "x-order": 1
                             },
@@ -36825,6 +35796,7 @@ const PatternSchema: Record<string, unknown> = {
                         },
                         "relationships": {
                           "type": "array",
+                          "items": {},
                           "x-go-type": "interface{}",
                           "x-oapi-codegen-extra-tags": {
                             "gorm": "-",
@@ -36835,6 +35807,7 @@ const PatternSchema: Record<string, unknown> = {
                         },
                         "components": {
                           "type": "array",
+                          "items": {},
                           "x-go-type": "interface{}",
                           "x-oapi-codegen-extra-tags": {
                             "gorm": "-",
@@ -36868,29 +35841,29 @@ const PatternSchema: Record<string, unknown> = {
                           "minimum": 0
                         },
                         "created_at": {
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "created_at",
+                            "yaml": "created_at"
+                          },
                           "x-order": 14,
                           "description": "Timestamp when the resource was created.",
                           "x-go-type": "time.Time",
                           "type": "string",
                           "format": "date-time",
                           "x-go-name": "CreatedAt",
-                          "x-oapi-codegen-extra-tags": {
-                            "db": "created_at",
-                            "yaml": "created_at"
-                          },
                           "x-go-type-skip-optional-pointer": true
                         },
                         "updated_at": {
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "updated_at",
+                            "yaml": "updated_at"
+                          },
                           "x-order": 15,
                           "description": "Timestamp when the resource was updated.",
                           "x-go-type": "time.Time",
                           "type": "string",
                           "format": "date-time",
                           "x-go-name": "UpdatedAt",
-                          "x-oapi-codegen-extra-tags": {
-                            "db": "updated_at",
-                            "yaml": "updated_at"
-                          },
                           "x-go-type-skip-optional-pointer": true
                         }
                       },
@@ -37536,65 +36509,7 @@ const PatternSchema: Record<string, unknown> = {
                             "description": "Metadata contains additional information associated with the capability. Extension point.",
                             "additionalProperties": true
                           }
-                        },
-                        "default": [
-                          {
-                            "description": "Configure the visual styles for the component",
-                            "displayName": "Styling",
-                            "entityState": [
-                              "declaration"
-                            ],
-                            "key": "",
-                            "kind": "mutate",
-                            "schemaVersion": "capability.meshery.io/v1beta1",
-                            "status": "enabled",
-                            "subType": "",
-                            "type": "style",
-                            "version": "0.7.0"
-                          },
-                          {
-                            "description": "Change the shape of the component",
-                            "displayName": "Change Shape",
-                            "entityState": [
-                              "declaration"
-                            ],
-                            "key": "",
-                            "kind": "mutate",
-                            "schemaVersion": "capability.meshery.io/v1beta1",
-                            "status": "enabled",
-                            "subType": "shape",
-                            "type": "style",
-                            "version": "0.7.0"
-                          },
-                          {
-                            "description": "Drag and Drop a component into a parent component in graph view",
-                            "displayName": "Compound Drag And Drop",
-                            "entityState": [
-                              "declaration"
-                            ],
-                            "key": "",
-                            "kind": "interaction",
-                            "schemaVersion": "capability.meshery.io/v1beta1",
-                            "status": "enabled",
-                            "subType": "compoundDnd",
-                            "type": "graph",
-                            "version": "0.7.0"
-                          },
-                          {
-                            "description": "Add text to nodes body",
-                            "displayName": "Body Text",
-                            "entityState": [
-                              "declaration"
-                            ],
-                            "key": "",
-                            "kind": "mutate",
-                            "schemaVersion": "capability.meshery.io/v1beta1",
-                            "status": "enabled",
-                            "subType": "body-text",
-                            "type": "style",
-                            "version": "0.7.0"
-                          }
-                        ]
+                        }
                       },
                       "x-oapi-codegen-extra-tags": {
                         "gorm": "type:bytes;serializer:json",
@@ -37834,29 +36749,29 @@ const PatternSchema: Record<string, unknown> = {
                       ]
                     },
                     "created_at": {
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "created_at",
+                        "yaml": "created_at"
+                      },
                       "x-order": 14,
                       "description": "Timestamp when the resource was created.",
                       "x-go-type": "time.Time",
                       "type": "string",
                       "format": "date-time",
                       "x-go-name": "CreatedAt",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "created_at",
-                        "yaml": "created_at"
-                      },
                       "x-go-type-skip-optional-pointer": true
                     },
                     "updated_at": {
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "updated_at",
+                        "yaml": "updated_at"
+                      },
                       "x-order": 15,
                       "description": "Timestamp when the resource was updated.",
                       "x-go-type": "time.Time",
                       "type": "string",
                       "format": "date-time",
                       "x-go-name": "UpdatedAt",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "updated_at",
-                        "yaml": "updated_at"
-                      },
                       "x-go-type-skip-optional-pointer": true
                     }
                   },
@@ -38144,65 +37059,7 @@ const PatternSchema: Record<string, unknown> = {
                             "description": "Metadata contains additional information associated with the capability. Extension point.",
                             "additionalProperties": true
                           }
-                        },
-                        "default": [
-                          {
-                            "description": "Configure the visual styles for the component",
-                            "displayName": "Styling",
-                            "entityState": [
-                              "declaration"
-                            ],
-                            "key": "",
-                            "kind": "mutate",
-                            "schemaVersion": "capability.meshery.io/v1beta1",
-                            "status": "enabled",
-                            "subType": "",
-                            "type": "style",
-                            "version": "0.7.0"
-                          },
-                          {
-                            "description": "Change the shape of the component",
-                            "displayName": "Change Shape",
-                            "entityState": [
-                              "declaration"
-                            ],
-                            "key": "",
-                            "kind": "mutate",
-                            "schemaVersion": "capability.meshery.io/v1beta1",
-                            "status": "enabled",
-                            "subType": "shape",
-                            "type": "style",
-                            "version": "0.7.0"
-                          },
-                          {
-                            "description": "Drag and Drop a component into a parent component in graph view",
-                            "displayName": "Compound Drag And Drop",
-                            "entityState": [
-                              "declaration"
-                            ],
-                            "key": "",
-                            "kind": "interaction",
-                            "schemaVersion": "capability.meshery.io/v1beta1",
-                            "status": "enabled",
-                            "subType": "compoundDnd",
-                            "type": "graph",
-                            "version": "0.7.0"
-                          },
-                          {
-                            "description": "Add text to nodes body",
-                            "displayName": "Body Text",
-                            "entityState": [
-                              "declaration"
-                            ],
-                            "key": "",
-                            "kind": "mutate",
-                            "schemaVersion": "capability.meshery.io/v1beta1",
-                            "status": "enabled",
-                            "subType": "body-text",
-                            "type": "style",
-                            "version": "0.7.0"
-                          }
-                        ]
+                        }
                       },
                       "x-oapi-codegen-extra-tags": {
                         "yaml": "capabilities",
@@ -40216,8 +39073,8 @@ const PatternSchema: Record<string, unknown> = {
                 "description": "Tracks the specific content version that has been made available in the Catalog.",
                 "type": "string"
               },
-              "class": {
-                "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability.",
+              "contentClass": {
+                "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content.",
                 "type": "string",
                 "oneOf": [
                   {
@@ -40229,8 +39086,8 @@ const PatternSchema: Record<string, unknown> = {
                     "description": "Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility."
                   },
                   {
-                    "const": "reference architecture",
-                    "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Reference architecture content may have varying levels of support and reliability."
+                    "const": "community",
+                    "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability."
                   }
                 ]
               },
@@ -40247,12 +39104,12 @@ const PatternSchema: Record<string, unknown> = {
                 "minItems": 1,
                 "description": "One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential."
               },
-              "pattern_caveats": {
+              "patternCaveats": {
                 "type": "string",
                 "title": "Caveats and Considerations",
                 "description": "Specific stipulations to consider and known behaviors to be aware of when using this design."
               },
-              "pattern_info": {
+              "patternInfo": {
                 "type": "string",
                 "title": "Description",
                 "minLength": 1,
@@ -40274,7 +39131,7 @@ const PatternSchema: Record<string, unknown> = {
                 "default": "Deployment",
                 "description": "Categorization of the type of design or operational flow depicted in this design."
               },
-              "snapshotURL": {
+              "imageURL": {
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -40286,8 +39143,8 @@ const PatternSchema: Record<string, unknown> = {
             },
             "required": [
               "compatibility",
-              "pattern_caveats",
-              "pattern_info",
+              "patternCaveats",
+              "patternInfo",
               "type"
             ]
           },
@@ -40304,6 +39161,21 @@ const PatternSchema: Record<string, unknown> = {
               "path": "github.com/gofrs/uuid"
             },
             "x-go-type-skip-optional-pointer": true
+          },
+          "organizationId": {
+            "description": "The organization the design belongs to. The server sets it from the session organization. Never accepted from clients. Optional on this superseded shape, which workspace design lists still return. v1beta3 MesheryPattern requires it. A client value on the deprecated design write is ignored. A workspace this design is assigned to must belong to this same organization.\n",
+            "readOnly": true,
+            "x-go-name": "OrganizationID",
+            "x-oapi-codegen-extra-tags": {
+              "db": "organization_id",
+              "json": "organizationId,omitempty"
+            },
+            "type": "string",
+            "format": "uuid",
+            "x-go-type": "uuid.UUID",
+            "x-go-type-import": {
+              "path": "github.com/gofrs/uuid"
+            }
           },
           "location": {
             "type": "object",
@@ -40854,6 +39726,22 @@ const PatternSchema: Record<string, unknown> = {
                                   "format": "date-time",
                                   "x-go-type-skip-optional-pointer": true
                                 },
+                                "organizationId": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                                  "x-go-type": "uuid.UUID",
+                                  "x-go-type-import": {
+                                    "path": "github.com/gofrs/uuid"
+                                  },
+                                  "x-go-name": "OrganizationID",
+                                  "x-oapi-codegen-extra-tags": {
+                                    "db": "organization_id",
+                                    "json": "organizationId,omitempty",
+                                    "yaml": "organizationId"
+                                  },
+                                  "x-order": 15
+                                },
                                 "environments": {
                                   "type": "array",
                                   "description": "Associated environments for this connection",
@@ -40976,16 +39864,16 @@ const PatternSchema: Record<string, unknown> = {
                                         "x-order": 6
                                       },
                                       "created_at": {
+                                        "x-oapi-codegen-extra-tags": {
+                                          "db": "created_at",
+                                          "yaml": "created_at"
+                                        },
                                         "x-order": 7,
                                         "description": "Timestamp when the resource was created.",
                                         "x-go-type": "time.Time",
                                         "type": "string",
                                         "format": "date-time",
                                         "x-go-name": "CreatedAt",
-                                        "x-oapi-codegen-extra-tags": {
-                                          "db": "created_at",
-                                          "yaml": "created_at"
-                                        },
                                         "x-go-type-skip-optional-pointer": true
                                       },
                                       "metadata": {
@@ -41000,16 +39888,16 @@ const PatternSchema: Record<string, unknown> = {
                                         "type": "object"
                                       },
                                       "updated_at": {
+                                        "x-oapi-codegen-extra-tags": {
+                                          "db": "updated_at",
+                                          "yaml": "updated_at"
+                                        },
                                         "x-order": 9,
                                         "description": "Timestamp when the resource was updated.",
                                         "x-go-type": "time.Time",
                                         "type": "string",
                                         "format": "date-time",
                                         "x-go-name": "UpdatedAt",
-                                        "x-oapi-codegen-extra-tags": {
-                                          "db": "updated_at",
-                                          "yaml": "updated_at"
-                                        },
                                         "x-go-type-skip-optional-pointer": true
                                       },
                                       "deleted_at": {
@@ -41374,65 +40262,7 @@ const PatternSchema: Record<string, unknown> = {
                                         "description": "Metadata contains additional information associated with the capability. Extension point.",
                                         "additionalProperties": true
                                       }
-                                    },
-                                    "default": [
-                                      {
-                                        "description": "Configure the visual styles for the component",
-                                        "displayName": "Styling",
-                                        "entityState": [
-                                          "declaration"
-                                        ],
-                                        "key": "",
-                                        "kind": "mutate",
-                                        "schemaVersion": "capability.meshery.io/v1beta1",
-                                        "status": "enabled",
-                                        "subType": "",
-                                        "type": "style",
-                                        "version": "0.7.0"
-                                      },
-                                      {
-                                        "description": "Change the shape of the component",
-                                        "displayName": "Change Shape",
-                                        "entityState": [
-                                          "declaration"
-                                        ],
-                                        "key": "",
-                                        "kind": "mutate",
-                                        "schemaVersion": "capability.meshery.io/v1beta1",
-                                        "status": "enabled",
-                                        "subType": "shape",
-                                        "type": "style",
-                                        "version": "0.7.0"
-                                      },
-                                      {
-                                        "description": "Drag and Drop a component into a parent component in graph view",
-                                        "displayName": "Compound Drag And Drop",
-                                        "entityState": [
-                                          "declaration"
-                                        ],
-                                        "key": "",
-                                        "kind": "interaction",
-                                        "schemaVersion": "capability.meshery.io/v1beta1",
-                                        "status": "enabled",
-                                        "subType": "compoundDnd",
-                                        "type": "graph",
-                                        "version": "0.7.0"
-                                      },
-                                      {
-                                        "description": "Add text to nodes body",
-                                        "displayName": "Body Text",
-                                        "entityState": [
-                                          "declaration"
-                                        ],
-                                        "key": "",
-                                        "kind": "mutate",
-                                        "schemaVersion": "capability.meshery.io/v1beta1",
-                                        "status": "enabled",
-                                        "subType": "body-text",
-                                        "type": "style",
-                                        "version": "0.7.0"
-                                      }
-                                    ]
+                                    }
                                   },
                                   "x-order": 1
                                 },
@@ -41569,6 +40399,7 @@ const PatternSchema: Record<string, unknown> = {
                             },
                             "relationships": {
                               "type": "array",
+                              "items": {},
                               "x-go-type": "interface{}",
                               "x-oapi-codegen-extra-tags": {
                                 "gorm": "-",
@@ -41579,6 +40410,7 @@ const PatternSchema: Record<string, unknown> = {
                             },
                             "components": {
                               "type": "array",
+                              "items": {},
                               "x-go-type": "interface{}",
                               "x-oapi-codegen-extra-tags": {
                                 "gorm": "-",
@@ -41612,29 +40444,29 @@ const PatternSchema: Record<string, unknown> = {
                               "minimum": 0
                             },
                             "created_at": {
+                              "x-oapi-codegen-extra-tags": {
+                                "db": "created_at",
+                                "yaml": "created_at"
+                              },
                               "x-order": 14,
                               "description": "Timestamp when the resource was created.",
                               "x-go-type": "time.Time",
                               "type": "string",
                               "format": "date-time",
                               "x-go-name": "CreatedAt",
-                              "x-oapi-codegen-extra-tags": {
-                                "db": "created_at",
-                                "yaml": "created_at"
-                              },
                               "x-go-type-skip-optional-pointer": true
                             },
                             "updated_at": {
+                              "x-oapi-codegen-extra-tags": {
+                                "db": "updated_at",
+                                "yaml": "updated_at"
+                              },
                               "x-order": 15,
                               "description": "Timestamp when the resource was updated.",
                               "x-go-type": "time.Time",
                               "type": "string",
                               "format": "date-time",
                               "x-go-name": "UpdatedAt",
-                              "x-oapi-codegen-extra-tags": {
-                                "db": "updated_at",
-                                "yaml": "updated_at"
-                              },
                               "x-go-type-skip-optional-pointer": true
                             }
                           },
@@ -42280,65 +41112,7 @@ const PatternSchema: Record<string, unknown> = {
                                 "description": "Metadata contains additional information associated with the capability. Extension point.",
                                 "additionalProperties": true
                               }
-                            },
-                            "default": [
-                              {
-                                "description": "Configure the visual styles for the component",
-                                "displayName": "Styling",
-                                "entityState": [
-                                  "declaration"
-                                ],
-                                "key": "",
-                                "kind": "mutate",
-                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                "status": "enabled",
-                                "subType": "",
-                                "type": "style",
-                                "version": "0.7.0"
-                              },
-                              {
-                                "description": "Change the shape of the component",
-                                "displayName": "Change Shape",
-                                "entityState": [
-                                  "declaration"
-                                ],
-                                "key": "",
-                                "kind": "mutate",
-                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                "status": "enabled",
-                                "subType": "shape",
-                                "type": "style",
-                                "version": "0.7.0"
-                              },
-                              {
-                                "description": "Drag and Drop a component into a parent component in graph view",
-                                "displayName": "Compound Drag And Drop",
-                                "entityState": [
-                                  "declaration"
-                                ],
-                                "key": "",
-                                "kind": "interaction",
-                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                "status": "enabled",
-                                "subType": "compoundDnd",
-                                "type": "graph",
-                                "version": "0.7.0"
-                              },
-                              {
-                                "description": "Add text to nodes body",
-                                "displayName": "Body Text",
-                                "entityState": [
-                                  "declaration"
-                                ],
-                                "key": "",
-                                "kind": "mutate",
-                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                "status": "enabled",
-                                "subType": "body-text",
-                                "type": "style",
-                                "version": "0.7.0"
-                              }
-                            ]
+                            }
                           },
                           "x-oapi-codegen-extra-tags": {
                             "gorm": "type:bytes;serializer:json",
@@ -42578,29 +41352,29 @@ const PatternSchema: Record<string, unknown> = {
                           ]
                         },
                         "created_at": {
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "created_at",
+                            "yaml": "created_at"
+                          },
                           "x-order": 14,
                           "description": "Timestamp when the resource was created.",
                           "x-go-type": "time.Time",
                           "type": "string",
                           "format": "date-time",
                           "x-go-name": "CreatedAt",
-                          "x-oapi-codegen-extra-tags": {
-                            "db": "created_at",
-                            "yaml": "created_at"
-                          },
                           "x-go-type-skip-optional-pointer": true
                         },
                         "updated_at": {
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "updated_at",
+                            "yaml": "updated_at"
+                          },
                           "x-order": 15,
                           "description": "Timestamp when the resource was updated.",
                           "x-go-type": "time.Time",
                           "type": "string",
                           "format": "date-time",
                           "x-go-name": "UpdatedAt",
-                          "x-oapi-codegen-extra-tags": {
-                            "db": "updated_at",
-                            "yaml": "updated_at"
-                          },
                           "x-go-type-skip-optional-pointer": true
                         }
                       },
@@ -42888,65 +41662,7 @@ const PatternSchema: Record<string, unknown> = {
                                 "description": "Metadata contains additional information associated with the capability. Extension point.",
                                 "additionalProperties": true
                               }
-                            },
-                            "default": [
-                              {
-                                "description": "Configure the visual styles for the component",
-                                "displayName": "Styling",
-                                "entityState": [
-                                  "declaration"
-                                ],
-                                "key": "",
-                                "kind": "mutate",
-                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                "status": "enabled",
-                                "subType": "",
-                                "type": "style",
-                                "version": "0.7.0"
-                              },
-                              {
-                                "description": "Change the shape of the component",
-                                "displayName": "Change Shape",
-                                "entityState": [
-                                  "declaration"
-                                ],
-                                "key": "",
-                                "kind": "mutate",
-                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                "status": "enabled",
-                                "subType": "shape",
-                                "type": "style",
-                                "version": "0.7.0"
-                              },
-                              {
-                                "description": "Drag and Drop a component into a parent component in graph view",
-                                "displayName": "Compound Drag And Drop",
-                                "entityState": [
-                                  "declaration"
-                                ],
-                                "key": "",
-                                "kind": "interaction",
-                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                "status": "enabled",
-                                "subType": "compoundDnd",
-                                "type": "graph",
-                                "version": "0.7.0"
-                              },
-                              {
-                                "description": "Add text to nodes body",
-                                "displayName": "Body Text",
-                                "entityState": [
-                                  "declaration"
-                                ],
-                                "key": "",
-                                "kind": "mutate",
-                                "schemaVersion": "capability.meshery.io/v1beta1",
-                                "status": "enabled",
-                                "subType": "body-text",
-                                "type": "style",
-                                "version": "0.7.0"
-                              }
-                            ]
+                            }
                           },
                           "x-oapi-codegen-extra-tags": {
                             "yaml": "capabilities",
@@ -44992,8 +43708,8 @@ const PatternSchema: Record<string, unknown> = {
                       "description": "Tracks the specific content version that has been made available in the Catalog.",
                       "type": "string"
                     },
-                    "class": {
-                      "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability.",
+                    "contentClass": {
+                      "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content.",
                       "type": "string",
                       "oneOf": [
                         {
@@ -45005,8 +43721,8 @@ const PatternSchema: Record<string, unknown> = {
                           "description": "Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility."
                         },
                         {
-                          "const": "reference architecture",
-                          "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Reference architecture content may have varying levels of support and reliability."
+                          "const": "community",
+                          "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability."
                         }
                       ]
                     },
@@ -45023,12 +43739,12 @@ const PatternSchema: Record<string, unknown> = {
                       "minItems": 1,
                       "description": "One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential."
                     },
-                    "pattern_caveats": {
+                    "patternCaveats": {
                       "type": "string",
                       "title": "Caveats and Considerations",
                       "description": "Specific stipulations to consider and known behaviors to be aware of when using this design."
                     },
-                    "pattern_info": {
+                    "patternInfo": {
                       "type": "string",
                       "title": "Description",
                       "minLength": 1,
@@ -45050,7 +43766,7 @@ const PatternSchema: Record<string, unknown> = {
                       "default": "Deployment",
                       "description": "Categorization of the type of design or operational flow depicted in this design."
                     },
-                    "snapshotURL": {
+                    "imageURL": {
                       "type": "array",
                       "items": {
                         "type": "string",
@@ -45062,8 +43778,8 @@ const PatternSchema: Record<string, unknown> = {
                   },
                   "required": [
                     "compatibility",
-                    "pattern_caveats",
-                    "pattern_info",
+                    "patternCaveats",
+                    "patternInfo",
                     "type"
                   ]
                 },
@@ -45080,6 +43796,21 @@ const PatternSchema: Record<string, unknown> = {
                     "path": "github.com/gofrs/uuid"
                   },
                   "x-go-type-skip-optional-pointer": true
+                },
+                "organizationId": {
+                  "description": "The organization the design belongs to. The server sets it from the session organization. Never accepted from clients. Optional on this superseded shape, which workspace design lists still return. v1beta3 MesheryPattern requires it. A client value on the deprecated design write is ignored. A workspace this design is assigned to must belong to this same organization.\n",
+                  "readOnly": true,
+                  "x-go-name": "OrganizationID",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "organization_id",
+                    "json": "organizationId,omitempty"
+                  },
+                  "type": "string",
+                  "format": "uuid",
+                  "x-go-type": "uuid.UUID",
+                  "x-go-type-import": {
+                    "path": "github.com/gofrs/uuid"
+                  }
                 },
                 "location": {
                   "type": "object",
@@ -45630,6 +44361,22 @@ const PatternSchema: Record<string, unknown> = {
                                         "format": "date-time",
                                         "x-go-type-skip-optional-pointer": true
                                       },
+                                      "organizationId": {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                                        "x-go-type": "uuid.UUID",
+                                        "x-go-type-import": {
+                                          "path": "github.com/gofrs/uuid"
+                                        },
+                                        "x-go-name": "OrganizationID",
+                                        "x-oapi-codegen-extra-tags": {
+                                          "db": "organization_id",
+                                          "json": "organizationId,omitempty",
+                                          "yaml": "organizationId"
+                                        },
+                                        "x-order": 15
+                                      },
                                       "environments": {
                                         "type": "array",
                                         "description": "Associated environments for this connection",
@@ -45752,16 +44499,16 @@ const PatternSchema: Record<string, unknown> = {
                                               "x-order": 6
                                             },
                                             "created_at": {
+                                              "x-oapi-codegen-extra-tags": {
+                                                "db": "created_at",
+                                                "yaml": "created_at"
+                                              },
                                               "x-order": 7,
                                               "description": "Timestamp when the resource was created.",
                                               "x-go-type": "time.Time",
                                               "type": "string",
                                               "format": "date-time",
                                               "x-go-name": "CreatedAt",
-                                              "x-oapi-codegen-extra-tags": {
-                                                "db": "created_at",
-                                                "yaml": "created_at"
-                                              },
                                               "x-go-type-skip-optional-pointer": true
                                             },
                                             "metadata": {
@@ -45776,16 +44523,16 @@ const PatternSchema: Record<string, unknown> = {
                                               "type": "object"
                                             },
                                             "updated_at": {
+                                              "x-oapi-codegen-extra-tags": {
+                                                "db": "updated_at",
+                                                "yaml": "updated_at"
+                                              },
                                               "x-order": 9,
                                               "description": "Timestamp when the resource was updated.",
                                               "x-go-type": "time.Time",
                                               "type": "string",
                                               "format": "date-time",
                                               "x-go-name": "UpdatedAt",
-                                              "x-oapi-codegen-extra-tags": {
-                                                "db": "updated_at",
-                                                "yaml": "updated_at"
-                                              },
                                               "x-go-type-skip-optional-pointer": true
                                             },
                                             "deleted_at": {
@@ -46150,65 +44897,7 @@ const PatternSchema: Record<string, unknown> = {
                                               "description": "Metadata contains additional information associated with the capability. Extension point.",
                                               "additionalProperties": true
                                             }
-                                          },
-                                          "default": [
-                                            {
-                                              "description": "Configure the visual styles for the component",
-                                              "displayName": "Styling",
-                                              "entityState": [
-                                                "declaration"
-                                              ],
-                                              "key": "",
-                                              "kind": "mutate",
-                                              "schemaVersion": "capability.meshery.io/v1beta1",
-                                              "status": "enabled",
-                                              "subType": "",
-                                              "type": "style",
-                                              "version": "0.7.0"
-                                            },
-                                            {
-                                              "description": "Change the shape of the component",
-                                              "displayName": "Change Shape",
-                                              "entityState": [
-                                                "declaration"
-                                              ],
-                                              "key": "",
-                                              "kind": "mutate",
-                                              "schemaVersion": "capability.meshery.io/v1beta1",
-                                              "status": "enabled",
-                                              "subType": "shape",
-                                              "type": "style",
-                                              "version": "0.7.0"
-                                            },
-                                            {
-                                              "description": "Drag and Drop a component into a parent component in graph view",
-                                              "displayName": "Compound Drag And Drop",
-                                              "entityState": [
-                                                "declaration"
-                                              ],
-                                              "key": "",
-                                              "kind": "interaction",
-                                              "schemaVersion": "capability.meshery.io/v1beta1",
-                                              "status": "enabled",
-                                              "subType": "compoundDnd",
-                                              "type": "graph",
-                                              "version": "0.7.0"
-                                            },
-                                            {
-                                              "description": "Add text to nodes body",
-                                              "displayName": "Body Text",
-                                              "entityState": [
-                                                "declaration"
-                                              ],
-                                              "key": "",
-                                              "kind": "mutate",
-                                              "schemaVersion": "capability.meshery.io/v1beta1",
-                                              "status": "enabled",
-                                              "subType": "body-text",
-                                              "type": "style",
-                                              "version": "0.7.0"
-                                            }
-                                          ]
+                                          }
                                         },
                                         "x-order": 1
                                       },
@@ -46345,6 +45034,7 @@ const PatternSchema: Record<string, unknown> = {
                                   },
                                   "relationships": {
                                     "type": "array",
+                                    "items": {},
                                     "x-go-type": "interface{}",
                                     "x-oapi-codegen-extra-tags": {
                                       "gorm": "-",
@@ -46355,6 +45045,7 @@ const PatternSchema: Record<string, unknown> = {
                                   },
                                   "components": {
                                     "type": "array",
+                                    "items": {},
                                     "x-go-type": "interface{}",
                                     "x-oapi-codegen-extra-tags": {
                                       "gorm": "-",
@@ -46388,29 +45079,29 @@ const PatternSchema: Record<string, unknown> = {
                                     "minimum": 0
                                   },
                                   "created_at": {
+                                    "x-oapi-codegen-extra-tags": {
+                                      "db": "created_at",
+                                      "yaml": "created_at"
+                                    },
                                     "x-order": 14,
                                     "description": "Timestamp when the resource was created.",
                                     "x-go-type": "time.Time",
                                     "type": "string",
                                     "format": "date-time",
                                     "x-go-name": "CreatedAt",
-                                    "x-oapi-codegen-extra-tags": {
-                                      "db": "created_at",
-                                      "yaml": "created_at"
-                                    },
                                     "x-go-type-skip-optional-pointer": true
                                   },
                                   "updated_at": {
+                                    "x-oapi-codegen-extra-tags": {
+                                      "db": "updated_at",
+                                      "yaml": "updated_at"
+                                    },
                                     "x-order": 15,
                                     "description": "Timestamp when the resource was updated.",
                                     "x-go-type": "time.Time",
                                     "type": "string",
                                     "format": "date-time",
                                     "x-go-name": "UpdatedAt",
-                                    "x-oapi-codegen-extra-tags": {
-                                      "db": "updated_at",
-                                      "yaml": "updated_at"
-                                    },
                                     "x-go-type-skip-optional-pointer": true
                                   }
                                 },
@@ -47056,65 +45747,7 @@ const PatternSchema: Record<string, unknown> = {
                                       "description": "Metadata contains additional information associated with the capability. Extension point.",
                                       "additionalProperties": true
                                     }
-                                  },
-                                  "default": [
-                                    {
-                                      "description": "Configure the visual styles for the component",
-                                      "displayName": "Styling",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "mutate",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "",
-                                      "type": "style",
-                                      "version": "0.7.0"
-                                    },
-                                    {
-                                      "description": "Change the shape of the component",
-                                      "displayName": "Change Shape",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "mutate",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "shape",
-                                      "type": "style",
-                                      "version": "0.7.0"
-                                    },
-                                    {
-                                      "description": "Drag and Drop a component into a parent component in graph view",
-                                      "displayName": "Compound Drag And Drop",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "interaction",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "compoundDnd",
-                                      "type": "graph",
-                                      "version": "0.7.0"
-                                    },
-                                    {
-                                      "description": "Add text to nodes body",
-                                      "displayName": "Body Text",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "mutate",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "body-text",
-                                      "type": "style",
-                                      "version": "0.7.0"
-                                    }
-                                  ]
+                                  }
                                 },
                                 "x-oapi-codegen-extra-tags": {
                                   "gorm": "type:bytes;serializer:json",
@@ -47354,29 +45987,29 @@ const PatternSchema: Record<string, unknown> = {
                                 ]
                               },
                               "created_at": {
+                                "x-oapi-codegen-extra-tags": {
+                                  "db": "created_at",
+                                  "yaml": "created_at"
+                                },
                                 "x-order": 14,
                                 "description": "Timestamp when the resource was created.",
                                 "x-go-type": "time.Time",
                                 "type": "string",
                                 "format": "date-time",
                                 "x-go-name": "CreatedAt",
-                                "x-oapi-codegen-extra-tags": {
-                                  "db": "created_at",
-                                  "yaml": "created_at"
-                                },
                                 "x-go-type-skip-optional-pointer": true
                               },
                               "updated_at": {
+                                "x-oapi-codegen-extra-tags": {
+                                  "db": "updated_at",
+                                  "yaml": "updated_at"
+                                },
                                 "x-order": 15,
                                 "description": "Timestamp when the resource was updated.",
                                 "x-go-type": "time.Time",
                                 "type": "string",
                                 "format": "date-time",
                                 "x-go-name": "UpdatedAt",
-                                "x-oapi-codegen-extra-tags": {
-                                  "db": "updated_at",
-                                  "yaml": "updated_at"
-                                },
                                 "x-go-type-skip-optional-pointer": true
                               }
                             },
@@ -47664,65 +46297,7 @@ const PatternSchema: Record<string, unknown> = {
                                       "description": "Metadata contains additional information associated with the capability. Extension point.",
                                       "additionalProperties": true
                                     }
-                                  },
-                                  "default": [
-                                    {
-                                      "description": "Configure the visual styles for the component",
-                                      "displayName": "Styling",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "mutate",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "",
-                                      "type": "style",
-                                      "version": "0.7.0"
-                                    },
-                                    {
-                                      "description": "Change the shape of the component",
-                                      "displayName": "Change Shape",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "mutate",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "shape",
-                                      "type": "style",
-                                      "version": "0.7.0"
-                                    },
-                                    {
-                                      "description": "Drag and Drop a component into a parent component in graph view",
-                                      "displayName": "Compound Drag And Drop",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "interaction",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "compoundDnd",
-                                      "type": "graph",
-                                      "version": "0.7.0"
-                                    },
-                                    {
-                                      "description": "Add text to nodes body",
-                                      "displayName": "Body Text",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "mutate",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "body-text",
-                                      "type": "style",
-                                      "version": "0.7.0"
-                                    }
-                                  ]
+                                  }
                                 },
                                 "x-oapi-codegen-extra-tags": {
                                   "yaml": "capabilities",
@@ -49800,8 +48375,8 @@ const PatternSchema: Record<string, unknown> = {
                     "description": "Tracks the specific content version that has been made available in the Catalog.",
                     "type": "string"
                   },
-                  "class": {
-                    "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability.",
+                  "contentClass": {
+                    "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content.",
                     "type": "string",
                     "oneOf": [
                       {
@@ -49813,8 +48388,8 @@ const PatternSchema: Record<string, unknown> = {
                         "description": "Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility."
                       },
                       {
-                        "const": "reference architecture",
-                        "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Reference architecture content may have varying levels of support and reliability."
+                        "const": "community",
+                        "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability."
                       }
                     ]
                   },
@@ -49831,12 +48406,12 @@ const PatternSchema: Record<string, unknown> = {
                     "minItems": 1,
                     "description": "One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential."
                   },
-                  "pattern_caveats": {
+                  "patternCaveats": {
                     "type": "string",
                     "title": "Caveats and Considerations",
                     "description": "Specific stipulations to consider and known behaviors to be aware of when using this design."
                   },
-                  "pattern_info": {
+                  "patternInfo": {
                     "type": "string",
                     "title": "Description",
                     "minLength": 1,
@@ -49858,7 +48433,7 @@ const PatternSchema: Record<string, unknown> = {
                     "default": "Deployment",
                     "description": "Categorization of the type of design or operational flow depicted in this design."
                   },
-                  "snapshotURL": {
+                  "imageURL": {
                     "type": "array",
                     "items": {
                       "type": "string",
@@ -49870,8 +48445,8 @@ const PatternSchema: Record<string, unknown> = {
                 },
                 "required": [
                   "compatibility",
-                  "pattern_caveats",
-                  "pattern_info",
+                  "patternCaveats",
+                  "patternInfo",
                   "type"
                 ]
               },
@@ -49888,6 +48463,21 @@ const PatternSchema: Record<string, unknown> = {
                   "path": "github.com/gofrs/uuid"
                 },
                 "x-go-type-skip-optional-pointer": true
+              },
+              "organizationId": {
+                "description": "The organization the design belongs to. The server sets it from the session organization. Never accepted from clients. Optional on this superseded shape, which workspace design lists still return. v1beta3 MesheryPattern requires it. A client value on the deprecated design write is ignored. A workspace this design is assigned to must belong to this same organization.\n",
+                "readOnly": true,
+                "x-go-name": "OrganizationID",
+                "x-oapi-codegen-extra-tags": {
+                  "db": "organization_id",
+                  "json": "organizationId,omitempty"
+                },
+                "type": "string",
+                "format": "uuid",
+                "x-go-type": "uuid.UUID",
+                "x-go-type-import": {
+                  "path": "github.com/gofrs/uuid"
+                }
               },
               "location": {
                 "type": "object",
@@ -50438,6 +49028,22 @@ const PatternSchema: Record<string, unknown> = {
                                       "format": "date-time",
                                       "x-go-type-skip-optional-pointer": true
                                     },
+                                    "organizationId": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                                      "x-go-type": "uuid.UUID",
+                                      "x-go-type-import": {
+                                        "path": "github.com/gofrs/uuid"
+                                      },
+                                      "x-go-name": "OrganizationID",
+                                      "x-oapi-codegen-extra-tags": {
+                                        "db": "organization_id",
+                                        "json": "organizationId,omitempty",
+                                        "yaml": "organizationId"
+                                      },
+                                      "x-order": 15
+                                    },
                                     "environments": {
                                       "type": "array",
                                       "description": "Associated environments for this connection",
@@ -50560,16 +49166,16 @@ const PatternSchema: Record<string, unknown> = {
                                             "x-order": 6
                                           },
                                           "created_at": {
+                                            "x-oapi-codegen-extra-tags": {
+                                              "db": "created_at",
+                                              "yaml": "created_at"
+                                            },
                                             "x-order": 7,
                                             "description": "Timestamp when the resource was created.",
                                             "x-go-type": "time.Time",
                                             "type": "string",
                                             "format": "date-time",
                                             "x-go-name": "CreatedAt",
-                                            "x-oapi-codegen-extra-tags": {
-                                              "db": "created_at",
-                                              "yaml": "created_at"
-                                            },
                                             "x-go-type-skip-optional-pointer": true
                                           },
                                           "metadata": {
@@ -50584,16 +49190,16 @@ const PatternSchema: Record<string, unknown> = {
                                             "type": "object"
                                           },
                                           "updated_at": {
+                                            "x-oapi-codegen-extra-tags": {
+                                              "db": "updated_at",
+                                              "yaml": "updated_at"
+                                            },
                                             "x-order": 9,
                                             "description": "Timestamp when the resource was updated.",
                                             "x-go-type": "time.Time",
                                             "type": "string",
                                             "format": "date-time",
                                             "x-go-name": "UpdatedAt",
-                                            "x-oapi-codegen-extra-tags": {
-                                              "db": "updated_at",
-                                              "yaml": "updated_at"
-                                            },
                                             "x-go-type-skip-optional-pointer": true
                                           },
                                           "deleted_at": {
@@ -50958,65 +49564,7 @@ const PatternSchema: Record<string, unknown> = {
                                             "description": "Metadata contains additional information associated with the capability. Extension point.",
                                             "additionalProperties": true
                                           }
-                                        },
-                                        "default": [
-                                          {
-                                            "description": "Configure the visual styles for the component",
-                                            "displayName": "Styling",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Change the shape of the component",
-                                            "displayName": "Change Shape",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "shape",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Drag and Drop a component into a parent component in graph view",
-                                            "displayName": "Compound Drag And Drop",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "interaction",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "compoundDnd",
-                                            "type": "graph",
-                                            "version": "0.7.0"
-                                          },
-                                          {
-                                            "description": "Add text to nodes body",
-                                            "displayName": "Body Text",
-                                            "entityState": [
-                                              "declaration"
-                                            ],
-                                            "key": "",
-                                            "kind": "mutate",
-                                            "schemaVersion": "capability.meshery.io/v1beta1",
-                                            "status": "enabled",
-                                            "subType": "body-text",
-                                            "type": "style",
-                                            "version": "0.7.0"
-                                          }
-                                        ]
+                                        }
                                       },
                                       "x-order": 1
                                     },
@@ -51153,6 +49701,7 @@ const PatternSchema: Record<string, unknown> = {
                                 },
                                 "relationships": {
                                   "type": "array",
+                                  "items": {},
                                   "x-go-type": "interface{}",
                                   "x-oapi-codegen-extra-tags": {
                                     "gorm": "-",
@@ -51163,6 +49712,7 @@ const PatternSchema: Record<string, unknown> = {
                                 },
                                 "components": {
                                   "type": "array",
+                                  "items": {},
                                   "x-go-type": "interface{}",
                                   "x-oapi-codegen-extra-tags": {
                                     "gorm": "-",
@@ -51196,29 +49746,29 @@ const PatternSchema: Record<string, unknown> = {
                                   "minimum": 0
                                 },
                                 "created_at": {
+                                  "x-oapi-codegen-extra-tags": {
+                                    "db": "created_at",
+                                    "yaml": "created_at"
+                                  },
                                   "x-order": 14,
                                   "description": "Timestamp when the resource was created.",
                                   "x-go-type": "time.Time",
                                   "type": "string",
                                   "format": "date-time",
                                   "x-go-name": "CreatedAt",
-                                  "x-oapi-codegen-extra-tags": {
-                                    "db": "created_at",
-                                    "yaml": "created_at"
-                                  },
                                   "x-go-type-skip-optional-pointer": true
                                 },
                                 "updated_at": {
+                                  "x-oapi-codegen-extra-tags": {
+                                    "db": "updated_at",
+                                    "yaml": "updated_at"
+                                  },
                                   "x-order": 15,
                                   "description": "Timestamp when the resource was updated.",
                                   "x-go-type": "time.Time",
                                   "type": "string",
                                   "format": "date-time",
                                   "x-go-name": "UpdatedAt",
-                                  "x-oapi-codegen-extra-tags": {
-                                    "db": "updated_at",
-                                    "yaml": "updated_at"
-                                  },
                                   "x-go-type-skip-optional-pointer": true
                                 }
                               },
@@ -51864,65 +50414,7 @@ const PatternSchema: Record<string, unknown> = {
                                     "description": "Metadata contains additional information associated with the capability. Extension point.",
                                     "additionalProperties": true
                                   }
-                                },
-                                "default": [
-                                  {
-                                    "description": "Configure the visual styles for the component",
-                                    "displayName": "Styling",
-                                    "entityState": [
-                                      "declaration"
-                                    ],
-                                    "key": "",
-                                    "kind": "mutate",
-                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                    "status": "enabled",
-                                    "subType": "",
-                                    "type": "style",
-                                    "version": "0.7.0"
-                                  },
-                                  {
-                                    "description": "Change the shape of the component",
-                                    "displayName": "Change Shape",
-                                    "entityState": [
-                                      "declaration"
-                                    ],
-                                    "key": "",
-                                    "kind": "mutate",
-                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                    "status": "enabled",
-                                    "subType": "shape",
-                                    "type": "style",
-                                    "version": "0.7.0"
-                                  },
-                                  {
-                                    "description": "Drag and Drop a component into a parent component in graph view",
-                                    "displayName": "Compound Drag And Drop",
-                                    "entityState": [
-                                      "declaration"
-                                    ],
-                                    "key": "",
-                                    "kind": "interaction",
-                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                    "status": "enabled",
-                                    "subType": "compoundDnd",
-                                    "type": "graph",
-                                    "version": "0.7.0"
-                                  },
-                                  {
-                                    "description": "Add text to nodes body",
-                                    "displayName": "Body Text",
-                                    "entityState": [
-                                      "declaration"
-                                    ],
-                                    "key": "",
-                                    "kind": "mutate",
-                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                    "status": "enabled",
-                                    "subType": "body-text",
-                                    "type": "style",
-                                    "version": "0.7.0"
-                                  }
-                                ]
+                                }
                               },
                               "x-oapi-codegen-extra-tags": {
                                 "gorm": "type:bytes;serializer:json",
@@ -52162,29 +50654,29 @@ const PatternSchema: Record<string, unknown> = {
                               ]
                             },
                             "created_at": {
+                              "x-oapi-codegen-extra-tags": {
+                                "db": "created_at",
+                                "yaml": "created_at"
+                              },
                               "x-order": 14,
                               "description": "Timestamp when the resource was created.",
                               "x-go-type": "time.Time",
                               "type": "string",
                               "format": "date-time",
                               "x-go-name": "CreatedAt",
-                              "x-oapi-codegen-extra-tags": {
-                                "db": "created_at",
-                                "yaml": "created_at"
-                              },
                               "x-go-type-skip-optional-pointer": true
                             },
                             "updated_at": {
+                              "x-oapi-codegen-extra-tags": {
+                                "db": "updated_at",
+                                "yaml": "updated_at"
+                              },
                               "x-order": 15,
                               "description": "Timestamp when the resource was updated.",
                               "x-go-type": "time.Time",
                               "type": "string",
                               "format": "date-time",
                               "x-go-name": "UpdatedAt",
-                              "x-oapi-codegen-extra-tags": {
-                                "db": "updated_at",
-                                "yaml": "updated_at"
-                              },
                               "x-go-type-skip-optional-pointer": true
                             }
                           },
@@ -52472,65 +50964,7 @@ const PatternSchema: Record<string, unknown> = {
                                     "description": "Metadata contains additional information associated with the capability. Extension point.",
                                     "additionalProperties": true
                                   }
-                                },
-                                "default": [
-                                  {
-                                    "description": "Configure the visual styles for the component",
-                                    "displayName": "Styling",
-                                    "entityState": [
-                                      "declaration"
-                                    ],
-                                    "key": "",
-                                    "kind": "mutate",
-                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                    "status": "enabled",
-                                    "subType": "",
-                                    "type": "style",
-                                    "version": "0.7.0"
-                                  },
-                                  {
-                                    "description": "Change the shape of the component",
-                                    "displayName": "Change Shape",
-                                    "entityState": [
-                                      "declaration"
-                                    ],
-                                    "key": "",
-                                    "kind": "mutate",
-                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                    "status": "enabled",
-                                    "subType": "shape",
-                                    "type": "style",
-                                    "version": "0.7.0"
-                                  },
-                                  {
-                                    "description": "Drag and Drop a component into a parent component in graph view",
-                                    "displayName": "Compound Drag And Drop",
-                                    "entityState": [
-                                      "declaration"
-                                    ],
-                                    "key": "",
-                                    "kind": "interaction",
-                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                    "status": "enabled",
-                                    "subType": "compoundDnd",
-                                    "type": "graph",
-                                    "version": "0.7.0"
-                                  },
-                                  {
-                                    "description": "Add text to nodes body",
-                                    "displayName": "Body Text",
-                                    "entityState": [
-                                      "declaration"
-                                    ],
-                                    "key": "",
-                                    "kind": "mutate",
-                                    "schemaVersion": "capability.meshery.io/v1beta1",
-                                    "status": "enabled",
-                                    "subType": "body-text",
-                                    "type": "style",
-                                    "version": "0.7.0"
-                                  }
-                                ]
+                                }
                               },
                               "x-oapi-codegen-extra-tags": {
                                 "yaml": "capabilities",
@@ -54706,8 +53140,8 @@ const PatternSchema: Record<string, unknown> = {
                       "description": "Tracks the specific content version that has been made available in the Catalog.",
                       "type": "string"
                     },
-                    "class": {
-                      "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content. Content produced and fully supported by Meshery maintainers. This represents the highest level of support and is considered the most reliable. Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility. Content produced and supported by the respective project or organization responsible for the specific technology. This class offers a level of support from the project maintainers themselves. Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability.",
+                    "contentClass": {
+                      "description": "Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content.",
                       "type": "string",
                       "oneOf": [
                         {
@@ -54719,8 +53153,8 @@ const PatternSchema: Record<string, unknown> = {
                           "description": "Content produced by partners and verified by Meshery maintainers. While not directly maintained by Meshery, it has undergone a verification process to ensure quality and compatibility."
                         },
                         {
-                          "const": "reference architecture",
-                          "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Reference architecture content may have varying levels of support and reliability."
+                          "const": "community",
+                          "description": "Content produced and shared by Meshery users. This includes a wide range of content, such as performance profiles, test results, filters, patterns, and applications. Community content may have varying levels of support and reliability."
                         }
                       ]
                     },
@@ -54737,12 +53171,12 @@ const PatternSchema: Record<string, unknown> = {
                       "minItems": 1,
                       "description": "One or more models associated with this catalog item. For designs, a list of one or more models implicated by components within the design. For models, this is self-referential."
                     },
-                    "pattern_caveats": {
+                    "patternCaveats": {
                       "type": "string",
                       "title": "Caveats and Considerations",
                       "description": "Specific stipulations to consider and known behaviors to be aware of when using this design."
                     },
-                    "pattern_info": {
+                    "patternInfo": {
                       "type": "string",
                       "title": "Description",
                       "minLength": 1,
@@ -54764,7 +53198,7 @@ const PatternSchema: Record<string, unknown> = {
                       "default": "Deployment",
                       "description": "Categorization of the type of design or operational flow depicted in this design."
                     },
-                    "snapshotURL": {
+                    "imageURL": {
                       "type": "array",
                       "items": {
                         "type": "string",
@@ -54776,8 +53210,8 @@ const PatternSchema: Record<string, unknown> = {
                   },
                   "required": [
                     "compatibility",
-                    "pattern_caveats",
-                    "pattern_info",
+                    "patternCaveats",
+                    "patternInfo",
                     "type"
                   ]
                 },
@@ -54794,6 +53228,21 @@ const PatternSchema: Record<string, unknown> = {
                     "path": "github.com/gofrs/uuid"
                   },
                   "x-go-type-skip-optional-pointer": true
+                },
+                "organizationId": {
+                  "description": "The organization the design belongs to. The server sets it from the session organization. Never accepted from clients. Optional on this superseded shape, which workspace design lists still return. v1beta3 MesheryPattern requires it. A client value on the deprecated design write is ignored. A workspace this design is assigned to must belong to this same organization.\n",
+                  "readOnly": true,
+                  "x-go-name": "OrganizationID",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "organization_id",
+                    "json": "organizationId,omitempty"
+                  },
+                  "type": "string",
+                  "format": "uuid",
+                  "x-go-type": "uuid.UUID",
+                  "x-go-type-import": {
+                    "path": "github.com/gofrs/uuid"
+                  }
                 },
                 "location": {
                   "type": "object",
@@ -55344,6 +53793,22 @@ const PatternSchema: Record<string, unknown> = {
                                         "format": "date-time",
                                         "x-go-type-skip-optional-pointer": true
                                       },
+                                      "organizationId": {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                                        "x-go-type": "uuid.UUID",
+                                        "x-go-type-import": {
+                                          "path": "github.com/gofrs/uuid"
+                                        },
+                                        "x-go-name": "OrganizationID",
+                                        "x-oapi-codegen-extra-tags": {
+                                          "db": "organization_id",
+                                          "json": "organizationId,omitempty",
+                                          "yaml": "organizationId"
+                                        },
+                                        "x-order": 15
+                                      },
                                       "environments": {
                                         "type": "array",
                                         "description": "Associated environments for this connection",
@@ -55466,16 +53931,16 @@ const PatternSchema: Record<string, unknown> = {
                                               "x-order": 6
                                             },
                                             "created_at": {
+                                              "x-oapi-codegen-extra-tags": {
+                                                "db": "created_at",
+                                                "yaml": "created_at"
+                                              },
                                               "x-order": 7,
                                               "description": "Timestamp when the resource was created.",
                                               "x-go-type": "time.Time",
                                               "type": "string",
                                               "format": "date-time",
                                               "x-go-name": "CreatedAt",
-                                              "x-oapi-codegen-extra-tags": {
-                                                "db": "created_at",
-                                                "yaml": "created_at"
-                                              },
                                               "x-go-type-skip-optional-pointer": true
                                             },
                                             "metadata": {
@@ -55490,16 +53955,16 @@ const PatternSchema: Record<string, unknown> = {
                                               "type": "object"
                                             },
                                             "updated_at": {
+                                              "x-oapi-codegen-extra-tags": {
+                                                "db": "updated_at",
+                                                "yaml": "updated_at"
+                                              },
                                               "x-order": 9,
                                               "description": "Timestamp when the resource was updated.",
                                               "x-go-type": "time.Time",
                                               "type": "string",
                                               "format": "date-time",
                                               "x-go-name": "UpdatedAt",
-                                              "x-oapi-codegen-extra-tags": {
-                                                "db": "updated_at",
-                                                "yaml": "updated_at"
-                                              },
                                               "x-go-type-skip-optional-pointer": true
                                             },
                                             "deleted_at": {
@@ -55864,65 +54329,7 @@ const PatternSchema: Record<string, unknown> = {
                                               "description": "Metadata contains additional information associated with the capability. Extension point.",
                                               "additionalProperties": true
                                             }
-                                          },
-                                          "default": [
-                                            {
-                                              "description": "Configure the visual styles for the component",
-                                              "displayName": "Styling",
-                                              "entityState": [
-                                                "declaration"
-                                              ],
-                                              "key": "",
-                                              "kind": "mutate",
-                                              "schemaVersion": "capability.meshery.io/v1beta1",
-                                              "status": "enabled",
-                                              "subType": "",
-                                              "type": "style",
-                                              "version": "0.7.0"
-                                            },
-                                            {
-                                              "description": "Change the shape of the component",
-                                              "displayName": "Change Shape",
-                                              "entityState": [
-                                                "declaration"
-                                              ],
-                                              "key": "",
-                                              "kind": "mutate",
-                                              "schemaVersion": "capability.meshery.io/v1beta1",
-                                              "status": "enabled",
-                                              "subType": "shape",
-                                              "type": "style",
-                                              "version": "0.7.0"
-                                            },
-                                            {
-                                              "description": "Drag and Drop a component into a parent component in graph view",
-                                              "displayName": "Compound Drag And Drop",
-                                              "entityState": [
-                                                "declaration"
-                                              ],
-                                              "key": "",
-                                              "kind": "interaction",
-                                              "schemaVersion": "capability.meshery.io/v1beta1",
-                                              "status": "enabled",
-                                              "subType": "compoundDnd",
-                                              "type": "graph",
-                                              "version": "0.7.0"
-                                            },
-                                            {
-                                              "description": "Add text to nodes body",
-                                              "displayName": "Body Text",
-                                              "entityState": [
-                                                "declaration"
-                                              ],
-                                              "key": "",
-                                              "kind": "mutate",
-                                              "schemaVersion": "capability.meshery.io/v1beta1",
-                                              "status": "enabled",
-                                              "subType": "body-text",
-                                              "type": "style",
-                                              "version": "0.7.0"
-                                            }
-                                          ]
+                                          }
                                         },
                                         "x-order": 1
                                       },
@@ -56059,6 +54466,7 @@ const PatternSchema: Record<string, unknown> = {
                                   },
                                   "relationships": {
                                     "type": "array",
+                                    "items": {},
                                     "x-go-type": "interface{}",
                                     "x-oapi-codegen-extra-tags": {
                                       "gorm": "-",
@@ -56069,6 +54477,7 @@ const PatternSchema: Record<string, unknown> = {
                                   },
                                   "components": {
                                     "type": "array",
+                                    "items": {},
                                     "x-go-type": "interface{}",
                                     "x-oapi-codegen-extra-tags": {
                                       "gorm": "-",
@@ -56102,29 +54511,29 @@ const PatternSchema: Record<string, unknown> = {
                                     "minimum": 0
                                   },
                                   "created_at": {
+                                    "x-oapi-codegen-extra-tags": {
+                                      "db": "created_at",
+                                      "yaml": "created_at"
+                                    },
                                     "x-order": 14,
                                     "description": "Timestamp when the resource was created.",
                                     "x-go-type": "time.Time",
                                     "type": "string",
                                     "format": "date-time",
                                     "x-go-name": "CreatedAt",
-                                    "x-oapi-codegen-extra-tags": {
-                                      "db": "created_at",
-                                      "yaml": "created_at"
-                                    },
                                     "x-go-type-skip-optional-pointer": true
                                   },
                                   "updated_at": {
+                                    "x-oapi-codegen-extra-tags": {
+                                      "db": "updated_at",
+                                      "yaml": "updated_at"
+                                    },
                                     "x-order": 15,
                                     "description": "Timestamp when the resource was updated.",
                                     "x-go-type": "time.Time",
                                     "type": "string",
                                     "format": "date-time",
                                     "x-go-name": "UpdatedAt",
-                                    "x-oapi-codegen-extra-tags": {
-                                      "db": "updated_at",
-                                      "yaml": "updated_at"
-                                    },
                                     "x-go-type-skip-optional-pointer": true
                                   }
                                 },
@@ -56770,65 +55179,7 @@ const PatternSchema: Record<string, unknown> = {
                                       "description": "Metadata contains additional information associated with the capability. Extension point.",
                                       "additionalProperties": true
                                     }
-                                  },
-                                  "default": [
-                                    {
-                                      "description": "Configure the visual styles for the component",
-                                      "displayName": "Styling",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "mutate",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "",
-                                      "type": "style",
-                                      "version": "0.7.0"
-                                    },
-                                    {
-                                      "description": "Change the shape of the component",
-                                      "displayName": "Change Shape",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "mutate",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "shape",
-                                      "type": "style",
-                                      "version": "0.7.0"
-                                    },
-                                    {
-                                      "description": "Drag and Drop a component into a parent component in graph view",
-                                      "displayName": "Compound Drag And Drop",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "interaction",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "compoundDnd",
-                                      "type": "graph",
-                                      "version": "0.7.0"
-                                    },
-                                    {
-                                      "description": "Add text to nodes body",
-                                      "displayName": "Body Text",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "mutate",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "body-text",
-                                      "type": "style",
-                                      "version": "0.7.0"
-                                    }
-                                  ]
+                                  }
                                 },
                                 "x-oapi-codegen-extra-tags": {
                                   "gorm": "type:bytes;serializer:json",
@@ -57068,29 +55419,29 @@ const PatternSchema: Record<string, unknown> = {
                                 ]
                               },
                               "created_at": {
+                                "x-oapi-codegen-extra-tags": {
+                                  "db": "created_at",
+                                  "yaml": "created_at"
+                                },
                                 "x-order": 14,
                                 "description": "Timestamp when the resource was created.",
                                 "x-go-type": "time.Time",
                                 "type": "string",
                                 "format": "date-time",
                                 "x-go-name": "CreatedAt",
-                                "x-oapi-codegen-extra-tags": {
-                                  "db": "created_at",
-                                  "yaml": "created_at"
-                                },
                                 "x-go-type-skip-optional-pointer": true
                               },
                               "updated_at": {
+                                "x-oapi-codegen-extra-tags": {
+                                  "db": "updated_at",
+                                  "yaml": "updated_at"
+                                },
                                 "x-order": 15,
                                 "description": "Timestamp when the resource was updated.",
                                 "x-go-type": "time.Time",
                                 "type": "string",
                                 "format": "date-time",
                                 "x-go-name": "UpdatedAt",
-                                "x-oapi-codegen-extra-tags": {
-                                  "db": "updated_at",
-                                  "yaml": "updated_at"
-                                },
                                 "x-go-type-skip-optional-pointer": true
                               }
                             },
@@ -57378,65 +55729,7 @@ const PatternSchema: Record<string, unknown> = {
                                       "description": "Metadata contains additional information associated with the capability. Extension point.",
                                       "additionalProperties": true
                                     }
-                                  },
-                                  "default": [
-                                    {
-                                      "description": "Configure the visual styles for the component",
-                                      "displayName": "Styling",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "mutate",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "",
-                                      "type": "style",
-                                      "version": "0.7.0"
-                                    },
-                                    {
-                                      "description": "Change the shape of the component",
-                                      "displayName": "Change Shape",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "mutate",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "shape",
-                                      "type": "style",
-                                      "version": "0.7.0"
-                                    },
-                                    {
-                                      "description": "Drag and Drop a component into a parent component in graph view",
-                                      "displayName": "Compound Drag And Drop",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "interaction",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "compoundDnd",
-                                      "type": "graph",
-                                      "version": "0.7.0"
-                                    },
-                                    {
-                                      "description": "Add text to nodes body",
-                                      "displayName": "Body Text",
-                                      "entityState": [
-                                        "declaration"
-                                      ],
-                                      "key": "",
-                                      "kind": "mutate",
-                                      "schemaVersion": "capability.meshery.io/v1beta1",
-                                      "status": "enabled",
-                                      "subType": "body-text",
-                                      "type": "style",
-                                      "version": "0.7.0"
-                                    }
-                                  ]
+                                  }
                                 },
                                 "x-oapi-codegen-extra-tags": {
                                   "yaml": "capabilities",
