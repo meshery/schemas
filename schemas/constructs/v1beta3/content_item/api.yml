@@ -147,10 +147,12 @@ paths:
         Each `mediaAssetIds` entry must name a media asset of the session
         organization, else 400 (the same 400 for a missing, another
         organization's and a deleted asset), on insert and on update alike.
-        The server does not require the asset to be ready at write time:
-        deleting an asset does not check content item references, and such
-        an item is refused by name when it posts, so the posting client
-        checks readiness.
+        Each must also be a `ready` asset: a `pending`, `rejected` or
+        `expired` asset answers 400 too, so an approver always reviews media
+        whose bytes are final (a `ready` asset's bytes never change).
+        Deleting an asset afterwards does not check content item
+        references, so the posting client still checks readiness when the
+        item posts.
         Thread fields are checked against the organization's live content
         items in the same transaction as the insert, and a violation is
         refused with a 400: `threadId` must name a live item of the
@@ -641,6 +643,8 @@ components:
             The media assets the item posts, in posting order. Omitted on
             insert means none; omitted on update keeps the stored list (old
             clients send the whole item without it); an empty array clears it.
+            Every id must name a live `ready` media asset of the session
+            organization, else 400.
           x-oapi-codegen-extra-tags:
             json: "mediaAssetIds,omitempty"
         approvalPolicy:
