@@ -19,7 +19,7 @@ components:
       $ref: "./component.yaml"
 
     Component:
-      description: "data related to the third party capability that Component Defintion wraps , this is herematicaly sealed an"
+      description: "data related to the third party capability that Component Definition wraps, this is hermetically sealed an"
       type: object
       properties:
         version:
