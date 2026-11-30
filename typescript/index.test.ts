@@ -13,8 +13,9 @@ import ts from "typescript";
  *
  * The guard bundles and loads the real package root, so it sees what a consumer
  * imports however the export is written. Each generated document is replaced
- * with a marker holding its path. Generated output is therefore never loaded,
- * and may be stale or missing on a pull request (docs/schema-tooling.md).
+ * with a marker holding its path, and the generated constants with an empty
+ * module. Generated output is therefore never loaded, and may be stale or
+ * missing on a pull request (docs/schema-tooling.md).
  */
 
 type DocumentMarker = { constructDocument: string };
@@ -56,14 +57,24 @@ before(async () => {
     silent: true,
     esbuildPlugins: [
       {
-        name: "mark-construct-documents",
+        name: "replace-generated-modules",
         setup(pluginBuild) {
-          pluginBuild.onResolve({ filter: /\/generated\/.+Schema$/ }, (args) => ({
-            path: args.path.split("/generated/")[1],
+          pluginBuild.onResolve({ filter: /\/generated\/.+Schema(\.[cm]?[jt]s)?$/ }, (args) => ({
+            path: args.path.split("/generated/")[1].replace(/\.[cm]?[jt]s$/, ""),
             namespace: "construct-document",
           }));
           pluginBuild.onLoad({ filter: /.*/, namespace: "construct-document" }, (args) => ({
-            contents: `export default ${JSON.stringify({ constructDocument: args.path })};`,
+            contents: `export const constructDocument = ${JSON.stringify(args.path)};
+              export default { constructDocument };`,
+            loader: "js",
+          }));
+          pluginBuild.onResolve({ filter: /^\.\/constants(\/|$)/ }, (args) =>
+            args.importer === entry
+              ? { path: args.path, namespace: "generated-constants" }
+              : undefined,
+          );
+          pluginBuild.onLoad({ filter: /.*/, namespace: "generated-constants" }, () => ({
+            contents: "export {};",
             loader: "js",
           }));
         },
