@@ -110,7 +110,7 @@ type MediaAsset struct {
 	// Status Lifecycle of the asset. `pending` from create until it is completed; `ready` once the stored bytes matched the declaration; `rejected` when they did not (see `rejectionReason`); `expired` once `expiresAt` passed, whether the upload was never completed or the retention of a `ready` asset ended. Evaluated when the asset is read.
 	Status MediaAssetStatus `db:"status" json:"status" yaml:"status"`
 
-	// RejectionReason Why `completeMediaAsset` rejected the upload: `missing` when no bytes were stored, `size` when their size differs from `bytes`, `type` when the sniffed type differs from `contentType`, `checksum` when their SHA-256 differs from `sha256`. Set only on a `rejected` asset.
+	// RejectionReason Why `completeMediaAsset` rejected the upload: `missing` when an upload that had been stored is gone at completion (an upload not stored yet is not rejected: the completion answers 409 and the asset stays `pending`), `size` when their size differs from `bytes`, `type` when the sniffed type differs from `contentType`, `checksum` when their SHA-256 differs from `sha256`. Set only on a `rejected` asset.
 	RejectionReason *MediaAssetRejectionReason `db:"rejection_reason" json:"rejectionReason,omitempty" yaml:"rejectionReason,omitempty"`
 
 	// RetainUntil Time the client asked the asset to stay downloadable until, from the create payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
@@ -124,6 +124,9 @@ type MediaAsset struct {
 
 	// DeletedAt Timestamp when the media asset was deleted. A deleted asset is never returned by the API.
 	DeletedAt *core.NullTime `db:"deleted_at" json:"deletedAt,omitempty" yaml:"deletedAt,omitempty"`
+
+	// CreatedByClient OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. A provider counts an app's `pending` assets by it.
+	CreatedByClient *string `db:"created_by_client" json:"createdByClient,omitempty" yaml:"createdByClient,omitempty"`
 }
 
 // MediaAssetBackend Where the asset's bytes are stored. `r2` is the provider's own private object storage; `gdrive` is the uploading person's Google Drive, reached through their Google Drive connection. Neither is a default: a provider states the ones it serves in `MediaAssetQuota.backends`, and a create names one of them. A reader never branches on it: `getMediaAssetDownload` answers the same shape for both.
@@ -198,6 +201,15 @@ type MediaAssetQuota struct {
 	// DefaultRetentionDays Days a `ready` asset is kept after completion when no `retainUntil` was set.
 	DefaultRetentionDays int `json:"defaultRetentionDays" yaml:"defaultRetentionDays"`
 
+	// DriveConnections The caller's own live Google Drive connections in the session organization, server-set; empty when there are none. A client with only the content scopes reads it to pick a `connectionId` for a `gdrive` create when it holds more than one, without `connections:read`.
+	DriveConnections []struct {
+		// Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+		Id core.Uuid `json:"id" yaml:"id"`
+
+		// Name Display name of the Google Drive connection.
+		Name string `json:"name" yaml:"name"`
+	} `json:"driveConnections" yaml:"driveConnections"`
+
 	// MaxImageBytes Largest image a create accepts, in bytes.
 	MaxImageBytes int64 `json:"maxImageBytes" yaml:"maxImageBytes"`
 
@@ -211,7 +223,7 @@ type MediaAssetQuota struct {
 	UploadWindowSeconds int `json:"uploadWindowSeconds" yaml:"uploadWindowSeconds"`
 }
 
-// MediaAssetRejectionReason Why `completeMediaAsset` rejected the upload: `missing` when no bytes were stored, `size` when their size differs from `bytes`, `type` when the sniffed type differs from `contentType`, `checksum` when their SHA-256 differs from `sha256`. Set only on a `rejected` asset.
+// MediaAssetRejectionReason Why `completeMediaAsset` rejected the upload: `missing` when an upload that had been stored is gone at completion (an upload not stored yet is not rejected: the completion answers 409 and the asset stays `pending`), `size` when their size differs from `bytes`, `type` when the sniffed type differs from `contentType`, `checksum` when their SHA-256 differs from `sha256`. Set only on a `rejected` asset.
 type MediaAssetRejectionReason string
 
 // MediaAssetStatus Lifecycle of the asset. `pending` from create until it is completed; `ready` once the stored bytes matched the declaration; `rejected` when they did not (see `rejectionReason`); `expired` once `expiresAt` passed, whether the upload was never completed or the retention of a `ready` asset ended. Evaluated when the asset is read.
@@ -263,6 +275,9 @@ type MediaAssetUpload struct {
 	Upload MediaAssetTransfer `json:"upload" yaml:"upload"`
 }
 
+// CurrentOrgId defines model for currentOrgId.
+type CurrentOrgId = string
+
 // MediaAssetId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 type MediaAssetId = core.Uuid
 
@@ -278,8 +293,14 @@ type PageSize = int
 // Search defines model for search.
 type Search = string
 
+// N409 The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
+type N409 = core.OrganizationSelectionRequiredError
+
 // CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError429 = core.MeshkitError
 
 // CoreMeshkitError502 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError502 = core.MeshkitError
+
+// CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
+type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError
