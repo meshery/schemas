@@ -279,6 +279,7 @@ const ConnectionSchema: Record<string, unknown> = {
                           "type": {
                             "x-oapi-codegen-extra-tags": {
                               "db": "type",
+                              "gorm": "column:type",
                               "json": "type",
                               "yaml": "type"
                             },
@@ -2083,6 +2084,7 @@ const ConnectionSchema: Record<string, unknown> = {
                     "type": {
                       "x-oapi-codegen-extra-tags": {
                         "db": "type",
+                        "gorm": "column:type",
                         "json": "type",
                         "yaml": "type"
                       },
@@ -3152,6 +3154,7 @@ const ConnectionSchema: Record<string, unknown> = {
                     "type": {
                       "x-oapi-codegen-extra-tags": {
                         "db": "type",
+                        "gorm": "column:type",
                         "json": "type",
                         "yaml": "type"
                       },
@@ -4751,6 +4754,7 @@ const ConnectionSchema: Record<string, unknown> = {
                     "type": {
                       "x-oapi-codegen-extra-tags": {
                         "db": "type",
+                        "gorm": "column:type",
                         "json": "type",
                         "yaml": "type"
                       },
@@ -6429,6 +6433,7 @@ const ConnectionSchema: Record<string, unknown> = {
                     "type": {
                       "x-oapi-codegen-extra-tags": {
                         "db": "type",
+                        "gorm": "column:type",
                         "json": "type",
                         "yaml": "type"
                       },
@@ -7713,6 +7718,7 @@ const ConnectionSchema: Record<string, unknown> = {
                     "type": {
                       "x-oapi-codegen-extra-tags": {
                         "db": "type",
+                        "gorm": "column:type",
                         "json": "type",
                         "yaml": "type"
                       },
@@ -10065,6 +10071,7 @@ const ConnectionSchema: Record<string, unknown> = {
                     "type": {
                       "x-oapi-codegen-extra-tags": {
                         "db": "type",
+                        "gorm": "column:type",
                         "json": "type",
                         "yaml": "type"
                       },
@@ -14290,6 +14297,7 @@ const ConnectionSchema: Record<string, unknown> = {
           "type": {
             "x-oapi-codegen-extra-tags": {
               "db": "type",
+              "gorm": "column:type",
               "json": "type",
               "yaml": "type"
             },
@@ -16412,6 +16420,7 @@ const ConnectionSchema: Record<string, unknown> = {
                 "type": {
                   "x-oapi-codegen-extra-tags": {
                     "db": "type",
+                    "gorm": "column:type",
                     "json": "type",
                     "yaml": "type"
                   },
