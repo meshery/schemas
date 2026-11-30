@@ -1,19 +1,44 @@
 package validation
 
-import "testing"
+import (
+	"sync"
+	"testing"
 
-// GORM ignores `db` tags, so without an explicit column it would map
-// Connection.ConnectionType to "connection_type". The persisted column is
-// "type", and v1beta2 ModelDefinition.Registrant (a v1beta3 Connection) is
-// loaded through GORM, so the schema must pin the gorm column to match db.
-func TestConnectionTypeGormColumnMatchesDBColumn(t *testing.T) {
-	entity := loadYAMLMap(t, "schemas/constructs/v1beta3/connection/connection.yaml")
-	tags := mustLookup(t, entity, "properties", "type", "x-oapi-codegen-extra-tags")
+	modelv1beta2 "github.com/meshery/schemas/models/v1beta2/model"
+	connectionv1beta3 "github.com/meshery/schemas/models/v1beta3/connection"
+	"gorm.io/gorm/schema"
+)
 
-	if got := mustValue(tags, "db"); got != "type" {
-		t.Errorf("Connection.type db = %v, want type", got)
+const connectionsTypeColumn = "type"
+
+func TestConnectionTypeMapsToTypeColumn(t *testing.T) {
+	s, err := schema.Parse(&connectionv1beta3.Connection{}, &sync.Map{}, schema.NamingStrategy{})
+	if err != nil {
+		t.Fatalf("parse v1beta3 Connection: %v", err)
 	}
-	if got := mustValue(tags, "gorm"); got != "column:type" {
-		t.Errorf("Connection.type gorm = %v, want column:type", got)
+	f := s.LookUpField("ConnectionType")
+	if f == nil {
+		t.Fatal("v1beta3 Connection has no ConnectionType field")
+	}
+	if f.DBName != connectionsTypeColumn {
+		t.Errorf("Connection.ConnectionType DBName = %q, want %q", f.DBName, connectionsTypeColumn)
+	}
+}
+
+func TestModelDefinitionRegistrantConnectionTypeMapsToTypeColumn(t *testing.T) {
+	s, err := schema.Parse(&modelv1beta2.ModelDefinition{}, &sync.Map{}, schema.NamingStrategy{})
+	if err != nil {
+		t.Fatalf("parse v1beta2 ModelDefinition: %v", err)
+	}
+	rel, ok := s.Relationships.Relations["Registrant"]
+	if !ok {
+		t.Fatal("v1beta2 ModelDefinition has no Registrant relation")
+	}
+	f := rel.FieldSchema.LookUpField("ConnectionType")
+	if f == nil {
+		t.Fatal("Registrant relation schema has no ConnectionType field")
+	}
+	if f.DBName != connectionsTypeColumn {
+		t.Errorf("Registrant.ConnectionType DBName = %q, want %q", f.DBName, connectionsTypeColumn)
 	}
 }

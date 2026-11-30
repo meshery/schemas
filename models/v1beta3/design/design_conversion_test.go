@@ -40,11 +40,11 @@ func TestConvertFromLabelsComponentsWithEmbeddedComponentVersion(t *testing.T) {
 	}
 
 	cmp := dst.Components[0]
-	if got := string(cmp.SchemaVersion); got != v1beta3.DesignComponentSchemaVersion {
-		t.Fatalf("component schemaVersion = %q, want %q", got, v1beta3.DesignComponentSchemaVersion)
+	if got := string(cmp.SchemaVersion); got != "components.meshery.io/v1beta2" {
+		t.Fatalf("component schemaVersion = %q, want %q", got, "components.meshery.io/v1beta2")
 	}
-	if v1beta3.DesignComponentSchemaVersion == v1beta3.ComponentSchemaVersion {
-		t.Fatalf("DesignComponentSchemaVersion must differ from ComponentSchemaVersion while designs embed v1beta2 components")
+	if v1beta3.ComponentSchemaVersion != "components.meshery.io/v1beta3" {
+		t.Fatalf("ComponentSchemaVersion = %q, want %q", v1beta3.ComponentSchemaVersion, "components.meshery.io/v1beta3")
 	}
 
 	// Guard the invariant the label encodes: the embedded body is v1beta2-shaped.
