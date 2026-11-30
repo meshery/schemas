@@ -50,12 +50,15 @@ type componentIdentity struct {
 // the component's kind and apiVersion, the same way ModelDefinition.GenerateID
 // works. Registering the same component again (for example when the server
 // seeds the registry on every start) then gives the same ID instead of a new
-// random one, so Create can find the existing row. ModelID has to be set
-// before calling it, otherwise the same kind would get the same ID in every
-// model; Create does that.
+// random one, so Create can find the existing row. ModelID and kind have to
+// be set, otherwise different components could get the same ID; Create sets
+// ModelID before calling it.
 func (c *ComponentDefinition) GenerateID() (uuid.UUID, error) {
-	if c.ModelID == nil {
+	if c.ModelID == nil || *c.ModelID == core.Uuid(uuid.Nil) {
 		return uuid.UUID{}, fmt.Errorf("component %q (%s %s) has no model ID, so its ID cannot be generated", c.DisplayName, c.Component.Kind, c.Component.Version)
+	}
+	if c.Component.Kind == "" {
+		return uuid.UUID{}, fmt.Errorf("component %q (%s) has no kind, so its ID cannot be generated", c.DisplayName, c.Component.Version)
 	}
 	byt, err := json.Marshal(componentIdentity{
 		SchemaVersion: c.SchemaVersion,

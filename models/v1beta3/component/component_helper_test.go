@@ -129,11 +129,52 @@ func TestGenerateIDIsFixedForAKnownComponent(t *testing.T) {
 }
 
 // Without a model ID the same kind would get the same ID in every model, so
-// GenerateID refuses to make one.
+// GenerateID refuses to make one. A pointer to the nil UUID counts as no
+// model ID.
 func TestGenerateIDNeedsModelID(t *testing.T) {
-	c := testComponent("aws-ec2-controller", "Instance", "ec2.services.k8s.aws/v1alpha1")
+	nilUUID := core.Uuid(uuid.Nil)
+	tests := []struct {
+		name    string
+		modelID *core.Uuid
+	}{
+		{"nil pointer", nil},
+		{"nil UUID", &nilUUID},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := testComponent("aws-ec2-controller", "Instance", "ec2.services.k8s.aws/v1alpha1")
+			c.ModelID = tt.modelID
+			if _, err := c.GenerateID(); err == nil {
+				t.Fatal("expected an error for a component without a model ID")
+			}
+		})
+	}
+}
+
+// Without a kind, two different components of one model with the same
+// apiVersion would get the same ID, and Create would keep the first and
+// silently drop the second. GenerateID refuses, so Create returns an error
+// instead of a row that belongs to another component.
+func TestGenerateIDNeedsKind(t *testing.T) {
+	modelID := core.Uuid(uuid.Must(uuid.NewV4()))
+	c := testComponent("aws-ec2-controller", "", "ec2.services.k8s.aws/v1alpha1")
+	c.ModelID = &modelID
 	if _, err := c.GenerateID(); err == nil {
-		t.Fatal("expected an error for a component without a model ID")
+		t.Fatal("expected an error for a component without a kind")
+	}
+
+	handler := openTestDB(t, ":memory:")
+	hostID := uuid.Must(uuid.NewV4())
+	first := testComponent("aws-ec2-controller", "Instance", "ec2.services.k8s.aws/v1alpha1")
+	if _, err := first.Create(&handler, hostID); err != nil {
+		t.Fatalf("create component with a kind: %v", err)
+	}
+	noKind := testComponent("aws-ec2-controller", "", "ec2.services.k8s.aws/v1alpha1")
+	if _, err := noKind.Create(&handler, hostID); err == nil {
+		t.Fatal("expected Create to fail for a component without a kind")
+	}
+	if got := countComponents(t, &handler); got != 1 {
+		t.Fatalf("expected 1 component row, found %d", got)
 	}
 }
 

@@ -21,14 +21,16 @@ UUID, the same way `ModelDefinition.GenerateID` does for models:
 The model ID already covers the model name, model version and registrant, so
 the same kind in two models, or in two versions of one model, gets two IDs.
 
-Display fields (`displayName`, `description`, `styles`, `metadata`,
-`capabilities`, `status`) are not part of the ID. Changing them does not make
+Other fields (`displayName`, `description`, `styles`, `metadata`,
+`capabilities`, `status`, `format`, `configuration`) are not part of the ID. Changing them does not make
 it a new component.
 
-`GenerateID` needs `ModelID` to be set and returns an error without it, since
-otherwise the same kind would get the same ID in every model. `Create` sets it
-from the model's ID before it generates the component ID, so callers do not
-need to do anything.
+`GenerateID` returns an error when `ModelID` is missing or is the nil UUID, or
+when the kind is empty. Without a model ID the same kind would get the same ID
+in every model, and without a kind two different components of one model could
+get the same ID, so `Create` would keep the first and drop the second. `Create`
+sets `ModelID` from the model's ID before it generates the component ID, so
+callers do not need to do anything.
 
 ## Registering the same component again
 
