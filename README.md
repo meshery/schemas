@@ -925,8 +925,8 @@ The `validation/` Go package (invoked via `go run ./cmd/validate-schemas`) enfor
 | Full debt report | `make audit-schemas-debt-full` | Exit 0 | Visible | Visible | Visible |
 | Strict CI gate | `make validate-schemas-strict` | Exit 1 | Error | Error | Error |
 
-- **Blocking** (Rules 1-2, 5, 11-22, 27, 33): Always enforced for active constructs. Break code generation or violate structural contracts. Deprecated constructs (`x-deprecated: true`) have a narrower audit scope: only blocking findings from Rules 1-2, 5, 11-17, 20, 22, and 27 are reported, so Rules 18, 21, 33, 34, 35, and 48 do not run for them (see the [schema review checklist](docs/schema-review-checklist.md)). In `--strict-consistency` mode the manual `yaml:` tag finding of Rule 27 is also blocking for deprecated constructs.
-- **Style** (Rules 3-4, 6-10, 19): Naming conventions. Silent by default; visible with `--style-debt`; blocking with `--strict-consistency`.
+- **Blocking** (Rules 1-2, 5, 11-22, 27): Always enforced for active constructs. Break code generation or violate structural contracts. Deprecated constructs (`x-deprecated: true`) have a narrower audit scope: only blocking findings from Rules 1-2, 5, 11-17, 20, 22, and 27 are reported, so Rules 18, 21, 34, 35, and 48 do not run for them (see the [schema review checklist](docs/schema-review-checklist.md)). In `--strict-consistency` mode the manual `yaml:` tag finding of Rule 27 is also blocking for deprecated constructs.
+- **Style** (Rules 3-4, 6-10): Naming conventions. Silent by default; visible with `--style-debt`; blocking with `--strict-consistency`.
 - **Design** (Rules 23-26, 30-31): API design patterns. Visible as advisories in `--warn` mode.
 - **Contract** (Rules 28-29): Published API contract checks (response codes, duplicate schemas). Visible as advisories in `--warn` mode.
 
