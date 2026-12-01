@@ -1197,9 +1197,69 @@ components:
         site:
           type: string
           maxLength: 50
-          description: The site of the social.
+          description: >
+            The site of the social. The supported values are the members of
+            `SocialSite`. The field stays an open string so that a link stored
+            under any other value remains readable; a profile update refuses a
+            new or changed link whose site is not a `SocialSite` member.
         link:
           type: string
           format: uri
-          description: The link of the social.
+          description: >
+            The link of the social. Responses carry the canonical profile URL.
+            On a profile update, a platform site (every `SocialSite` member
+            except `company` and `personal`) also accepts a bare handle, with
+            or without a leading `@`, which the server turns into that
+            platform's canonical profile URL; a URL whose host does not belong
+            to the chosen site is refused with 400. `whatsapp` takes a phone
+            number in international format. `company` and `personal` take any
+            http or https URL, with https:// supplied when the scheme is
+            missing. A link submitted unchanged from the stored profile is
+            kept as stored.
       required: ["site", "link"]
+
+    SocialSite:
+      type: string
+      description: >
+        A supported kind of user social link. Each platform value names the
+        canonical profile URL a handle maps to: `github`
+        (https://github.com/<handle>), `x` (https://x.com/<handle>),
+        `linkedin` (https://www.linkedin.com/in/<handle>), `reddit`
+        (https://www.reddit.com/user/<handle>), `bluesky`
+        (https://bsky.app/profile/<handle>, where a handle without a dot gets
+        `.bsky.social` appended), `youtube` (https://www.youtube.com/@<handle>),
+        `instagram` (https://www.instagram.com/<handle>), `facebook`
+        (https://www.facebook.com/<handle>), `tiktok`
+        (https://www.tiktok.com/@<handle>) and `whatsapp`
+        (https://wa.me/<digits>). `company` and `personal` are websites with
+        no handle form. `Social.site` deliberately does not reference this
+        enum, so links stored under other values stay readable.
+      enum:
+        - github
+        - x
+        - linkedin
+        - reddit
+        - bluesky
+        - youtube
+        - instagram
+        - facebook
+        - tiktok
+        - whatsapp
+        - company
+        - personal
+      x-ts-const: SocialSites
+      # oapi-codegen would otherwise emit bare package constants such as
+      # `user.X`, which says nothing about what it is.
+      x-enum-varnames:
+        - SocialSiteGithub
+        - SocialSiteX
+        - SocialSiteLinkedin
+        - SocialSiteReddit
+        - SocialSiteBluesky
+        - SocialSiteYoutube
+        - SocialSiteInstagram
+        - SocialSiteFacebook
+        - SocialSiteTiktok
+        - SocialSiteWhatsapp
+        - SocialSiteCompany
+        - SocialSitePersonal
