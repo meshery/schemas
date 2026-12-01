@@ -145,6 +145,13 @@
     "extension": true
   },
   {
+    "construct": "discovered_resource",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/discovered_resource/discovered_resource.yaml",
+    "core": false,
+    "extension": false
+  },
+  {
     "construct": "environment",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/environment/environment.yaml",
