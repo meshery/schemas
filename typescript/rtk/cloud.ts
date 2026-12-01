@@ -18358,7 +18358,7 @@ export type GetEventsApiArg = {
   search?: string;
   /** Get ordered responses */
   order?: string;
-  /** Get filtered reponses */
+  /** JSON-encoded filter string for getEvents; see EventsFilter for the shape. `createdAfter` and `createdBefore` bound `createdAt`, so a client can page one time window instead of the whole history, once the server applies them (meshery/schemas#1397). Until then the bounds are accepted and ignored. Unknown fields are ignored. */
   filter?: string;
   /** Which events are returned. `user` (default): only the caller's own events (unchanged behavior). `organization`: every member's events in the caller's session organization. Requires organization administration permission in the session organization; callers without it get 403.
    */
