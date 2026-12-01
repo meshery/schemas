@@ -535,12 +535,14 @@ components:
         mean run once. `hourly` repeats every hour; `daily`, `weekly` and
         `monthly` repeat at the same wall-clock time one calendar day, week
         or month later in the schedule's `timezone`, so a daily schedule
-        keeps its local time across daylight-saving changes. `every:<n>`
+        keeps its local time across daylight-saving changes. `weekdays`
+        repeats at the same wall-clock time on the next Monday-to-Friday
+        day in the schedule's `timezone`. `every:<n>`
         repeats every `n` minutes (1 to 999999). Occurrences are counted
         from `runAt` (else from the current `nextRunAt`); the next due time
         is the first occurrence after the run is released, so missed runs
         are not replayed.
-      pattern: "^(|once|none|hourly|daily|weekly|monthly|every:[1-9][0-9]{0,5})$"
+      pattern: "^(|once|none|hourly|daily|weekdays|weekly|monthly|every:[1-9][0-9]{0,5})$"
       maxLength: 255
       default: ""
 
@@ -548,7 +550,7 @@ components:
       type: string
       description: |
         IANA time zone name (for example `UTC` or `America/Chicago`) in which
-        `daily`, `weekly` and `monthly` recurrences keep their wall-clock
+        `daily`, `weekdays`, `weekly` and `monthly` recurrences keep their wall-clock
         time. Instants (`runAt`, `nextRunAt`) are always absolute. The server
         refuses a name it does not know with 400.
       minLength: 1
