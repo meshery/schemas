@@ -59,8 +59,8 @@ func undeclaredRequired(node any, where string) []string {
 	case map[string]any:
 		required, hasRequired := n["required"].([]any)
 		properties, hasProperties := n["properties"].(map[string]any)
-		closed, _ := n["additionalProperties"].(bool)
-		if hasRequired && hasProperties && n["additionalProperties"] != nil && !closed {
+		additional, isBool := n["additionalProperties"].(bool)
+		if hasRequired && hasProperties && isBool && !additional {
 			for _, entry := range required {
 				name, ok := entry.(string)
 				if !ok {
@@ -85,4 +85,35 @@ func undeclaredRequired(node any, where string) []string {
 		}
 	}
 	return out
+}
+
+func TestUndeclaredRequiredOnlyFlagsAdditionalPropertiesFalse(t *testing.T) {
+	object := func(additional any) map[string]any {
+		n := map[string]any{
+			"properties": map[string]any{"a": map[string]any{"type": "string"}},
+			"required":   []any{"a", "b"},
+		}
+		if additional != nil {
+			n["additionalProperties"] = additional
+		}
+		return n
+	}
+	cases := []struct {
+		name       string
+		additional any
+		want       int
+	}{
+		{"false", false, 1},
+		{"true", true, 0},
+		{"absent", nil, 0},
+		{"schema", map[string]any{"type": "string"}, 0},
+		{"empty schema", map[string]any{}, 0},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := undeclaredRequired(object(c.additional), "x"); len(got) != c.want {
+				t.Errorf("additionalProperties %v: got %d problems %v, want %d", c.additional, len(got), got, c.want)
+			}
+		})
+	}
 }
