@@ -13,6 +13,22 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for SocialSite.
+const (
+	SocialSiteBluesky   SocialSite = "bluesky"
+	SocialSiteCompany   SocialSite = "company"
+	SocialSiteFacebook  SocialSite = "facebook"
+	SocialSiteGithub    SocialSite = "github"
+	SocialSiteInstagram SocialSite = "instagram"
+	SocialSiteLinkedin  SocialSite = "linkedin"
+	SocialSitePersonal  SocialSite = "personal"
+	SocialSiteReddit    SocialSite = "reddit"
+	SocialSiteTiktok    SocialSite = "tiktok"
+	SocialSiteWhatsapp  SocialSite = "whatsapp"
+	SocialSiteX         SocialSite = "x"
+	SocialSiteYoutube   SocialSite = "youtube"
+)
+
 // Defines values for UserStatus.
 const (
 	Active    UserStatus = "active"
@@ -264,12 +280,15 @@ type SelectedGrafanaConfig struct {
 
 // Social Various online profiles associated with the user account, like GitHub, LinkedIn, X, and so on.
 type Social struct {
-	// Link The link of the social.
+	// Link The link of the social. Responses carry the canonical profile URL. On a profile update, a platform site (every `SocialSite` member except `company` and `personal`) also accepts a bare handle, with or without a leading `@`, which the server turns into that platform's canonical profile URL; a URL whose host does not belong to the chosen site is refused with 400. `whatsapp` takes a phone number in international format. `company` and `personal` take any http or https URL, with https:// supplied when the scheme is missing. A link submitted unchanged from the stored profile is kept as stored.
 	Link string `json:"link" yaml:"link"`
 
-	// Site The site of the social.
+	// Site The site of the social. The supported values are the members of `SocialSite`. The field stays an open string so that a link stored under any other value remains readable; a profile update refuses a new or changed link whose site is not a `SocialSite` member.
 	Site string `json:"site" yaml:"site"`
 }
+
+// SocialSite A supported kind of user social link. Each platform value names the canonical profile URL a handle maps to: `github` (https://github.com/<handle>), `x` (https://x.com/<handle>), `linkedin` (https://www.linkedin.com/in/<handle>), `reddit` (https://www.reddit.com/user/<handle>), `bluesky` (https://bsky.app/profile/<handle>, where a handle without a dot gets `.bsky.social` appended), `youtube` (https://www.youtube.com/@<handle>), `instagram` (https://www.instagram.com/<handle>), `facebook` (https://www.facebook.com/<handle>), `tiktok` (https://www.tiktok.com/@<handle>) and `whatsapp` (https://wa.me/<digits>). `company` and `personal` are websites with no handle form. `Social.site` deliberately does not reference this enum, so links stored under other values stay readable.
+type SocialSite string
 
 // TeamWithRoles A team the user is a member of, together with the names of the roles assigned to that user within the team. Returned as an item of User.teams.teamsWithRoles. The role names are dynamic, user-generated values (no fixed enumeration).
 type TeamWithRoles struct {
