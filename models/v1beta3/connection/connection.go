@@ -86,6 +86,22 @@ const (
 	DestinationKindYoutube   DestinationKind = "youtube"
 )
 
+// Defines values for GDriveCallbackError.
+const (
+	AccountIdentity          GDriveCallbackError = "account-identity"
+	AuthorizationFailed      GDriveCallbackError = "authorization-failed"
+	AuthorizationStale       GDriveCallbackError = "authorization-stale"
+	AuthorizationUnavailable GDriveCallbackError = "authorization-unavailable"
+	ConnectionFailed         GDriveCallbackError = "connection-failed"
+	DriveAccessNotGranted    GDriveCallbackError = "drive-access-not-granted"
+	OrganizationUnresolved   GDriveCallbackError = "organization-unresolved"
+)
+
+// Defines values for GDriveCallbackLandingGdriveConnected.
+const (
+	N1 GDriveCallbackLandingGdriveConnected = "1"
+)
+
 // Defines values for PlatformSessionIdentity.
 const (
 	PlatformSessionIdentityDrift   PlatformSessionIdentity = "drift"
@@ -119,7 +135,7 @@ type Connection struct {
 	CredentialID *core.Uuid `db:"credential_id" json:"credentialId" yaml:"credentialId,omitempty"`
 
 	// ConnectionType Connection Type (platform, telemetry, collaboration)
-	ConnectionType string `db:"type" json:"type" yaml:"type"`
+	ConnectionType string `db:"type" gorm:"column:type" json:"type" yaml:"type"`
 
 	// SubType Connection Subtype (cloud, identity, metrics, chat, git, orchestration)
 	SubType string `db:"sub_type" json:"subType" yaml:"subType"`
@@ -486,6 +502,24 @@ type DesktopPlatformSessions struct {
 // DestinationKind A connection kind that names a publishing destination. A connection of this kind carries the destination's absolute https URL in `metadata.url` and references its secret through `credentialId`. The `kind` field itself remains an open-ended string.
 type DestinationKind string
 
+// GDriveCallbackError Reason on `/connect/gdrive?gdriveError=<reason>` when a Google Drive authorization attempt does not store a connection.
+type GDriveCallbackError string
+
+// GDriveCallbackLanding Query string of the `/connect/gdrive` landing that `startGDriveAuthorization` and `handleGDriveCallback` redirect to. Success sets `gdriveConnected=1` and `id`. Failure sets `gdriveError`.
+type GDriveCallbackLanding struct {
+	// GdriveConnected Set to `1` when a Google Drive connection was stored.
+	GdriveConnected *GDriveCallbackLandingGdriveConnected `json:"gdriveConnected,omitempty" yaml:"gdriveConnected,omitempty"`
+
+	// Id The stored connection id. Present only with `gdriveConnected=1`.
+	ID *uuid.UUID `json:"id,omitempty" yaml:"id,omitempty"`
+
+	// GdriveError Reason on `/connect/gdrive?gdriveError=<reason>` when a Google Drive authorization attempt does not store a connection.
+	GdriveError *GDriveCallbackError `json:"gdriveError,omitempty" yaml:"gdriveError,omitempty"`
+}
+
+// GDriveCallbackLandingGdriveConnected Set to `1` when a Google Drive connection was stored.
+type GDriveCallbackLandingGdriveConnected string
+
 // K8sContext Kubernetes-specific authentication context projected from a kubernetes connection and its credential. Connection metadata supplies the context identity (id, name, server, version, deployment type, instance and server IDs); the credential secret supplies the auth and cluster material. This is a response projection, not a stored table row.
 type K8sContext struct {
 	// Auth Authentication material for the context (token or kubeconfig reference), sourced from the connection's credential secret.
@@ -716,6 +750,18 @@ type CurrentOrgId = string
 // EnvironmentId defines model for environmentId.
 type EnvironmentId = uuid.UUID
 
+// GdriveCode defines model for gdriveCode.
+type GdriveCode = string
+
+// GdriveProviderError defines model for gdriveProviderError.
+type GdriveProviderError = string
+
+// GdriveScope defines model for gdriveScope.
+type GdriveScope = string
+
+// GdriveState defines model for gdriveState.
+type GdriveState = string
+
 // InstallationId Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.
 // InstallationId defines model for installationId.
 type InstallationId = string
@@ -737,6 +783,9 @@ type PageSize = int
 
 // Search defines model for search.
 type Search = string
+
+// CoreMeshkitError403 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError403 = core.MeshkitError
 
 // CoreMeshkitError409 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError409 = core.MeshkitError

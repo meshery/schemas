@@ -226,3 +226,16 @@ properties:
       db: deleted_at
       json: "deletedAt,omitempty"
     x-order: 20
+  createdByClient:
+    type: string
+    description: >
+      OAuth client ID of the AI app that created the asset. Server-set from
+      the access token, never client-settable (it is not in
+      `MediaAssetPayload`), and never changed by an update. Empty or omitted
+      on an asset a person created. A provider counts an app's `pending`
+      assets by it.
+    maxLength: 255
+    x-oapi-codegen-extra-tags:
+      db: created_by_client
+      json: "createdByClient,omitempty"
+    x-order: 21
