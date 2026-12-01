@@ -1204,7 +1204,6 @@ components:
             new or changed link whose site is not a `SocialSite` member.
         link:
           type: string
-          format: uri
           description: >
             The link of the social. Responses carry the canonical profile URL.
             On a profile update, a platform site (every `SocialSite` member
