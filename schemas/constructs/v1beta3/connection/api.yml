@@ -748,12 +748,14 @@ paths:
         `pausedBy`. The gate is the key Pause schedules (Workflow
         Management / Schedules) in the session organization, the same key
         that sets the organization-wide pause: pausing one computer is
-        strictly less than pausing every schedule in the organization. A
-        caller without that key receives `403`. An unknown connection, a
+        strictly less than pausing every schedule in the organization.
+        The `404` cases take precedence: an unknown connection, a
         connection that is not a live `desktop` connection of the session
         organization, and a caller who is not a live member of the
-        session organization all receive the same `404`, so the answer
-        is not an existence oracle. While the pause stands, no schedule
+        session organization all receive the same `404`, whether or not
+        they hold the key, so the answer is not an existence oracle.
+        `403` is only for a live member targeting a live `desktop`
+        connection of the session organization who lacks the key. While the pause stands, no schedule
         is claimed by this connection; the organization `schedulePause`
         and each schedule's own `paused` state pause independently, and
         lifting one scope never lifts another. The pause does not change

@@ -66,10 +66,13 @@ Contract:
   refused with `400`. The response is `ConnectionSchedulePause`.
 - Authorization: reading the pause rides the summary's membership gate.
   Setting it requires Pause schedules, the key that already pauses the
-  whole organization, so no credential gains power it did not have: a
-  caller without the key receives `403`, and an unknown connection, a
+  whole organization, so no credential gains power it did not have.
+  The `404` cases take precedence: an unknown connection, a
   connection that is not a live `desktop` connection of the session
-  organization, and a non-member caller all receive the same `404`.
+  organization, and a non-member caller all receive the same `404`,
+  whether or not they hold the key. `403` is only for a live member
+  targeting a live `desktop` connection of the session organization
+  who lacks the key.
 - Inheritance: a schedule is claimable by a connection only when the
   schedule is enabled and not paused, the organization is not paused,
   and the connection is not paused. The three scopes are independent:
