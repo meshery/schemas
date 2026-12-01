@@ -8,6 +8,13 @@
     "extension": true
   },
   {
+    "construct": "account_signup",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/account_signup/account_signup.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
     "construct": "activity_metrics",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/activity_metrics/activity_metrics.yaml",
@@ -136,6 +143,13 @@
     "href": "/schemas/constructs/v1beta1/diagnostics/api.yml",
     "core": false,
     "extension": true
+  },
+  {
+    "construct": "discovered_resource",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/discovered_resource/discovered_resource.yaml",
+    "core": false,
+    "extension": false
   },
   {
     "construct": "environment",
@@ -319,6 +333,13 @@
     "construct": "provider_capability",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/provider_capability/provider_capability.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "recognition",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/recognition/community_guide_candidate.yaml",
     "core": false,
     "extension": true
   },

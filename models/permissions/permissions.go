@@ -1439,10 +1439,10 @@ var (
 type OAuthScope string
 
 const (
-	// OAuthScopeContentRead - Read the content items of the organization.
+	// OAuthScopeContentRead - Read the content items and media assets of the organization.
 	OAuthScopeContentRead OAuthScope = "content:read"
 
-	// OAuthScopeContentWrite - Create and edit content items of the organization. Never approves them.
+	// OAuthScopeContentWrite - Create and edit content items and media assets of the organization, including uploading files to the person's connected Google Drive. Never approves them.
 	OAuthScopeContentWrite OAuthScope = "content:write"
 
 	// OAuthScopeScheduleRead - Read the schedules of the organization.

@@ -692,6 +692,47 @@ export interface components {
                 deletedAt?: string | null;
             }[];
         };
+        /** @description JSON shape of the `filter` query parameter on getEvents, sent as a JSON-encoded string. Every field is optional; an omitted field does not filter on it. Unknown fields are ignored. `createdAfter` and `createdBefore` bound `createdAt` so a client can page one time window instead of the whole history; the server applies the bounds once meshkit and Cloud add the fields (meshery/schemas#1397), and until then they are accepted and ignored. The other fields mirror meshkit `models/events.EventsFilter` as it exists today. */
+        EventsFilter: {
+            /** @description Actions to include; an event matches when its action is one of these. */
+            action?: string[];
+            /** @description Categories to include; an event matches when its category is one of these. */
+            category?: string[];
+            /** @description Maximum number of events to return. */
+            limit?: number;
+            /** @description Number of matching events to skip. */
+            offset?: number;
+            /** @description Sort direction, `asc` or `desc`. */
+            order?: string;
+            /** @description Providers to include; an event matches when its provider is one of these. */
+            provider?: string[];
+            /** @description Free-text search over event fields. */
+            search?: string;
+            /** @description Read state to include, `read` or `unread`. */
+            status?: string;
+            /** @description Severities to include; an event matches when its severity is one of these. */
+            severity?: string[];
+            /** @description Field the results are sorted on. */
+            sortOn?: string;
+            /** @description UUIDs of entities the events were performed on. */
+            actedUpon?: string[];
+            /** @description UUIDs of owners to filter events by. */
+            owner?: string[];
+            /** @description UUIDs of systems to filter events by. */
+            systemId?: string[];
+            /**
+             * Format: date-time
+             * @description Lower bound on `createdAt` (inclusive): only events recorded at or after this RFC 3339 timestamp are returned. Omit for no lower bound. Planned: the server applies this bound once meshkit and Cloud add the field (meshery/schemas#1397); until then it is accepted and ignored.
+             */
+            createdAfter?: string;
+            /**
+             * Format: date-time
+             * @description Upper bound on `createdAt` (inclusive): only events recorded at or before this RFC 3339 timestamp are returned. Omit for no upper bound. Planned: the server applies this bound once meshkit and Cloud add the field (meshery/schemas#1397); until then it is accepted and ignored.
+             */
+            createdBefore?: string;
+        } & {
+            [key: string]: unknown;
+        };
         /**
          * @description A CloudEvents specification version a Meshery event is compatible with. Only `1.0` is defined.
          * @enum {string}
@@ -1125,6 +1166,35 @@ export interface components {
                 "text/plain": string;
             };
         };
+        /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
+        OrganizationSelectionRequired: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /**
+                     * @description Machine-readable reason. Always `organization_selection_required` for this body.
+                     * @enum {string}
+                     */
+                    code: "organization_selection_required";
+                    /** @description The sentence the caller is shown. */
+                    message: string;
+                    /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
+                    choices: {
+                        /**
+                         * Format: uuid
+                         * @description Organization ID.
+                         */
+                        id: string;
+                        /** @description Name of the organization. */
+                        name: string;
+                        /** @description Description of the organization. */
+                        description: string;
+                    }[];
+                };
+            };
+        };
         /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
         MeshkitError429: {
             headers: {
@@ -1175,7 +1245,7 @@ export interface components {
         };
     };
     parameters: {
-        /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, the caller's selected organization applies. */
+        /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
         currentOrgId: string;
         /** @description ID of the event. */
         eventId: string;
@@ -1206,8 +1276,8 @@ export interface components {
         cumulative: boolean;
         /** @description Get filtered reponses */
         filter: string;
-        /** @description Get filtered reponses */
-        eventsFilter: string;
+        /** @description JSON-encoded filter string for getEvents; see EventsFilter for the shape. `createdAfter` and `createdBefore` bound `createdAt`, so a client can page one time window instead of the whole history, once the server applies them (meshery/schemas#1397). Until then the bounds are accepted and ignored. Unknown fields are ignored. */
+        getEventsFilter: string;
         /** @description Which events are returned. `user` (default): only the caller's own events (unchanged behavior). `organization`: every member's events in the caller's session organization. Requires organization administration permission in the session organization; callers without it get 403. */
         eventsScope: "user" | "organization";
     };
@@ -2328,13 +2398,13 @@ export interface operations {
                 search?: string;
                 /** @description Get ordered responses */
                 order?: string;
-                /** @description Get filtered reponses */
+                /** @description JSON-encoded filter string for getEvents; see EventsFilter for the shape. `createdAfter` and `createdBefore` bound `createdAt`, so a client can page one time window instead of the whole history, once the server applies them (meshery/schemas#1397). Until then the bounds are accepted and ignored. Unknown fields are ignored. */
                 filter?: string;
                 /** @description Which events are returned. `user` (default): only the caller's own events (unchanged behavior). `organization`: every member's events in the caller's session organization. Requires organization administration permission in the session organization; callers without it get 403. */
                 scope?: "user" | "organization";
             };
             header?: {
-                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, the caller's selected organization applies. */
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
                 "X-Current-Orgid"?: string;
             };
             path?: never;
@@ -2519,6 +2589,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Machine-readable reason. Always `organization_selection_required` for this body.
+                         * @enum {string}
+                         */
+                        code: "organization_selection_required";
+                        /** @description The sentence the caller is shown. */
+                        message: string;
+                        /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
+                        choices: {
+                            /**
+                             * Format: uuid
+                             * @description Organization ID.
+                             */
+                            id: string;
+                            /** @description Name of the organization. */
+                            name: string;
+                            /** @description Description of the organization. */
+                            description: string;
+                        }[];
+                    };
+                };
             };
             /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
             429: {

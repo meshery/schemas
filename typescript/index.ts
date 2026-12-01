@@ -44,6 +44,7 @@ import { components as V1Beta2SubscriptionComponents } from "./generated/v1beta2
 import { components as V1Beta2TokenComponents } from "./generated/v1beta2/token/Token";
 
 // v1beta3
+import { components as V1Beta3DiscoveredResourceComponents } from "./generated/v1beta3/discovered_resource/DiscoveredResource";
 import { components as V1Beta3ErrorComponents } from "./generated/v1beta3/errorcode/Errorcode";
 import { components as V1Beta3EventComponents } from "./generated/v1beta3/event/Event";
 import { components as V1Beta3UserComponents } from "./generated/v1beta3/user/User";
@@ -187,6 +188,44 @@ export namespace v1beta1 {
 export {
   CatalogPublishRjsfSchemaV1Beta2,
   CatalogPublishRjsfUiSchemaV1Beta2,
+  GithubCredentialRjsfSchemaV1Beta1,
+  GithubCredentialRjsfUiSchemaV1Beta1,
+  XCredentialRjsfSchemaV1Beta1,
+  XCredentialRjsfUiSchemaV1Beta1,
+  RedditCredentialRjsfSchemaV1Beta1,
+  RedditCredentialRjsfUiSchemaV1Beta1,
+  LinkedinCredentialRjsfSchemaV1Beta1,
+  LinkedinCredentialRjsfUiSchemaV1Beta1,
+  BlueskyCredentialRjsfSchemaV1Beta1,
+  BlueskyCredentialRjsfUiSchemaV1Beta1,
+  HnCredentialRjsfSchemaV1Beta1,
+  HnCredentialRjsfUiSchemaV1Beta1,
+  SlackCredentialRjsfSchemaV1Beta1,
+  SlackCredentialRjsfUiSchemaV1Beta1,
+  YoutubeCredentialRjsfSchemaV1Beta1,
+  YoutubeCredentialRjsfUiSchemaV1Beta1,
+  MonitoringCredentialRjsfSchemaV1Beta1,
+  MonitoringCredentialRjsfUiSchemaV1Beta1,
+  ObservabilityAndAnalysisCredentialRjsfSchemaV1Beta1,
+  ObservabilityAndAnalysisCredentialRjsfUiSchemaV1Beta1,
+  BlogCredentialRjsfSchemaV1Beta1,
+  BlogCredentialRjsfUiSchemaV1Beta1,
+  TiktokCredentialRjsfSchemaV1Beta1,
+  TiktokCredentialRjsfUiSchemaV1Beta1,
+  InstagramCredentialRjsfSchemaV1Beta1,
+  InstagramCredentialRjsfUiSchemaV1Beta1,
+  FacebookCredentialRjsfSchemaV1Beta1,
+  FacebookCredentialRjsfUiSchemaV1Beta1,
+  SmtpCredentialRjsfSchemaV1Beta1,
+  SmtpCredentialRjsfUiSchemaV1Beta1,
+  GithubOauthCredentialRjsfSchemaV1Beta1,
+  GithubOauthCredentialRjsfUiSchemaV1Beta1,
+  GoogleOauthCredentialRjsfSchemaV1Beta1,
+  GoogleOauthCredentialRjsfUiSchemaV1Beta1,
+  OidcOauthCredentialRjsfSchemaV1Beta1,
+  OidcOauthCredentialRjsfUiSchemaV1Beta1,
+  CredentialRjsfSchemasV1Beta1,
+  CredentialRjsfUiSchemasV1Beta1,
   ConnectionHelmCreateRjsfSchemaV1Beta3,
   ConnectionHelmCreateRjsfUiSchemaV1Beta3,
   DesignImportRjsfSchemaV1Beta3,
@@ -241,6 +280,10 @@ export namespace v1beta2 {
 }
 
 export namespace v1beta3 {
+  // The platform-agnostic envelope MeshSync's discoverers emit
+  // (docs/discovered-resource-envelope-contract.md).
+  export type DiscoveredResource =
+    V1Beta3DiscoveredResourceComponents["schemas"]["DiscoveredResource"];
   // Error definitions and an error event's metadata.error
   // (docs/error-definition-contract.md).
   export type ErrorDefinition =

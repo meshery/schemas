@@ -274,6 +274,41 @@ authorize the App, which the server stores on the caller's GitHub connection
   that would give a connection the GitHub App connection's identity (name `GitHub App`, sub_type
   `git`), and an edit of that connection cannot set or erase its server-written installation keys.
 
+## Google Drive account connections
+
+`v1beta3/connection` declares the Cloud browser flow that connects a Google
+Drive account. Both operations are browser navigations answering `302`, not
+data calls, and are Cloud-only (`x-internal: [cloud]`).
+
+- `startGDriveAuthorization` (`GET /api/integrations/gdrive/authorize`) issues
+  a single-use state bound to the signed-in user, the acting organization and
+  the request host, then redirects to Google with PKCE. An optional `scope`
+  query may add allowlisted scopes; the server always requests `drive.file`,
+  `openid` and `email`. An unknown scope, or a missing host, redirects to
+  `/connect/gdrive?gdriveError=authorization-failed` and does not call Google.
+  When the Drive OAuth client is not configured, the reason is
+  `authorization-unavailable`.
+- The `redirect_uri` sent to Google is the request host plus
+  `/api/integrations/gdrive/callback` when that host is a served Cloud host
+  (the canonical host, a product Cloud host, or a registered custom domain);
+  otherwise it is the configured fallback redirect URL. The code exchange uses
+  the same URI.
+- `handleGDriveCallback` (`GET /api/integrations/gdrive/callback`) is Google's
+  return. It redeems the state for this user, organization and host before
+  exchanging the code. A missing, expired, reused or foreign `state`, a state
+  issued to another user or organization, or a state issued for another host,
+  is `gdriveError=authorization-stale`. The state is consumed on the first
+  redemption attempt, so a later retry with the original user also answers
+  `authorization-stale`. Google's `error` query parameter (Google's name) or a
+  missing `code` is `authorization-failed` after a valid state is redeemed.
+- Every completed attempt lands on `/connect/gdrive`:
+  `gdriveConnected=1&id=<connectionId>` on success, or `gdriveError=<reason>`
+  on failure. That landing query is the per-attempt result; there is no
+  separate status poll.
+- An unauthenticated caller is `401`. A guest (anonymous) session is a MeshKit
+  `403`. Completing the callback is a browser navigation and needs the same
+  user and host as the start, typically via the session cookie on that host.
+
 ## Native client sign-in (loopback + PKCE)
 
 Local native clients (CLIs, desktop agents) sign in with the RFC 8252 loopback
@@ -355,10 +390,10 @@ declared paths carry no `/api` prefix:
 body `OauthConsentDecisionPayload`) decide it, answering the `redirectTo` the browser must navigate
 to. Only the signed-in user the challenge was issued for may read or decide it (`403` otherwise), a
 challenge is single use (`404` once decided or expired), an accept grants only what the client
-requested, and `client.verified` marks trust without blocking. `client.redirectHosts` (https and
-loopback hosts) and `client.appSchemes` (private-use app schemes) are separate lists, so an app is
-never shown as a host. A `503` on a decision means the outcome is unknown: a retry that answers
-`404` means the challenge was already decided. Full contract:
+requested, and `client.verified` marks trust without blocking. `client.redirectHosts` (hosts of
+http and https redirects, with an optional `:port`) and `client.appSchemes` (schemes of every other
+redirect) are separate lists, so an app is never shown as a host. A `503` on a decision means the
+outcome is unknown: a retry that answers `404` means the challenge was already decided. Full contract:
 [`oauth-consent-request-contract.md`](oauth-consent-request-contract.md).
 
 ## Schedules and claims
@@ -430,7 +465,8 @@ owned by `schemas/constructs/v1beta3/connection/api.yml` and
 `GET /{version}/capabilities` (`v1beta3/provider_capability`) is the first
 call a native client makes after it authenticates. Besides the provider's
 features and their endpoints, it carries `contractVersion` (`MAJOR.MINOR`;
-a client refuses a different major) and, on an authenticated request that
+a client refuses a different major; 1.1 added `compatibility` and `session`,
+1.2 added `permissionKeys` to `session`) and, on an authenticated request that
 sends `X-Current-Orgid`, `membership { organizationId, bound }`. The three
 cases stay distinguishable: no `contractVersion` means an older provider, no
 `membership` means the request was not authenticated or named no
@@ -440,14 +476,21 @@ its `{version}` meets the provider's minimum for that client; an outdated
 client still gets `200` with `compatible: false` and must update before it
 registers or keeps a connection alive. An authenticated request also receives
 `session` (the caller's roles, plan and entitlements, and the organization's
-plan, entitlements and device usage for a live member of `X-Current-Orgid`).
-A client reads paths from `capabilities` instead of hard-coding them, and does
-not use a separate health endpoint.
+plan, entitlements, permission keys and device usage for a live member of
+`X-Current-Orgid`). `permissionKeys` (up to 1000 unique UUIDs) is present only
+when the caller is a live member of that organization (`bound: true`). For a
+keychain-scoped token, it is the effective intersection of keys, so actions the
+token cannot perform are not displayed. An empty array indicates the caller holds
+no keys in that organization; an absent property indicates not reported (e.g. an
+older provider or when no organization is named); clients must not read absent as
+empty. A client reads paths from `capabilities` instead of hard-coding them, and
+does not use a separate health endpoint.
 
 ## Hosted MCP tools, requests and idempotent creates
 
 An operation becomes a tool of the hosted MCP server with the operation-level
-`x-mcp` extension (`expose`, optional `title`, required OAuth `scope`). The tool
+`x-mcp` extension (`expose`, optional `title` and `description`, required OAuth
+`scope`). The tool
 name is the `operationId` and the hints derive from the method, so nothing is
 hand-written. Rule 48 of `make validate-schemas` enforces the contract, and a
 scope is a keychain. Full contract:
@@ -455,6 +498,9 @@ scope is a keychain. Full contract:
 
 - Every `x-mcp` operation accepts the optional `X-Current-Orgid` header, the
   shared `currentOrgId` parameter in `v1beta2/core/api.yml`.
+- `insertContentItem` and `updateContentItem` are the only `x-mcp` writes
+  (`content:write`). They queue content for a person's approval (barring an item whose stored policy is `not_required`) and never
+  approve; see [`mcp-operation-contract.md`](mcp-operation-contract.md).
 - A create that is safe to retry takes the optional `Idempotency-Key` header
   (the shared `idempotencyKey` parameter): within 24 hours the same key and the
   same request hash return the stored response, a different hash answers
@@ -462,6 +508,13 @@ scope is a keychain. Full contract:
   answers `409` with the body `code` `idempotency_key_in_flight`. An in-flight
   claim expires after the same 24 hours. `insertContentItem` and
   `createSchedule` take it.
+- A call that needs an acting organization, where the caller named none and
+  more than one of the caller's live organizations qualifies, answers `409`
+  with the body `code` `organization_selection_required` and a `choices` list
+  (`OrganizationSelectionRequiredError`, shared as the
+  `OrganizationSelectionRequired` response in `v1beta2/core`), beside the
+  in-flight body above. A missing organization is never `401`. Resolution
+  order and body: [`mcp-operation-contract.md`](mcp-operation-contract.md#the-organization-selector).
 - `v1beta3/request` is the one generic request-for-a-decision construct:
   `listRequests`, `getRequest`, `approveRequest`, `denyRequest`, with
   `approve` and `deny` as POST action sub-resources like the claim routes.

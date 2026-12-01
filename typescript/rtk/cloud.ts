@@ -18,10 +18,12 @@ export const addTagTypes = [
   "User_users",
   "View_views",
   "Academy_API_Academy",
+  "AccountSignup_accountSignups",
   "BlowhornHealth_blowhornHealth",
   "Claim_claims",
   "Connection_API_Connections",
   "Connection_API_ConnectionDefinitions",
+  "Connection_API_gdrive",
   "ContentItem_contentItems",
   "Design_designs",
   "Design_github",
@@ -41,6 +43,7 @@ export const addTagTypes = [
   "Plan_Plans",
   "Profile_profiles",
   "ProviderCapability_capabilities",
+  "Recognition_recognition",
   "Request_requests",
   "Schedule_schedules",
   "Subscription_Subscriptions",
@@ -220,6 +223,9 @@ const injectedRtkApi = api
       getUserCredentials: build.query<GetUserCredentialsApiResponse, GetUserCredentialsApiArg>({
         query: (queryArg) => ({
           url: `/api/integrations/credentials`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
@@ -921,6 +927,33 @@ const injectedRtkApi = api
         query: (queryArg) => ({ url: `/api/academy/certificates/${queryArg.certificateId}` }),
         providesTags: ["Academy_API_Academy"],
       }),
+      createAccountSignupChallenge: build.mutation<
+        CreateAccountSignupChallengeApiResponse,
+        CreateAccountSignupChallengeApiArg
+      >({
+        query: () => ({ url: `/api/identity/signup-challenges`, method: "POST" }),
+        invalidatesTags: ["AccountSignup_accountSignups"],
+      }),
+      createAccountSignup: build.mutation<CreateAccountSignupApiResponse, CreateAccountSignupApiArg>({
+        query: (queryArg) => ({ url: `/api/identity/signups`, method: "POST", body: queryArg.body }),
+        invalidatesTags: ["AccountSignup_accountSignups"],
+      }),
+      verifyAccountSignup: build.mutation<VerifyAccountSignupApiResponse, VerifyAccountSignupApiArg>({
+        query: (queryArg) => ({
+          url: `/api/identity/signups/${queryArg.signupId}/verify`,
+          method: "POST",
+          body: queryArg.body,
+        }),
+        invalidatesTags: ["AccountSignup_accountSignups"],
+      }),
+      resendAccountSignupCode: build.mutation<ResendAccountSignupCodeApiResponse, ResendAccountSignupCodeApiArg>({
+        query: (queryArg) => ({
+          url: `/api/identity/signups/${queryArg.signupId}/resend-code`,
+          method: "POST",
+          body: queryArg.body,
+        }),
+        invalidatesTags: ["AccountSignup_accountSignups"],
+      }),
       getBlowhornHealth: build.query<GetBlowhornHealthApiResponse, GetBlowhornHealthApiArg>({
         query: () => ({ url: `/api/blowhorn/health` }),
         providesTags: ["BlowhornHealth_blowhornHealth"],
@@ -1042,6 +1075,37 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["Connection_API_Connections"],
       }),
+      reportDesktopPlatformSessions: build.mutation<
+        ReportDesktopPlatformSessionsApiResponse,
+        ReportDesktopPlatformSessionsApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/integrations/connections/desktop/${queryArg.installationId}/platform-sessions`,
+          method: "PUT",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Connection_API_Connections"],
+      }),
+      getPlatformSessions: build.query<GetPlatformSessionsApiResponse, GetPlatformSessionsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/integrations/platform-sessions`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            page: queryArg?.page,
+            pageSize: queryArg?.pageSize,
+            platform: queryArg?.platform,
+            handle: queryArg?.handle,
+            state: queryArg?.state,
+            installationId: queryArg?.installationId,
+          },
+        }),
+        providesTags: ["Connection_API_Connections"],
+      }),
       recordConnectionHeartbeat: build.mutation<RecordConnectionHeartbeatApiResponse, RecordConnectionHeartbeatApiArg>({
         query: (queryArg) => ({
           url: `/api/integrations/connections/${queryArg.connectionId}/heartbeat`,
@@ -1119,6 +1183,26 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["Connection_API_ConnectionDefinitions"],
       }),
+      startGDriveAuthorization: build.query<StartGDriveAuthorizationApiResponse, StartGDriveAuthorizationApiArg>({
+        query: (queryArg) => ({
+          url: `/api/integrations/gdrive/authorize`,
+          params: {
+            scope: queryArg?.scope,
+          },
+        }),
+        providesTags: ["Connection_API_gdrive"],
+      }),
+      handleGDriveCallback: build.query<HandleGDriveCallbackApiResponse, HandleGDriveCallbackApiArg>({
+        query: (queryArg) => ({
+          url: `/api/integrations/gdrive/callback`,
+          params: {
+            state: queryArg?.state,
+            code: queryArg?.code,
+            error: queryArg?.error,
+          },
+        }),
+        providesTags: ["Connection_API_gdrive"],
+      }),
       listContentItems: build.query<ListContentItemsApiResponse, ListContentItemsApiArg>({
         query: (queryArg) => ({
           url: `/api/content-items`,
@@ -1144,6 +1228,7 @@ const injectedRtkApi = api
           body: queryArg.body,
           headers: {
             "Idempotency-Key": queryArg["Idempotency-Key"],
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
           },
         }),
         invalidatesTags: ["ContentItem_contentItems"],
@@ -1162,6 +1247,9 @@ const injectedRtkApi = api
           url: `/api/content-items/${queryArg.contentItemId}`,
           method: "PUT",
           body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
         }),
         invalidatesTags: ["ContentItem_contentItems"],
       }),
@@ -1800,6 +1888,9 @@ const injectedRtkApi = api
       listMediaAssets: build.query<ListMediaAssetsApiResponse, ListMediaAssetsApiArg>({
         query: (queryArg) => ({
           url: `/api/media-assets`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
@@ -1811,15 +1902,32 @@ const injectedRtkApi = api
         providesTags: ["MediaAsset_mediaAssets"],
       }),
       createMediaAsset: build.mutation<CreateMediaAssetApiResponse, CreateMediaAssetApiArg>({
-        query: (queryArg) => ({ url: `/api/media-assets`, method: "POST", body: queryArg.body }),
+        query: (queryArg) => ({
+          url: `/api/media-assets`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
         invalidatesTags: ["MediaAsset_mediaAssets"],
       }),
       getMediaAssetQuota: build.query<GetMediaAssetQuotaApiResponse, GetMediaAssetQuotaApiArg>({
-        query: () => ({ url: `/api/media-assets/quota` }),
+        query: (queryArg) => ({
+          url: `/api/media-assets/quota`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
         providesTags: ["MediaAsset_mediaAssets"],
       }),
       getMediaAsset: build.query<GetMediaAssetApiResponse, GetMediaAssetApiArg>({
-        query: (queryArg) => ({ url: `/api/media-assets/${queryArg.mediaAssetId}` }),
+        query: (queryArg) => ({
+          url: `/api/media-assets/${queryArg.mediaAssetId}`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
         providesTags: ["MediaAsset_mediaAssets"],
       }),
       updateMediaAsset: build.mutation<UpdateMediaAssetApiResponse, UpdateMediaAssetApiArg>({
@@ -1827,19 +1935,39 @@ const injectedRtkApi = api
           url: `/api/media-assets/${queryArg.mediaAssetId}`,
           method: "PUT",
           body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
         }),
         invalidatesTags: ["MediaAsset_mediaAssets"],
       }),
       deleteMediaAsset: build.mutation<DeleteMediaAssetApiResponse, DeleteMediaAssetApiArg>({
-        query: (queryArg) => ({ url: `/api/media-assets/${queryArg.mediaAssetId}`, method: "DELETE" }),
+        query: (queryArg) => ({
+          url: `/api/media-assets/${queryArg.mediaAssetId}`,
+          method: "DELETE",
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
         invalidatesTags: ["MediaAsset_mediaAssets"],
       }),
       completeMediaAsset: build.mutation<CompleteMediaAssetApiResponse, CompleteMediaAssetApiArg>({
-        query: (queryArg) => ({ url: `/api/media-assets/${queryArg.mediaAssetId}/complete`, method: "POST" }),
+        query: (queryArg) => ({
+          url: `/api/media-assets/${queryArg.mediaAssetId}/complete`,
+          method: "POST",
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
         invalidatesTags: ["MediaAsset_mediaAssets"],
       }),
       getMediaAssetDownload: build.query<GetMediaAssetDownloadApiResponse, GetMediaAssetDownloadApiArg>({
-        query: (queryArg) => ({ url: `/api/media-assets/${queryArg.mediaAssetId}/download` }),
+        query: (queryArg) => ({
+          url: `/api/media-assets/${queryArg.mediaAssetId}/download`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
         providesTags: ["MediaAsset_mediaAssets"],
       }),
       getMediaAssetContent: build.query<GetMediaAssetContentApiResponse, GetMediaAssetContentApiArg>({
@@ -2130,6 +2258,18 @@ const injectedRtkApi = api
         }),
         providesTags: ["ProviderCapability_capabilities"],
       }),
+      getCommunityGuideCandidates: build.query<
+        GetCommunityGuideCandidatesApiResponse,
+        GetCommunityGuideCandidatesApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/identity/recognition/community-guide/candidates`,
+          params: {
+            month: queryArg?.month,
+          },
+        }),
+        providesTags: ["Recognition_recognition"],
+      }),
       listRequests: build.query<ListRequestsApiResponse, ListRequestsApiArg>({
         query: (queryArg) => ({
           url: `/api/requests`,
@@ -2180,6 +2320,9 @@ const injectedRtkApi = api
       listSchedules: build.query<ListSchedulesApiResponse, ListSchedulesApiArg>({
         query: (queryArg) => ({
           url: `/api/schedules`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
@@ -2203,7 +2346,12 @@ const injectedRtkApi = api
         invalidatesTags: ["Schedule_schedules"],
       }),
       getScheduleById: build.query<GetScheduleByIdApiResponse, GetScheduleByIdApiArg>({
-        query: (queryArg) => ({ url: `/api/schedules/${queryArg.scheduleId}` }),
+        query: (queryArg) => ({
+          url: `/api/schedules/${queryArg.scheduleId}`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
         providesTags: ["Schedule_schedules"],
       }),
       updateSchedule: build.mutation<UpdateScheduleApiResponse, UpdateScheduleApiArg>({
@@ -2794,7 +2942,7 @@ export type GetFeaturesByOrganizationApiResponse = /** status 200 Features respo
 export type GetFeaturesByOrganizationApiArg = {
   /** The ID of the organization */
   orgId: string;
-  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, the caller's selected organization applies. */
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
 };
 export type GetOrganizationSmtpEnvironmentApiResponse =
@@ -3509,6 +3657,8 @@ export type GetUserCredentialsApiResponse = /** status 200 Credentials response 
   pageSize: number;
 };
 export type GetUserCredentialsApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
   /** Get responses by page */
   page?: number;
   /** Number of responses to return per page. Canonical camelCase pagination parameter; prefer this over the deprecated all-lowercase `pagesize`. */
@@ -3986,16 +4136,205 @@ export type GetMeshModelModelsApiResponse = /** status 200 Model and capabilitie
       id: string;
       /** Connection Name */
       name: string;
+      /** Human-readable description of the connection and its purpose. */
+      description?: string;
+      /** URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL). */
+      url?: string;
       /** Associated Credential ID */
       credentialId?: string;
       /** Connection Type (platform, telemetry, collaboration) */
       type: string;
       /** Connection Subtype (cloud, identity, metrics, chat, git, orchestration) */
       subType: string;
-      /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github) */
+      /** Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop) */
       kind: string;
+      /** Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models */
+      modelReference?: {
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        id: string;
+        /** The unique name for the model within the scope of a registrant. */
+        name: string;
+        /** Version of the model definition. */
+        version: string;
+        /** Human-readable name for the model. */
+        displayName: string;
+        /** Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31). */
+        model: {
+          /** Version of the model as defined by the registrant. */
+          version: string;
+        };
+        registrant: {
+          /** Kind of the registrant. */
+          kind: string;
+        };
+      };
       /** Additional connection metadata */
       metadata?: object;
+      /** Schema for the credential Associated with the connection */
+      credentialSchema?: object;
+      /** Schema for the connection */
+      connectionSchema?: object;
+      /** Visualization styles for the connection, including svgColor and svgWhite used for UI representation. */
+      styles?: {
+        /** Primary color of the component used for UI representation. */
+        primaryColor: string;
+        /** Secondary color of the entity used for UI representation. */
+        secondaryColor?: string;
+        /** White SVG of the entity used for UI representation on dark background. */
+        svgWhite: string;
+        /** Colored SVG of the entity used for UI representation on light background. */
+        svgColor: string;
+        /** Complete SVG of the entity used for UI representation, often inclusive of background. */
+        svgComplete: string;
+        /** The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g. */
+        color?: string;
+        /** The opacity of the label text, including its outline. */
+        textOpacity?: number;
+        /** A comma-separated list of font names to use on the label text. */
+        fontFamily?: string;
+        /** The size of the label text. */
+        fontSize?: string;
+        /** A CSS font style to be applied to the label text. */
+        fontStyle?: string;
+        /** A CSS font weight to be applied to the label text. */
+        fontWeight?: string;
+        /** A transformation to apply to the label text */
+        textTransform?: "none" | "uppercase" | "lowercase";
+        /** The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children. */
+        opacity?: number;
+        /** An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index. */
+        zIndex?: number;
+        /** The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id */
+        label?: string;
+        /** The animation to apply to the element. example ripple,bounce,etc */
+        animation?: object;
+        [key: string]: any;
+      } & {
+        /** The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes) */
+        shape:
+          | "ellipse"
+          | "triangle"
+          | "round-triangle"
+          | "rectangle"
+          | "round-rectangle"
+          | "bottom-round-rectangle"
+          | "cut-rectangle"
+          | "barrel"
+          | "rhomboid"
+          | "diamond"
+          | "round-diamond"
+          | "pentagon"
+          | "round-pentagon"
+          | "hexagon"
+          | "round-hexagon"
+          | "concave-hexagon"
+          | "heptagon"
+          | "round-heptagon"
+          | "octagon"
+          | "round-octagon"
+          | "star"
+          | "tag"
+          | "round-tag"
+          | "vee"
+          | "polygon";
+        /** The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position. */
+        position?: {
+          /** The x-coordinate of the node. */
+          x: number;
+          /** The y-coordinate of the node. */
+          y: number;
+        };
+        /** The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id */
+        bodyText?: string;
+        /** How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'. */
+        bodyTextWrap?: "none" | "wrap" | "ellipsis";
+        /** The maximum width for wrapping text in the node. */
+        bodyTextMaxWidth?: string;
+        /** The opacity of the node's body text, including its outline. */
+        bodyTextOpacity?: number;
+        /** The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g. */
+        bodyTextBackgroundColor?: string;
+        /** The size of the node's body text. */
+        bodyTextFontSize?: number;
+        /** The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g. */
+        bodyTextColor?: string;
+        /** A CSS font weight to be applied to the node's body text. */
+        bodyTextFontWeight?: string;
+        /** A CSS horizontal alignment to be applied to the node's body text. */
+        bodyTextHorizontalAlign?: string;
+        /** A CSS text decoration to be applied to the node's body text. */
+        bodyTextDecoration?: string;
+        /** A CSS vertical alignment to be applied to the node's body text. */
+        bodyTextVerticalAlign?: string;
+        /** The width of the node's body or the width of an edge's line. */
+        width?: number;
+        /** The height of the node's body */
+        height?: number;
+        /** The URL that points to the image to show in the node. */
+        backgroundImage?: string;
+        /** The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g. */
+        backgroundColor?: string;
+        /** Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1. */
+        backgroundBlacken?: number;
+        /** The opacity level of the node's background colour */
+        backgroundOpacity?: number;
+        /** The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+        backgroundPositionX?: string;
+        /** The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+        backgroundPositionY?: string;
+        /** The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+        backgroundOffsetX?: string;
+        /** The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px) */
+        backgroundOffsetY?: string;
+        /** How the background image is fit to the node. Can be 'none', 'contain', or 'cover'. */
+        backgroundFit?: "none" | "contain" | "cover";
+        /** How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'. */
+        backgroundClip?: "none" | "node" | "node-border";
+        /** How the background image's width is determined. Can be 'none', 'inner', or 'outer'. */
+        backgroundWidthRelativeTo?: "none" | "inner" | "outer";
+        /** How the background image's height is determined. Can be 'none', 'inner', or 'outer'. */
+        backgroundHeightRelativeTo?: "none" | "inner" | "outer";
+        /** The size of the node's border. */
+        borderWidth?: number;
+        /** The style of the node's border */
+        borderStyle?: "solid" | "dotted" | "dashed" | "double";
+        /** The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g. */
+        borderColor?: string;
+        /** The opacity of the node's border */
+        borderOpacity?: number;
+        /** The amount of padding around all sides of the node. */
+        padding?: number;
+        /** The horizontal alignment of a node's label */
+        textHalign?: "left" | "center" | "right";
+        /** The vertical alignment of a node's label */
+        textValign?: "top" | "center" | "bottom";
+        /** Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset. */
+        ghost?: "yes" | "no";
+        /** The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+        activeBgColor?: string;
+        /** The opacity of the active background indicator. Selector needs to be *core*. */
+        activeBgOpacity?: string;
+        /** The opacity of the active background indicator. Selector needs to be *core*. */
+        activeBgSize?: string;
+        /** The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+        selectionBoxColor?: string;
+        /** The size of the border on the selection box. Selector needs to be *core* */
+        selectionBoxBorderWidth?: number;
+        /** The opacity of the selection box. Selector needs to be *core* */
+        selectionBoxOpacity?: number;
+        /** The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g. */
+        outsideTextureBgColor?: string;
+        /** The opacity of the area outside the viewport texture. Selector needs to be *core* */
+        outsideTextureBgOpacity?: number;
+        /** An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 ) */
+        shapePolygonPoints?: string;
+        /** The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+        menuBackgroundColor?: string;
+        /** The opacity of the background of the component menu. */
+        menuBackgroundOpacity?: number;
+        /** The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g. */
+        menuForgroundColor?: string;
+      };
       /** Connection Status */
       status:
         | "discovered"
@@ -4006,15 +4345,34 @@ export type GetMeshModelModelsApiResponse = /** status 200 Model and capabilitie
         | "disconnected"
         | "deleted"
         | "not found";
+      /** Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition. */
+      transitionMap?: {
+        [key: string]: {
+          /** The connection state reachable from the current state. */
+          nextState:
+            | "discovered"
+            | "registered"
+            | "connected"
+            | "ignored"
+            | "maintenance"
+            | "disconnected"
+            | "deleted"
+            | "not found";
+          /** Human-readable explanation of when or why this transition occurs. */
+          description?: string;
+        }[];
+      };
       /** User ID who owns this connection */
-      user_id?: string;
-      created_at?: string;
-      updated_at?: string;
-      /** SQL null Timestamp to handle null values of time. */
-      deleted_at?: string;
-      /** The organization the connection belongs to. The server sets it from the session organization. A client-supplied value is ignored. Optional on this superseded shape, which live model responses still embed as `registrant` (`additionalProperties: false`, so the field has to be declared for the server to return it). v1beta3 Connection requires it. Not marked readOnly: this connection is inlined into `POST /api/registry/relationships/evaluate` through a component model's registrant, and readOnly there drops the design field from the generated RTK client.
+      owner?: string;
+      /** Timestamp when the connection was created. */
+      createdAt?: string;
+      /** Timestamp when the connection was last updated. */
+      updatedAt?: string;
+      /** Timestamp when the connection was soft-deleted, if applicable. */
+      deletedAt?: string | null;
+      /** The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.
        */
-      organizationId?: string;
+      organizationId: string;
       /** Associated environments for this connection */
       environments?: {
         /** ID */
@@ -4026,17 +4384,27 @@ export type GetMeshModelModelsApiResponse = /** status 200 Model and capabilitie
         /** Environment description */
         description: string;
         /** Environment organization ID */
-        organization_id: string;
+        organizationId: string;
         /** Environment owner */
         owner?: string;
-        /** Timestamp when the resource was created. */
-        created_at?: string;
+        /** Timestamp when the environment was created. */
+        createdAt?: string;
         /** Additional metadata associated with the environment. */
         metadata?: object;
-        /** Timestamp when the resource was updated. */
-        updated_at?: string;
+        /** Timestamp when the environment was last updated. */
+        updatedAt?: string;
         /** Timestamp when the environment was soft deleted. Null while the environment remains active. */
-        deleted_at?: string | null;
+        deletedAt?: string | null;
+        /** What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).
+                
+                Absent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for "not user", so the property fails closed.
+                
+                At most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a "not `user`" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.
+                
+                Privileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.
+                
+                The database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md. */
+        purpose?: "user" | "administrative";
       }[];
       /** Specifies the version of the schema used for the definition. */
       schemaVersion: string;
@@ -4158,7 +4526,7 @@ export type GetMeshModelModelsApiResponse = /** status 200 Model and capabilitie
       svgColor: string;
       /** SVG representation of the complete model. */
       svgComplete?: string;
-      /** Visual shape used to render the model's entities in design canvases. */
+      /** The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes) */
       shape?:
         | "ellipse"
         | "triangle"
@@ -6787,7 +7155,7 @@ export type GetUserApiResponse = /** status 200 Current user profile and role co
   };
 };
 export type GetUserApiArg = {
-  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, the caller's selected organization applies. */
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
 };
 export type UpdateUserPreferencesApiResponse = unknown;
@@ -9475,6 +9843,187 @@ export type GetCertificateByIdApiArg = {
   /** The ID of the certificate to retrieve */
   certificateId: string;
 };
+export type CreateAccountSignupChallengeApiResponse = /** status 201 The proof-of-work challenge. */ {
+  /** Opaque signed challenge. Echo it back unchanged in `proofOfWork.challenge`. */
+  challenge: string;
+  /** The proof-of-work algorithm. */
+  algorithm: "sha256-leading-zero-bits";
+  /** Number of leading zero bits the digest must have. */
+  difficulty: number;
+  /** When the challenge stops being accepted. */
+  expiresAt: string;
+};
+export type CreateAccountSignupChallengeApiArg = void;
+export type CreateAccountSignupApiResponse =
+  /** status 202 The sign-up was accepted and a verification code was sent. */ {
+    /** Server-generated sign-up ID. This is the `signupId` path parameter of the later operations. */
+    id: string;
+    /** Where the sign-up stands. */
+    status: "pending_verification" | "provisioning" | "completed" | "locked" | "expired";
+    /** The email address as submitted. The caller already knows it. */
+    email: string;
+    /** Name of the calling client, as submitted. It names the minted API token. */
+    clientName: string;
+    /** The state of the email verification. */
+    verification: {
+      /** How the address is verified. */
+      method: "code";
+      /** Where the code is sent. */
+      channel: "email";
+      /** Wrong codes still allowed before the sign-up locks. */
+      attemptsRemaining: number;
+      /** Resends still allowed for this sign-up. */
+      resendsRemaining: number;
+      /** Earliest time resendAccountSignupCode is accepted. */
+      resendAvailableAt: string;
+    };
+    /** The sign-up must be verified before this time. */
+    expiresAt: string;
+    /** When the sign-up was created. */
+    createdAt: string;
+    /** When the sign-up last changed. */
+    updatedAt: string;
+  };
+export type CreateAccountSignupApiArg = {
+  body: {
+    /** Email address of the new account. The verification code is sent here. */
+    email: string;
+    /** Given name of the new user. */
+    firstName: string;
+    /** Family name of the new user. */
+    lastName: string;
+    /** Password of the new account. The identity provider's policy is authoritative; a violation answers 422 `password_rejected`. */
+    password: string;
+    /** Name of the calling client, as for native sign-in. It names the minted API token and is recorded on the sign-up. */
+    clientName: string;
+    /** BASE64URL(SHA256(codeVerifier)), without padding. */
+    codeChallenge: string;
+    /** The PKCE challenge method. Only `S256` is accepted. */
+    codeChallengeMethod: "S256";
+    /** The solved proof-of-work challenge. */
+    proofOfWork: {
+      /** The challenge exactly as AccountSignupChallenge issued it. */
+      challenge: string;
+      /** The string that makes the digest meet the difficulty. */
+      solution: string;
+    };
+  };
+};
+export type VerifyAccountSignupApiResponse =
+  /** status 201 The email address was verified and an API token was minted. */
+    | {
+        /** ID of the completed sign-up. */
+        signupId: string;
+        /** Always `completed`. */
+        status: "completed";
+        /** ID of the new user. */
+        userId: string;
+        /** The minted API token. `token.accessToken` is shown once. */
+        token: {
+          /** Unique identifier for the token. */
+          id: string;
+          /** UUID of the user who owns the token. */
+          owner: string;
+          /** Authentication provider associated with the token. */
+          provider: string;
+          /** Access token value. */
+          accessToken: string;
+          /** Refresh token value when applicable. */
+          refreshToken?: string;
+          /** Human-readable token name. */
+          name: string;
+          /** Purpose for which the token was created. */
+          purpose: string;
+          /** Whether this entry represents an OAuth session. */
+          isOauth: boolean;
+          /** Timestamp when the token was created. */
+          createdAt: string;
+          /** Timestamp when the token was last updated. */
+          updatedAt: string;
+          /** IDs of the keychains this token is limited to. A token is unrestricted only when keychainScoped is false or absent and keychainIds is empty or absent, so every token issued before this field existed keeps working unchanged. A non-empty list always makes the token scoped, whatever keychainScoped says. A scoped token may use only keys that belong to these keychains, intersected with the owner's keys in the organization of the request: the effective keys are never more than the user's own. A scoped token with an empty list holds no keys; it is not unrestricted. A server that stores keychainIds always stores keychainScoped true. Unknown keychain IDs are refused when the token is created. */
+          keychainIds?: string[];
+          /** Time after which the token is no longer accepted. Absent or null means the token never expires, which is the case for every token issued before this field existed. Set when the token is created and not changed afterwards. */
+          expiresAt?: string | null;
+          /** Whether the token is limited to the keys of its keychains. Set by the server at creation: true when the create has a non-empty `keychainIds`. A re-consent that narrows an unrestricted token (false) changes it to true; no other operation changes it, and it is never reset to false. It is read-only to clients. It is stored on the token and never reset, so a scoped token whose keychains have all been deleted stays scoped and holds no keys; a non-empty set of keychain mappings also always means scoped. A token is unrestricted only when keychainScoped is false or absent and keychainIds is empty or absent. A true flag is never unrestricted, even with an empty list. */
+          keychainScoped?: boolean;
+        };
+      }
+    | /** status 202 The account is still being provisioned. Repeat the request after `Retry-After` seconds. */ {
+        /** Server-generated sign-up ID. This is the `signupId` path parameter of the later operations. */
+        id: string;
+        /** Where the sign-up stands. */
+        status: "pending_verification" | "provisioning" | "completed" | "locked" | "expired";
+        /** The email address as submitted. The caller already knows it. */
+        email: string;
+        /** Name of the calling client, as submitted. It names the minted API token. */
+        clientName: string;
+        /** The state of the email verification. */
+        verification: {
+          /** How the address is verified. */
+          method: "code";
+          /** Where the code is sent. */
+          channel: "email";
+          /** Wrong codes still allowed before the sign-up locks. */
+          attemptsRemaining: number;
+          /** Resends still allowed for this sign-up. */
+          resendsRemaining: number;
+          /** Earliest time resendAccountSignupCode is accepted. */
+          resendAvailableAt: string;
+        };
+        /** The sign-up must be verified before this time. */
+        expiresAt: string;
+        /** When the sign-up was created. */
+        createdAt: string;
+        /** When the sign-up last changed. */
+        updatedAt: string;
+      };
+export type VerifyAccountSignupApiArg = {
+  /** Account sign-up ID, as returned by createAccountSignup. */
+  signupId: string;
+  body: {
+    /** The six-digit code from the verification email. */
+    code: string;
+    /** The PKCE code verifier whose S256 challenge createAccountSignup received. */
+    codeVerifier: string;
+  };
+};
+export type ResendAccountSignupCodeApiResponse = /** status 202 A new verification code was sent. */ {
+  /** Server-generated sign-up ID. This is the `signupId` path parameter of the later operations. */
+  id: string;
+  /** Where the sign-up stands. */
+  status: "pending_verification" | "provisioning" | "completed" | "locked" | "expired";
+  /** The email address as submitted. The caller already knows it. */
+  email: string;
+  /** Name of the calling client, as submitted. It names the minted API token. */
+  clientName: string;
+  /** The state of the email verification. */
+  verification: {
+    /** How the address is verified. */
+    method: "code";
+    /** Where the code is sent. */
+    channel: "email";
+    /** Wrong codes still allowed before the sign-up locks. */
+    attemptsRemaining: number;
+    /** Resends still allowed for this sign-up. */
+    resendsRemaining: number;
+    /** Earliest time resendAccountSignupCode is accepted. */
+    resendAvailableAt: string;
+  };
+  /** The sign-up must be verified before this time. */
+  expiresAt: string;
+  /** When the sign-up was created. */
+  createdAt: string;
+  /** When the sign-up last changed. */
+  updatedAt: string;
+};
+export type ResendAccountSignupCodeApiArg = {
+  /** Account sign-up ID, as returned by createAccountSignup. */
+  signupId: string;
+  body: {
+    /** The PKCE code verifier whose S256 challenge createAccountSignup received. */
+    codeVerifier: string;
+  };
+};
 export type GetBlowhornHealthApiResponse = /** status 200 Blowhorn health response */ {
   /** Frozen Blowhorn contract version the server speaks. */
   contractVersion: string;
@@ -10088,7 +10637,7 @@ export type GetConnectionsApiArg = {
   order?: string;
   /** Organization ID to scope the request. */
   orgId?: string;
-  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, the caller's selected organization applies. */
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
   /** Filter connections (general filter string) */
   filter?: string;
@@ -11649,6 +12198,153 @@ export type DeregisterDesktopConnectionApiArg = {
    */
   "X-Current-Orgid"?: string;
 };
+export type ReportDesktopPlatformSessionsApiResponse = /** status 200 The stored report */ {
+  /** Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter. */
+  installationId: string;
+  /** Server time the report was stored. */
+  reportedAt: string;
+  /** Browser sign-ins of one install, at most one per platform and handle, handles compared case-insensitively. */
+  sessions: {
+    /** A social platform whose sign-in lives in a browser session, lowercase, for example `x`, `linkedin` or `reddit`.
+     */
+    platform: string;
+    /** The account handle on the platform, without a leading `@`. Never an email address. Absent when the check could not read it. */
+    handle?: string;
+    /** What the last session check read: `signed_in`, `signed_out`, or `unknown` when the check could not tell (the browser was busy, or the page did not answer).
+     */
+    state: "signed_in" | "signed_out" | "unknown";
+    /** When the install last checked this sign-in, as the install read it. */
+    lastVerifiedAt: string;
+    /** The name of the Blowhorn profile the account is mapped to on this computer. Never an email address. */
+    blowhornProfile?: string;
+    /** The Chrome profile on the computer that holds the sign-in. The Google account email is never part of it. */
+    chromeProfile?: {
+      /** Chrome's profile directory name, for example `Profile 1`. */
+      directory: string;
+      /** The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported. */
+      displayName?: string;
+    };
+    /** Whether the Chrome profile still shows the account the mapping expects: `ok`, `drift` (a different account), `missing` (nobody is signed in), or `unknown`.
+     */
+    identity?: "ok" | "drift" | "missing" | "unknown";
+    /** The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection. */
+    socialConnectionId?: string;
+  }[];
+};
+export type ReportDesktopPlatformSessionsApiArg = {
+  /** Installation identifier from `metadata.installationId`. */
+  installationId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** Browser sign-ins of one install, at most one per platform and handle, handles compared case-insensitively. */
+    sessions: {
+      /** A social platform whose sign-in lives in a browser session, lowercase, for example `x`, `linkedin` or `reddit`.
+       */
+      platform: string;
+      /** The account handle on the platform, without a leading `@`. Never an email address. Absent when the check could not read it. */
+      handle?: string;
+      /** What the last session check read: `signed_in`, `signed_out`, or `unknown` when the check could not tell (the browser was busy, or the page did not answer).
+       */
+      state: "signed_in" | "signed_out" | "unknown";
+      /** When the install last checked this sign-in, as the install read it. */
+      lastVerifiedAt: string;
+      /** The name of the Blowhorn profile the account is mapped to on this computer. Never an email address. */
+      blowhornProfile?: string;
+      /** The Chrome profile on the computer that holds the sign-in. The Google account email is never part of it. */
+      chromeProfile?: {
+        /** Chrome's profile directory name, for example `Profile 1`. */
+        directory: string;
+        /** The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported. */
+        displayName?: string;
+      };
+      /** Whether the Chrome profile still shows the account the mapping expects: `ok`, `drift` (a different account), `missing` (nobody is signed in), or `unknown`.
+       */
+      identity?: "ok" | "drift" | "missing" | "unknown";
+      /** The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection. */
+      socialConnectionId?: string;
+    }[];
+  };
+};
+export type GetPlatformSessionsApiResponse = /** status 200 Where the matching accounts are signed in */ {
+  /** Matches on this page. */
+  locations: {
+    /** The computer a session was reported from. Nothing else of the desktop connection's metadata is shown here. */
+    desktop: {
+      /** The `desktop` connection of the install. */
+      connectionId: string;
+      /** Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter. */
+      installationId: string;
+      hostname?: string;
+      os?: string;
+      /** Connection Status Value */
+      status:
+        | "discovered"
+        | "registered"
+        | "connected"
+        | "ignored"
+        | "maintenance"
+        | "disconnected"
+        | "deleted"
+        | "not found";
+      /** Server time of the connection's last registration or heartbeat. */
+      lastSeenAt?: string;
+      /** Server time the install's report was stored. */
+      reportedAt?: string;
+    };
+    /** One browser sign-in a desktop install checked: an account on a platform, whether it is signed in, when that was last verified, and where on the computer it lives. Carries no cookie, token, credential or Google account email.
+     */
+    session: {
+      /** A social platform whose sign-in lives in a browser session, lowercase, for example `x`, `linkedin` or `reddit`.
+       */
+      platform: string;
+      /** The account handle on the platform, without a leading `@`. Never an email address. Absent when the check could not read it. */
+      handle?: string;
+      /** What the last session check read: `signed_in`, `signed_out`, or `unknown` when the check could not tell (the browser was busy, or the page did not answer).
+       */
+      state: "signed_in" | "signed_out" | "unknown";
+      /** When the install last checked this sign-in, as the install read it. */
+      lastVerifiedAt: string;
+      /** The name of the Blowhorn profile the account is mapped to on this computer. Never an email address. */
+      blowhornProfile?: string;
+      /** The Chrome profile on the computer that holds the sign-in. The Google account email is never part of it. */
+      chromeProfile?: {
+        /** Chrome's profile directory name, for example `Profile 1`. */
+        directory: string;
+        /** The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported. */
+        displayName?: string;
+      };
+      /** Whether the Chrome profile still shows the account the mapping expects: `ok`, `drift` (a different account), `missing` (nobody is signed in), or `unknown`.
+       */
+      identity?: "ok" | "drift" | "missing" | "unknown";
+      /** The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection. */
+      socialConnectionId?: string;
+    };
+  }[];
+  /** Total number of matches on all pages. */
+  totalCount: number;
+  /** Current page number. */
+  page: number;
+  /** Number of elements per page. */
+  pageSize: number;
+};
+export type GetPlatformSessionsApiArg = {
+  /** Page number */
+  page?: number;
+  /** Number of items per page */
+  pageSize?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  /** Only sessions on this platform, for example `x`, `linkedin` or `reddit`. */
+  platform?: string;
+  /** Only sessions of this account handle, compared case-insensitively and without a leading `@`, for example `blowhorn_ai`.
+   */
+  handle?: string;
+  /** Only sessions in this state, for example `signed_in`. */
+  state?: "signed_in" | "signed_out" | "unknown";
+  /** Only sessions reported by this desktop install. */
+  installationId?: string;
+};
 export type RecordConnectionHeartbeatApiResponse = /** status 200 Connection after the heartbeat */ {
   /** Connection ID */
   id: string;
@@ -12496,6 +13192,20 @@ export type DeleteConnectionDefinitionApiArg = {
   /** Connection definition ID */
   connectionDefinitionId: string;
 };
+export type StartGDriveAuthorizationApiResponse = unknown;
+export type StartGDriveAuthorizationApiArg = {
+  /** Space-separated extra OAuth scopes to request, each of which must be allowlisted. The server always requests `drive.file`, `openid` and `email`. An unknown scope redirects to `/connect/gdrive` with `gdriveError=authorization-failed` and does not call Google. */
+  scope?: string;
+};
+export type HandleGDriveCallbackApiResponse = unknown;
+export type HandleGDriveCallbackApiArg = {
+  /** The single-use state `startGDriveAuthorization` issued. */
+  state: string;
+  /** Google's one-time authorization code. Absent when `error` is set. */
+  code?: string;
+  /** Google's error query parameter (Google's parameter name) when authorization is not granted. After a valid state is redeemed this is reported as `gdriveError=authorization-failed`. */
+  error?: string;
+};
 export type ListContentItemsApiResponse = /** status 200 Content item page */ {
   /** Current page number of the result set. */
   page?: number;
@@ -12564,7 +13274,7 @@ export type ListContentItemsApiResponse = /** status 200 Content item page */ {
     /** Position of the item in its thread, counting the root as 0. Present exactly when `threadId` is, unique among the live items of the thread, and greater than the position of the item named by `replyToId`. Set on insert only.
      */
     threadIndex?: number;
-    /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file.
+    /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
      */
     mediaAssetIds?: string[];
     /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item. The client that runs the queue reads this field. For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
@@ -12603,7 +13313,7 @@ export type ListContentItemsApiArg = {
     whose `threadId` names it.
      */
   threadId?: string;
-  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, the caller's selected organization applies. */
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
 };
 export type InsertContentItemApiResponse = /** status 201 Content item created */ {
@@ -12666,7 +13376,7 @@ export type InsertContentItemApiResponse = /** status 201 Content item created *
   /** Position of the item in its thread, counting the root as 0. Present exactly when `threadId` is, unique among the live items of the thread, and greater than the position of the item named by `replyToId`. Set on insert only.
    */
   threadIndex?: number;
-  /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file.
+  /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
    */
   mediaAssetIds?: string[];
   /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item. The client that runs the queue reads this field. For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
@@ -12688,6 +13398,8 @@ export type InsertContentItemApiResponse = /** status 201 Content item created *
 export type InsertContentItemApiArg = {
   /** Client-chosen key that makes a create safe to retry. The server keeps the organization, the user, the key, a hash of the request and the final response for 24 hours. Only a final response that is not a 5xx is stored. The server answers a 5xx only after it has rolled back the write; a 5xx it answers is not stored and releases the key's claim, so a retry with the same key is processed as new. A response the server has committed is final and is stored, even if a gateway in front of the server later fails the client's connection. A retry with the same key and the same request hash returns the stored response without creating anything again. A retry with the same key and a different request hash answers 422 and creates nothing. A retry with the same key that arrives while the earlier request with that key is still being processed answers 409 with the body `code` `idempotency_key_in_flight` and creates nothing. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new. Precedence: while the first request with a key is in flight, every retry with that key answers 409 whatever its body; only once the first request has finished does a retry with a different body answer 422. The in-flight claim of a request that never finished expires 24 hours after it was taken, the same TTL as the stored response; no shorter in-flight lease applies. A retry after that expiry is processed as new. Omitted, the create is not deduplicated. Use a fresh random value (a UUID) per intended create. */
   "Idempotency-Key"?: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
   body: {
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
     id?: string;
@@ -12757,6 +13469,8 @@ export type InsertContentItemApiArg = {
     /** The media assets the item posts, in posting order. Omitted on
         insert means none; omitted on update keeps the stored list (old
         clients send the whole item without it); an empty array clears it.
+        Every id must name a live `ready` media asset of the session
+        organization, else 400.
          */
     mediaAssetIds?: string[];
     /** The item's own approval policy. Optional: omitted on insert, the
@@ -12838,7 +13552,7 @@ export type GetContentItemApiResponse = /** status 200 Content item response */ 
   /** Position of the item in its thread, counting the root as 0. Present exactly when `threadId` is, unique among the live items of the thread, and greater than the position of the item named by `replyToId`. Set on insert only.
    */
   threadIndex?: number;
-  /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file.
+  /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
    */
   mediaAssetIds?: string[];
   /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item. The client that runs the queue reads this field. For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
@@ -12860,7 +13574,7 @@ export type GetContentItemApiResponse = /** status 200 Content item response */ 
 export type GetContentItemApiArg = {
   /** Content item ID */
   contentItemId: string;
-  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, the caller's selected organization applies. */
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
 };
 export type UpdateContentItemApiResponse = /** status 200 Content item updated */ {
@@ -12923,7 +13637,7 @@ export type UpdateContentItemApiResponse = /** status 200 Content item updated *
   /** Position of the item in its thread, counting the root as 0. Present exactly when `threadId` is, unique among the live items of the thread, and greater than the position of the item named by `replyToId`. Set on insert only.
    */
   threadIndex?: number;
-  /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file.
+  /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
    */
   mediaAssetIds?: string[];
   /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item. The client that runs the queue reads this field. For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
@@ -12945,6 +13659,8 @@ export type UpdateContentItemApiResponse = /** status 200 Content item updated *
 export type UpdateContentItemApiArg = {
   /** Content item ID */
   contentItemId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
   body: {
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
     id?: string;
@@ -13014,6 +13730,8 @@ export type UpdateContentItemApiArg = {
     /** The media assets the item posts, in posting order. Omitted on
         insert means none; omitted on update keeps the stored list (old
         clients send the whole item without it); an empty array clears it.
+        Every id must name a live `ready` media asset of the session
+        organization, else 400.
          */
     mediaAssetIds?: string[];
     /** The item's own approval policy. Optional: omitted on insert, the
@@ -17640,12 +18358,12 @@ export type GetEventsApiArg = {
   search?: string;
   /** Get ordered responses */
   order?: string;
-  /** Get filtered reponses */
+  /** JSON-encoded filter string for getEvents; see EventsFilter for the shape. `createdAfter` and `createdBefore` bound `createdAt`, so a client can page one time window instead of the whole history, once the server applies them (meshery/schemas#1397). Until then the bounds are accepted and ignored. Unknown fields are ignored. */
   filter?: string;
   /** Which events are returned. `user` (default): only the caller's own events (unchanged behavior). `organization`: every member's events in the caller's session organization. Requires organization administration permission in the session organization; callers without it get 403.
    */
   scope?: "user" | "organization";
-  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, the caller's selected organization applies. */
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
 };
 export type GetEventFeedApiResponse = /** status 200 Event feed page */ {
@@ -19020,6 +19738,9 @@ export type ListMediaAssetsApiResponse = /** status 200 Media asset page */ {
     updatedAt: string;
     /** Timestamp when the media asset was deleted. A deleted asset is never returned by the API. */
     deletedAt?: string | null;
+    /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. A provider counts an app's `pending` assets by it.
+     */
+    createdByClient?: string;
   }[];
 };
 export type ListMediaAssetsApiArg = {
@@ -19033,6 +19754,8 @@ export type ListMediaAssetsApiArg = {
   order?: string;
   /** Filter by status, evaluated at read time (a `ready` asset past `expiresAt` matches `expired`). */
   status?: "pending" | "ready" | "rejected" | "expired";
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
 };
 export type CreateMediaAssetApiResponse = /** status 201 Media asset created */ {
   /** Server-returned media asset: one image or video file an organization
@@ -19110,6 +19833,9 @@ export type CreateMediaAssetApiResponse = /** status 201 Media asset created */ 
     updatedAt: string;
     /** Timestamp when the media asset was deleted. A deleted asset is never returned by the API. */
     deletedAt?: string | null;
+    /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. A provider counts an app's `pending` assets by it.
+     */
+    createdByClient?: string;
   };
   /** A short-lived grant to move one file's bytes: send one request with `method` to `url` carrying exactly `headers`, before `expiresAt`. The URL is the only credential, it covers this one file, and it must be treated as a secret: never store it, log it or put it in a content item.
    */
@@ -19128,6 +19854,8 @@ export type CreateMediaAssetApiResponse = /** status 201 Media asset created */ 
   };
 };
 export type CreateMediaAssetApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
   body: {
     /** Media type of the file, from a closed allowlist. The server sniffs the stored bytes on completion and rejects an upload whose real type differs. A provider may accept fewer types than this list (`MediaAssetQuota.contentTypes`).
      */
@@ -19152,7 +19880,7 @@ export type CreateMediaAssetApiArg = {
     /** Where to store the file. Required, with no default: the client picks one of the backends `getMediaAssetQuota` lists in `backends`, and a create naming any other answers `400`.
      */
     backend: "r2" | "gdrive";
-    /** The caller's own live Google Drive connection in the session organization. Required when `backend` is `gdrive`, refused otherwise.
+    /** The caller's own live Google Drive connection in the session organization. Optional with `backend` `gdrive`: omitted, the server uses the caller's single live Google Drive connection in the session organization (404 when there is none, 400 asking for `connectionId` when there is more than one). Refused with 400 when `backend` is `r2`.
      */
     connectionId?: string;
     /** Time the asset must stay downloadable until, for example a little after the post that uses it is scheduled. Omitted, the organization's default retention applies from completion.
@@ -19190,8 +19918,19 @@ export type GetMediaAssetQuotaApiResponse = /** status 200 Media asset quota */ 
   /** Total bytes of the organization's live `pending` and `ready` assets. Null when it could not be measured, which must be presented as unknown; a number, including 0, is a measurement.
    */
   bytesUsed: number | null;
+  /** The caller's own live Google Drive connections in the session organization, server-set; empty when there are none. A client with only the content scopes reads it to pick a `connectionId` for a `gdrive` create when it holds more than one, without `connections:read`.
+   */
+  driveConnections: {
+    /** ID of the Google Drive connection. */
+    id: string;
+    /** Display name of the Google Drive connection. */
+    name: string;
+  }[];
 };
-export type GetMediaAssetQuotaApiArg = void;
+export type GetMediaAssetQuotaApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
 export type GetMediaAssetApiResponse = /** status 200 Media asset response */ {
   /** Server-generated media asset ID. Reveals nothing about the file or where it is stored. */
   id: string;
@@ -19251,10 +19990,15 @@ export type GetMediaAssetApiResponse = /** status 200 Media asset response */ {
   updatedAt: string;
   /** Timestamp when the media asset was deleted. A deleted asset is never returned by the API. */
   deletedAt?: string | null;
+  /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. A provider counts an app's `pending` assets by it.
+   */
+  createdByClient?: string;
 };
 export type GetMediaAssetApiArg = {
   /** Media asset ID */
   mediaAssetId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
 };
 export type UpdateMediaAssetApiResponse = /** status 200 Media asset updated */ {
   /** Server-generated media asset ID. Reveals nothing about the file or where it is stored. */
@@ -19315,10 +20059,15 @@ export type UpdateMediaAssetApiResponse = /** status 200 Media asset updated */ 
   updatedAt: string;
   /** Timestamp when the media asset was deleted. A deleted asset is never returned by the API. */
   deletedAt?: string | null;
+  /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. A provider counts an app's `pending` assets by it.
+   */
+  createdByClient?: string;
 };
 export type UpdateMediaAssetApiArg = {
   /** Media asset ID */
   mediaAssetId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
   body: {
     /** New time the asset must stay downloadable until. Must be in the future and within `maxRetentionDays` from now. */
     retainUntil: string;
@@ -19328,6 +20077,8 @@ export type DeleteMediaAssetApiResponse = unknown;
 export type DeleteMediaAssetApiArg = {
   /** Media asset ID */
   mediaAssetId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
 };
 export type CompleteMediaAssetApiResponse = /** status 200 Media asset ready */ {
   /** Server-generated media asset ID. Reveals nothing about the file or where it is stored. */
@@ -19388,10 +20139,15 @@ export type CompleteMediaAssetApiResponse = /** status 200 Media asset ready */ 
   updatedAt: string;
   /** Timestamp when the media asset was deleted. A deleted asset is never returned by the API. */
   deletedAt?: string | null;
+  /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. A provider counts an app's `pending` assets by it.
+   */
+  createdByClient?: string;
 };
 export type CompleteMediaAssetApiArg = {
   /** Media asset ID */
   mediaAssetId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
 };
 export type GetMediaAssetDownloadApiResponse = /** status 200 Media asset download */ {
   /** HTTP method to use. `PUT` for an upload, `GET` for a download. */
@@ -19409,6 +20165,8 @@ export type GetMediaAssetDownloadApiResponse = /** status 200 Media asset downlo
 export type GetMediaAssetDownloadApiArg = {
   /** Media asset ID */
   mediaAssetId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
 };
 export type GetMediaAssetContentApiResponse = /** status 200 Media asset bytes */ Blob;
 export type GetMediaAssetContentApiArg = {
@@ -19562,14 +20320,16 @@ export type GetOauthConsentRequestApiResponse = /** status 200 The pending OAuth
   client: {
     /** OAuth client ID. An identifier issued by the identity provider, not a UUID. */
     clientId: string;
-    /** Display name the client registered. Empty when it registered none. Self-asserted by the client; only `verified` marks trust. */
+    /** Display name the client registered. Empty when it registered none. Self-asserted by a dynamically registered client; set by the operator for an operator-managed client. Only `verified` marks trust. */
     clientName: string;
-    /** The network hosts the client can send the user to after the decision: the host of each https redirect URI (for example `app.example.com`) and of each loopback redirect URI (`127.0.0.1` or `[::1]`), without duplicates. Only redirect URIs whose scheme is `https`, or `http` on a loopback IP literal, are listed here; the `localhost` hostname is never registered (RFC 8252 section 8.3), and a private-use app redirect is listed in `appSchemes` instead. Lowercase ASCII, with no scheme, port or path; an internationalized hostname is sent in IDNA A-label (punycode) form. Empty when the client registered only app redirects; `redirectHosts` and `appSchemes` are never both empty. */
+    /** The network hosts the client can send the user to after the decision: the host of each http or https redirect URI, with its port when the redirect has one, without duplicates. For a dynamically registered client, registration policy limits these to `https` hosts and loopback http hosts (`127.0.0.1` or `[::1]`), and never `localhost` (RFC 8252 section 8.3). For an operator-managed client any http or https redirect is listed, so a host may also be a single-label name such as `localhost`. A redirect URI of any other scheme is listed in `appSchemes` instead. Empty when the client registered only app redirects; `redirectHosts` and `appSchemes` are never both empty. */
     redirectHosts: string[];
-    /** The private-use URI schemes (RFC 8252 section 7.1) of the client's app redirect URIs, without duplicates, for example `vscode` or `com.example.app`: the app that claims the scheme on the user's device receives the user after the decision. Registration accepts a private-use scheme only when it is on the server-side app-scheme allowlist read from configuration (defaults `vscode` and `cursor`), so only allowlisted schemes appear here. A reverse-domain scheme such as `com.example.app` names an app, not a host, and must not be shown as one. Empty when the client registered only https and loopback redirects; `redirectHosts` and `appSchemes` are never both empty. */
+    /** The URI schemes of the client's app redirect URIs (any scheme other than http and https), without duplicates, for example `vscode` or `com.example.app`: the app that claims the scheme on the user's device receives the user after the decision. For a dynamically registered client, registration accepts a private-use scheme (RFC 8252 section 7.1) only when it is on the server-side app-scheme allowlist read from configuration (defaults `vscode` and `cursor`), so only allowlisted schemes appear here. For an operator-managed client any other scheme is listed, as registered. A reverse-domain scheme such as `com.example.app` names an app, not a host, and must not be shown as one. Empty when every redirect URI of the client is http or https; `redirectHosts` and `appSchemes` are never both empty. */
     appSchemes: string[];
-    /** Derived only from the client's redirect targets, never from `clientName` or `clientId`: true only when every redirect URI of the client matches one operator-listed known-client entry (that entry's https hosts or its app schemes). Marks trust and never blocks: a false value is shown as an unverified client, and the user may still allow it. */
+    /** Marks trust and never blocks. For a dynamically registered client it is true only when every redirect URI of the client matches one operator-listed known-client entry (that entry's https hosts or its app schemes). For an operator-managed client it is true when the operator set the verified mark in the client's identity-provider metadata, which only the admin API can write; a client can never set or clear it. It is never derived from a self-asserted name or from the client ID. A false value is shown as an unverified client, and the user may still allow it. */
     verified: boolean;
+    /** An https URL of the client's logo image. Sent only for an operator-managed client whose operator set one; never sent for a dynamically registered client, whose self-asserted logo is not shown. Omitted when there is none. */
+    logoUri?: string;
   };
   /** Scopes the client asks for, as the identity provider recorded them. An accept grants only what the client requested, never more: these scopes, and any audience the client asked the identity provider for. Empty when the client asks for none. */
   requestedScopes: string[];
@@ -20810,7 +21570,7 @@ export type GetProviderCapabilitiesApiResponse = /** status 200 The capabilities
     /** Where the client can get an update, when the provider knows one. */
     upgradeUrl?: string;
   };
-  /** The authenticated caller's session as the provider sees it: who the caller is, the caller's roles, and, for the organization named by `X-Current-Orgid` when the caller is a live member of it, that organization's roles, plan, entitlements and device usage. Present only on an authenticated request.
+  /** The authenticated caller's session as the provider sees it: who the caller is, the caller's roles, and, for the organization named by `X-Current-Orgid` when the caller is a live member of it, that organization's roles, plan, entitlements, permission keys and device usage. Present only on an authenticated request.
    */
   session?: {
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
@@ -20886,6 +21646,9 @@ export type GetProviderCapabilitiesApiResponse = /** status 200 The capabilities
       /** Timestamp when the resource was updated. */
       updated_at: string;
     }[];
+    /** The IDs of the permission keys the caller holds in the organization named by `X-Current-Orgid`. Present only when the caller is a live member of that organization. For a keychain-scoped token, this is the effective intersection of keys, so actions the token cannot perform are not displayed. An empty array indicates the caller holds no keys; an absent property indicates not reported (e.g., an older provider or when no organization is named). Clients must not read absent as empty.
+     */
+    permissionKeys?: string[];
     /** Registered devices (live `desktop` connections) in the organization against the organization's device limit. Registrations over the limit are accepted; `overLimit` flags the organization instead.
      */
     deviceUsage?: {
@@ -20924,6 +21687,40 @@ export type GetProviderCapabilitiesApiArg = {
   client?: string;
   /** Operating system of the client, used to select packages. */
   os?: string;
+};
+export type GetCommunityGuideCandidatesApiResponse = /** status 200 Community Guide candidates for the month */ {
+  /** The UTC calendar month counted, formatted `YYYY-MM`. */
+  month: string;
+  /** Minimum number of distinct givers a recipient needed to be listed. */
+  minGivers: number;
+  /** Slug of the badge the candidates are being considered for. */
+  badge: string;
+  /** Recipients resolved to a Layer5 user, most givers first. */
+  candidates: {
+    /** Layer5 user ID the recipient resolved to. */
+    userId: string;
+    /** Email address of the resolved Layer5 user. */
+    email: string;
+    /** Identity provider the kudos recipient was recorded under, for example `github`. */
+    provider: string;
+    /** The recipient's identifier at the provider, for example a numeric GitHub ID. */
+    externalId: string;
+    /** Number of distinct givers who gave the recipient valid kudos in the month. */
+    givers: number;
+  }[];
+  /** Recipients who could not be resolved to a Layer5 user. */
+  needsInfo: {
+    /** Identity provider the kudos recipient was recorded under, for example `github` or `slack`. */
+    provider: string;
+    /** The recipient's identifier at the provider. */
+    externalId: string;
+    /** Number of distinct givers who gave the recipient valid kudos in the month. */
+    givers: number;
+  }[];
+};
+export type GetCommunityGuideCandidatesApiArg = {
+  /** UTC calendar month to count, formatted `YYYY-MM`. Defaults to the previous month. */
+  month?: string;
 };
 export type ListRequestsApiResponse = /** status 200 Requests page */ {
   /** Current page number of the result set. */
@@ -20967,7 +21764,7 @@ export type ListRequestsApiResponse = /** status 200 Requests page */ {
   }[];
 };
 export type ListRequestsApiArg = {
-  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, the caller's selected organization applies. */
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
   /** Get responses by page */
   page?: number;
@@ -21013,7 +21810,7 @@ export type GetRequestApiResponse = /** status 200 Request response */ {
   updatedAt: string;
 };
 export type GetRequestApiArg = {
-  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, the caller's selected organization applies. */
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
   /** Request ID */
   requestId: string;
@@ -21051,7 +21848,7 @@ export type ApproveRequestApiResponse = /** status 200 Request approved */ {
   updatedAt: string;
 };
 export type ApproveRequestApiArg = {
-  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, the caller's selected organization applies. */
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
   /** Request ID */
   requestId: string;
@@ -21093,7 +21890,7 @@ export type DenyRequestApiResponse = /** status 200 Request denied */ {
   updatedAt: string;
 };
 export type DenyRequestApiArg = {
-  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, the caller's selected organization applies. */
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
   /** Request ID */
   requestId: string;
@@ -21254,6 +22051,8 @@ export type ListSchedulesApiResponse = /** status 200 Schedules page */ {
   }[];
 };
 export type ListSchedulesApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
   /** Get responses by page */
   page?: number;
   /** Number of items per page. */
@@ -21655,6 +22454,8 @@ export type GetScheduleByIdApiResponse = /** status 200 Schedule response */ {
 export type GetScheduleByIdApiArg = {
   /** Schedule ID */
   scheduleId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
 };
 export type UpdateScheduleApiResponse = /** status 200 Schedule updated */ {
   /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
@@ -24727,6 +25528,10 @@ export const {
   useLazyGetAcademyAdminRegistrationsQuery,
   useGetCertificateByIdQuery,
   useLazyGetCertificateByIdQuery,
+  useCreateAccountSignupChallengeMutation,
+  useCreateAccountSignupMutation,
+  useVerifyAccountSignupMutation,
+  useResendAccountSignupCodeMutation,
   useGetBlowhornHealthQuery,
   useLazyGetBlowhornHealthQuery,
   useListClaimsQuery,
@@ -24747,6 +25552,9 @@ export const {
   useGetDesktopConnectionsOfOrganizationQuery,
   useLazyGetDesktopConnectionsOfOrganizationQuery,
   useDeregisterDesktopConnectionMutation,
+  useReportDesktopPlatformSessionsMutation,
+  useGetPlatformSessionsQuery,
+  useLazyGetPlatformSessionsQuery,
   useRecordConnectionHeartbeatMutation,
   useGetKubernetesContextQuery,
   useLazyGetKubernetesContextQuery,
@@ -24759,6 +25567,10 @@ export const {
   useLazyGetConnectionDefinitionQuery,
   useUpdateConnectionDefinitionMutation,
   useDeleteConnectionDefinitionMutation,
+  useStartGDriveAuthorizationQuery,
+  useLazyStartGDriveAuthorizationQuery,
+  useHandleGDriveCallbackQuery,
+  useLazyHandleGDriveCallbackQuery,
   useListContentItemsQuery,
   useLazyListContentItemsQuery,
   useInsertContentItemMutation,
@@ -24934,6 +25746,8 @@ export const {
   useRemoveConnectionFromProfileMutation,
   useGetProviderCapabilitiesQuery,
   useLazyGetProviderCapabilitiesQuery,
+  useGetCommunityGuideCandidatesQuery,
+  useLazyGetCommunityGuideCandidatesQuery,
   useListRequestsQuery,
   useLazyListRequestsQuery,
   useGetRequestQuery,
