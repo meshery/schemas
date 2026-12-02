@@ -36,3 +36,27 @@ func TestPreferenceScan_ValidSelectedOrganizationIdPreserved(t *testing.T) {
 		t.Fatalf("expected %s, got %s", id, p.SelectedOrganizationId)
 	}
 }
+
+func TestPreferenceScan_ReusedReceiverDropsPreviousRow(t *testing.T) {
+	id := uuid.Must(uuid.NewV4())
+	p := &Preference{}
+	first := `{"anonymousUsageStats":true,"selectedOrganizationId":"` + id.String() + `","dashboardPreferences":{"first":1}}`
+	if err := p.Scan([]byte(first)); err != nil {
+		t.Fatalf("scan first row: %v", err)
+	}
+
+	// The second row omits anonymousUsageStats, carries a legacy empty
+	// selectedOrganizationId and a different dashboardPreferences key.
+	if err := p.Scan([]byte(`{"selectedOrganizationId":"","dashboardPreferences":{"second":2}}`)); err != nil {
+		t.Fatalf("scan second row: %v", err)
+	}
+	if p.AnonymousUsageStats {
+		t.Fatalf("anonymousUsageStats kept the previous row's value")
+	}
+	if p.SelectedOrganizationId != uuid.Nil {
+		t.Fatalf("expected zero UUID, got the previous row's %s", p.SelectedOrganizationId)
+	}
+	if _, ok := p.DashboardPreferences["first"]; ok || len(p.DashboardPreferences) != 1 {
+		t.Fatalf("dashboardPreferences kept the previous row's keys: %v", p.DashboardPreferences)
+	}
+}
