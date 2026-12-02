@@ -161,7 +161,7 @@ func TestMapObject(t *testing.T) {
 	})
 
 	t.Run("RoundTrip", func(t *testing.T) {
-		for _, original := range []MapObject{nil, {"k": "v"}} {
+		for _, original := range []MapObject{nil, {}, {"k": "v"}} {
 			val, err := original.Value()
 			assert.NoError(t, err)
 
