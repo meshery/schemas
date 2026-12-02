@@ -32,4 +32,4 @@ A test never switches the relay on or off. The administrator's enable switch (`s
 - Access: organization admin or owner only, the same permission as a write, because there is no read-only form of dialling an arbitrary host.
 - The operation declares `400`, `401`, `403`, `404`, `429` and `500`.
 
-The wording is pinned by `validation/organization_smtp_test_operation_test.go`.
+The structure (optional receipt fields, their length bounds and the declared responses) is pinned by `validation/organization_smtp_test_operation_test.go`.
