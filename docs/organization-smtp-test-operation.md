@@ -27,8 +27,8 @@ A test never switches the relay on or off. The administrator's enable switch (`s
 
 ## Limits and access
 
-- Rate limit: a test that sends a message is limited per organization and answers `429`. The probe is not rate limited.
-- Recipient policy: any single address; it is not restricted to organization members.
+- Rate limit: a test that sends a message is limited per organization, per caller and globally, and answers `429` with `Retry-After`. The probe is not rate limited.
+- Recipient policy: a real test message goes to a single address. While the configuration's from domain is not yet verified (`fromDomainVerifiedAt` unset) the recipient must be the calling administrator's own account address; any other recipient is refused with `400` and nothing is sent, so an account cannot use an unverified from domain to spoof mail to anyone. Once the from domain is verified any single address is allowed.
 - Access: organization admin or owner only, the same permission as a write, because there is no read-only form of dialling an arbitrary host.
 - The operation declares `400`, `401`, `403`, `404`, `429` and `500`.
 

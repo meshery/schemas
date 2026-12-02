@@ -295,8 +295,12 @@ paths:
       summary: Test an organization's SMTP configuration, optionally by sending a test message
       description: >-
         Two modes, chosen by whether `to` is supplied. With `to`, delivers a
-        real, clearly-labelled test message to that single address through the
-        configured server and reports a classified outcome. A real delivery
+        real, clearly-labelled test message to a single address through the
+        configured server and reports a classified outcome. While the
+        configuration's from domain is not yet verified (`fromDomainVerifiedAt`
+        unset) the recipient must be the calling administrator's own account
+        address; any other recipient is refused with `400` and nothing is sent.
+        Once the from domain is verified any single address is allowed. A real delivery
         rather than only a connection probe on purpose: a server that connects
         and authenticates but refuses the sender or the recipient is the most
         common misconfiguration, and a probe reports it healthy. With `to`
@@ -318,7 +322,8 @@ paths:
 
         The operation takes the same permission as a write, because there is no
         read-only form of dialling an arbitrary host, and a test that sends a
-        message is rate limited per organization (`429`).
+        message is rate limited per organization, per caller and globally (`429`
+        with `Retry-After`).
 
         Failures are classified outcomes and carry no text from the remote
         server. The one exception is `serverReply`, present only when `sentTo`
@@ -758,8 +763,11 @@ components:
         to:
           $ref: ../core/api.yml#/components/schemas/email
           description: >-
-            Recipient of the test message: any single address (no restriction to
-            organization members). When supplied, a real,
+            Recipient of the test message. While the configuration's from domain is
+            not yet verified (`fromDomainVerifiedAt` unset) it must be the
+            calling administrator's own account address; any other recipient is
+            refused with `400` and nothing is sent. Once the from domain is
+            verified any single address is allowed. When supplied, a real,
             clearly-labelled test message is delivered to this single address
             through the organization's configured mail server, even before the
             configuration is enabled or its from domain is verified. When
@@ -848,7 +856,7 @@ components:
           type: string
           description: >-
             The mail server's final reply to the end of DATA (for example
-            `250 2.0.0 OK 1700000000 abc - gsmtp`). Printable ASCII
+            `250 2.0.0 Ok: queued as 4FJ2K1`). Printable ASCII
             (0x20-0x7E) only, with control characters removed; a multi-line
             reply is joined with single spaces and the result is truncated to
             200 characters. Present only when `sentTo` is present and `outcome`
