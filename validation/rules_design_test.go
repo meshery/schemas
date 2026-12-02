@@ -904,7 +904,7 @@ func TestCreateResponseDescription_Deterministic(t *testing.T) {
 	}{
 		{
 			code:        "200",
-			description: "Claim renewed",
+			description: "New claim renewed",
 		},
 		{
 			code:        "409",
