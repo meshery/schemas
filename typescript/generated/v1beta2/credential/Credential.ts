@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Get credentials
-         * @description Retrieves all credentials belonging to the authenticated user.
+         * @description Lists the caller's own credentials in the acting organization (credentials designated for it via orgOwner, or used by the owner's own live connection in it) plus credentials linked to no organization. The acting organization is X-Current-Orgid, else the caller's selected organization, else the only qualifying one. When several organizations qualify and none is named, the response is 409 with choices. When none qualifies, the response is 403. When the named organization is one the caller is not a live member of, the response is 404, the same as an unknown organization.
          */
         get: operations["getUserCredentials"];
         /**
@@ -56,6 +56,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/integrations/credentials/{credentialId}/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transfer credential ownership
+         * @description Transfers ownership of a credential to another user. The authenticated user must be the current owner or have the appropriate RBAC permission. This intentionally bypasses the userId-pinning guard applied to normal credential updates.
+         */
+        post: operations["transferCredentialOwnership"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -74,6 +94,11 @@ export interface components {
              * @description UUID of the user who owns this credential.
              */
             userId: string;
+            /**
+             * Format: uuid
+             * @description UUID of the organization designated as the owner of this credential, for credentials that belong to a brand profile rather than to a person. Optional and independent of userId: userId continues to identify the user who created and owns the record, while orgOwner designates the organization the credential is for.
+             */
+            orgOwner?: string;
             /** @description Credential type (e.g. token, basic, AWS). */
             type: string;
             /** @description Key-value pairs containing the sensitive credential data. */
@@ -108,6 +133,11 @@ export interface components {
              * @description UUID of the user who owns this credential.
              */
             userId?: string;
+            /**
+             * Format: uuid
+             * @description UUID of the organization to designate as the owner of this credential. A caller may supply this field; the server authorizes it against the authenticated principal and rejects the request when that principal may not write for the named organization.
+             */
+            orgOwner?: string;
             /** @description Credential type (e.g. token, basic, AWS). */
             type: string;
             /** @description Key-value pairs containing the sensitive credential data. */
@@ -129,6 +159,11 @@ export interface components {
                  * @description UUID of the user who owns this credential.
                  */
                 userId: string;
+                /**
+                 * Format: uuid
+                 * @description UUID of the organization designated as the owner of this credential, for credentials that belong to a brand profile rather than to a person. Optional and independent of userId: userId continues to identify the user who created and owns the record, while orgOwner designates the organization the credential is for.
+                 */
+                orgOwner?: string;
                 /** @description Credential type (e.g. token, basic, AWS). */
                 type: string;
                 /** @description Key-value pairs containing the sensitive credential data. */
@@ -176,6 +211,15 @@ export interface components {
                 "text/plain": string;
             };
         };
+        /** @description Forbidden */
+        403: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "text/plain": string;
+            };
+        };
         /** @description Result not found */
         404: {
             headers: {
@@ -194,8 +238,39 @@ export interface components {
                 "text/plain": string;
             };
         };
+        /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
+        OrganizationSelectionRequired: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /**
+                     * @description Machine-readable reason. Always `organization_selection_required` for this body.
+                     * @enum {string}
+                     */
+                    code: "organization_selection_required";
+                    /** @description The sentence the caller is shown. */
+                    message: string;
+                    /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
+                    choices: {
+                        /**
+                         * Format: uuid
+                         * @description Organization ID.
+                         */
+                        id: string;
+                        /** @description Name of the organization. */
+                        name: string;
+                        /** @description Description of the organization. */
+                        description: string;
+                    }[];
+                };
+            };
+        };
     };
     parameters: {
+        /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+        currentOrgId: string;
         /** @description Credential ID */
         credentialId: string;
         /** @description Credential ID */
@@ -237,7 +312,10 @@ export interface operations {
                 /** @description Get ordered responses */
                 order?: string;
             };
-            header?: never;
+            header?: {
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                "X-Current-Orgid"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -264,6 +342,11 @@ export interface operations {
                              * @description UUID of the user who owns this credential.
                              */
                             userId: string;
+                            /**
+                             * Format: uuid
+                             * @description UUID of the organization designated as the owner of this credential, for credentials that belong to a brand profile rather than to a person. Optional and independent of userId: userId continues to identify the user who created and owns the record, while orgOwner designates the organization the credential is for.
+                             */
+                            orgOwner?: string;
                             /** @description Credential type (e.g. token, basic, AWS). */
                             type: string;
                             /** @description Key-value pairs containing the sensitive credential data. */
@@ -302,6 +385,53 @@ export interface operations {
                     "text/plain": string;
                 };
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Machine-readable reason. Always `organization_selection_required` for this body.
+                         * @enum {string}
+                         */
+                        code: "organization_selection_required";
+                        /** @description The sentence the caller is shown. */
+                        message: string;
+                        /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
+                        choices: {
+                            /**
+                             * Format: uuid
+                             * @description Organization ID.
+                             */
+                            id: string;
+                            /** @description Name of the organization. */
+                            name: string;
+                            /** @description Description of the organization. */
+                            description: string;
+                        }[];
+                    };
+                };
+            };
             /** @description Internal server error */
             500: {
                 headers: {
@@ -335,6 +465,11 @@ export interface operations {
                      * @description UUID of the user who owns this credential.
                      */
                     userId?: string;
+                    /**
+                     * Format: uuid
+                     * @description UUID of the organization to designate as the owner of this credential. A caller may supply this field; the server authorizes it against the authenticated principal and rejects the request when that principal may not write for the named organization.
+                     */
+                    orgOwner?: string;
                     /** @description Credential type (e.g. token, basic, AWS). */
                     type: string;
                     /** @description Key-value pairs containing the sensitive credential data. */
@@ -362,6 +497,11 @@ export interface operations {
                          * @description UUID of the user who owns this credential.
                          */
                         userId: string;
+                        /**
+                         * Format: uuid
+                         * @description UUID of the organization designated as the owner of this credential, for credentials that belong to a brand profile rather than to a person. Optional and independent of userId: userId continues to identify the user who created and owns the record, while orgOwner designates the organization the credential is for.
+                         */
+                        orgOwner?: string;
                         /** @description Credential type (e.g. token, basic, AWS). */
                         type: string;
                         /** @description Key-value pairs containing the sensitive credential data. */
@@ -444,6 +584,11 @@ export interface operations {
                      * @description UUID of the user who owns this credential.
                      */
                     userId?: string;
+                    /**
+                     * Format: uuid
+                     * @description UUID of the organization to designate as the owner of this credential. A caller may supply this field; the server authorizes it against the authenticated principal and rejects the request when that principal may not write for the named organization.
+                     */
+                    orgOwner?: string;
                     /** @description Credential type (e.g. token, basic, AWS). */
                     type: string;
                     /** @description Key-value pairs containing the sensitive credential data. */
@@ -471,6 +616,11 @@ export interface operations {
                          * @description UUID of the user who owns this credential.
                          */
                         userId: string;
+                        /**
+                         * Format: uuid
+                         * @description UUID of the organization designated as the owner of this credential, for credentials that belong to a brand profile rather than to a person. Optional and independent of userId: userId continues to identify the user who created and owns the record, while orgOwner designates the organization the credential is for.
+                         */
+                        orgOwner?: string;
                         /** @description Credential type (e.g. token, basic, AWS). */
                         type: string;
                         /** @description Key-value pairs containing the sensitive credential data. */
@@ -610,6 +760,11 @@ export interface operations {
                          * @description UUID of the user who owns this credential.
                          */
                         userId: string;
+                        /**
+                         * Format: uuid
+                         * @description UUID of the organization designated as the owner of this credential, for credentials that belong to a brand profile rather than to a person. Optional and independent of userId: userId continues to identify the user who created and owns the record, while orgOwner designates the organization the credential is for.
+                         */
+                        orgOwner?: string;
                         /** @description Credential type (e.g. token, basic, AWS). */
                         type: string;
                         /** @description Key-value pairs containing the sensitive credential data. */
@@ -634,6 +789,121 @@ export interface operations {
             };
             /** @description Expired JWT token used or insufficient privilege */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    transferCredentialOwnership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Credential ID */
+                credentialId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description UUID of the user to whom ownership will be transferred.
+                     */
+                    newOwnerId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Credential ownership transferred successfully */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description Unique identifier for the credential.
+                         */
+                        id: string;
+                        /** @description Human-readable name for the credential. */
+                        name: string;
+                        /**
+                         * Format: uuid
+                         * @description UUID of the user who owns this credential.
+                         */
+                        userId: string;
+                        /**
+                         * Format: uuid
+                         * @description UUID of the organization designated as the owner of this credential, for credentials that belong to a brand profile rather than to a person. Optional and independent of userId: userId continues to identify the user who created and owns the record, while orgOwner designates the organization the credential is for.
+                         */
+                        orgOwner?: string;
+                        /** @description Credential type (e.g. token, basic, AWS). */
+                        type: string;
+                        /** @description Key-value pairs containing the sensitive credential data. */
+                        secret?: Record<string, never>;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp when the credential was created.
+                         */
+                        createdAt: string;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp when the credential was last updated.
+                         */
+                        updatedAt: string;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp when the credential was soft-deleted.
+                         */
+                        deletedAt?: string;
+                    };
+                };
+            };
+            /** @description Invalid request body or request param */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expired JWT token used or insufficient privilege */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

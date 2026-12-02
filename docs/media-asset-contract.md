@@ -1,0 +1,218 @@
+# Media asset contract
+
+`schemas/constructs/v1beta3/media_asset` holds image and video files that an
+organization uploads so a content item can post a file with no link. A
+content item refers to an asset by its `id` and never by a URL: content
+items list their assets in `mediaAssetIds`. A download
+URL is minted only when the file is about to be used, and it is never stored.
+
+## Upload flow
+
+1. `createMediaAsset` (`POST /api/media-assets`) takes `MediaAssetPayload`:
+   `contentType`, `bytes`, `sha256`, `locationStripped` and `backend`, plus
+   optional `name`, `connectionId` and `retainUntil`. `connectionId` is
+   optional for `gdrive`: omitted, the server uses the caller's single live
+   Google Drive connection in the session organization (`404` when there is
+   none, `400` asking for `connectionId` when there is more than one). With
+   `r2`, a `connectionId` answers `400`. It answers `201` with
+   `MediaAssetUpload`, which holds the new `pending` asset and an `upload`
+   `MediaAssetTransfer` (`method` `PUT`, `url`, `headers`, `expiresAt`).
+2. The client sends the bytes to `upload.url` in one request, carrying exactly
+   `upload.headers`, before `upload.expiresAt`.
+3. `completeMediaAsset` (`POST /api/media-assets/{mediaAssetId}/complete`)
+   checks the stored bytes against the declaration: the size must equal
+   `bytes`, the type sniffed from the bytes must equal `contentType`, and the
+   SHA-256 must equal `sha256`. If they match, the asset becomes `ready`. If
+   the size, type or checksum does not match, the asset becomes `rejected`
+   with a `rejectionReason` (`size`, `type` or `checksum`), its bytes are
+   removed, and the call answers `409`. Completing a `pending` asset whose
+   bytes are not stored yet also answers `409`, but the asset stays `pending`
+   and nothing is removed: the client retries after the upload finishes, so a
+   completion can never destroy an upload that is still in progress.
+   `missing` stays in `MediaAssetRejectionReason` for compatibility; it is
+   recorded only when an upload that had been stored is gone at completion.
+   Completing a `ready` asset again answers it unchanged, so a retried
+   completion is safe.
+4. `getMediaAssetDownload` (`GET /api/media-assets/{mediaAssetId}/download`)
+   answers a fresh `MediaAssetTransfer` (`method` `GET`) each time the file is
+   needed, with `Cache-Control: no-store`. The reader checks the downloaded
+   bytes against `bytes` and `sha256` before using them.
+
+The server derives `kind` (`image` or `video`) from `contentType`. Nothing is
+deduplicated by `sha256`: every create is a new asset.
+
+## Backends and credentials
+
+| `backend` | Bytes live in | Upload URL | Download URL |
+| --- | --- | --- | --- |
+| `r2` | The provider's private object storage | A signed `PUT` for that one object | A signed `GET` for that one object |
+| `gdrive` | The uploading person's Google Drive, through their Google Drive connection (`connectionId`) | A Drive resumable-upload session for that one file | A signed `getMediaAssetContent` URL on the provider, which relays the bytes from Drive |
+
+- No request or response carries a storage credential, an access token, a
+  bucket name or an object key. The `r2` object location is derived by the
+  server and is never on the wire. `externalId` (the Drive file ID) is set
+  only for `gdrive`, where the file is the person's own.
+- A transfer URL is the only grant. It covers one transfer of one file and
+  lapses at its `expiresAt`. Treat it as a secret: never store it, log it or
+  put it in a content item. `MediaAssetTransfer.headers` never contains an
+  authorization header.
+- `getMediaAssetContent` (`GET /api/media-assets/{mediaAssetId}/content`)
+  takes no session (`security: []`). Its required `expires` and `signature`
+  query parameters are the whole grant, so no Google token leaves the
+  provider. A bad or lapsed signature answers `403`, and a Drive file that is
+  gone or whose grant was revoked answers `502`.
+- Neither backend is a default. `backend` is required on create, and
+  `MediaAssetQuota.backends` is the only statement of which backends a
+  provider serves: the client reads it and picks one. A create that names any
+  other backend answers `400`. A provider may serve only one (for example
+  `backends: [gdrive]`); `r2` stays a valid value for a provider that serves
+  it.
+
+## Limits
+
+`getMediaAssetQuota` (`GET /api/media-assets/quota`) publishes the limits
+that the create and update operations enforce. A client reads it before
+uploading, so it can refuse a file by name instead of meeting a `400`:
+
+- `contentTypes`: the accepted subset of the closed allowlist (`image/png`,
+  `image/jpeg`, `image/gif`, `image/webp`, `image/heic`, `video/mp4`,
+  `video/quicktime`, `video/webm`).
+- `maxImageBytes` and `maxVideoBytes`: the per-kind size limits. The schema
+  also caps `bytes` at 5 GiB, the limit of a single `PUT`.
+- `uploadWindowSeconds`, `defaultRetentionDays` and `maxRetentionDays`.
+- `bytesLimit`: the organization's storage limit, or `null` for none. A create
+  that would take the organization past it answers `409`.
+- `bytesUsed`: `null` when it could not be measured. Present that as unknown,
+  never as 0.
+- `driveConnections`: the caller's own live Google Drive connections in the
+  session organization (`id` and `name`), empty when none. It is server-set,
+  and lets a client that holds only the content scopes pick a `connectionId`
+  without `connections:read`.
+- A per-client cap: an OAuth client (an AI app) may hold at most a
+  provider-set number of `pending` assets per organization. A create past it
+  answers `429` (`MeshkitError429`). The server counts by `createdByClient`.
+
+Per-platform limits (for example a platform's own image size limit) are the
+posting client's to check before posting. They are not part of this
+construct.
+
+## Lifecycle
+
+| Status | Meaning | `expiresAt` |
+| --- | --- | --- |
+| `pending` | Created, waiting for its upload and completion | End of the upload window |
+| `ready` | Stored bytes matched the declaration | `retainUntil`, or `completedAt` plus `defaultRetentionDays` |
+| `rejected` | Stored bytes did not match (`rejectionReason`) | Unchanged |
+| `expired` | `expiresAt` passed | - |
+
+- Expiry is evaluated when the asset is read, so an asset never reads
+  `pending` or `ready` past its `expiresAt`. The server removes the stored
+  bytes of an expired `r2` asset. An expired `gdrive` file stays in the
+  person's Drive.
+- `updateMediaAsset` (`PUT`, `MediaAssetUpdatePayload`) changes only
+  `retainUntil`, for example when the post that uses the asset is
+  rescheduled. It can shorten retention as well as extend it, which is why it
+  is not a hosted MCP tool. A
+  `retainUntil` that is in the past, or more than `maxRetentionDays` from
+  now, answers `400`. Updating a `rejected` or `expired` asset answers `409`.
+- `deleteMediaAsset` answers `204` and the asset answers `404` from then on.
+  The bytes of an `r2` asset are removed. A `gdrive` file stays in the
+  person's Drive. Delete does not check whether a content item still refers
+  to the asset. Such a content item is refused by name when it posts.
+
+## Privacy
+
+`locationStripped` records whether the client removed location metadata
+(EXIF and XMP GPS, maker notes, device serial numbers) before hashing and
+uploading. Stripping happens on the client, so raw location never reaches
+storage. The server records the value as sent and does not inspect the
+bytes. `false` means the bytes may still show where they were captured, for
+example a video whose location the client could not remove.
+
+## Organization scope and authorization
+
+- Every operation except `getMediaAssetContent` acts only in the session
+  organization, and only for a live member of it. Another organization's
+  asset, and a caller who is not a member, both get the same `404`.
+- Media assets are the files of content items, so they reuse the Content
+  Items keys. View Content Items covers list, get, the quota and downloads.
+  Create Content Item covers create and complete. Edit Content Item covers
+  update, and Delete Content Item covers delete.
+- A `connectionId` that is not the caller's own live Google Drive connection
+  in the session organization answers `404`, as does a `gdrive` create with no
+  `connectionId` when the caller has none. A storage provider that cannot
+  start the upload answers `502`.
+- `createdByClient` is the OAuth client ID of the AI app that created the
+  asset. It is server-set from the access token, read-only, absent from
+  `MediaAssetPayload`, empty on an asset a person created, and mirrors
+  `ContentItem.createdByClient`.
+- Every operation declares `429` (`MeshkitError429`), as the other posting-client route families do.
+
+## Hosted MCP tools
+
+Five operations are tools of the hosted MCP server, so a third-party OAuth
+client can upload a file that a content item then posts through its
+`mediaAssetIds` (see [mcp-operation-contract.md](mcp-operation-contract.md)).
+Every operation but `getMediaAssetContent` also takes the optional
+`X-Current-Orgid` header, and answers `409` with the organization selection
+body when no organization was named and several qualify.
+
+| Tool | Scope | Key |
+| --- | --- | --- |
+| `listMediaAssets` | `content:read` | View Content Items |
+| `getMediaAsset` | `content:read` | View Content Items |
+| `getMediaAssetQuota` | `content:read` | View Content Items |
+| `createMediaAsset` | `content:write` | Create Content Item |
+| `completeMediaAsset` | `content:write` | Create Content Item |
+
+The flow a tool client follows: read `getMediaAssetQuota` and pick a backend
+from `backends`; call `createMediaAsset` (for `gdrive`, omit `connectionId` to
+use the caller's single live Google Drive connection, or pass one `id` from the
+quota's `driveConnections` when there are several, so no `connections:read` is
+needed; send `locationStripped` `false` unless the client removed location
+metadata before hashing); send the bytes in one request using `upload.method` to
+`upload.url` with exactly `upload.headers` before `upload.expiresAt`; call
+`completeMediaAsset` (`ready`; `rejected` with a `rejectionReason` and a `409`
+on a size, type or checksum mismatch; a `409` that leaves the asset `pending`
+when the bytes are not stored yet, so retry; completing a `ready` asset is
+idempotent); then put the asset id in the `mediaAssetIds` of `insertContentItem`
+or `updateContentItem`, which answer `400` for an asset that is not `ready`
+(see "Content items reference only `ready` assets" below).
+An AI app that holds too many `pending` assets gets `429` on create.
+
+Four operations are not tools:
+
+- `deleteMediaAsset`: the hosted server exposes no delete tool (Rule 48). It
+  declares `409` for the organization selection.
+- `updateMediaAsset`: it can shorten retention, which expires a `ready` asset
+  and removes its `r2` bytes, so it is a de facto delete and has no `x-mcp`.
+- `getMediaAssetDownload`: it mints a download grant for the reader that posts
+  the file, which is the posting client that runs the post, not an AI app. A tool that
+  answered it would hand the app a bearer URL for the bytes.
+- `getMediaAssetContent`: the signed relay takes no session; the signature is
+  the whole grant, so it has no scope and no organization header.
+
+**`upload.url` is a secret.** It is a one-file bearer grant, so a tool client
+never stores, logs, shows or posts it, and the `createMediaAsset` tool
+description says so. The scopes add no key: Create Content Item, Edit Content
+Item and View Content Items are already in the Content Edit and Content View
+keychains, and no scope carries Delete Content Item. `content:write` now says
+in its description that it covers uploading files to the person's connected
+Google Drive; a separate scope was rejected because it would carry the same
+Create Content Item key and so narrow nothing.
+
+## Content items reference only `ready` assets
+
+A content item write (`insertContentItem`, `updateContentItem`, or any other
+writer) whose `mediaAssetIds` names an asset that is not a live `ready` asset
+of the session organization answers `400`. A `ready` asset's bytes never
+change, so an approver always reviews media whose bytes are final. See
+[content-item-contract.md](content-item-contract.md).
+
+`validation/media_asset_contract_test.go` pins the absence of credential
+and URL fields, the payload's server-owned exclusions (including
+`createdByClient`), each operation's success schema and security, the nullable
+`bytesUsed`, `driveConnections`, the `409` of every operation that takes the
+organization header, and the hosted tools (which operations carry `x-mcp`,
+their scopes, the header, and the pinned phrases of the create and complete
+descriptions and of the readiness rule).

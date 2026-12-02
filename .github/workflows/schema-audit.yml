@@ -12,6 +12,13 @@ on:
       - 'cmd/consumer-audit/**'
       - 'schemas/**'
       - 'models/**'
+      - 'python/**'
+      - 'rust/**'
+      - 'rust-toolchain.toml'
+      - 'tests/**'
+      - 'typescript/**'
+      - 'package.json'
+      - 'package-lock.json'
       - 'go.mod'
       - 'go.sum'
   push:
@@ -26,6 +33,13 @@ on:
       - 'cmd/consumer-audit/**'
       - 'schemas/**'
       - 'models/**'
+      - 'python/**'
+      - 'rust/**'
+      - 'rust-toolchain.toml'
+      - 'tests/**'
+      - 'typescript/**'
+      - 'package.json'
+      - 'package-lock.json'
       - 'go.mod'
       - 'go.sum'
 
@@ -46,6 +60,76 @@ jobs:
 
       - name: Run blocking schema validation
         run: make validate-schemas
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          # >= 22.18 for `node --test` type stripping without a flag.
+          node-version: '22'
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      # The TypeScript unit tests (typescript/**/*.test.ts) read schema YAML
+      # from source and import generated output only as types, so they need
+      # no build. Without this step they ran only after merge, in
+      # generate-artifacts-from-schemas.yml.
+      - name: Run TypeScript unit tests
+        run: make test-ts
+
+      - name: Run generated-output guard tests
+        run: make test-generated-outputs
+
+      - name: Generate Go models
+        run: make generate-golang
+
+      - name: Run schema guard tests
+        run: go test ./validation/... ./models/...
+
+      # `test-rtk` depends on `bundle-openapi`, so the bundled specs the
+      # readOnly guard reads are produced by this step rather than validated
+      # stale from a previous run.
+      - name: Run RTK guard tests
+        run: make test-rtk
+
+      # `test-python` does not regenerate: it guards the committed pilot
+      # client against its manifest (bundled-spec and generated-file
+      # digests), installs the distribution, and runs pytest.
+      # The generator and ruff pins live in build/lib/config.js and are read here
+      # rather than duplicated.
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python toolchain
+        run: |
+          python -m pip install \
+            "openapi-python-client==$(node -p "require('./build/lib/config.js').python.generatorVersion")" \
+            "ruff==$(node -p "require('./build/lib/config.js').python.ruffVersion")" \
+            pytest
+
+      - name: Run Python guard tests
+        run: make test-python
+
+      # `test-rust` does not regenerate either: it guards the committed pilot
+      # crate against its manifest (bundled-spec and generated-file digests,
+      # generator and toolchain pins), then runs cargo fmt --check, clippy
+      # with -D warnings, cargo test, and a wasm32-unknown-unknown build.
+      # rust-toolchain.toml is the single source of truth for the toolchain;
+      # `rustup toolchain install` with no argument installs what it pins.
+      - name: Install Rust toolchain
+        run: rustup toolchain install
+
+      - name: Cache Rust build output
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            rust
+            build/rust-gen
+
+      - name: Run Rust guard tests
+        run: make test-rust
 
   advisory-audit:
     name: Full schema audit

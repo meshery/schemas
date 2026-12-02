@@ -7,3 +7,5 @@
  */
 
 export * from "./v1beta3/connection";
+export * from "./v1beta3/mention_alias";
+export * from "./v1beta3/user";

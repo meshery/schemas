@@ -47,7 +47,7 @@ generate-site-index: site-data-generate
 #-----------------------------------------------------------------------------
 # OpenAPI spec
 #-----------------------------------------------------------------------------
-.PHONY: setup generate-ts generate-enums-ts test-enums-ts publish-ts bundle-openapi generate-golang generate-rtk test-rtk test-ts golangci validate-schemas validate-schemas-strict audit-schemas audit-schemas-full audit-schemas-style-full audit-schemas-debt-full
+.PHONY: setup generate-ts generate-enums-ts test-enums-ts test-generated-outputs publish-ts bundle-openapi generate-golang test-gofmt generate-rtk test-rtk generate-python test-python generate-rust test-rust test-ts golangci validate-schemas validate-schemas-strict audit-schemas audit-schemas-full audit-schemas-style-full audit-schemas-debt-full
 
 ## (Re)Initialize Golang (go.mod) and Node (package.json) manifests
 setup:
@@ -67,6 +67,10 @@ generate-enums-ts:
 test-enums-ts:
 	node --test tests/generate-enums-ts.test.js
 
+## Fail when generated output remains for a removed construct, and test the prune
+test-generated-outputs:
+	node --test tests/generated-outputs.test.js
+
 ## Bundle Typescript library, json templates, yaml templates
 build-ts: generate-ts
 	rm -rf dist/
@@ -83,17 +87,49 @@ bundle-openapi: dep-check
 ## Generate Golang Models (requires bundle-openapi)
 generate-golang: bundle-openapi
 	node build/generate-golang.js
+	$(MAKE) --no-print-directory test-gofmt
+
+## Run gofmt helper regression tests
+test-gofmt:
+	node --test tests/gofmt.test.js
 
 ## Generate RTK Query clients (requires bundle-openapi)
 generate-rtk: bundle-openapi
 	node build/generate-rtk.js
 	$(MAKE) --no-print-directory test-rtk
 
-## Run RTK Query generation regression tests
-test-rtk:
+## Run RTK Query generation regression tests (requires bundle-openapi)
+test-rtk: bundle-openapi
 	node --test tests/generate-rtk.test.js
+	node --test tests/readonly-request-body.test.js
+	node --test tests/environment-connections-response.test.js
+	node --test tests/view-filters-types.test.js
+	node --test tests/validate-schemas-bundle-openapi.test.js
 
-## Run TypeScript unit tests (node --test with native type-stripping; needs Node >= 22.6)
+## Generate Python client, pilot constructs only (requires bundle-openapi and the pinned pip toolchain)
+generate-python: bundle-openapi
+	node build/generate-python.js
+
+## Guard the committed Python client against its manifest, install the distribution, run the pytest round-trip (refresh with generate-python)
+test-python: bundle-openapi
+	node --test tests/generate-python.test.js
+	python3 -m pip install ./python/generated
+	python3 -m pytest python/tests -q
+
+## Generate Rust models and client, pilot constructs only (requires bundle-openapi and the toolchain pinned in rust-toolchain.toml)
+generate-rust: bundle-openapi
+	node build/generate-rust.js
+
+## Guard the committed Rust crate against its manifest, then fmt, clippy, test it and build it for wasm32 (refresh with generate-rust)
+test-rust: bundle-openapi
+	node --test tests/generate-rust.test.js
+	cd build/rust-gen && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings
+	cd rust && cargo fmt --check
+	cd rust && cargo clippy --locked --all-targets -- -D warnings
+	cd rust && cargo test --locked
+	cd rust && cargo build --locked --lib --target wasm32-unknown-unknown
+
+## Run TypeScript unit tests (node --test with native type-stripping; needs Node >= 22.18, where it is on by default)
 test-ts:
 	npm test
 
@@ -103,7 +139,7 @@ golang-generate: generate-golang
 #-----------------------------------------------------------------------------
 # Permissions
 #-----------------------------------------------------------------------------
-.PHONY: generate-permissions generate-permissions-go generate-permissions-ts test-golang
+.PHONY: generate-permissions generate-permissions-go generate-permissions-ts test-oauth-scopes test-golang
 
 ## Generate Go permission key constants from permissions.csv
 generate-permissions-go:
@@ -115,6 +151,11 @@ generate-permissions-ts:
 
 ## Generate both Go and TypeScript permission key constants
 generate-permissions: generate-permissions-go generate-permissions-ts
+	$(MAKE) --no-print-directory test-oauth-scopes
+
+## Run OAuth scope map regression tests (scope -> keychain -> permission keys)
+test-oauth-scopes:
+	node --test tests/oauth-scopes.test.js
 
 ## Run Go tests
 test-golang:
