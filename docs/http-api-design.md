@@ -274,6 +274,41 @@ authorize the App, which the server stores on the caller's GitHub connection
   that would give a connection the GitHub App connection's identity (name `GitHub App`, sub_type
   `git`), and an edit of that connection cannot set or erase its server-written installation keys.
 
+## Google Drive account connections
+
+`v1beta3/connection` declares the Cloud browser flow that connects a Google
+Drive account. Both operations are browser navigations answering `302`, not
+data calls, and are Cloud-only (`x-internal: [cloud]`).
+
+- `startGDriveAuthorization` (`GET /api/integrations/gdrive/authorize`) issues
+  a single-use state bound to the signed-in user, the acting organization and
+  the request host, then redirects to Google with PKCE. An optional `scope`
+  query may add allowlisted scopes; the server always requests `drive.file`,
+  `openid` and `email`. An unknown scope, or a missing host, redirects to
+  `/connect/gdrive?gdriveError=authorization-failed` and does not call Google.
+  When the Drive OAuth client is not configured, the reason is
+  `authorization-unavailable`.
+- The `redirect_uri` sent to Google is the request host plus
+  `/api/integrations/gdrive/callback` when that host is a served Cloud host
+  (the canonical host, a product Cloud host, or a registered custom domain);
+  otherwise it is the configured fallback redirect URL. The code exchange uses
+  the same URI.
+- `handleGDriveCallback` (`GET /api/integrations/gdrive/callback`) is Google's
+  return. It redeems the state for this user, organization and host before
+  exchanging the code. A missing, expired, reused or foreign `state`, a state
+  issued to another user or organization, or a state issued for another host,
+  is `gdriveError=authorization-stale`. The state is consumed on the first
+  redemption attempt, so a later retry with the original user also answers
+  `authorization-stale`. Google's `error` query parameter (Google's name) or a
+  missing `code` is `authorization-failed` after a valid state is redeemed.
+- Every completed attempt lands on `/connect/gdrive`:
+  `gdriveConnected=1&id=<connectionId>` on success, or `gdriveError=<reason>`
+  on failure. That landing query is the per-attempt result; there is no
+  separate status poll.
+- An unauthenticated caller is `401`. A guest (anonymous) session is a MeshKit
+  `403`. Completing the callback is a browser navigation and needs the same
+  user and host as the start, typically via the session cookie on that host.
+
 ## Native client sign-in (loopback + PKCE)
 
 Local native clients (CLIs, desktop agents) sign in with the RFC 8252 loopback
@@ -463,6 +498,9 @@ scope is a keychain. Full contract:
 
 - Every `x-mcp` operation accepts the optional `X-Current-Orgid` header, the
   shared `currentOrgId` parameter in `v1beta2/core/api.yml`.
+- `insertContentItem` and `updateContentItem` are the only `x-mcp` writes
+  (`content:write`). They queue content for a person's approval (barring an item whose stored policy is `not_required`) and never
+  approve; see [`mcp-operation-contract.md`](mcp-operation-contract.md).
 - A create that is safe to retry takes the optional `Idempotency-Key` header
   (the shared `idempotencyKey` parameter): within 24 hours the same key and the
   same request hash return the stored response, a different hash answers

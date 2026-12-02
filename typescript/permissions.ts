@@ -7576,13 +7576,13 @@ export const AllPermissionKeyNames = Object.keys(PermissionKeys) as PermissionKe
  */
 export const OAuthScopes = {
   "content:read": {
-    description: "Read the content items of the organization.",
+    description: "Read the content items and media assets of the organization.",
     keychain: "Content View",
     keychainId: "8108fb73-4fb2-4b57-87e7-6e18cb540b4b",
     keys: [PermissionKeys.CatalogManagementViewContentItems],
   },
   "content:write": {
-    description: "Create and edit content items of the organization. Never approves them.",
+    description: "Create and edit content items and media assets of the organization, including uploading files to the person's connected Google Drive. Never approves them.",
     keychain: "Content Edit",
     keychainId: "f6f0a84a-29f5-4dd4-ba0c-b9c300429406",
     keys: [PermissionKeys.CatalogManagementCreateContentItem, PermissionKeys.CatalogManagementEditContentItem],
