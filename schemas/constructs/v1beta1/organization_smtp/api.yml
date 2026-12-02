@@ -294,20 +294,29 @@ paths:
       operationId: testOrganizationSmtpConfiguration
       summary: Send a test message through an organization's SMTP configuration
       description: >-
-        Delivers a real message through the configured server and reports a
-        classified outcome. A real delivery rather than a connection probe on
-        purpose: a server that connects and authenticates but refuses the
+        With `to` supplied, delivers a real, clearly-labelled test message to
+        that single address through the configured server and reports a
+        classified outcome. A real delivery rather than only a connection probe
+        on purpose: a server that connects and authenticates but refuses the
         sender or the recipient is the most common misconfiguration, and a
-        probe reports it healthy.
+        probe reports it healthy. With `to` omitted (including an empty body),
+        nothing is sent: the server only connects, negotiates encryption and
+        authenticates, then hangs up, and the result carries no `sentTo`.
 
-        A successful test is also what promotes a verified configuration from
-        `registered` to `connected`, so this operation is part of the lifecycle
-        rather than a convenience. It takes the same permission as a write,
-        because there is no read-only form of dialling an arbitrary host, and it
-        is rate limited per organization.
+        An accepted message-sending test promotes the configuration to
+        `connected`. A failure records `disconnected` and `lastFailureReason`
+        exactly as the connection probe does, EXCEPT a recipient refusal
+        (`relay_rejected_recipient`): that outcome is reported, but the stored
+        relay verdict is left unchanged, because a refused recipient is
+        evidence about the address and not about the relay. The operation takes
+        the same permission as a write, because there is no read-only form of
+        dialling an arbitrary host, and it is rate limited per organization
+        (`429`) when it sends a message.
 
-        The recipient defaults to the calling administrator's own address. The
-        outcome is a classification, never the remote server's own text.
+        Failures are classified outcomes and carry no text from the remote
+        server. The one exception is `serverReply` on success: the server's
+        acceptance reply, bounded and sanitized by the server so an
+        administrator can trace the message in the relay's logs.
       parameters:
         - $ref: "#/components/parameters/orgId"
       requestBody:
@@ -741,8 +750,13 @@ components:
         to:
           $ref: ../core/api.yml#/components/schemas/email
           description: >-
-            Recipient of the test message. Defaults to the calling
-            administrator's own address.
+            Recipient of the test message. When supplied, a real,
+            clearly-labelled test message is delivered to this single address
+            through the organization's configured mail server, even before the
+            configuration is enabled or its from domain is verified. When
+            omitted, nothing is sent: the server only connects, negotiates
+            encryption and authenticates, and hangs up (`sentTo` is then
+            absent in the result). The API does not guess a recipient.
           x-order: 1
           x-oapi-codegen-extra-tags:
             json: to,omitempty
@@ -751,8 +765,10 @@ components:
       type: object
       additionalProperties: false
       description: >-
-        Classified outcome of a test delivery. Carries no text from the remote
-        server, so a refusal reveals nothing about what the network can reach.
+        Classified outcome of a test delivery or connection probe. Failures
+        carry no text from the remote server, so a refusal reveals nothing about
+        what the network can reach. The single exception is `serverReply` on a
+        `delivered` outcome, which the server bounds and sanitizes.
       required:
         - outcome
         - testedAt
@@ -786,7 +802,9 @@ components:
             json: message,omitempty
         sentTo:
           $ref: ../core/api.yml#/components/schemas/email
-          description: Address the test message was addressed to.
+          description: >-
+            Address the test message was addressed to. Absent when no message
+            was sent (the request omitted `to`).
           x-order: 3
           x-oapi-codegen-extra-tags:
             json: sentTo,omitempty
@@ -797,6 +815,29 @@ components:
           x-go-type: time.Time
           x-order: 4
           x-go-type-skip-optional-pointer: true
+        messageId:
+          type: string
+          description: >-
+            RFC 5322 Message-ID, without angle brackets, the server minted for
+            the test message. Present whenever a message was built and
+            attempted (that is, whenever `sentTo` is present); absent for a
+            connection-only probe.
+          maxLength: 255
+          x-order: 5
+          x-oapi-codegen-extra-tags:
+            json: messageId,omitempty
+        serverReply:
+          type: string
+          description: >-
+            The mail server's own acceptance reply to the end of DATA (for
+            example `250 2.0.0 OK 1700000000 abc - gsmtp`), bounded and
+            sanitized by the server. Present only when `outcome` is
+            `delivered`, so an administrator can trace the message in the
+            relay's logs.
+          maxLength: 200
+          x-order: 6
+          x-oapi-codegen-extra-tags:
+            json: serverReply,omitempty
 
     OrganizationSmtpDomainChallenge:
       type: object
