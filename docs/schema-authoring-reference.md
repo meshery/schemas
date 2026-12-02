@@ -299,7 +299,7 @@ Two consequences for authoring:
 
 ## Per-Property Validation Constraints
 
-The schema validator (`validation/` Go package, invoked via `go run ./cmd/validate-schemas`) enforces per-property constraints as design advisory rules (Rules 37–42). `--warn` only reports them and still exits 0. `--warn-fail`, which `make audit-schemas-gate` runs, fails the `advisory-gate` job when one is not listed in `build/validate-schemas.advisory-baseline.txt`. Resolve them in new schemas.
+The schema validator (`validation/` Go package, invoked via `go run ./cmd/validate-schemas`) enforces per-property constraints as design advisory rules (Rules 37–42). Resolve them in new schemas. See [Advisory baseline](schema-tooling.md#advisory-baseline) for how advisory reports and the CI gate handle them.
 
 | Rule | What it checks |
 |---|---|
