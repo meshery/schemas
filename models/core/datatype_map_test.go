@@ -49,7 +49,7 @@ func TestMap(t *testing.T) {
 
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
-				var m Map
+				m := Map{"stale": "value"}
 				err := m.Scan(tc.input)
 				if tc.wantErr {
 					assert.Error(t, err)
@@ -59,6 +59,15 @@ func TestMap(t *testing.T) {
 				}
 			})
 		}
+
+		t.Run("nil after JSON scan clears receiver", func(t *testing.T) {
+			var m Map
+			assert.NoError(t, m.Scan([]byte(`{"env":"prod"}`)))
+			assert.Equal(t, Map{"env": "prod"}, m)
+
+			assert.NoError(t, m.Scan(nil))
+			assert.Nil(t, m)
+		})
 	})
 
 	t.Run("Value", func(t *testing.T) {
