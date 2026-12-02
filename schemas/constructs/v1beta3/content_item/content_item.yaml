@@ -184,7 +184,10 @@ properties:
       description: ID of a media_asset in the same organization.
     description: >
       The media assets the item posts, in posting order. Ids only, never
-      URLs. Omitted when the item posts no file.
+      URLs. Omitted when the item posts no file. Every id must name a live
+      `ready` media asset of the session organization when the item is
+      written, else the write answers 400: an approver then reviews media
+      whose bytes are final, because a `ready` asset's bytes never change.
     x-oapi-codegen-extra-tags:
       db: media_asset_ids
       json: "mediaAssetIds,omitempty"

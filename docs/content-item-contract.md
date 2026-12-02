@@ -167,10 +167,13 @@ posts, in posting order. An item refers to an asset by id, never by URL.
 
 - Each id must name a media asset of the session organization, else `400`.
   A missing, another organization's and a deleted asset get the same `400`.
-- The server does not require the asset to be `ready` at write time. Deleting
-  an asset does not check content item references, so an item can name an
-  asset that is gone; the item is refused by name when it posts, and the
-  posting client checks readiness.
+- Each id must also name a live `ready` asset, on insert and update and for
+  any other writer: a `pending`, `rejected` or `expired` asset answers `400`
+  too. This keeps approval honest: a `ready` asset's bytes never change, so an
+  approver always reviews media whose bytes are final, and an AI app cannot
+  get text approved over a file it uploads afterwards. Deleting an asset does
+  not check content item references, so an item can still name an asset that
+  is gone later; the posting client checks readiness when it posts.
 - On update an omitted `mediaAssetIds` keeps the stored list and `[]` clears
   it, for the same reason as `rulesOfEngagement`: old clients send the whole
   item without it.
