@@ -9284,7 +9284,7 @@ const ConnectionSchema: Record<string, unknown> = {
                               "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
                               "minLength": 1,
                               "maxLength": 255,
-                              "pattern": "^([^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.[^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.\\.[^/\\\\:@\\x00-\\x1f]+)$"
+                              "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
                             }
                           }
                         },
@@ -9431,7 +9431,7 @@ const ConnectionSchema: Record<string, unknown> = {
                                 "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
                                 "minLength": 1,
                                 "maxLength": 255,
-                                "pattern": "^([^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.[^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.\\.[^/\\\\:@\\x00-\\x1f]+)$"
+                                "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
                               }
                             }
                           },
@@ -9849,7 +9849,7 @@ const ConnectionSchema: Record<string, unknown> = {
                                     "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
                                     "minLength": 1,
                                     "maxLength": 255,
-                                    "pattern": "^([^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.[^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.\\.[^/\\\\:@\\x00-\\x1f]+)$"
+                                    "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
                                   }
                                 }
                               },
@@ -10142,7 +10142,7 @@ const ConnectionSchema: Record<string, unknown> = {
                               "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
                               "minLength": 1,
                               "maxLength": 255,
-                              "pattern": "^([^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.[^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.\\.[^/\\\\:@\\x00-\\x1f]+)$"
+                              "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
                             },
                             "displayName": {
                               "type": "string",
@@ -10312,7 +10312,7 @@ const ConnectionSchema: Record<string, unknown> = {
                                 "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
                                 "minLength": 1,
                                 "maxLength": 255,
-                                "pattern": "^([^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.[^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.\\.[^/\\\\:@\\x00-\\x1f]+)$"
+                                "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
                               },
                               "displayName": {
                                 "type": "string",
@@ -10739,7 +10739,7 @@ const ConnectionSchema: Record<string, unknown> = {
                                       "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
                                       "minLength": 1,
                                       "maxLength": 255,
-                                      "pattern": "^([^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.[^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.\\.[^/\\\\:@\\x00-\\x1f]+)$"
+                                      "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
                                     },
                                     "displayName": {
                                       "type": "string",
@@ -18543,7 +18543,7 @@ const ConnectionSchema: Record<string, unknown> = {
                       "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
                       "minLength": 1,
                       "maxLength": 255,
-                      "pattern": "^([^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.[^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.\\.[^/\\\\:@\\x00-\\x1f]+)$"
+                      "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
                     }
                   }
                 },
@@ -18651,7 +18651,7 @@ const ConnectionSchema: Record<string, unknown> = {
                       "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
                       "minLength": 1,
                       "maxLength": 255,
-                      "pattern": "^([^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.[^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.\\.[^/\\\\:@\\x00-\\x1f]+)$"
+                      "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
                     },
                     "displayName": {
                       "type": "string",
@@ -18816,7 +18816,7 @@ const ConnectionSchema: Record<string, unknown> = {
                 "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
                 "minLength": 1,
                 "maxLength": 255,
-                "pattern": "^([^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.[^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.\\.[^/\\\\:@\\x00-\\x1f]+)$"
+                "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
               }
             }
           },
@@ -18930,7 +18930,7 @@ const ConnectionSchema: Record<string, unknown> = {
                   "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
                   "minLength": 1,
                   "maxLength": 255,
-                  "pattern": "^([^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.[^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.\\.[^/\\\\:@\\x00-\\x1f]+)$"
+                  "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
                 }
               }
             },
@@ -19053,7 +19053,7 @@ const ConnectionSchema: Record<string, unknown> = {
                       "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
                       "minLength": 1,
                       "maxLength": 255,
-                      "pattern": "^([^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.[^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.\\.[^/\\\\:@\\x00-\\x1f]+)$"
+                      "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
                     }
                   }
                 },
@@ -19192,7 +19192,7 @@ const ConnectionSchema: Record<string, unknown> = {
                       "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
                       "minLength": 1,
                       "maxLength": 255,
-                      "pattern": "^([^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.[^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.\\.[^/\\\\:@\\x00-\\x1f]+)$"
+                      "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
                     }
                   }
                 },
@@ -19428,7 +19428,7 @@ const ConnectionSchema: Record<string, unknown> = {
                     "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
                     "minLength": 1,
                     "maxLength": 255,
-                    "pattern": "^([^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.[^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.\\.[^/\\\\:@\\x00-\\x1f]+)$"
+                    "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
                   }
                 }
               },
@@ -19620,7 +19620,7 @@ const ConnectionSchema: Record<string, unknown> = {
                           "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
                           "minLength": 1,
                           "maxLength": 255,
-                          "pattern": "^([^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.[^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.\\.[^/\\\\:@\\x00-\\x1f]+)$"
+                          "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
                         }
                       }
                     },
@@ -19695,7 +19695,7 @@ const ConnectionSchema: Record<string, unknown> = {
         "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
         "minLength": 1,
         "maxLength": 255,
-        "pattern": "^([^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.[^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.\\.[^/\\\\:@\\x00-\\x1f]+)$"
+        "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
       },
       "ChromeProfileMappingAppProfile": {
         "type": "object",
@@ -19735,7 +19735,7 @@ const ConnectionSchema: Record<string, unknown> = {
             "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
             "minLength": 1,
             "maxLength": 255,
-            "pattern": "^([^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.[^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.\\.[^/\\\\:@\\x00-\\x1f]+)$"
+            "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
           },
           "displayName": {
             "type": "string",
@@ -19820,7 +19820,7 @@ const ConnectionSchema: Record<string, unknown> = {
                 "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
                 "minLength": 1,
                 "maxLength": 255,
-                "pattern": "^([^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.[^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.\\.[^/\\\\:@\\x00-\\x1f]+)$"
+                "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
               },
               "displayName": {
                 "type": "string",
@@ -19921,7 +19921,7 @@ const ConnectionSchema: Record<string, unknown> = {
                   "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
                   "minLength": 1,
                   "maxLength": 255,
-                  "pattern": "^([^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.[^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.\\.[^/\\\\:@\\x00-\\x1f]+)$"
+                  "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
                 },
                 "displayName": {
                   "type": "string",
@@ -20031,7 +20031,7 @@ const ConnectionSchema: Record<string, unknown> = {
                       "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
                       "minLength": 1,
                       "maxLength": 255,
-                      "pattern": "^([^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.[^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.\\.[^/\\\\:@\\x00-\\x1f]+)$"
+                      "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
                     },
                     "displayName": {
                       "type": "string",
@@ -20202,7 +20202,7 @@ const ConnectionSchema: Record<string, unknown> = {
                       "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
                       "minLength": 1,
                       "maxLength": 255,
-                      "pattern": "^([^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.[^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.\\.[^/\\\\:@\\x00-\\x1f]+)$"
+                      "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
                     },
                     "displayName": {
                       "type": "string",
@@ -20276,7 +20276,7 @@ const ConnectionSchema: Record<string, unknown> = {
             "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
             "minLength": 1,
             "maxLength": 255,
-            "pattern": "^([^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.[^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.\\.[^/\\\\:@\\x00-\\x1f]+)$"
+            "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
           }
         }
       },
@@ -20432,7 +20432,7 @@ const ConnectionSchema: Record<string, unknown> = {
                       "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
                       "minLength": 1,
                       "maxLength": 255,
-                      "pattern": "^([^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.[^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.\\.[^/\\\\:@\\x00-\\x1f]+)$"
+                      "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
                     },
                     "displayName": {
                       "type": "string",
@@ -20650,7 +20650,7 @@ const ConnectionSchema: Record<string, unknown> = {
                             "description": "Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.\n",
                             "minLength": 1,
                             "maxLength": 255,
-                            "pattern": "^([^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.[^/\\\\.:@\\x00-\\x1f][^/\\\\:@\\x00-\\x1f]*|\\.\\.[^/\\\\:@\\x00-\\x1f]+)$"
+                            "pattern": "^([^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.[^/\\\\.:@\\x00-\\x1f\\x7f][^/\\\\:@\\x00-\\x1f\\x7f]*|\\.\\.[^/\\\\:@\\x00-\\x1f\\x7f]+)$"
                           },
                           "displayName": {
                             "type": "string",
