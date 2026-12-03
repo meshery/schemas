@@ -623,6 +623,29 @@ func TestCheckRule28_PostCreateWith200(t *testing.T) {
 	}
 }
 
+func TestCheckRule28_FindingsAreOrderedByPath(t *testing.T) {
+	desc := "Resource created"
+	responses := openapi3.NewResponses()
+	responses.Set("200", &openapi3.ResponseRef{Value: &openapi3.Response{Description: &desc}})
+	doc := &openapi3.T{Paths: openapi3.NewPaths()}
+	for _, path := range []string{"/api/z-items", "/api/a-items", "/api/m-items"} {
+		doc.Paths.Set(path, &openapi3.PathItem{Post: &openapi3.Operation{
+			OperationID: "createItem",
+			Responses:   responses,
+		}})
+	}
+
+	violations := checkRule28("api.yml", doc, AuditOptions{})
+	if len(violations) != 3 {
+		t.Fatalf("expected 3 Rule 28 violations, got %d", len(violations))
+	}
+	for i, path := range []string{"/api/a-items", "/api/m-items", "/api/z-items"} {
+		if !strings.Contains(violations[i].Message, "POST "+path) {
+			t.Errorf("violation %d should describe %s, got %q", i, path, violations[i].Message)
+		}
+	}
+}
+
 func TestCheckRule28_PostCreateWith201(t *testing.T) {
 	desc := "Resource created"
 	resp201 := &openapi3.Response{Description: &desc}
