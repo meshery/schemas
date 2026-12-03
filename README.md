@@ -387,7 +387,14 @@ func (m *MyComplexType) Scan(value interface{}) error {
     if err != nil {
         return err
     }
-    return core.MapToStruct(mapVal, m)
+    // Decode into a fresh value so a reused receiver keeps nothing from a
+    // previous row (see docs/schema-authoring-reference.md).
+    var decoded MyComplexType
+    if err := core.MapToStruct(mapVal, &decoded); err != nil {
+        return err
+    }
+    *m = decoded
+    return nil
 }
 
 // Value implements driver.Valuer interface for writing to database
@@ -656,7 +663,12 @@ func (value *Quiz) Scan(src interface{}) error {
     if err := mapVal.Scan(src); err != nil {
         return err
     }
-    return core.MapToStruct(mapVal, value)
+    var decoded Quiz
+    if err := core.MapToStruct(mapVal, &decoded); err != nil {
+        return err
+    }
+    *value = decoded
+    return nil
 }
 
 func (value Quiz) Value() (driver.Value, error) {
