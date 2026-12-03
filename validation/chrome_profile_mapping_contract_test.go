@@ -151,7 +151,7 @@ func TestChromeProfileDirectoryPattern(t *testing.T) {
 			t.Errorf("directory %q must validate: %v", ok, err)
 		}
 	}
-	for _, bad := range []string{"", "a/b", `a\b`, "/Users/x", `C:\Users\x`, ".", "..", "a@b.com", "C:x", "a\nb", "a\x00b", "\x01"} {
+	for _, bad := range []string{"", "a/b", `a\b`, "/Users/x", `C:\Users\x`, ".", "..", "a@b.com", "C:x", "a\nb", "a\x00b", "\x01", "a\x7fb"} {
 		if err := dir.VisitJSON(bad); err == nil {
 			t.Errorf("directory %q validated; it must be refused", bad)
 		}

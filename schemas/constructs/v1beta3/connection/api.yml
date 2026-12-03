@@ -2149,7 +2149,7 @@ components:
         ECMAScript-safe.
       minLength: 1
       maxLength: 255
-      pattern: '^([^/\\.:@\x00-\x1f][^/\\:@\x00-\x1f]*|\.[^/\\.:@\x00-\x1f][^/\\:@\x00-\x1f]*|\.\.[^/\\:@\x00-\x1f]+)$'
+      pattern: '^([^/\\.:@\x00-\x1f\x7f][^/\\:@\x00-\x1f\x7f]*|\.[^/\\.:@\x00-\x1f\x7f][^/\\:@\x00-\x1f\x7f]*|\.\.[^/\\:@\x00-\x1f\x7f]+)$'
 
     ChromeProfileMappingAppProfile:
       type: object
