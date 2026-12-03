@@ -1106,6 +1106,36 @@ const injectedRtkApi = api
         }),
         providesTags: ["Connection_API_Connections"],
       }),
+      reportDesktopChromeProfileMappings: build.mutation<
+        ReportDesktopChromeProfileMappingsApiResponse,
+        ReportDesktopChromeProfileMappingsApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/integrations/connections/desktop/${queryArg.installationId}/chrome-profile-mappings`,
+          method: "PUT",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Connection_API_Connections"],
+      }),
+      getChromeProfileMappings: build.query<GetChromeProfileMappingsApiResponse, GetChromeProfileMappingsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/integrations/chrome-profile-mappings`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            page: queryArg?.page,
+            pageSize: queryArg?.pageSize,
+            installationId: queryArg?.installationId,
+            ownerUserId: queryArg?.ownerUserId,
+            appProfileId: queryArg?.appProfileId,
+          },
+        }),
+        providesTags: ["Connection_API_Connections"],
+      }),
       recordConnectionHeartbeat: build.mutation<RecordConnectionHeartbeatApiResponse, RecordConnectionHeartbeatApiArg>({
         query: (queryArg) => ({
           url: `/api/integrations/connections/${queryArg.connectionId}/heartbeat`,
@@ -12219,9 +12249,18 @@ export type ReportDesktopPlatformSessionsApiResponse = /** status 200 The stored
     state: "signed_in" | "signed_out" | "unknown";
     /** When the install last checked this sign-in, as the install read it. */
     lastVerifiedAt: string;
-    /** The name of the Blowhorn profile the account is mapped to on this computer. Never an email address. */
+    /** The mapping of the same install that holds this sign-in. New clients should send it; when present, readers use it and ignore `blowhornProfile` and `chromeProfile`. All three are echoed exactly as sent and none is derived from another. See `ChromeProfileMappingRef` for "no longer mapped".
+     */
+    mapping?: {
+      /** The `appProfile.id` of the mapping. Never an email address. */
+      appProfileId: string;
+      /** Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.
+       */
+      directory: string;
+    };
+    /** The name of the Blowhorn profile the account is mapped to on this computer. Never an email address. Kept for clients that predate `mapping`. */
     blowhornProfile?: string;
-    /** The Chrome profile on the computer that holds the sign-in. The Google account email is never part of it. */
+    /** Kept for clients that predate `mapping`. */
     chromeProfile?: {
       /** Chrome's profile directory name, for example `Profile 1`. */
       directory: string;
@@ -12253,9 +12292,18 @@ export type ReportDesktopPlatformSessionsApiArg = {
       state: "signed_in" | "signed_out" | "unknown";
       /** When the install last checked this sign-in, as the install read it. */
       lastVerifiedAt: string;
-      /** The name of the Blowhorn profile the account is mapped to on this computer. Never an email address. */
+      /** The mapping of the same install that holds this sign-in. New clients should send it; when present, readers use it and ignore `blowhornProfile` and `chromeProfile`. All three are echoed exactly as sent and none is derived from another. See `ChromeProfileMappingRef` for "no longer mapped".
+       */
+      mapping?: {
+        /** The `appProfile.id` of the mapping. Never an email address. */
+        appProfileId: string;
+        /** Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.
+         */
+        directory: string;
+      };
+      /** The name of the Blowhorn profile the account is mapped to on this computer. Never an email address. Kept for clients that predate `mapping`. */
       blowhornProfile?: string;
-      /** The Chrome profile on the computer that holds the sign-in. The Google account email is never part of it. */
+      /** Kept for clients that predate `mapping`. */
       chromeProfile?: {
         /** Chrome's profile directory name, for example `Profile 1`. */
         directory: string;
@@ -12309,9 +12357,18 @@ export type GetPlatformSessionsApiResponse = /** status 200 Where the matching a
       state: "signed_in" | "signed_out" | "unknown";
       /** When the install last checked this sign-in, as the install read it. */
       lastVerifiedAt: string;
-      /** The name of the Blowhorn profile the account is mapped to on this computer. Never an email address. */
+      /** The mapping of the same install that holds this sign-in. New clients should send it; when present, readers use it and ignore `blowhornProfile` and `chromeProfile`. All three are echoed exactly as sent and none is derived from another. See `ChromeProfileMappingRef` for "no longer mapped".
+       */
+      mapping?: {
+        /** The `appProfile.id` of the mapping. Never an email address. */
+        appProfileId: string;
+        /** Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.
+         */
+        directory: string;
+      };
+      /** The name of the Blowhorn profile the account is mapped to on this computer. Never an email address. Kept for clients that predate `mapping`. */
       blowhornProfile?: string;
-      /** The Chrome profile on the computer that holds the sign-in. The Google account email is never part of it. */
+      /** Kept for clients that predate `mapping`. */
       chromeProfile?: {
         /** Chrome's profile directory name, for example `Profile 1`. */
         directory: string;
@@ -12348,6 +12405,177 @@ export type GetPlatformSessionsApiArg = {
   state?: "signed_in" | "signed_out" | "unknown";
   /** Only sessions reported by this desktop install. */
   installationId?: string;
+};
+export type ReportDesktopChromeProfileMappingsApiResponse = /** status 200 The stored report */ {
+  /** Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter. */
+  installationId: string;
+  /** The `desktop` connection of the install. */
+  connectionId: string;
+  /** The user who owns the install. */
+  ownerUserId: string;
+  /** The organization of the connection. */
+  organizationId: string;
+  hostname?: string;
+  /** `reported` or `cleared`; a stored report is never `not_reported`. */
+  reportState: "reported" | "cleared" | "not_reported";
+  /** Server time the report was stored. */
+  reportedAt: string;
+  /** Chrome profile mappings of one install, at most one per `appProfile.id` and `chromeProfile.directory`. Mappings with the same `appProfile.id` carry the same `appProfile.name`, and mappings with the same `chromeProfile.directory` carry the same `chromeProfile.displayName`; servers refuse a report that breaks either with `400`. Always an array, `[]` when empty, never `null`. */
+  mappings: {
+    /** The desktop app's own profile that a Chrome profile is mapped to. */
+    appProfile: {
+      /** The id of the app profile, stable across renames and the same on every install of the user: when the app profile is a Cloud profile (the v1beta3 `profile` construct) it is that profile's id. Never an email address. */
+      id: string;
+      /** The name the app profile has now. A rename changes only this. Never an email address. */
+      name?: string;
+    };
+    /** The Chrome profile on the computer that was registered. The Google account email is never part of it. */
+    chromeProfile: {
+      /** Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.
+       */
+      directory: string;
+      /** The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported. */
+      displayName?: string;
+    };
+    /** Which platforms a mapping serves. `isDefault` is `true` when the mapping applies to every platform that no other mapping of the same app profile names; then `platforms` is absent or empty. `isDefault` is `false` when the mapping serves only the listed platforms; then `platforms` lists at least one. Servers must refuse with `400` a `mappedFor` that breaks this rule, and store a default with `platforms` absent. Across the mappings of one app profile, overlap is legal and recorded as sent: two mappings may name the same platform and more than one may be `isDefault`; Cloud does not choose between them.
+     */
+    mappedFor: {
+      /** `true` for the default mapping of the app profile, which names no platform. */
+      isDefault: boolean;
+      /** The platforms this mapping serves. Absent or empty on the wire only when `isDefault` is `true` (stored and returned absent); at least one otherwise. */
+      platforms?: string[];
+    };
+    /** When the user registered the mapping, as the install read its own clock. */
+    mappedAt?: string;
+    /** When the mapping last changed, as the install read its own clock. */
+    updatedAt?: string;
+  }[];
+};
+export type ReportDesktopChromeProfileMappingsApiArg = {
+  /** Installation identifier from `metadata.installationId`. */
+  installationId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** Chrome profile mappings of one install, at most one per `appProfile.id` and `chromeProfile.directory`. Mappings with the same `appProfile.id` carry the same `appProfile.name`, and mappings with the same `chromeProfile.directory` carry the same `chromeProfile.displayName`; servers refuse a report that breaks either with `400`. Always an array, `[]` when empty, never `null`. */
+    mappings: {
+      /** The desktop app's own profile that a Chrome profile is mapped to. */
+      appProfile: {
+        /** The id of the app profile, stable across renames and the same on every install of the user: when the app profile is a Cloud profile (the v1beta3 `profile` construct) it is that profile's id. Never an email address. */
+        id: string;
+        /** The name the app profile has now. A rename changes only this. Never an email address. */
+        name?: string;
+      };
+      /** The Chrome profile on the computer that was registered. The Google account email is never part of it. */
+      chromeProfile: {
+        /** Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.
+         */
+        directory: string;
+        /** The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported. */
+        displayName?: string;
+      };
+      /** Which platforms a mapping serves. `isDefault` is `true` when the mapping applies to every platform that no other mapping of the same app profile names; then `platforms` is absent or empty. `isDefault` is `false` when the mapping serves only the listed platforms; then `platforms` lists at least one. Servers must refuse with `400` a `mappedFor` that breaks this rule, and store a default with `platforms` absent. Across the mappings of one app profile, overlap is legal and recorded as sent: two mappings may name the same platform and more than one may be `isDefault`; Cloud does not choose between them.
+       */
+      mappedFor: {
+        /** `true` for the default mapping of the app profile, which names no platform. */
+        isDefault: boolean;
+        /** The platforms this mapping serves. Absent or empty on the wire only when `isDefault` is `true` (stored and returned absent); at least one otherwise. */
+        platforms?: string[];
+      };
+      /** When the user registered the mapping, as the install read its own clock. */
+      mappedAt?: string;
+      /** When the mapping last changed, as the install read its own clock. */
+      updatedAt?: string;
+    }[];
+  };
+};
+export type GetChromeProfileMappingsApiResponse = /** status 200 Where the Chrome profiles are mapped */ {
+  /** Installs on this page. Always an array, `[]` for an empty page, never `null`. */
+  installs: {
+    /** The `desktop` connection of the install. */
+    connectionId: string;
+    /** Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter. */
+    installationId: string;
+    /** The user who owns the install. */
+    ownerUserId: string;
+    /** The organization of the connection. */
+    organizationId: string;
+    hostname?: string;
+    os?: string;
+    /** The same digest as `DesktopConnectionMetadata.computerId`, shared by every install on one computer. */
+    computerId?: string;
+    /** Version of the desktop app, as the install registered it (`DesktopConnectionMetadata.appVersion`). Tells an install whose build predates the mappings report from one that has not reported yet. */
+    appVersion?: string;
+    /** Identifier of the desktop app, as the install registered it (`DesktopConnectionMetadata.clientName`). */
+    clientName?: string;
+    /** Connection Status Value */
+    status:
+      | "discovered"
+      | "registered"
+      | "connected"
+      | "ignored"
+      | "maintenance"
+      | "disconnected"
+      | "deleted"
+      | "not found";
+    /** Server time of the connection's last registration or heartbeat. */
+    lastSeenAt?: string;
+    /** What the install last told Cloud about its mappings: `reported` (the last report listed at least one mapping), `cleared` (the last report was empty) or `not_reported` (the install never reported mappings). `not_reported` exactly when `chromeProfileMappingsReportedAt` is absent; otherwise `cleared` when the stored list is empty, else `reported`.
+     */
+    reportState: "reported" | "cleared" | "not_reported";
+    /** Server time of the mappings report. Present exactly when `reportState` is `reported` or `cleared`, absent when it is `not_reported`. */
+    reportedAt?: string;
+    /** Chrome profile mappings of one install, at most one per `appProfile.id` and `chromeProfile.directory`. Mappings with the same `appProfile.id` carry the same `appProfile.name`, and mappings with the same `chromeProfile.directory` carry the same `chromeProfile.displayName`; servers refuse a report that breaks either with `400`. Always an array, `[]` when empty, never `null`. */
+    mappings: {
+      /** The desktop app's own profile that a Chrome profile is mapped to. */
+      appProfile: {
+        /** The id of the app profile, stable across renames and the same on every install of the user: when the app profile is a Cloud profile (the v1beta3 `profile` construct) it is that profile's id. Never an email address. */
+        id: string;
+        /** The name the app profile has now. A rename changes only this. Never an email address. */
+        name?: string;
+      };
+      /** The Chrome profile on the computer that was registered. The Google account email is never part of it. */
+      chromeProfile: {
+        /** Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.
+         */
+        directory: string;
+        /** The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported. */
+        displayName?: string;
+      };
+      /** Which platforms a mapping serves. `isDefault` is `true` when the mapping applies to every platform that no other mapping of the same app profile names; then `platforms` is absent or empty. `isDefault` is `false` when the mapping serves only the listed platforms; then `platforms` lists at least one. Servers must refuse with `400` a `mappedFor` that breaks this rule, and store a default with `platforms` absent. Across the mappings of one app profile, overlap is legal and recorded as sent: two mappings may name the same platform and more than one may be `isDefault`; Cloud does not choose between them.
+       */
+      mappedFor: {
+        /** `true` for the default mapping of the app profile, which names no platform. */
+        isDefault: boolean;
+        /** The platforms this mapping serves. Absent or empty on the wire only when `isDefault` is `true` (stored and returned absent); at least one otherwise. */
+        platforms?: string[];
+      };
+      /** When the user registered the mapping, as the install read its own clock. */
+      mappedAt?: string;
+      /** When the mapping last changed, as the install read its own clock. */
+      updatedAt?: string;
+    }[];
+  }[];
+  /** Total number of installs on all pages. */
+  totalCount: number;
+  /** Current page number. */
+  page: number;
+  /** Number of elements per page. */
+  pageSize: number;
+};
+export type GetChromeProfileMappingsApiArg = {
+  /** Page number */
+  page?: number;
+  /** Number of items per page */
+  pageSize?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  /** Only this desktop install. */
+  installationId?: string;
+  /** Only installs owned by this user, compared as lowercase canonical UUID text. For a caller who is not the organization's owner or an organization admin, another user's id matches nothing. */
+  ownerUserId?: string;
+  /** Only installs that hold at least one mapping of this app profile (`appProfile.id`, the same on every install of the user; for a Cloud profile it is that profile's id). Their `mappings` hold only those mappings. */
+  appProfileId?: string;
 };
 export type RecordConnectionHeartbeatApiResponse = /** status 200 Connection after the heartbeat */ {
   /** Connection ID */
@@ -25559,6 +25787,9 @@ export const {
   useReportDesktopPlatformSessionsMutation,
   useGetPlatformSessionsQuery,
   useLazyGetPlatformSessionsQuery,
+  useReportDesktopChromeProfileMappingsMutation,
+  useGetChromeProfileMappingsQuery,
+  useLazyGetChromeProfileMappingsQuery,
   useRecordConnectionHeartbeatMutation,
   useGetKubernetesContextQuery,
   useLazyGetKubernetesContextQuery,
