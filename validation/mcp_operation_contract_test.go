@@ -31,6 +31,7 @@ var hostedMcpReads = map[string]string{
 	"getUser":                   "account:read",
 	"getFeaturesByOrganization": "account:read",
 	"getPlatformSessions":       "connections:read",
+	"getChromeProfileMappings":  "connections:read",
 	"listMediaAssets":           "content:read",
 	"getMediaAsset":             "content:read",
 	"getMediaAssetQuota":        "content:read",
@@ -866,7 +867,7 @@ func TestOperationsWithUuidParametersDeclare400(t *testing.T) {
 	want := map[string]bool{
 		"listContentItems": true, "getContentItem": true, "getConnections": true,
 		"getEvents": true, "getUser": true, "getFeaturesByOrganization": true,
-		"getRequest": true, "getPlatformSessions": true,
+		"getRequest": true, "getPlatformSessions": true, "getChromeProfileMappings": true,
 		"insertContentItem": true, "updateContentItem": true,
 		"listMediaAssets": true, "getMediaAsset": true, "getMediaAssetQuota": true,
 		"createMediaAsset": true, "completeMediaAsset": true, "updateMediaAsset": true,

@@ -42,6 +42,14 @@ The desktop builds each entry from what it already reads locally: `profile
 status --check-platform`, `chrome profiles` and `profile accounts`. The schema
 is the contract; the desktop projects its own output onto it.
 
+## Mappings
+
+A session links to the Chrome profile mapping that holds it through the optional
+`mapping` field (`appProfileId` and `directory`). The mappings themselves, with
+their app profile, platforms and report state, are reported and read through
+their own contract: [chrome-profile-mapping-contract.md](chrome-profile-mapping-contract.md).
+`blowhornProfile` and `chromeProfile` stay for clients that predate `mapping`.
+
 ## Never in a session
 
 A cookie, a token, a credential, a session directory path, a lock pid, or the

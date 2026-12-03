@@ -131,9 +131,10 @@ paths:
         deduplicate on (organization, owner, `metadata.installationId`):
         registering the same install again updates that connection and returns
         `200`, while a new connection returns `201`. A repeat registration
-        carries the stored `metadata.platformSessions` and
-        `metadata.platformSessionsReportedAt` forward from the stored row: it
-        can neither set nor erase them. A `desktop` body whose
+        carries the stored `metadata.platformSessions`,
+        `metadata.platformSessionsReportedAt`, `metadata.chromeProfileMappings`
+        and `metadata.chromeProfileMappingsReportedAt` forward from the stored
+        row: it can neither set nor erase them. A `desktop` body whose
         metadata lacks `installationId` is refused with `400`. Installs on one
         computer share `metadata.computerId`, so a server can group them by
         computer. The kind names the connection type,
@@ -309,10 +310,12 @@ paths:
         erase them (other metadata keys are written as sent). Their shape is
         `GithubConnectionMetadata` in the v1beta3 `github` construct. On a
         `desktop` connection the server-written metadata keys `tokenId`,
-        `lastSeenAt`, `platformSessions` and `platformSessionsReportedAt` are
+        `lastSeenAt`, `platformSessions`, `platformSessionsReportedAt`,
+        `chromeProfileMappings` and `chromeProfileMappingsReportedAt` are
         likewise carried forward from the stored row: an edit can neither set
         nor erase them, so a report can only be written through
-        `reportDesktopPlatformSessions`.
+        `reportDesktopPlatformSessions` or
+        `reportDesktopChromeProfileMappings`.
         `organizationId` is not in the body. The server keeps the organization
         assigned at registration.
       parameters:
@@ -672,6 +675,165 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PlatformSessionLocationPage"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "../../v1beta2/core/api.yml#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "500":
+          $ref: "#/components/responses/500"
+
+  /api/integrations/connections/desktop/{installationId}/chrome-profile-mappings:
+    put:
+      x-internal: ["cloud"]
+      tags:
+        - Connections
+      operationId: reportDesktopChromeProfileMappings
+      summary: Report which Chrome profiles a desktop install has registered
+      description: >
+        A desktop app install reports, for the computer it runs on, each
+        Chrome profile the user registered and enabled through the app's
+        mapping step (for example `chrome map`): the app profile it belongs
+        to, the Chrome profile directory and display name, and the platforms
+        it serves. A Chrome profile the app discovered but the user never
+        registered is never sent or stored. Disabling or unmapping a profile
+        drops it from the next report, which replaces the earlier one in full.
+        There is no "discovered", "unregistered", "enabled" or "disabled"
+        state in the shape: presence in the report means registered and
+        enabled. Servers implementing this contract must store the report as
+        `metadata.chromeProfileMappings` of the caller's `desktop` connection
+        whose `metadata.installationId` matches, replace any earlier report in
+        full, and set `metadata.chromeProfileMappingsReportedAt` to the current
+        time. An empty `mappings` array clears the report: it is stored as an
+        empty list, the install's `reportState` becomes `cleared` and
+        `reportedAt` is set. The report is the only writer of those two
+        fields: a `desktop` registration and `updateConnection` ignore a value
+        for either, as they ignore `tokenId`. Servers must scope the write to
+        the owner: an install registered by another user, a caller who is not
+        a live member of the session organization (`X-Current-Orgid`, then
+        the caller's selected organization), and a missing connection all
+        answer `404` and store nothing, whatever the caller's role. A token
+        bound only to the hosted MCP resource (scope `connections:read`) is
+        refused with `403`: no tool writes. The report carries no cookie,
+        token, credential or Google account email, and servers must refuse
+        with `400` a body that carries any key the schema does not name, two
+        mappings with the same (`appProfile.id`, `chromeProfile.directory`), a
+        `mappedFor` that breaks the `isDefault` rule, and a `directory` that is
+        `.` or `..` or holds a path separator. A `400` problem names the
+        location and the failed rule, never the value.
+      parameters:
+        - $ref: "#/components/parameters/installationId"
+        - $ref: "#/components/parameters/currentOrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChromeProfileMappingsReport"
+      responses:
+        "200":
+          description: The stored report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopChromeProfileMappings"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "../../v1beta2/core/api.yml#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+  /api/integrations/chrome-profile-mappings:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - Connections
+      operationId: getChromeProfileMappings
+      x-mcp:
+        expose: true
+        title: Where Chrome profiles are mapped
+        scope: connections:read
+        description: >-
+          Read-only. Returns a page of the visible desktop installations in the selected organization, each with the Chrome profiles its user registered and the app profiles and platforms they serve. Filters never broaden the caller's access. An `X-Current-Orgid` that is not a UUID answers 400.
+      summary: Find where Chrome profiles are mapped
+      description: >
+        Answers "which Chrome profile on which computer serves which app
+        profile and platform, for which user?". Only Chrome profiles the user
+        registered and enabled through the desktop app's mapping step are
+        tracked: a profile the app discovered but the user never registered is
+        never reported and never appears here. Returns one row per live
+        `desktop` connection of the session organization that the caller may
+        see: the caller's own installs and, for an organization owner or
+        admin, every install in the organization. An install appears even when
+        its report was cleared or never sent (`reportState` `cleared` or
+        `not_reported`, with no mappings), so a second computer can see that
+        the first exists, its host name and what it mapped. Servers
+        implementing this contract read `metadata.chromeProfileMappings` of
+        those connections and return of their metadata only `hostname`, `os`,
+        `computerId`, `lastSeenAt`, the mappings and
+        `chromeProfileMappingsReportedAt`, never any other part of it, a
+        credential, a cookie, a token or a Google account email. The `status`
+        and `lastSeenAt` of an install follow the heartbeat rule of
+        `recordConnectionHeartbeat`. Rows are ordered by `ownerUserId`, then
+        `hostname` (compared byte-wise, an absent one last), then
+        `installationId`, then `connectionId`, so an administrator's view is
+        grouped by owner and pages are stable.
+
+
+        Tenancy is enforced by the server that implements this contract
+        (Cloud), never by a client, a gateway or an MCP tool, which pass the
+        caller's identity and the organization selector through unchanged. The
+        server runs the same organization membership and permission checks as
+        `getConnections`, keyed by the permission `View Connections` (Workspace
+        Management), the one behind the `connections:read` scope, for the
+        organization named by `X-Current-Orgid` (for the hosted MCP tool, the
+        optional `organizationId` argument), else the caller's selected
+        organization: a caller who is not a live member of that organization
+        receives `404`, the same answer as for an unknown organization, a
+        member without that permission is refused with `403`, and a caller
+        whose several organizations all qualify, with no selector, receives
+        `409` (`OrganizationSelectionRequired`). A filter never widens the
+        scope: `installationId` naming an install the caller may not see, and
+        `ownerUserId` naming another user for a caller who is not an
+        organization owner or admin, match nothing. `totalCount` counts only
+        rows the caller may see, after that scoping and every filter, so it
+        never reveals another user's installs.
+      parameters:
+        - $ref: "#/components/parameters/page"
+        - $ref: "#/components/parameters/pageSize"
+        - $ref: "#/components/parameters/currentOrgId"
+        - name: installationId
+          in: query
+          required: false
+          description: Only this desktop install.
+          schema:
+            $ref: "#/components/schemas/DesktopInstallationId"
+        - name: ownerUserId
+          in: query
+          required: false
+          description: Only installs owned by this user. For a caller who is not an organization owner or admin, another user's id matches nothing.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Where the Chrome profiles are mapped
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChromeProfileMappingInstallPage"
         "400":
           $ref: "#/components/responses/400"
         "401":
@@ -1705,6 +1867,20 @@ components:
           type: string
           format: date-time
           description: Server time of the report in `platformSessions`. A value sent in a registration or an update is ignored, and the stored value is carried forward.
+        chromeProfileMappings:
+          description: >
+            Server-written Chrome profiles the user registered and enabled,
+            as the install last reported them through
+            `reportDesktopChromeProfileMappings`. Only registered and enabled
+            profiles are ever stored. A value sent in a registration or an
+            update is ignored, and the stored value is carried forward. Read
+            it through `getChromeProfileMappings`, or, for its owner,
+            `getConnections`.
+          $ref: "#/components/schemas/ChromeProfileMappingList"
+        chromeProfileMappingsReportedAt:
+          type: string
+          format: date-time
+          description: Server time of the report in `chromeProfileMappings`. A value sent in a registration or an update is ignored, and the stored value is carried forward.
 
     PlatformSessionPlatform:
       type: string
@@ -1783,13 +1959,24 @@ components:
           type: string
           format: date-time
           description: When the install last checked this sign-in, as the install read it.
+        mapping:
+          description: >
+            The mapping of the same install that holds this sign-in. New
+            clients should send it. `blowhornProfile` and `chromeProfile` stay
+            accepted and returned for clients that predate `mapping`. A
+            `mapping` that the install's current mappings do not hold is
+            stored as sent and reads as "no longer mapped": the sessions
+            report and the mappings report are independent, so neither must
+            precede the other.
+          $ref: "#/components/schemas/ChromeProfileMappingRef"
         blowhornProfile:
           type: string
-          description: The name of the Blowhorn profile the account is mapped to on this computer. Never an email address.
+          description: The name of the Blowhorn profile the account is mapped to on this computer. Never an email address. Kept for clients that predate `mapping`.
           minLength: 1
           maxLength: 255
           pattern: '^[^@]+$'
         chromeProfile:
+          description: Kept for clients that predate `mapping`.
           $ref: "#/components/schemas/PlatformSessionChromeProfile"
         identity:
           $ref: "#/components/schemas/PlatformSessionIdentity"
@@ -1898,6 +2085,283 @@ components:
         totalCount:
           type: integer
           description: Total number of matches on all pages.
+          minimum: 0
+        page:
+          type: integer
+          description: Current page number.
+          minimum: 0
+        pageSize:
+          type: integer
+          description: Number of elements per page.
+          minimum: 1
+
+    ChromeProfileDirectory:
+      type: string
+      description: >
+        Chrome's profile directory name on the computer, for example `Default`
+        or `Profile 3`. A bare folder name, never a path: it holds no `/` or
+        `\`, and is not `.` or `..`. Servers must also refuse those values with
+        `400`.
+      minLength: 1
+      maxLength: 255
+      pattern: '^([^/\\.][^/\\]*|\.[^/\\.][^/\\]*|\.\.[^/\\]+)$'
+
+    ChromeProfileMappingAppProfile:
+      type: object
+      description: The desktop app's own profile that a Chrome profile is mapped to.
+      additionalProperties: false
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          description: The id of the app profile, stable across renames. Never an email address.
+          minLength: 1
+          maxLength: 255
+          pattern: '^[^@]+$'
+        name:
+          type: string
+          description: The name the app profile has now. A rename changes only this. Never an email address.
+          minLength: 1
+          maxLength: 255
+          pattern: '^[^@]+$'
+
+    ChromeProfileMappingChromeProfile:
+      type: object
+      description: The Chrome profile on the computer that was registered. The Google account email is never part of it.
+      additionalProperties: false
+      required:
+        - directory
+      properties:
+        directory:
+          $ref: "#/components/schemas/ChromeProfileDirectory"
+        displayName:
+          type: string
+          description: The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported.
+          maxLength: 255
+          pattern: '^[^@]*$'
+
+    ChromeProfileMappingScope:
+      type: object
+      description: >
+        Which platforms a mapping serves. `isDefault` is `true` when the
+        mapping applies to every platform that no other mapping of the same
+        app profile names; then `platforms` is absent or empty. `isDefault` is
+        `false` when the mapping serves only the listed platforms; then
+        `platforms` lists at least one. Servers must refuse with `400` a
+        `mappedFor` that breaks this rule.
+      additionalProperties: false
+      required:
+        - isDefault
+      properties:
+        isDefault:
+          type: boolean
+          description: "`true` for the default mapping of the app profile, which names no platform."
+        platforms:
+          type: array
+          description: The platforms this mapping serves. Absent or empty only when `isDefault` is `true`; at least one otherwise.
+          maxItems: 32
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/PlatformSessionPlatform"
+
+    ChromeProfileMapping:
+      type: object
+      description: >
+        One Chrome profile the user registered and enabled for an app profile
+        through the desktop app's mapping step (for example `chrome map`). A
+        mapping record exists only for such a profile: a Chrome profile the
+        app discovered but the user never registered is never sent or stored,
+        and disabling or unmapping one drops it from the next full-replace
+        report. Presence means registered and enabled; the shape has no
+        "discovered", "unregistered", "enabled" or "disabled" state. Within
+        one install a mapping is identified by (`appProfile.id`,
+        `chromeProfile.directory`). Carries no cookie, token, credential or
+        Google account email.
+      additionalProperties: false
+      required:
+        - appProfile
+        - chromeProfile
+        - mappedFor
+      properties:
+        appProfile:
+          $ref: "#/components/schemas/ChromeProfileMappingAppProfile"
+        chromeProfile:
+          $ref: "#/components/schemas/ChromeProfileMappingChromeProfile"
+        mappedFor:
+          $ref: "#/components/schemas/ChromeProfileMappingScope"
+        mappedAt:
+          type: string
+          format: date-time
+          description: When the user registered the mapping, as the install read its own clock.
+        updatedAt:
+          type: string
+          format: date-time
+          description: When the mapping last changed, as the install read its own clock.
+
+    ChromeProfileMappingList:
+      type: array
+      description: Chrome profile mappings of one install, at most one per `appProfile.id` and `chromeProfile.directory`.
+      maxItems: 64
+      items:
+        $ref: "#/components/schemas/ChromeProfileMapping"
+
+    ChromeProfileMappingsReport:
+      type: object
+      description: The body a desktop install sends to report the Chrome profiles the user registered and enabled. It replaces the earlier report in full; an empty list clears it.
+      additionalProperties: false
+      required:
+        - mappings
+      properties:
+        mappings:
+          $ref: "#/components/schemas/ChromeProfileMappingList"
+
+    ChromeProfileMappingReportState:
+      type: string
+      description: >
+        What the install last told Cloud about its mappings: `reported` (the
+        last report listed at least one mapping), `cleared` (the last report
+        was empty) or `not_reported` (the install never reported mappings).
+      enum:
+        - reported
+        - cleared
+        - not_reported
+
+    DesktopChromeProfileMappings:
+      type: object
+      description: The report stored for one desktop install.
+      additionalProperties: false
+      required:
+        - installationId
+        - connectionId
+        - ownerUserId
+        - organizationId
+        - reportState
+        - reportedAt
+        - mappings
+      properties:
+        installationId:
+          $ref: "#/components/schemas/DesktopInstallationId"
+          x-go-type: string
+        connectionId:
+          type: string
+          format: uuid
+          description: The `desktop` connection of the install.
+        ownerUserId:
+          type: string
+          format: uuid
+          description: The user who owns the install.
+        organizationId:
+          type: string
+          format: uuid
+          description: The organization of the connection.
+        hostname:
+          type: string
+          maxLength: 255
+        reportState:
+          type: string
+          description: "`reported` or `cleared`; a stored report is never `not_reported`."
+          enum:
+            - reported
+            - cleared
+        reportedAt:
+          type: string
+          format: date-time
+          description: Server time the report was stored.
+        mappings:
+          $ref: "#/components/schemas/ChromeProfileMappingList"
+
+    ChromeProfileMappingRef:
+      type: object
+      description: Names one mapping of the same install by its identity.
+      additionalProperties: false
+      required:
+        - appProfileId
+        - directory
+      properties:
+        appProfileId:
+          type: string
+          description: The `appProfile.id` of the mapping. Never an email address.
+          minLength: 1
+          maxLength: 255
+          pattern: '^[^@]+$'
+        directory:
+          $ref: "#/components/schemas/ChromeProfileDirectory"
+
+    ChromeProfileMappingInstall:
+      type: object
+      description: >
+        One visible live desktop install and the Chrome profiles its user
+        registered, one row per install even when it has no mappings. Nothing
+        else of the desktop connection's metadata is shown here.
+      additionalProperties: false
+      required:
+        - connectionId
+        - installationId
+        - ownerUserId
+        - organizationId
+        - status
+        - reportState
+        - mappings
+      properties:
+        connectionId:
+          type: string
+          format: uuid
+          description: The `desktop` connection of the install.
+        installationId:
+          $ref: "#/components/schemas/DesktopInstallationId"
+          x-go-type: string
+        ownerUserId:
+          type: string
+          format: uuid
+          description: The user who owns the install.
+        organizationId:
+          type: string
+          format: uuid
+          description: The organization of the connection.
+        hostname:
+          type: string
+          maxLength: 255
+        os:
+          type: string
+          maxLength: 64
+        computerId:
+          type: string
+          description: The same digest as `DesktopConnectionMetadata.computerId`, shared by every install on one computer.
+          pattern: '^[0-9a-f]{64}$'
+        status:
+          $ref: "#/components/schemas/ConnectionStatusValue"
+        lastSeenAt:
+          type: string
+          format: date-time
+          description: Server time of the connection's last registration or heartbeat.
+        reportState:
+          $ref: "#/components/schemas/ChromeProfileMappingReportState"
+        reportedAt:
+          type: string
+          format: date-time
+          description: Server time of the mappings report. Absent when `reportState` is `not_reported`.
+        mappings:
+          $ref: "#/components/schemas/ChromeProfileMappingList"
+
+    ChromeProfileMappingInstallPage:
+      type: object
+      description: Page of the visible desktop installs and their Chrome profile mappings.
+      additionalProperties: false
+      required:
+        - installs
+        - totalCount
+        - page
+        - pageSize
+      properties:
+        installs:
+          type: array
+          description: Installs on this page.
+          items:
+            $ref: "#/components/schemas/ChromeProfileMappingInstall"
+        totalCount:
+          type: integer
+          description: Total number of installs on all pages.
           minimum: 0
         page:
           type: integer
