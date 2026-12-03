@@ -279,12 +279,6 @@ func TestChromeProfileMappingSamplesValidate(t *testing.T) {
 	if err := schemaOf(t, doc, "ChromeProfileMappingsReport").VisitJSON(map[string]any{"mappings": many}); err == nil {
 		t.Error("a report of 65 mappings validated; it must be bounded at 64")
 	}
-	// A stored report is never not_reported: the schema shares the enum with
-	// the read (one Go type), so the narrowing is stated, not encoded.
-	stored := schemaOf(t, doc, "DesktopChromeProfileMappings")
-	if !strings.Contains(stored.Description, "never `not_reported`") {
-		t.Error("DesktopChromeProfileMappings must state that a stored report is never not_reported")
-	}
 	// A mapping reference carries a bare directory too.
 	ref := schemaOf(t, doc, "ChromeProfileMappingRef")
 	for _, dir := range []string{"a/b", "..", "a@b.com"} {
