@@ -87,8 +87,9 @@ An operation with `x-mcp` fails `make validate-schemas` unless:
 The rule scans every non-deprecated construct `api.yml` of every version, not
 only the newest version of each construct, because an operation can be served
 from an older version (`getUser` is in `v1beta2/user`). A spec that fails to
-load is reported as a blocking violation rather than skipped, so a broken spec
-cannot hide unchecked operations; only a spec that loads and carries
+load is reported as a blocking Rule 12 violation by the main audit and is
+excluded from this scan to avoid a duplicate Rule 48 finding, so a broken spec
+cannot silently hide unchecked operations; only a spec that loads and carries
 `x-deprecated` is skipped. The tests are in
 `validation/rules_mcp_test.go` (each failure case and the passing case) and
 `validation/mcp_operation_contract_test.go` (the real tree).
@@ -106,6 +107,7 @@ cannot hide unchecked operations; only a spec that loads and carries
 | `getUser` | v1beta2/user | `GET /api/identity/users/profile` | `account:read` |
 | `getFeaturesByOrganization` | v1beta1/feature | `GET /api/entitlement/subscriptions/organizations/{orgId}/features` | `account:read` |
 | `getPlatformSessions` | v1beta3/connection | `GET /api/integrations/platform-sessions` | `connections:read` |
+| `getChromeProfileMappings` | v1beta3/connection | `GET /api/integrations/chrome-profile-mappings` | `connections:read` |
 | `insertContentItem` | v1beta3/content_item | `POST /api/content-items` | `content:write` |
 | `updateContentItem` | v1beta3/content_item | `PUT /api/content-items/{contentItemId}` | `content:write` |
 | `listMediaAssets` | v1beta3/media_asset | `GET /api/media-assets` | `content:read` |
@@ -121,6 +123,8 @@ facto delete.
 
 `getPlatformSessions` answers "where is this social account signed in?"; its
 contract is [platform-session-contract.md](platform-session-contract.md).
+`getChromeProfileMappings` answers "where are Chrome profiles mapped?"; its
+contract is [chrome-profile-mapping-contract.md](chrome-profile-mapping-contract.md).
 
 **The two content writes queue content for approval.** `insertContentItem` and
 `updateContentItem` are the only tools that write content items (the media

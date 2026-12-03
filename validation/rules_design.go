@@ -3,6 +3,7 @@ package validation
 import (
 	"fmt"
 	"regexp"
+	"sort"
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -380,7 +381,14 @@ func checkRule28(filePath string, doc *openapi3.T, opts AuditOptions) []Violatio
 		return nil
 	}
 	var out []Violation
-	for path, item := range doc.Paths.Map() {
+	paths := doc.Paths.Map()
+	orderedPaths := make([]string, 0, len(paths))
+	for path := range paths {
+		orderedPaths = append(orderedPaths, path)
+	}
+	sort.Strings(orderedPaths)
+	for _, path := range orderedPaths {
+		item := paths[path]
 		// POST create → 201.
 		if item.Post != nil && item.Post.Responses != nil {
 			if isCreatePost(item.Post, path) {
