@@ -60,3 +60,23 @@ func TestPreferenceScan_ReusedReceiverDropsPreviousRow(t *testing.T) {
 		t.Fatalf("dashboardPreferences kept the previous row's keys: %v", p.DashboardPreferences)
 	}
 }
+
+func TestPreferenceScan_FailedScanLeavesReceiverUnchanged(t *testing.T) {
+	p := &Preference{}
+	if err := p.Scan([]byte(`{"anonymousUsageStats":true,"dashboardPreferences":{"first":1}}`)); err != nil {
+		t.Fatalf("scan first row: %v", err)
+	}
+
+	// anonymousUsageStats has the wrong type, so decoding fails. json.Unmarshal
+	// still fills the other fields before returning the error, so decoding onto
+	// p directly would have merged "second" into dashboardPreferences.
+	if err := p.Scan([]byte(`{"anonymousUsageStats":"not-a-bool","dashboardPreferences":{"second":2}}`)); err == nil {
+		t.Fatalf("expected an error for a malformed row")
+	}
+	if !p.AnonymousUsageStats {
+		t.Fatalf("anonymousUsageStats changed after a failed scan")
+	}
+	if _, ok := p.DashboardPreferences["first"]; !ok || len(p.DashboardPreferences) != 1 {
+		t.Fatalf("dashboardPreferences changed after a failed scan: %v", p.DashboardPreferences)
+	}
+}
