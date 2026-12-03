@@ -43,9 +43,13 @@ func TestChromeProfileMappingOperations(t *testing.T) {
 			t.Errorf("getChromeProfileMappings must document a %s response", code)
 		}
 	}
-	// The only filters are the install and its owner; a filter narrows, and
-	// tenancy is Cloud's.
-	allowed := map[string]bool{"installationId": true, "ownerUserId": true}
+	// The only filters are the install, its owner and the app profile; a
+	// filter narrows, and tenancy is Cloud's. getPlatformSessions takes no
+	// parameter that names another user (platform_session_contract_test.go);
+	// ownerUserId is the exception here because it only narrows: it matches
+	// nothing for a non-admin naming another user, and totalCount is computed
+	// after it. The description states that reason.
+	allowed := map[string]bool{"installationId": true, "ownerUserId": true, "appProfileId": true}
 	params, _ := mustValue(get, "parameters").([]any)
 	seen := map[string]bool{}
 	for _, p := range params {
@@ -79,6 +83,41 @@ func TestChromeProfileMappingOperations(t *testing.T) {
 	if _, ok := mappingValue(session, "mapping"); !ok {
 		t.Error("PlatformSession must define mapping")
 	}
+
+	// The wiring: the named shapes, not loose inline ones.
+	refs := map[string]string{
+		"put request":  refOf(t, mustLookup(t, put, "requestBody", "content", "application/json", "schema")),
+		"put 200":      refOf(t, mustLookup(t, put, "responses", "200", "content", "application/json", "schema")),
+		"get 200":      refOf(t, mustLookup(t, get, "responses", "200", "content", "application/json", "schema")),
+		"session map":  refOf(t, mustLookup(t, session, "mapping")),
+		"ref dir":      refOf(t, mustLookup(t, doc, "components", "schemas", "ChromeProfileMappingRef", "properties", "directory")),
+		"stored state": refOf(t, mustLookup(t, doc, "components", "schemas", "DesktopChromeProfileMappings", "properties", "reportState")),
+	}
+	want := map[string]string{
+		"put request":  "ChromeProfileMappingsReport",
+		"put 200":      "DesktopChromeProfileMappings",
+		"get 200":      "ChromeProfileMappingInstallPage",
+		"session map":  "ChromeProfileMappingRef",
+		"ref dir":      "ChromeProfileDirectory",
+		"stored state": "ChromeProfileMappingReportState",
+	}
+	for k, w := range want {
+		if refs[k] != w {
+			t.Errorf("%s refers to %q, want %q", k, refs[k], w)
+		}
+	}
+}
+
+// refOf returns the schema name a $ref node points at, or "" for an inline
+// schema.
+func refOf(t *testing.T, node any) string {
+	t.Helper()
+	ref, ok := mappingValue(node, "$ref")
+	if !ok {
+		return ""
+	}
+	r := ref.(string)
+	return r[strings.LastIndex(r, "/")+1:]
 }
 
 var chromeProfileMappingShapes = []string{
@@ -107,12 +146,12 @@ func TestChromeProfileMappingShapesCarryNoSecrets(t *testing.T) {
 func TestChromeProfileDirectoryPattern(t *testing.T) {
 	doc := loadSpec(t, chromeProfileMappingSpec)
 	dir := schemaOf(t, doc, "ChromeProfileDirectory")
-	for _, ok := range []string{"Default", "Profile 3", "Profile 1", ".hidden", "..x", "a.b", "a."} {
+	for _, ok := range []string{"Default", "Profile 3", "Profile 1", ".hidden", "..x", "a.b", "a.", "a b"} {
 		if err := dir.VisitJSON(ok); err != nil {
 			t.Errorf("directory %q must validate: %v", ok, err)
 		}
 	}
-	for _, bad := range []string{"", "a/b", `a\b`, "/Users/x", `C:\Users\x`, ".", ".."} {
+	for _, bad := range []string{"", "a/b", `a\b`, "/Users/x", `C:\Users\x`, ".", "..", "a@b.com", "C:x", "a\nb", "a\x00b", "\x01"} {
 		if err := dir.VisitJSON(bad); err == nil {
 			t.Errorf("directory %q validated; it must be refused", bad)
 		}
@@ -205,9 +244,11 @@ func TestChromeProfileMappingSamplesValidate(t *testing.T) {
 		t.Fatalf("minimal mapping must validate: %v", err)
 	}
 	for name, mutate := range map[string]func(m map[string]any){
-		"extra key":         func(m map[string]any) { m["cookie"] = "x" },
-		"google email":      func(m map[string]any) { m["chromeProfile"] = map[string]any{"directory": "Default", "email": "a@b.co"} },
-		"email display":     func(m map[string]any) { m["chromeProfile"] = map[string]any{"directory": "Default", "displayName": "a@b.co"} },
+		"extra key":    func(m map[string]any) { m["cookie"] = "x" },
+		"google email": func(m map[string]any) { m["chromeProfile"] = map[string]any{"directory": "Default", "email": "a@b.co"} },
+		"email display": func(m map[string]any) {
+			m["chromeProfile"] = map[string]any{"directory": "Default", "displayName": "a@b.co"}
+		},
 		"email app profile": func(m map[string]any) { m["appProfile"] = map[string]any{"id": "p1", "name": "a@b.co"} },
 		"path directory":    func(m map[string]any) { m["chromeProfile"] = map[string]any{"directory": "/Users/x"} },
 		"missing mappedFor": func(m map[string]any) { delete(m, "mappedFor") },
@@ -238,12 +279,29 @@ func TestChromeProfileMappingSamplesValidate(t *testing.T) {
 	if err := schemaOf(t, doc, "ChromeProfileMappingsReport").VisitJSON(map[string]any{"mappings": many}); err == nil {
 		t.Error("a report of 65 mappings validated; it must be bounded at 64")
 	}
-	// A stored report is never not_reported.
-	if err := schemaOf(t, doc, "DesktopChromeProfileMappings").VisitJSON(map[string]any{
-		"installationId": "i", "connectionId": "0b9c1f7e-3d4a-4e8b-a6c2-5f7d8e9a1b23",
-		"ownerUserId": "7a2b3c4d-5e6f-4a8b-9c0d-1e2f3a4b5c6d", "organizationId": "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a",
-		"reportState": "not_reported", "reportedAt": "2026-11-21T15:00:02Z", "mappings": []any{},
-	}); err == nil {
-		t.Error("a stored report with reportState not_reported validated; it must be refused")
+	// A stored report is never not_reported: the schema shares the enum with
+	// the read (one Go type), so the narrowing is stated, not encoded.
+	stored := schemaOf(t, doc, "DesktopChromeProfileMappings")
+	if !strings.Contains(stored.Description, "never `not_reported`") {
+		t.Error("DesktopChromeProfileMappings must state that a stored report is never not_reported")
+	}
+	// A mapping reference carries a bare directory too.
+	ref := schemaOf(t, doc, "ChromeProfileMappingRef")
+	for _, dir := range []string{"a/b", "..", "a@b.com"} {
+		if err := ref.VisitJSON(map[string]any{"appProfileId": "p1", "directory": dir}); err == nil {
+			t.Errorf("a mapping reference with directory %q validated; it must be refused", dir)
+		}
+	}
+	for _, id := range []string{"a@b.co", ""} {
+		if err := ref.VisitJSON(map[string]any{"appProfileId": id, "directory": "Default"}); err == nil {
+			t.Errorf("a mapping reference with appProfileId %q validated; it must be refused", id)
+		}
+	}
+	badSession := map[string]any{
+		"platform": "x", "state": "signed_in", "lastVerifiedAt": "2026-11-21T15:00:00Z",
+		"mapping": map[string]any{"appProfileId": "p1", "directory": "a/b"},
+	}
+	if err := schemaOf(t, doc, "PlatformSession").VisitJSON(badSession); err == nil {
+		t.Error("a session whose mapping.directory is a path validated; it must be refused")
 	}
 }
