@@ -75,8 +75,10 @@ filter nothing. Cloud runs the same membership and permission checks as
 - a member without the permission for the route gets `403`;
 - only sessions reported by `desktop` connections of that organization that
   the caller may see are returned: the caller's own installs, and every
-  install in the organization for an administrator. Another user's install is
-  never returned to a non-administrator, and no filter widens that scope;
+  install in the organization for the organization's owner or an
+  administrator. Another user's install is never returned to a caller who is
+  neither the organization's owner nor an administrator, and no filter widens
+  that scope;
 - the report is scoped the same way: an install reports only to the caller's
   own connection, in one organization, and a connection of another user is 404.
 
@@ -87,7 +89,8 @@ today"), so Cloud must key both new routes with it; until then the default-deny
 gate refuses a scoped token with 403 on the read.
 
 Cloud tests must show each of these, and at least the three that matter most:
-another user's install is never returned to a non-administrator, a
+another user's install is never returned to a caller who is neither the
+organization's owner nor an administrator, a
 non-member organization is 404, and a member without permission is refused.
 `totalCount` is counted after the scoping and the filters, so it never reveals
 another user's installs. Rows are ordered by `lastVerifiedAt` (the install's

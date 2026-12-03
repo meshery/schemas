@@ -64,7 +64,7 @@ A cookie, a token, a credential, a session directory path, or the Google account
 email of a Chrome profile. `appProfile.id`, `appProfile.name` and
 `displayName` refuse an `@` so an email cannot ride in them.
 `ChromeProfileDirectory` is a bare folder name: it holds no `/`, `\`, `:` or
-`@` and no control character, and is not `.` or `..` (an RE2- and
+`@` and no control character (U+0000 to U+001F, and DEL, U+007F), and is not `.` or `..` (an RE2- and
 ECMAScript-safe pattern, since the generators and `kin-openapi` do not accept
 lookaheads). A directory of only spaces is refused by Cloud's check, as the
 pattern would otherwise grow unwieldy. The `@` and `:` rules keep a profile
