@@ -509,3 +509,20 @@ case nil:
 case nil:
     return nil
 ```
+
+### Preferred rule: decode a non-nil `src` into a fresh value in `Scan()`
+
+The same reuse applies when `src` is not nil. `json.Unmarshal` and `core.MapToStruct` fill the target they are given: keys absent from the new row leave the old values in place, and map fields gain the new keys on top of the old ones. Decode into a fresh value and assign it to the receiver only on success. The generated helpers (`x-generate-db-helpers: true`) follow this rule.
+
+```go
+// CORRECT
+var decoded Preference
+if err := core.MapToStruct(mapVal, &decoded); err != nil {
+    return err
+}
+*p = decoded
+return nil
+
+// WRONG - fields missing from this row keep the previous row's values
+return core.MapToStruct(mapVal, p)
+```
