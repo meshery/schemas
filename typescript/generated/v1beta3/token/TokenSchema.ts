@@ -313,6 +313,22 @@ const TokenSchema: Record<string, unknown> = {
                               "json": "keychainScoped,omitempty"
                             },
                             "x-order": 13
+                          },
+                          "organizationId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                            "x-go-type": "uuid.UUID",
+                            "x-go-type-import": {
+                              "path": "github.com/gofrs/uuid"
+                            },
+                            "readOnly": true,
+                            "x-go-name": "OrganizationID",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "organization_id",
+                              "json": "organizationId,omitempty"
+                            },
+                            "x-order": 14
                           }
                         }
                       },
@@ -382,7 +398,7 @@ const TokenSchema: Record<string, unknown> = {
         ],
         "summary": "Generate token",
         "operationId": "generateToken",
-        "description": "Generates a token for the authenticated user. `name` and `purpose` are query parameters, as before. The optional body (`TokenCreatePayload`) limits the token: `keychainIds` restricts it to the keys of those keychains, and `expiresAt` ends its life. Omit the body, or both fields, for an unrestricted token that never expires. An unknown keychain ID, an explicit empty `keychainIds`, an `expiresAt` in the past, or a keychain the caller cannot see is refused with 400. A request authenticated with a keychain-scoped token (`keychainScoped` true, or a non-empty `keychainIds`) answers 403 and mints nothing, whatever the body. A session or unrestricted token is unchanged. See docs/token-scoping-contract.md.",
+        "description": "Generates a token for the authenticated user. `name` and `purpose` are query parameters, as before. The optional body (`TokenCreatePayload`) limits the token: `keychainIds` restricts it to the keys of those keychains, `expiresAt` ends its life, and `organizationId` binds a keychain-scoped token to one organization. Omit the body, or all fields, for an unrestricted token that never expires. An unknown keychain ID, an explicit empty `keychainIds`, an `expiresAt` in the past, a keychain the caller cannot see, an unknown body field, or an `organizationId` without `keychainIds`, for an organization that is not live, or whose named keychains' keys the caller does not hold in it, is refused with 400. A request authenticated with a keychain-scoped token (`keychainScoped` true, or a non-empty `keychainIds`) answers 403 and mints nothing, whatever the body. A session or unrestricted token is unchanged. See docs/token-scoping-contract.md.",
         "parameters": [
           {
             "name": "name",
@@ -412,7 +428,7 @@ const TokenSchema: Record<string, unknown> = {
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
-                "description": "Client-settable limits for a token created with generateToken. Every field is optional; an empty body creates an unrestricted token that never expires. The token's name and purpose are query parameters of the operation, and its id, owner and timestamps are server-generated.",
+                "description": "Client-settable limits for a token created with generateToken. Every field is optional; an empty body creates an unrestricted token that never expires. The body is decoded strictly: an unknown field is refused with 400, so a field the server does not know is never silently dropped into an unbound token. The token's name and purpose are query parameters of the operation, and its id, owner and timestamps are server-generated.",
                 "properties": {
                   "keychainIds": {
                     "type": "array",
@@ -437,6 +453,17 @@ const TokenSchema: Record<string, unknown> = {
                     "nullable": true,
                     "description": "Time after which the token is no longer accepted. Absent or null means it never expires.",
                     "x-order": 2
+                  },
+                  "organizationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                    "x-go-type": "uuid.UUID",
+                    "x-go-type-import": {
+                      "path": "github.com/gofrs/uuid"
+                    },
+                    "x-go-name": "OrganizationID",
+                    "x-order": 3
                   }
                 }
               }
@@ -638,6 +665,22 @@ const TokenSchema: Record<string, unknown> = {
                               "json": "keychainScoped,omitempty"
                             },
                             "x-order": 13
+                          },
+                          "organizationId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                            "x-go-type": "uuid.UUID",
+                            "x-go-type-import": {
+                              "path": "github.com/gofrs/uuid"
+                            },
+                            "readOnly": true,
+                            "x-go-name": "OrganizationID",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "organization_id",
+                              "json": "organizationId,omitempty"
+                            },
+                            "x-order": 14
                           }
                         }
                       },
@@ -940,6 +983,22 @@ const TokenSchema: Record<string, unknown> = {
                               "json": "keychainScoped,omitempty"
                             },
                             "x-order": 13
+                          },
+                          "organizationId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                            "x-go-type": "uuid.UUID",
+                            "x-go-type-import": {
+                              "path": "github.com/gofrs/uuid"
+                            },
+                            "readOnly": true,
+                            "x-go-name": "OrganizationID",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "organization_id",
+                              "json": "organizationId,omitempty"
+                            },
+                            "x-order": 14
                           }
                         }
                       },
@@ -1221,6 +1280,22 @@ const TokenSchema: Record<string, unknown> = {
                         "json": "keychainScoped,omitempty"
                       },
                       "x-order": 13
+                    },
+                    "organizationId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
+                      "readOnly": true,
+                      "x-go-name": "OrganizationID",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "organization_id",
+                        "json": "organizationId,omitempty"
+                      },
+                      "x-order": 14
                     }
                   }
                 }
@@ -1493,6 +1568,22 @@ const TokenSchema: Record<string, unknown> = {
                               "json": "keychainScoped,omitempty"
                             },
                             "x-order": 13
+                          },
+                          "organizationId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                            "x-go-type": "uuid.UUID",
+                            "x-go-type-import": {
+                              "path": "github.com/gofrs/uuid"
+                            },
+                            "readOnly": true,
+                            "x-go-name": "OrganizationID",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "organization_id",
+                              "json": "organizationId,omitempty"
+                            },
+                            "x-order": 14
                           }
                         }
                       },
@@ -1955,6 +2046,22 @@ const TokenSchema: Record<string, unknown> = {
                         "json": "keychainScoped,omitempty"
                       },
                       "x-order": 13
+                    },
+                    "organizationId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
+                      "readOnly": true,
+                      "x-go-name": "OrganizationID",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "organization_id",
+                        "json": "organizationId,omitempty"
+                      },
+                      "x-order": 14
                     }
                   }
                 }
@@ -2764,6 +2871,22 @@ const TokenSchema: Record<string, unknown> = {
               "json": "keychainScoped,omitempty"
             },
             "x-order": 13
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+            "x-go-type": "uuid.UUID",
+            "x-go-type-import": {
+              "path": "github.com/gofrs/uuid"
+            },
+            "readOnly": true,
+            "x-go-name": "OrganizationID",
+            "x-oapi-codegen-extra-tags": {
+              "db": "organization_id",
+              "json": "organizationId,omitempty"
+            },
+            "x-order": 14
           }
         }
       },
@@ -2876,7 +2999,7 @@ const TokenSchema: Record<string, unknown> = {
       "TokenCreatePayload": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Client-settable limits for a token created with generateToken. Every field is optional; an empty body creates an unrestricted token that never expires. The token's name and purpose are query parameters of the operation, and its id, owner and timestamps are server-generated.",
+        "description": "Client-settable limits for a token created with generateToken. Every field is optional; an empty body creates an unrestricted token that never expires. The body is decoded strictly: an unknown field is refused with 400, so a field the server does not know is never silently dropped into an unbound token. The token's name and purpose are query parameters of the operation, and its id, owner and timestamps are server-generated.",
         "properties": {
           "keychainIds": {
             "type": "array",
@@ -2901,6 +3024,17 @@ const TokenSchema: Record<string, unknown> = {
             "nullable": true,
             "description": "Time after which the token is no longer accepted. Absent or null means it never expires.",
             "x-order": 2
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+            "x-go-type": "uuid.UUID",
+            "x-go-type-import": {
+              "path": "github.com/gofrs/uuid"
+            },
+            "x-go-name": "OrganizationID",
+            "x-order": 3
           }
         }
       },
@@ -2952,6 +3086,21 @@ const TokenSchema: Record<string, unknown> = {
               "db": "keychain_scoped"
             },
             "x-order": 4
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+            "x-go-type": "uuid.UUID",
+            "x-go-type-import": {
+              "path": "github.com/gofrs/uuid"
+            },
+            "x-go-name": "OrganizationID",
+            "x-oapi-codegen-extra-tags": {
+              "db": "organization_id",
+              "json": "organizationId,omitempty"
+            },
+            "x-order": 5
           }
         }
       },
@@ -3240,6 +3389,22 @@ const TokenSchema: Record<string, unknown> = {
                     "json": "keychainScoped,omitempty"
                   },
                   "x-order": 13
+                },
+                "organizationId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                  "x-go-type": "uuid.UUID",
+                  "x-go-type-import": {
+                    "path": "github.com/gofrs/uuid"
+                  },
+                  "readOnly": true,
+                  "x-go-name": "OrganizationID",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "organization_id",
+                    "json": "organizationId,omitempty"
+                  },
+                  "x-order": 14
                 }
               }
             },
