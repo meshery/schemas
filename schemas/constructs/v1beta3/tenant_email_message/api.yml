@@ -77,8 +77,17 @@ paths:
         hours (a replay, 200); the verified from-domain (412); the template
         exists in the organization (404); the recipient is one bare address of
         at most 254 octets (400); the variables (below) (400); the rendered
-        message is safe (500, never expected); the recipient address-level
-        suppression (a `suppressed` result, nothing sent); the limits (429).
+        subject (below) (400); the rendered message is safe (500, never
+        expected); the recipient address-level suppression (a `suppressed`
+        result, nothing sent); the limits (429).
+        Recipient normalization: the address is trimmed of surrounding
+        whitespace, and the whole address is compared case-insensitively
+        (lowercased) for the per-recipient limits, the keyed recipient hash
+        and the replay. Delivery uses the trimmed address as given.
+        Subject: the subject is rendered as plain text. A rendered subject
+        over 998 bytes, or holding a CR, an LF or another control character,
+        is a request error: 400, naming the subject and never its value. It
+        is not a 500, which stays for unexpected failures.
         Variables: each name must be one the template declares, every
         required variable must be present and non-empty, and no value may be
         longer than its declared `maxLength`. A value in a variable the
@@ -86,8 +95,12 @@ paths:
         name that, lowercased, ends in `url`) must be an `https` URL with no
         userinfo, no IP-literal host, port 443 or none, and a host equal to or
         a subdomain of the registrable domain of the organization's verified
-        from-domain. Any other variable whose value contains `://` is refused,
-        so a text variable cannot inject a link. That rule refuses
+        from-domain, and it must occupy the whole attribute value of the
+        template. A variable that follows a static `https://host/` prefix
+        inside an attribute is not a URL variable: its value may not contain
+        `://`, may not start with `//`, and may not contain whitespace or a
+        control character. Any other variable whose value contains `://` is
+        refused, so a text variable cannot inject a link. That rule refuses
         scheme-qualified URLs only: a mail client may still auto-link a bare
         host in a text variable (`example.com/download`), a residual risk the
         contract accepts because such text is legitimate. An empty value for
@@ -114,8 +127,10 @@ paths:
         (`templateSlug`, `to` or `variables` may differ) and whatever the
         original outcome was (`originalStatus`: `sent`, `suppressed`,
         `unknown` or `sending`). Nothing is sent. A first send still in
-        flight replays with `originalStatus` `sending`, and a `sending`
-        record older than 5 minutes reads as `unknown`. There is no 409 or
+        flight, or stuck `sending`, replays within 24 hours as `200`
+        `deduplicated` with `originalStatus` `sending` while the record is
+        under 5 minutes old, and `unknown` after that. The message is never
+        sent again automatically. There is no 409 or
         422 on this route. A message that ended `failed` releases its key, so
         a retry is processed as new. An `unknown` message holds its key and
         counts toward the recipient limits, so a retry never mails twice.
@@ -204,6 +219,8 @@ paths:
           $ref: "#/components/responses/404"
         "500":
           $ref: "#/components/responses/500"
+        "503":
+          $ref: "#/components/responses/503"
 
 components:
   securitySchemes:
@@ -488,8 +505,15 @@ components:
           x-order: 6
         serverReply:
           type: string
-          description: The relay's sanitized final reply, at most 200 printable ASCII characters. Present only when the effective status is `sent`.
+          description: >-
+            The relay's final reply, sanitized: anything matching
+            `local@domain` is replaced by `[redacted]`, control and non-ASCII
+            characters are dropped, and the result is truncated to 200
+            characters. At most 200 printable ASCII characters (0x20-0x7E). It
+            never holds message content. Present only when the effective
+            status is `sent`.
           maxLength: 200
+          pattern: '^[\x20-\x7E]*$'
           x-order: 7
         createdAt:
           $ref: "../../v1beta2/core/api.yml#/components/schemas/Time"

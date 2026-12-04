@@ -136,16 +136,23 @@ It rejects:
   an unquoted value, a comment or `<style>`. A raw `<` in text content is
   rejected (write `&lt;`), which closes splices such as
   `<{{#a}}x{{/a}}script>`.
-- In a URL attribute a placeholder must be a URL variable occupying the whole
-  value, or follow a static `https://host/` prefix the author fixed.
+- In a URL attribute a placeholder is one of two things. A **URL variable**
+  (a name that, lowercased, ends in `url`) must occupy the whole attribute
+  value, and its value is checked as a URL at send. A placeholder that follows
+  a static `https://host/` prefix the author fixed is **not** a URL variable:
+  the host is the author's, so only the value is constrained, separately: it
+  may not contain `://`, may not start with `//` (which would make a
+  protocol-relative reference), and may not contain whitespace or a control
+  character. The send check applies these constraints to such a value.
 
 `htmlBody` and `textBody` are at most 102400 bytes each. A template holds at
 most 50 variables, and an organization at most 200 live templates (409).
 
 ### Categories
 
-- `confirmation`: must declare a required `confirmUrl` variable and use it in
-  `htmlBody` (and in `textBody` when present).
+- `confirmation`: must declare a required `confirmUrl` variable and carry a
+  `{{confirmUrl}}` variable tag in `htmlBody` (and in `textBody` when present).
+  A `{{#confirmUrl}}` section tag alone does not count.
 - `transactional`: no `confirmUrl` rule, and **no rule restricting it to
   previously verified recipients**.
 
@@ -156,8 +163,9 @@ to both categories alike.
 
 Order, each refusal naming the rule and never an address or a value:
 credential (403), body (400), repeated key (200), verified from-domain (412),
-template (404), recipient (400), variables (400), suppression (a `suppressed`
-result), limits (429).
+template (404), recipient (400), variables (400), rendered subject (400),
+suppression (a `suppressed` result), limits (429). A token whose standing or
+scope cannot be read answers 503 on both message routes.
 
 - **Verified from-domain.** The organization's mail-relay configuration must
   have a verified from-domain (`fromDomainVerifiedAt` set, for the domain of the
@@ -168,6 +176,15 @@ result), limits (429).
   precondition exists so that the provider's sending reputation cannot be
   borrowed by an organization that has proven control of no domain.
 - **Recipient.** One bare address (no display name), at most 254 octets.
+  Normalization: surrounding whitespace is trimmed, and the whole address is
+  compared case-insensitively (lowercased) for the per-recipient limits, the
+  keyed recipient hash and the replay. Delivery uses the trimmed address as
+  given.
+- **Rendered subject.** A rendered subject over 998 bytes, or holding a CR, an
+  LF or another control character, is a 400 request error that names the
+  subject and never its value (the variable values come from the caller, so it
+  is the caller's input that is at fault). It is not a 500, which stays for
+  unexpected failures.
 - **Variables.** Names must be declared; required ones present and non-empty;
   no value over its `maxLength` (counted in characters). A variable the subject
   uses may not contain a control character. A **URL variable** (a name that,
@@ -181,7 +198,9 @@ result), limits (429).
   bare host such as `www.example.net` or `example.net/path` in a text variable;
   that residual risk is accepted, because legitimate text variables mention
   bare hosts ("at example.com/download") and refusing hostnames would break
-  real templates. An **empty** value for an optional URL variable (a client
+  real templates. A value for a variable that follows a static `https://host/`
+  prefix inside an attribute (not a URL variable) may not contain `://`, may not
+  start with `//`, and may not contain whitespace or a control character. An **empty** value for an optional URL variable (a client
   turning a `{{#unsubscribeUrl}}` section off) skips every URL check.
 - **List-Unsubscribe.** When `variables` carries a non-empty `unsubscribeUrl`, the
   message carries `List-Unsubscribe: <that url>`. An empty `unsubscribeUrl`
@@ -268,6 +287,11 @@ delivered, so the message is never re-sent automatically, it holds its key
 and counts toward the recipient limits. A `sending` record older than 5
 minutes reads as `unknown`. The worker reads the message to see it.
 
+Stuck `sending`: a repeat within 24 hours of a record still `sending` replays
+as 200 `deduplicated` with `originalStatus` `sending` while the record is under
+5 minutes old, and `unknown` after that. The message is never sent again
+automatically.
+
 `failureReason` is the set of `OrganizationSmtpTestResult.outcome` values a
 failed delivery can produce, plus `relay_required` and `dropped`. A validation
 test keeps the literals equal. A reason names the stage that refused and
@@ -291,6 +315,12 @@ and never stores it. A tenant message **stores** the sanitized reply
 the only handle an organization has to find a message in its relay's logs. It
 is readable only by the organization's administrators and its worker, in the
 organization's own record.
+
+Sanitization: anything matching `local@domain` (an email address) is replaced
+by `[redacted]`, control and non-ASCII characters are dropped, and the result
+is truncated to the 200-character cap. It never holds message content. Both
+`serverReply` fields (the message and the send result) carry the pattern
+`^[\x20-\x7E]*$`, so only printable ASCII 0x20-0x7E validates.
 
 ## Permission sheet
 

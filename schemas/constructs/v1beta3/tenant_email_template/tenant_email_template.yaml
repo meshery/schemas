@@ -39,9 +39,14 @@ description: |
   table layout, inline `style` attributes, HTML comments including Microsoft
   Office conditional comments (`<!--[if mso]>...<![endif]-->`), `img`, and
   `<a href="{{someUrl}}">` with a placeholder inside a quoted attribute value.
+  In a URL attribute a placeholder is either a URL variable occupying the
+  whole attribute value, or a value that follows a static `https://host/`
+  prefix and is not a URL variable (no `://`, no leading `//`, no whitespace
+  or control character; see `docs/tenant-email-contract.md`).
   The full rule set is in `docs/tenant-email-contract.md`.
   A `confirmation` template must declare a required `confirmUrl` variable
-  and use it in `htmlBody` (and in `textBody` when one is present). A
+  and carry a `{{confirmUrl}}` variable tag in `htmlBody` (and in `textBody`
+  when one is present). A `{{#confirmUrl}}` section tag alone does not count. A
   `transactional` template has no such rule, and no rule restricts it to
   previously verified recipients.
 type: object

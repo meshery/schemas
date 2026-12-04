@@ -96,9 +96,13 @@ properties:
   serverReply:
     type: string
     description: >-
-      The relay's sanitized final reply, bounded to 200 printable ASCII
-      characters. Present only when `status` is `sent`.
+      The relay's final reply, sanitized: anything matching `local@domain` is
+      replaced by `[redacted]`, control and non-ASCII characters are dropped,
+      and the result is truncated to 200 characters. At most 200 printable
+      ASCII characters (0x20-0x7E). It never holds message content. Present
+      only when `status` is `sent`.
     maxLength: 200
+    pattern: '^[\x20-\x7E]*$'
     x-oapi-codegen-extra-tags:
       db: server_reply
       json: "serverReply,omitempty"

@@ -30,12 +30,12 @@ func TestTenantEmailOperations(t *testing.T) {
 		spec, path, method, operationID string
 		codes                           []string
 	}{
-		{tenantEmailTemplateSpec, "/api/orgs/{orgId}/email/templates", "get", "getTenantEmailTemplates", []string{"200", "400", "401", "403", "500"}},
+		{tenantEmailTemplateSpec, "/api/orgs/{orgId}/email/templates", "get", "getTenantEmailTemplates", []string{"200", "400", "401", "403", "404", "500"}},
 		{tenantEmailTemplateSpec, "/api/orgs/{orgId}/email/templates/{templateSlug}", "get", "getTenantEmailTemplate", []string{"200", "400", "401", "403", "404", "500"}},
-		{tenantEmailTemplateSpec, "/api/orgs/{orgId}/email/templates/{templateSlug}", "put", "upsertTenantEmailTemplate", []string{"200", "201", "400", "401", "403", "409", "413", "415", "500"}},
+		{tenantEmailTemplateSpec, "/api/orgs/{orgId}/email/templates/{templateSlug}", "put", "upsertTenantEmailTemplate", []string{"200", "201", "400", "401", "403", "404", "409", "413", "415", "500"}},
 		{tenantEmailTemplateSpec, "/api/orgs/{orgId}/email/templates/{templateSlug}", "delete", "deleteTenantEmailTemplate", []string{"204", "400", "401", "403", "404", "500"}},
 		{tenantEmailMessageSpec, "/api/orgs/{orgId}/email/messages", "post", "sendTenantEmailMessage", []string{"200", "201", "400", "401", "403", "404", "412", "413", "415", "429", "500", "503"}},
-		{tenantEmailMessageSpec, "/api/orgs/{orgId}/email/messages/{emailMessageId}", "get", "getTenantEmailMessage", []string{"200", "400", "401", "403", "404", "500"}},
+		{tenantEmailMessageSpec, "/api/orgs/{orgId}/email/messages/{emailMessageId}", "get", "getTenantEmailMessage", []string{"200", "400", "401", "403", "404", "500", "503"}},
 	}
 	for _, w := range want {
 		doc := loadOpenAPIDocument(t, filepath.Join(root, w.spec))
@@ -217,6 +217,8 @@ func TestTenantEmailStatusEnums(t *testing.T) {
 		{"id is not a field", map[string]any{"messageId": sampleUUID, "id": sampleUUID, "status": "sent", "createdAt": "2026-12-04T00:00:00Z"}, true},
 		{"queued is not a status", map[string]any{"messageId": sampleUUID, "status": "queued", "createdAt": "2026-12-04T00:00:00Z"}, true},
 		{"serverReply too long", map[string]any{"messageId": sampleUUID, "status": "sent", "serverReply": strings.Repeat("a", 201), "createdAt": "2026-12-04T00:00:00Z"}, true},
+		{"serverReply with a control character", map[string]any{"messageId": sampleUUID, "status": "sent", "serverReply": "250 ok\r\nqueued", "createdAt": "2026-12-04T00:00:00Z"}, true},
+		{"serverReply with a non-ASCII character", map[string]any{"messageId": sampleUUID, "status": "sent", "serverReply": "250 ok \u00e9", "createdAt": "2026-12-04T00:00:00Z"}, true},
 		{"carries the recipient", map[string]any{"messageId": sampleUUID, "status": "sent", "to": "a@example.com", "createdAt": "2026-12-04T00:00:00Z"}, true},
 	})
 }
@@ -267,6 +269,8 @@ func TestTenantEmailMessageHoldsNoContent(t *testing.T) {
 		{"failed", map[string]any{"id": sampleUUID, "organizationId": sampleUUID2, "templateSlug": "welcome", "status": "failed", "failureReason": "relay_rejected_recipient", "createdAt": "2026-12-04T00:00:00Z", "updatedAt": "2026-12-04T00:00:00Z"}, false},
 		{"unknown outcome", map[string]any{"id": sampleUUID, "organizationId": sampleUUID2, "templateSlug": "welcome", "status": "unknown", "createdAt": "2026-12-04T00:00:00Z", "updatedAt": "2026-12-04T00:00:00Z"}, false},
 		{"in flight", map[string]any{"id": sampleUUID, "organizationId": sampleUUID2, "templateSlug": "welcome", "status": "sending", "createdAt": "2026-12-04T00:00:00Z", "updatedAt": "2026-12-04T00:00:00Z"}, false},
+		{"serverReply with a control character", map[string]any{"id": sampleUUID, "organizationId": sampleUUID2, "templateSlug": "welcome", "status": "sent", "serverReply": "250 ok\nqueued", "createdAt": "2026-12-04T00:00:00Z", "updatedAt": "2026-12-04T00:00:00Z"}, true},
+		{"serverReply with a non-ASCII character", map[string]any{"id": sampleUUID, "organizationId": sampleUUID2, "templateSlug": "welcome", "status": "sent", "serverReply": "250 ok \u00e9", "createdAt": "2026-12-04T00:00:00Z", "updatedAt": "2026-12-04T00:00:00Z"}, true},
 		{"unknown failure reason", map[string]any{"id": sampleUUID, "organizationId": sampleUUID2, "templateSlug": "welcome", "status": "failed", "failureReason": "boom", "createdAt": "2026-12-04T00:00:00Z", "updatedAt": "2026-12-04T00:00:00Z"}, true},
 		{"missing templateSlug", map[string]any{"id": sampleUUID, "organizationId": sampleUUID2, "status": "sent", "createdAt": "2026-12-04T00:00:00Z", "updatedAt": "2026-12-04T00:00:00Z"}, true},
 	})

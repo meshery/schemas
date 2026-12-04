@@ -70,6 +70,8 @@ paths:
           $ref: "#/components/responses/401"
         "403":
           $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
         "500":
           $ref: "#/components/responses/500"
 
@@ -118,7 +120,7 @@ paths:
         Mustache subset's three forms and balanced; every placeholder must be
         declared in `variables` and no name may be declared twice; the HTML
         must pass the checks stated on `TenantEmailTemplate`; a `confirmation`
-        template must declare a required `confirmUrl` and use it. Each
+        template must declare a required `confirmUrl` and carry a `{{confirmUrl}}` variable tag in each body. Each
         refusal is a 400 that names the rule and the location (line and
         column, element or attribute, variable name) and never echoes content.
         An organization may hold at most 200 live templates; registering a
@@ -154,6 +156,8 @@ paths:
           $ref: "#/components/responses/401"
         "403":
           $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
         "409":
           $ref: "#/components/responses/409"
         "413":
@@ -274,8 +278,9 @@ components:
       type: string
       description: >-
         What the template is for. `confirmation` must declare a required
-        `confirmUrl` variable and use it in `htmlBody` (and in `textBody` when
-        present). `transactional` has no such rule and no rule restricting it
+        `confirmUrl` variable and carry a `{{confirmUrl}}` variable tag in
+        `htmlBody` (and in `textBody` when present); a `{{#confirmUrl}}`
+        section tag alone does not count. `transactional` has no such rule and no rule restricting it
         to previously verified recipients. The per-recipient caps, the
         idempotency rule and every other send check apply to both alike.
       enum:
