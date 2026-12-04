@@ -15,7 +15,7 @@ assignees: ''
 
 ---
 
-### General Contributor [Guides](https://docs.meshery.io/project/contributing) and [Handbook](https://meshery.io/community/handbook)
+### General Contributor [Guides](https://docs.meshery.io/project/contributing) and [Handbook](https://layer5.io/community/handbook)
 
 - 🙋🏾🙋🏼 Questions: [Discussion Forum](http://discuss.meshery.io) and [Community Slack](https://slack.meshery.io)
 
@@ -24,7 +24,7 @@ assignees: ''
 - 📚 [Models](https://docs.meshery.io/concepts/logical/models)
   - 📚 [Components](https://docs.meshery.io/concepts/logical/components)
   - 📚 [Relationships](https://docs.meshery.io/concepts/logical/components)
-- 👨‍💻[Models Repository](https://github.com/meshery/meshery/tree/master/server/meshmodel)
+- 👨‍💻[Models Repository](https://github.com/meshery/meshery/tree/master/models)
 
  ### Contributing to Meshery Models
  - [Contributing Models](https://docs.meshery.io/project/contributing/contributing-models)
