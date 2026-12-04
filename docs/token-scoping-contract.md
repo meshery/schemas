@@ -41,11 +41,9 @@ in the generic `request` construct.
 - The ids reference keychains (`schemas/constructs/v1beta1/keychain`). An id
   that names no keychain, or a keychain the caller cannot see, is refused with
   `400` at creation.
-- An OAuth keychain scope names one keychain, so a keychain scope granted at
-  consent becomes one entry of `keychainIds` on the token issued for it. Any
-  other granted scope, such as `openid` or `offline_access`, adds no entry. The
-  consents that record those scopes are in
-  [oauth-consent-contract.md](oauth-consent-contract.md#keychain-scopes-and-other-scopes).
+- An OAuth scope string names one keychain, so a scope granted at consent
+  becomes one entry of `keychainIds` on the token issued for it. The consents
+  that record those scopes are in [oauth-consent-contract.md](oauth-consent-contract.md).
 
 ### Re-consent and existing tokens
 
@@ -135,7 +133,6 @@ credential meant for one organization (the sending worker of
   schema already says `additionalProperties: false`): an unknown field is refused
   with `400`. A server that ignored unknown fields would silently drop an
   `organizationId` it does not know and mint an unbound token.
-- **OAuth sessions.** An OAuth session (isOauth true) never carries either limit or an organizationId: it acts in the organization each request names, so a signed-in browser can switch organizations.
 
 ## `TokenStanding`
 
