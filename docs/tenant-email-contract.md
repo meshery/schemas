@@ -21,7 +21,7 @@ schema wins. The rest of this repo's contract conventions apply
 | | `getTenantEmailTemplate` | `GET /api/orgs/{orgId}/email/templates/{templateSlug}` | 200 `TenantEmailTemplate` |
 | | `upsertTenantEmailTemplate` | `PUT /api/orgs/{orgId}/email/templates/{templateSlug}` | 201 created, 200 replaced |
 | | `deleteTenantEmailTemplate` | `DELETE /api/orgs/{orgId}/email/templates/{templateSlug}` | 204 |
-| `tenant_email_message` | `sendTenantEmailMessage` | `POST /api/orgs/{orgId}/email/messages` | 201 new message, 200 replay |
+| `tenant_email_message` | `sendTenantEmailMessage` | `POST /api/orgs/{orgId}/email/messages` | 201 new message, 200 `deduplicated` repeat |
 | | `getTenantEmailMessage` | `GET /api/orgs/{orgId}/email/messages/{emailMessageId}` | 200 `TenantEmailMessage` |
 
 Entities follow the dual-schema pattern: `tenant_email_template.yaml` and
@@ -36,7 +36,9 @@ message is created only by a send.
 ## Credentials and organization scope
 
 - **Templates** need Organization Admin or Organization Owner in the path
-  organization. A keychain-scoped token is refused on every template route
+  organization. A Provider Admin is admitted too: the gate is the platform's
+  organization-administration one (`orgAdminOrOwnerAdmits`), which admits a
+  Provider Admin everywhere. Anyone else is refused with 403. A keychain-scoped token is refused on every template route
   (they check no key, so default deny applies), which means a leaked worker
   credential cannot read or change a template.
 - **Sending** needs the Send Tenant Transactional Email key, held through a
@@ -153,7 +155,7 @@ to both categories alike.
 ## Send checks
 
 Order, each refusal naming the rule and never an address or a value:
-credential (403), body (400), replay (200), verified from-domain (412),
+credential (403), body (400), repeated key (200), verified from-domain (412),
 template (404), recipient (400), variables (400), suppression (a `suppressed`
 result), limits (429).
 
@@ -174,9 +176,16 @@ result), limits (429).
   or a subdomain of the registrable domain of the verified from-domain (a
   verified `mail.example.com` admits `https://api.example.com/x` and refuses
   `https://example.com.evil.net/`). A **non-URL variable** whose value contains
-  `://` is refused, so a text variable cannot inject a clickable link.
-- **List-Unsubscribe.** When `variables` carries an `unsubscribeUrl`, the
-  message carries `List-Unsubscribe: <that url>`. `List-Unsubscribe-Post:
+  `://` is refused, so a text variable cannot inject a scheme-qualified link.
+  Only scheme-qualified URLs are refused. A mail client may still auto-link a
+  bare host such as `www.example.net` or `example.net/path` in a text variable;
+  that residual risk is accepted, because legitimate text variables mention
+  bare hosts ("at example.com/download") and refusing hostnames would break
+  real templates. An **empty** value for an optional URL variable (a client
+  turning a `{{#unsubscribeUrl}}` section off) skips every URL check.
+- **List-Unsubscribe.** When `variables` carries a non-empty `unsubscribeUrl`, the
+  message carries `List-Unsubscribe: <that url>`. An empty `unsubscribeUrl`
+  emits no `List-Unsubscribe` header. `List-Unsubscribe-Post:
   List-Unsubscribe=One-Click` is added only when the template's
   `listUnsubscribePost` is true (default false). Marketing mail is unchanged.
 - **Suppression.** Only the provider's address-level suppressions (a hard
@@ -200,44 +209,64 @@ replicas. For every category:
 | per recipient per organization, 24 hours | 3 |
 
 `failed` messages spend organization quota but not recipient quota, because
-nothing reached the recipient. Over a limit: 429 with `Retry-After`; the error
-names the limit (`org_minute`, `org_day`, `global_day`, `recipient_10m`,
-`recipient_day`) and never the address.
+nothing reached the recipient. An `unknown` message counts toward the recipient
+limits too, because it may have reached the recipient. Over a limit: 429 with a
+required `Retry-After` header (the route declares its own 429 response, not the
+per-user one); the error names the limit (`org_minute`, `org_day`,
+`global_day`, `recipient_10m`, `recipient_day`) and never the address.
 
 ## Idempotency
 
 `idempotencyKey` is required, printable ASCII without a space, 1 to 255
-characters, unique per organization for 24 hours. It is not the generic
-`Idempotency-Key` header: that one is keyed per user, and a worker credential
-has no stable user-scoped key space.
+characters, unique per organization for 24 hours. A realistic key is
+`<slug>:<rowId>:<RFC3339 timestamp>`, for example
+`newsletter-confirm:<uuid>:2026-12-04T08:15:30.123456+00:00`, and can run past
+200 characters. It is not the generic `Idempotency-Key` header: that one is
+keyed per user, and a worker credential has no stable user-scoped key space.
+
+Any repeat of a key within 24 hours whose first record is not `failed` is not
+an error and not a conflict. It answers **200** `deduplicated` with the
+original record, **whatever the repeat's body** (`templateSlug`, `to` and
+`variables` may all differ, as when a retry regenerates a signed URL or a
+timestamp). There is no 409 and no 422 on this route.
 
 | Situation | Answer |
 | --- | --- |
-| Same key, same `templateSlug`, `to` (normalized) and `variables` | 200 `deduplicated`, with `originalStatus` (`sent` or `suppressed`), the original `id`, `route`, `messageId`, `serverReply`, `createdAt`. Nothing is sent. |
-| Same key, different request | 422 |
-| Same key, first request still in flight (under 5 minutes) | 409 `idempotency_key_in_flight` |
+| Repeat of a key whose first record is `sent`, `suppressed` or `unknown` | 200 `deduplicated`, `originalStatus` the first record's status, with its `messageId`, `route`, `smtpMessageId`, `serverReply`, `createdAt`. Nothing is sent. |
+| Repeat while the first send is still in flight (`sending`) | 200 `deduplicated`, `originalStatus` `sending`. |
+| First record `sending` for more than 5 minutes | Reads as `unknown`: 200 `deduplicated`, `originalStatus` `unknown`. |
 | The earlier message `failed` | The key is released: the retry is processed as new. |
+| 24 hours after the first send | The key is free. |
 
-A replay survives an edit or deletion of the template since the first send. A
-message left `sending` (the request was cancelled mid-send) is never sent
-again automatically and keeps its key held; see below.
+A replay survives an edit or deletion of the template since the first send. An
+`unknown` message is never sent again automatically, holds its key and counts
+toward the recipient limits, so a retry never mails twice.
 
 ## Result and record
 
-A send answers **201** for a new message, including `failed` and `suppressed`:
-a delivery refusal is an outcome and not a request error, and a record exists
-either way so the worker can read it with `getTenantEmailMessage`. A replay is
-**200**.
+A send answers **201** for a new message, including `failed`, `suppressed` and
+`unknown`: a delivery refusal is an outcome and not a request error, and a
+record exists either way so the worker can read it with
+`getTenantEmailMessage`. A repeat of a key is **200**.
 
-`TenantEmailSendResult.status` is `sent`, `suppressed`, `failed` or
-`deduplicated`. There is no `queued` (delivery is synchronous, so nothing would
-emit it) and no `unknown`. `TenantEmailMessage.status` is `sending`, `sent`,
-`suppressed` or `failed`. `sending` is the state while the server renders and
-delivers. A record whose delivery ended without an outcome (for example the
-caller's request was cancelled mid-send) stays `sending`: the server does not
-know whether the relay accepted it, the message is never re-sent
-automatically, and a retry with the same key answers 409 until the record is
-removed after 30 days. The worker reads the message to see it.
+Both answers are a `TenantEmailSendResult`, whose required fields are
+`messageId` and `status` (and `createdAt`). `messageId` is the platform's
+message record ID, the `emailMessageId` of `getTenantEmailMessage`, on every
+result including `suppressed` and `deduplicated` (the original record's ID).
+There is no separate `id`. The RFC 5322 Message-ID header value is the
+optional `smtpMessageId`, on the send result and on `TenantEmailMessage` (db
+`smtp_message_id`), present once delivery was attempted.
+
+`TenantEmailSendResult.status` is `sent`, `suppressed`, `failed`, `unknown` or
+`deduplicated`; `originalStatus` (present only with `deduplicated`) is `sent`,
+`suppressed`, `unknown` or `sending`. There is no `queued` (delivery is
+synchronous, so nothing would emit it). `TenantEmailMessage.status` is
+`sending`, `sent`, `suppressed`, `failed` or `unknown`. `sending` is the state
+while the server renders and delivers. `unknown` is the outcome when the relay
+took the message and went silent: the server does not know whether it was
+delivered, so the message is never re-sent automatically, it holds its key
+and counts toward the recipient limits. A `sending` record older than 5
+minutes reads as `unknown`. The worker reads the message to see it.
 
 `failureReason` is the set of `OrganizationSmtpTestResult.outcome` values a
 failed delivery can produce, plus `relay_required` and `dropped`. A validation
@@ -283,5 +312,8 @@ vendors these files until its pinned `meshery/schemas` moves past the release
 that carries them. `Token.organizationId` is additive and optional; Meshery
 Server and the Meshery UI consume `Token` and are unaffected. No Kanvas,
 Sistent or MeshKit change. The stored `variables` column of a template is a
-JSON array of `TenantEmailTemplateVariable`; the generated Go type is a plain
-slice, so the consumer owns its `Scan` and `Value`.
+JSON array of `TenantEmailTemplateVariable`. It is the named type
+`TenantEmailTemplateVariables`, whose `Scan` and `Value` are hand-written in
+`models/v1beta3/tenant_email_template/tenant_email_template_helper.go`
+(`Value` serializes a nil list as `[]`; `Scan` zeroes the receiver on SQL
+NULL), so a consumer needs no local model.

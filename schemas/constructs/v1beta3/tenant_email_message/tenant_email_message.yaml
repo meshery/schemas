@@ -11,12 +11,13 @@ description: |
   template. Records are kept for 30 days and then removed by the server.
   A message is created `sending` while the server renders and delivers it,
   and ends `sent` (the relay accepted it), `failed` (it did not, and
-  `failureReason` says why) or `suppressed` (the recipient address is on the
-  provider's address-level suppression list, so nothing was sent). A
-  message whose delivery ended without the server recording an outcome (for
-  example the request was cancelled mid-send) stays `sending`: the outcome
-  is unknown, the message is never sent again automatically, and its
-  idempotency key stays held until the record is removed.
+  `failureReason` says why), `suppressed` (the recipient address is on the
+  provider's address-level suppression list, so nothing was sent) or
+  `unknown` (the relay took the message and went silent, so whether it was
+  delivered is not known). A `sending` record older than 5 minutes reads as
+  `unknown`. An `unknown` message is never sent again automatically, holds
+  its idempotency key for the 24 hours of the key's life and counts toward
+  the recipient limits. A `failed` message releases its key.
   Unlike the organization mail-relay test (`OrganizationSmtpTestResult`),
   which returns the relay's reply once and never stores it, a tenant message
   stores the sanitized reply as `serverReply`. It carries the relay's queue
@@ -83,14 +84,14 @@ properties:
       db: failure_reason
       json: "failureReason,omitempty"
     x-order: 6
-  messageId:
+  smtpMessageId:
     type: string
-    description: The RFC 5322 Message-ID the message was sent with, without angle brackets. Present once delivery was attempted.
+    description: The RFC 5322 Message-ID header value the message was sent with, without angle brackets. Present once delivery was attempted. Not the record ID, which is `id`.
     maxLength: 255
-    x-go-name: MessageID
+    x-go-name: SMTPMessageID
     x-oapi-codegen-extra-tags:
-      db: message_id
-      json: "messageId,omitempty"
+      db: smtp_message_id
+      json: "smtpMessageId,omitempty"
     x-order: 7
   serverReply:
     type: string

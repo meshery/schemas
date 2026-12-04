@@ -9,8 +9,9 @@ info:
     owns the content. Sending is the `tenant_email_message` construct.
     Authorization: every operation here is an organization-administration
     operation. It requires the caller to be an Organization Admin or
-    Organization Owner of the organization named by `orgId` in the path, and
-    is refused with 403 for anyone else. A keychain-scoped token (the
+    Organization Owner of the organization named by `orgId` in the path (a
+    Provider Admin is admitted too, as on every organization-administration
+    route), and is refused with 403 for anyone else. A keychain-scoped token (the
     credential a sending worker holds, minted with `TokenCreatePayload`
     `keychainIds` and `organizationId`) is refused on every route of this
     construct, so a leaked worker credential cannot read or change a
@@ -314,6 +315,17 @@ components:
           minimum: 1
           maximum: 2048
 
+    TenantEmailTemplateVariables:
+      type: array
+      description: >-
+        The variables a template declares. May be empty for a template with
+        no placeholders. Stored in one JSON column; the generated Go type has
+        hand-written `Scan` and `Value` methods.
+      maxItems: 50
+      items:
+        $ref: "#/components/schemas/TenantEmailTemplateVariable"
+      x-go-type: TenantEmailTemplateVariables
+
     TenantEmailTemplatePayload:
       type: object
       description: >-
@@ -344,11 +356,7 @@ components:
           description: Optional plain-text part, as a template.
           maxLength: 102400
         variables:
-          type: array
-          description: The variables the template declares. May be empty for a template with no placeholders.
-          maxItems: 50
-          items:
-            $ref: "#/components/schemas/TenantEmailTemplateVariable"
+          $ref: "#/components/schemas/TenantEmailTemplateVariables"
         listUnsubscribePost:
           type: boolean
           default: false
@@ -359,6 +367,12 @@ components:
     TenantEmailTemplatePage:
       type: object
       description: Paginated collection of tenant email templates.
+      additionalProperties: false
+      required:
+        - page
+        - pageSize
+        - totalCount
+        - templates
       properties:
         page:
           type: integer

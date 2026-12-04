@@ -73,8 +73,8 @@ paths:
         64 KiB (413).
         What the server checks, in order, each refusal naming the rule and
         never the recipient address or a variable value: the credential
-        (403); the body (400); an `idempotencyKey` already used for the same
-        request (a replay, 200); the verified from-domain (412); the template
+        (403); the body (400); an `idempotencyKey` already used within 24
+        hours (a replay, 200); the verified from-domain (412); the template
         exists in the organization (404); the recipient is one bare address of
         at most 254 octets (400); the variables (below) (400); the rendered
         message is safe (500, never expected); the recipient address-level
@@ -87,29 +87,42 @@ paths:
         userinfo, no IP-literal host, port 443 or none, and a host equal to or
         a subdomain of the registrable domain of the organization's verified
         from-domain. Any other variable whose value contains `://` is refused,
-        so a text variable cannot inject a link.
+        so a text variable cannot inject a link. That rule refuses
+        scheme-qualified URLs only: a mail client may still auto-link a bare
+        host in a text variable (`example.com/download`), a residual risk the
+        contract accepts because such text is legitimate. An empty value for
+        an optional URL variable skips every URL check, and a send whose
+        `unsubscribeUrl` is empty emits no `List-Unsubscribe` header.
         Result: the answer is `201` for a new message, including one that
         ended `failed` or `suppressed`, because a delivery refusal is an
         outcome and not a request error, and a record exists either way so
         the worker can read it with `getTenantEmailMessage`. A replay of an
-        earlier send answers `200` with `status` `deduplicated`.
+        earlier send answers `200` with `status` `deduplicated`. A send whose
+        delivery outcome the server cannot know (the relay took the message
+        and went silent) answers `201` with `status` `unknown`; see
+        Idempotency. `messageId` is the platform's record ID on every 200 and
+        201: the `emailMessageId` of `getTenantEmailMessage`.
         `suppressed` means the recipient address is on the provider's
         address-level suppression list (a hard bounce, a complaint, a cleaned
         address or a manual entry); a provider-level marketing unsubscribe
         does not suppress tenant mail. It counts toward the organization's
         quota and nothing else, and it discloses that the address is
         suppressed.
-        Idempotency: a request with the same `idempotencyKey` and the same
-        `templateSlug`, `to` (normalized) and `variables` within 24 hours
-        returns the original message with `status` `deduplicated`, whatever
-        the original outcome was (`originalStatus`), and sends nothing. The
-        same key with a different request is refused with 422. A repeat
-        while the first request is still in flight (under 5 minutes old) is
-        refused with 409. A message that ended `failed` releases its key, so a
-        retry is processed as new. A replay survives an edit or deletion of
-        the template since the first send.
-        List-Unsubscribe: when `variables` carries an `unsubscribeUrl`, the
-        message carries `List-Unsubscribe: <that url>`. It also carries
+        Idempotency: any repeat of an `idempotencyKey` within 24 hours whose
+        first record is not `failed` answers `200` with `status`
+        `deduplicated` and the original record, whatever the repeat's body
+        (`templateSlug`, `to` or `variables` may differ) and whatever the
+        original outcome was (`originalStatus`: `sent`, `suppressed`,
+        `unknown` or `sending`). Nothing is sent. A first send still in
+        flight replays with `originalStatus` `sending`, and a `sending`
+        record older than 5 minutes reads as `unknown`. There is no 409 or
+        422 on this route. A message that ended `failed` releases its key, so
+        a retry is processed as new. An `unknown` message holds its key and
+        counts toward the recipient limits, so a retry never mails twice.
+        After 24 hours the key is free. A replay survives an edit or deletion
+        of the template since the first send.
+        List-Unsubscribe: when `variables` carries a non-empty
+        `unsubscribeUrl`, the message carries `List-Unsubscribe: <that url>`. It also carries
         `List-Unsubscribe-Post: List-Unsubscribe=One-Click` only when the
         template's `listUnsubscribePost` is true.
       parameters:
@@ -122,7 +135,10 @@ paths:
               $ref: "#/components/schemas/TenantEmailSendRequest"
       responses:
         "200":
-          description: A replay of an earlier send with the same idempotency key. Nothing was sent.
+          description: >-
+            A replay of an earlier send with the same idempotency key.
+            Nothing was sent. `status` is `deduplicated` and `originalStatus`
+            is the first record's status.
           content:
             application/json:
               schema:
@@ -130,7 +146,7 @@ paths:
         "201":
           description: >-
             A new message was recorded and its delivery attempted. `status` is
-            `sent`, `suppressed` or `failed`.
+            `sent`, `suppressed`, `failed` or `unknown`.
           content:
             application/json:
               schema:
@@ -143,23 +159,12 @@ paths:
           $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
-        "409":
-          description: >-
-            Conflict - an earlier request with the same `idempotencyKey` is
-            still being processed. Nothing is created by this request. The
-            body's `code` is `idempotency_key_in_flight`.
-          content:
-            application/json:
-              schema:
-                $ref: "../../v1beta2/core/api.yml#/components/schemas/IdempotencyKeyInFlightError"
         "412":
           $ref: "#/components/responses/412"
         "413":
           $ref: "#/components/responses/413"
         "415":
           $ref: "#/components/responses/415"
-        "422":
-          $ref: "#/components/responses/422"
         "429":
           $ref: "#/components/responses/429"
         "500":
@@ -236,14 +241,26 @@ components:
         application/json:
           schema:
             $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
-    422:
-      description: Unprocessable - the `idempotencyKey` was already used with a different request.
+    429:
+      description: >-
+        Too many requests - a send limit applied. The error names the limit
+        that applied: `org_minute` (the organization's sends in a minute),
+        `org_day` (the organization's sends in 24 hours), `global_day` (the
+        deployment-wide daily ceiling), `recipient_10m` (the recipient
+        address in the organization, 10 minutes) or `recipient_day` (the
+        recipient address in the organization, 24 hours), and never the
+        address. Wait the number of seconds in `Retry-After` before retrying.
+      headers:
+        Retry-After:
+          description: Number of seconds the caller must wait before retrying.
+          required: true
+          schema:
+            type: integer
+            minimum: 1
       content:
         application/json:
           schema:
             $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
-    429:
-      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
     500:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError500"
     503:
@@ -279,19 +296,23 @@ components:
       type: string
       description: >-
         State of a recorded message. `sending` while the server renders and
-        delivers it, then `sent`, `failed` or `suppressed`. A record whose
-        delivery ended without an outcome stays `sending`.
+        delivers it, then `sent`, `suppressed`, `failed` or `unknown` (the
+        relay took the message and went silent, so whether it was delivered is
+        not known). A `sending` record older than 5 minutes reads as
+        `unknown`.
       enum:
         - sending
         - sent
         - suppressed
         - failed
+        - unknown
       x-go-name: TenantEmailMessageStatus
       x-enum-varnames:
         - TenantEmailMessageStatusSending
         - TenantEmailMessageStatusSent
         - TenantEmailMessageStatusSuppressed
         - TenantEmailMessageStatusFailed
+        - TenantEmailMessageStatusUnknown
 
     TenantEmailRoute:
       type: string
@@ -349,19 +370,24 @@ components:
         Outcome of a send. `sent`: the relay accepted the message.
         `suppressed`: the recipient address is on the provider's
         address-level suppression list and nothing was sent. `failed`:
-        delivery was refused (see `failureReason`). `deduplicated`: a replay of
-        an earlier send with the same `idempotencyKey`; `originalStatus`
-        carries that send's outcome.
+        delivery was refused (see `failureReason`). `unknown`: the relay took
+        the message and went silent, so whether it was delivered is not known;
+        the key stays held and a retry is deduplicated, so it is never mailed
+        twice. `deduplicated`: a repeat of an earlier send's
+        `idempotencyKey` within 24 hours; `originalStatus` carries that
+        send's status.
       enum:
         - sent
         - suppressed
         - failed
+        - unknown
         - deduplicated
       x-go-name: TenantEmailSendStatus
       x-enum-varnames:
         - TenantEmailSendStatusSent
         - TenantEmailSendStatusSuppressed
         - TenantEmailSendStatusFailed
+        - TenantEmailSendStatusUnknown
         - TenantEmailSendStatusDeduplicated
 
     TenantEmailSendRequest:
@@ -382,7 +408,8 @@ components:
           maxLength: 64
           pattern: '^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$'
         to:
-          $ref: "../../v1beta2/core/api.yml#/components/schemas/Email"
+          type: string
+          format: email
           description: >-
             The one recipient: a single bare address (no display name) of at
             most 254 octets.
@@ -403,6 +430,8 @@ components:
           description: >-
             Caller-chosen key that makes a retry safe. Printable ASCII with no
             space, 1 to 255 characters. Unique per organization for 24 hours.
+            A realistic key is `<slug>:<rowId>:<RFC3339 timestamp>`, which can
+            run past 200 characters.
           pattern: '^[\x21-\x7E]{1,255}$'
           minLength: 1
           maxLength: 255
@@ -414,13 +443,17 @@ components:
         `serverReply` is present only when the effective status is `sent`.
       additionalProperties: false
       required:
-        - id
+        - messageId
         - status
         - createdAt
       properties:
-        id:
+        messageId:
           $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
-          description: The message ID, usable with `getTenantEmailMessage`. For a `deduplicated` result, the original message's ID.
+          description: >-
+            The platform's message record ID, the `emailMessageId` of
+            `getTenantEmailMessage`. Present on every result. For a
+            `deduplicated` result, the original message's ID.
+          x-go-name: MessageID
           x-order: 1
         status:
           $ref: "#/components/schemas/TenantEmailSendStatus"
@@ -429,11 +462,14 @@ components:
         originalStatus:
           type: string
           description: >-
-            The outcome of the original send. Present if and only if `status`
-            is `deduplicated`.
+            The status of the original record. Present if and only if `status`
+            is `deduplicated`. A `sending` record older than 5 minutes reads
+            as `unknown`.
           enum:
             - sent
             - suppressed
+            - unknown
+            - sending
           x-order: 3
         route:
           $ref: "#/components/schemas/TenantEmailRoute"
@@ -444,11 +480,11 @@ components:
           x-go-name: FailureReason
           description: Present only when `status` is `failed`.
           x-order: 5
-        messageId:
+        smtpMessageId:
           type: string
-          description: The RFC 5322 Message-ID, without angle brackets. Present once delivery was attempted.
+          description: The RFC 5322 Message-ID header value, without angle brackets. Present once delivery was attempted.
           maxLength: 255
-          x-go-name: MessageID
+          x-go-name: SMTPMessageID
           x-order: 6
         serverReply:
           type: string

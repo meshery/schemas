@@ -20,6 +20,10 @@ const (
 	tenantEmailSendKeyID      = "0dedcdf5-dda3-4139-827f-3592eee72cb7"
 )
 
+// A realistic key: <slug>:<rowId>:<RFC3339 timestamp with micros and offset>,
+// padded with a long row ID so it runs past 200 characters.
+var longIdempotencyKey = "newsletter-confirm:" + strings.Repeat("0a1b2c3d-", 16) + "0a1b2c3d-4e5f-6789-abcd-ef0123456789:2026-12-04T08:15:30.123456+00:00"
+
 func TestTenantEmailOperations(t *testing.T) {
 	root := repoRootDir(t)
 	want := []struct {
@@ -30,7 +34,7 @@ func TestTenantEmailOperations(t *testing.T) {
 		{tenantEmailTemplateSpec, "/api/orgs/{orgId}/email/templates/{templateSlug}", "get", "getTenantEmailTemplate", []string{"200", "400", "401", "403", "404", "500"}},
 		{tenantEmailTemplateSpec, "/api/orgs/{orgId}/email/templates/{templateSlug}", "put", "upsertTenantEmailTemplate", []string{"200", "201", "400", "401", "403", "409", "413", "415", "500"}},
 		{tenantEmailTemplateSpec, "/api/orgs/{orgId}/email/templates/{templateSlug}", "delete", "deleteTenantEmailTemplate", []string{"204", "400", "401", "403", "404", "500"}},
-		{tenantEmailMessageSpec, "/api/orgs/{orgId}/email/messages", "post", "sendTenantEmailMessage", []string{"200", "201", "400", "401", "403", "404", "409", "412", "413", "415", "422", "429", "500", "503"}},
+		{tenantEmailMessageSpec, "/api/orgs/{orgId}/email/messages", "post", "sendTenantEmailMessage", []string{"200", "201", "400", "401", "403", "404", "412", "413", "415", "429", "500", "503"}},
 		{tenantEmailMessageSpec, "/api/orgs/{orgId}/email/messages/{emailMessageId}", "get", "getTenantEmailMessage", []string{"200", "400", "401", "403", "404", "500"}},
 	}
 	for _, w := range want {
@@ -50,6 +54,60 @@ func TestTenantEmailOperations(t *testing.T) {
 			if _, ok := mappingValue(responses, code); !ok {
 				t.Errorf("%s must document a %s response", w.operationID, code)
 			}
+		}
+		if w.operationID == "sendTenantEmailMessage" {
+			// A repeated key is never an error: it answers 200 deduplicated.
+			for _, code := range []string{"409", "422"} {
+				if _, ok := mappingValue(responses, code); ok {
+					t.Errorf("%s must not document %s: a repeated idempotencyKey answers 200 deduplicated", w.operationID, code)
+				}
+			}
+		}
+	}
+}
+
+// The send answers 200 and 201 with TenantEmailSendResult, which always
+// carries messageId and status; the 429 declares a required Retry-After.
+func TestTenantEmailSendResponseShapes(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), tenantEmailMessageSpec))
+	responses := mustLookup(t, doc, "paths", "/api/orgs/{orgId}/email/messages", "post", "responses")
+	for _, code := range []string{"200", "201"} {
+		ref := mustValue(mustLookup(t, responses, code, "content", "application/json", "schema"), "$ref")
+		if ref != "#/components/schemas/TenantEmailSendResult" {
+			t.Errorf("%s response schema = %v, want TenantEmailSendResult", code, ref)
+		}
+	}
+	msg := loadSpec(t, tenantEmailMessageSpec)
+	result := schemaOf(t, msg, "TenantEmailSendResult")
+	for _, name := range []string{"messageId", "status"} {
+		found := false
+		for _, r := range result.Required {
+			found = found || r == name
+		}
+		if !found {
+			t.Errorf("TenantEmailSendResult must require %s", name)
+		}
+	}
+	if result.Properties["id"] != nil {
+		t.Error("TenantEmailSendResult must not carry id: messageId is the record ID")
+	}
+	if result.Properties["smtpMessageId"] == nil {
+		t.Error("TenantEmailSendResult must carry the optional smtpMessageId (the RFC 5322 header value)")
+	}
+	entity := schemaOf(t, msg, "TenantEmailMessage")
+	if entity.Properties["messageId"] != nil || entity.Properties["smtpMessageId"] == nil {
+		t.Error("TenantEmailMessage carries smtpMessageId and no messageId (its record ID is id)")
+	}
+
+	// The 429 is local (it names the send limits) and requires Retry-After.
+	retry := mustLookup(t, doc, "components", "responses", "429", "headers", "Retry-After")
+	if got := mustValue(retry, "required"); got != true {
+		t.Errorf("429 Retry-After required = %v, want true", got)
+	}
+	desc, _ := mustValue(mustLookup(t, doc, "components", "responses", "429"), "description").(string)
+	for _, scope := range []string{"org_minute", "org_day", "global_day", "recipient_10m", "recipient_day"} {
+		if !strings.Contains(desc, scope) {
+			t.Errorf("429 description must name the limit %s", scope)
 		}
 	}
 }
@@ -94,6 +152,11 @@ func TestTenantEmailRequestShapes(t *testing.T) {
 		{"minimal", map[string]any{"templateSlug": "welcome", "to": "a@example.com", "idempotencyKey": "k-1"}, false},
 		{"with variables", map[string]any{"templateSlug": "welcome", "to": "a@example.com", "idempotencyKey": "k-1", "variables": map[string]any{"a": "b"}}, false},
 		{"missing idempotencyKey", map[string]any{"templateSlug": "welcome", "to": "a@example.com"}, true},
+		{"realistic 200+ character key", map[string]any{"templateSlug": "welcome", "to": "a@example.com", "idempotencyKey": longIdempotencyKey}, false},
+		{"255 character key", map[string]any{"templateSlug": "welcome", "to": "a@example.com", "idempotencyKey": strings.Repeat("k", 255)}, false},
+		{"256 character key", map[string]any{"templateSlug": "welcome", "to": "a@example.com", "idempotencyKey": strings.Repeat("k", 256)}, true},
+		{"254 character address", map[string]any{"templateSlug": "welcome", "to": strings.Repeat("a", 242) + "@example.com", "idempotencyKey": "k"}, false},
+		{"255 character address", map[string]any{"templateSlug": "welcome", "to": strings.Repeat("a", 243) + "@example.com", "idempotencyKey": "k"}, true},
 		{"idempotencyKey with a space", map[string]any{"templateSlug": "welcome", "to": "a@example.com", "idempotencyKey": "a b"}, true},
 		{"to is a list", map[string]any{"templateSlug": "welcome", "to": []any{"a@example.com"}, "idempotencyKey": "k"}, true},
 		{"variable value is not a string", map[string]any{"templateSlug": "welcome", "to": "a@example.com", "idempotencyKey": "k", "variables": map[string]any{"a": 1}}, true},
@@ -103,8 +166,9 @@ func TestTenantEmailRequestShapes(t *testing.T) {
 	})
 }
 
-// A send answers sent, suppressed, failed or deduplicated. There is no
-// queued (delivery is synchronous, so nothing would emit it) and no unknown.
+// A send answers sent, suppressed, failed, unknown or deduplicated. There is
+// no queued: delivery is synchronous, so nothing would emit it. unknown is
+// the relay-went-silent outcome: it holds its key and is never re-sent.
 func TestTenantEmailStatusEnums(t *testing.T) {
 	msg := loadSpec(t, tenantEmailMessageSpec)
 	enum := func(name string) []string {
@@ -115,8 +179,8 @@ func TestTenantEmailStatusEnums(t *testing.T) {
 		return out
 	}
 	for name, want := range map[string][]string{
-		"TenantEmailSendStatus":    {"sent", "suppressed", "failed", "deduplicated"},
-		"TenantEmailMessageStatus": {"sending", "sent", "suppressed", "failed"},
+		"TenantEmailSendStatus":    {"sent", "suppressed", "failed", "unknown", "deduplicated"},
+		"TenantEmailMessageStatus": {"sending", "sent", "suppressed", "failed", "unknown"},
 		"TenantEmailRoute":         {"organization", "provider", "provider_fallback"},
 	} {
 		if got := enum(name); !reflect.DeepEqual(got, want) {
@@ -133,20 +197,27 @@ func TestTenantEmailStatusEnums(t *testing.T) {
 	for _, v := range origin.Value.Enum {
 		originEnum = append(originEnum, v.(string))
 	}
-	if !reflect.DeepEqual(originEnum, []string{"sent", "suppressed"}) {
-		t.Errorf("originalStatus = %v, want [sent suppressed]: a failed send releases its key, so it is never replayed", originEnum)
+	if !reflect.DeepEqual(originEnum, []string{"sent", "suppressed", "unknown", "sending"}) {
+		t.Errorf("originalStatus = %v, want [sent suppressed unknown sending]: a failed send releases its key, so it is never replayed", originEnum)
 	}
 	checkCases(t, result, nil, []struct {
 		name    string
 		body    map[string]any
 		wantErr bool
 	}{
-		{"sent", map[string]any{"id": sampleUUID, "status": "sent", "route": "organization", "messageId": "m@example.com", "serverReply": "250 ok", "createdAt": "2026-12-04T00:00:00Z"}, false},
-		{"deduplicated", map[string]any{"id": sampleUUID, "status": "deduplicated", "originalStatus": "sent", "createdAt": "2026-12-04T00:00:00Z"}, false},
-		{"queued is not a status", map[string]any{"id": sampleUUID, "status": "queued", "createdAt": "2026-12-04T00:00:00Z"}, true},
-		{"unknown is not a status", map[string]any{"id": sampleUUID, "status": "unknown", "createdAt": "2026-12-04T00:00:00Z"}, true},
-		{"serverReply too long", map[string]any{"id": sampleUUID, "status": "sent", "serverReply": strings.Repeat("a", 201), "createdAt": "2026-12-04T00:00:00Z"}, true},
-		{"carries the recipient", map[string]any{"id": sampleUUID, "status": "sent", "to": "a@example.com", "createdAt": "2026-12-04T00:00:00Z"}, true},
+		{"sent", map[string]any{"messageId": sampleUUID, "status": "sent", "route": "organization", "smtpMessageId": "m@example.com", "serverReply": "250 ok", "createdAt": "2026-12-04T00:00:00Z"}, false},
+		{"suppressed has a messageId", map[string]any{"messageId": sampleUUID, "status": "suppressed", "createdAt": "2026-12-04T00:00:00Z"}, false},
+		{"unknown", map[string]any{"messageId": sampleUUID, "status": "unknown", "createdAt": "2026-12-04T00:00:00Z"}, false},
+		{"deduplicated", map[string]any{"messageId": sampleUUID, "status": "deduplicated", "originalStatus": "sent", "createdAt": "2026-12-04T00:00:00Z"}, false},
+		{"deduplicated of an in-flight send", map[string]any{"messageId": sampleUUID, "status": "deduplicated", "originalStatus": "sending", "createdAt": "2026-12-04T00:00:00Z"}, false},
+		{"deduplicated of an unknown send", map[string]any{"messageId": sampleUUID, "status": "deduplicated", "originalStatus": "unknown", "createdAt": "2026-12-04T00:00:00Z"}, false},
+		{"originalStatus failed", map[string]any{"messageId": sampleUUID, "status": "deduplicated", "originalStatus": "failed", "createdAt": "2026-12-04T00:00:00Z"}, true},
+		{"messageId missing", map[string]any{"status": "sent", "createdAt": "2026-12-04T00:00:00Z"}, true},
+		{"status missing", map[string]any{"messageId": sampleUUID, "createdAt": "2026-12-04T00:00:00Z"}, true},
+		{"id is not a field", map[string]any{"messageId": sampleUUID, "id": sampleUUID, "status": "sent", "createdAt": "2026-12-04T00:00:00Z"}, true},
+		{"queued is not a status", map[string]any{"messageId": sampleUUID, "status": "queued", "createdAt": "2026-12-04T00:00:00Z"}, true},
+		{"serverReply too long", map[string]any{"messageId": sampleUUID, "status": "sent", "serverReply": strings.Repeat("a", 201), "createdAt": "2026-12-04T00:00:00Z"}, true},
+		{"carries the recipient", map[string]any{"messageId": sampleUUID, "status": "sent", "to": "a@example.com", "createdAt": "2026-12-04T00:00:00Z"}, true},
 	})
 }
 
@@ -192,8 +263,10 @@ func TestTenantEmailMessageHoldsNoContent(t *testing.T) {
 		body    map[string]any
 		wantErr bool
 	}{
-		{"sent", map[string]any{"id": sampleUUID, "organizationId": sampleUUID2, "templateSlug": "welcome", "status": "sent", "route": "provider_fallback", "serverReply": "250 ok", "createdAt": "2026-12-04T00:00:00Z", "updatedAt": "2026-12-04T00:00:00Z"}, false},
+		{"sent", map[string]any{"id": sampleUUID, "organizationId": sampleUUID2, "templateSlug": "welcome", "status": "sent", "route": "provider_fallback", "smtpMessageId": "m@example.com", "serverReply": "250 ok", "createdAt": "2026-12-04T00:00:00Z", "updatedAt": "2026-12-04T00:00:00Z"}, false},
 		{"failed", map[string]any{"id": sampleUUID, "organizationId": sampleUUID2, "templateSlug": "welcome", "status": "failed", "failureReason": "relay_rejected_recipient", "createdAt": "2026-12-04T00:00:00Z", "updatedAt": "2026-12-04T00:00:00Z"}, false},
+		{"unknown outcome", map[string]any{"id": sampleUUID, "organizationId": sampleUUID2, "templateSlug": "welcome", "status": "unknown", "createdAt": "2026-12-04T00:00:00Z", "updatedAt": "2026-12-04T00:00:00Z"}, false},
+		{"in flight", map[string]any{"id": sampleUUID, "organizationId": sampleUUID2, "templateSlug": "welcome", "status": "sending", "createdAt": "2026-12-04T00:00:00Z", "updatedAt": "2026-12-04T00:00:00Z"}, false},
 		{"unknown failure reason", map[string]any{"id": sampleUUID, "organizationId": sampleUUID2, "templateSlug": "welcome", "status": "failed", "failureReason": "boom", "createdAt": "2026-12-04T00:00:00Z", "updatedAt": "2026-12-04T00:00:00Z"}, true},
 		{"missing templateSlug", map[string]any{"id": sampleUUID, "organizationId": sampleUUID2, "status": "sent", "createdAt": "2026-12-04T00:00:00Z", "updatedAt": "2026-12-04T00:00:00Z"}, true},
 	})
@@ -227,6 +300,30 @@ func TestTenantEmailTemplateEntity(t *testing.T) {
 	if def := entity.Properties["listUnsubscribePost"]; def == nil || def.Value.Default != false {
 		t.Error("listUnsubscribePost must default to false: List-Unsubscribe-Post is opt-in")
 	}
+}
+
+// The page declares every field required and refuses extras, like the other
+// v1beta3 pages; variables is the named list type with a hand-written driver.
+func TestTenantEmailTemplatePageShape(t *testing.T) {
+	tpl := loadSpec(t, tenantEmailTemplateSpec)
+	page := schemaOf(t, tpl, "TenantEmailTemplatePage")
+	want := []string{"page", "pageSize", "totalCount", "templates"}
+	got := append([]string{}, page.Required...)
+	sort.Strings(got)
+	sorted := append([]string{}, want...)
+	sort.Strings(sorted)
+	if !reflect.DeepEqual(got, sorted) {
+		t.Errorf("TenantEmailTemplatePage required = %v, want %v", got, want)
+	}
+	checkCases(t, page, nil, []struct {
+		name    string
+		body    map[string]any
+		wantErr bool
+	}{
+		{"empty page", map[string]any{"page": 0, "pageSize": 10, "totalCount": 0, "templates": []any{}}, false},
+		{"templates missing", map[string]any{"page": 0, "pageSize": 10, "totalCount": 0}, true},
+		{"unknown field", map[string]any{"page": 0, "pageSize": 10, "totalCount": 0, "templates": []any{}, "extra": 1}, true},
+	})
 }
 
 func manyVariables(n int) []any {
@@ -302,17 +399,28 @@ func TestTenantEmailPermissionRows(t *testing.T) {
 	}
 }
 
-// The constructs are generic: no product or tenant name belongs in them.
+// The constructs are generic: no en or em dash belongs in them, and the walk
+// must find the files (a renamed directory fails instead of passing on none).
+// A tenant or product name denylist is kept out of the repo on purpose.
 func TestTenantEmailFilesAreGeneric(t *testing.T) {
 	root := repoRootDir(t)
 	var files []string
 	for _, dir := range []string{"tenant_email_template", "tenant_email_message"} {
-		_ = filepath.Walk(filepath.Join(root, "schemas/constructs/v1beta3", dir), func(p string, info os.FileInfo, err error) error {
-			if err == nil && !info.IsDir() {
+		err := filepath.Walk(filepath.Join(root, "schemas/constructs/v1beta3", dir), func(p string, info os.FileInfo, err error) error {
+			if err != nil {
+				return err
+			}
+			if !info.IsDir() {
 				files = append(files, p)
 			}
 			return nil
 		})
+		if err != nil {
+			t.Fatalf("walk %s: %v", dir, err)
+		}
+	}
+	if len(files) == 0 {
+		t.Fatal("no tenant email construct files found")
 	}
 	files = append(files, filepath.Join(root, "docs/tenant-email-contract.md"))
 	for _, f := range files {
@@ -321,11 +429,7 @@ func TestTenantEmailFilesAreGeneric(t *testing.T) {
 			t.Errorf("read %s: %v", f, err)
 			continue
 		}
-		text := string(data)
-		if strings.Contains(strings.ToLower(text), "blowhorn") {
-			t.Errorf("%s names a tenant or product; keep it generic", f)
-		}
-		if strings.ContainsAny(text, "–—") {
+		if strings.ContainsAny(string(data), "\u2013\u2014") {
 			t.Errorf("%s contains an en or em dash; use a hyphen", f)
 		}
 	}

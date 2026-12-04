@@ -118,14 +118,11 @@ properties:
       json: "textBody,omitempty"
     x-order: 7
   variables:
-    type: array
+    $ref: ./api.yml#/components/schemas/TenantEmailTemplateVariables
     description: >
       The variables the template may use. Each placeholder in `subject`,
       `htmlBody` and `textBody` names one of them, and a send may supply only
       these. Names are unique within the list.
-    maxItems: 50
-    items:
-      $ref: ./api.yml#/components/schemas/TenantEmailTemplateVariable
     x-oapi-codegen-extra-tags:
       db: variables
     x-order: 8
