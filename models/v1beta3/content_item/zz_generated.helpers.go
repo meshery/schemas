@@ -17,7 +17,15 @@ func (value *ContentItemRulesOfEngagement) Scan(src interface{}) error {
 		return err
 	}
 
-	return core.MapToStruct(mapVal, value)
+	// Decode into a fresh value so fields absent from this row don't keep
+	// what a previous Scan left in the receiver.
+	var decoded ContentItemRulesOfEngagement
+	if err := core.MapToStruct(mapVal, &decoded); err != nil {
+		return err
+	}
+
+	*value = decoded
+	return nil
 }
 
 func (value ContentItemRulesOfEngagement) Value() (driver.Value, error) {

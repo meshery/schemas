@@ -74,5 +74,13 @@ func (p *Preference) Scan(src interface{}) error {
 		}
 	}
 
-	return core.MapToStruct(mapVal, p)
+	// Decode into a fresh value so fields absent from this row (including a
+	// dropped selectedOrganizationId) don't keep what a previous Scan left in p.
+	var decoded Preference
+	if err := core.MapToStruct(mapVal, &decoded); err != nil {
+		return err
+	}
+
+	*p = decoded
+	return nil
 }
