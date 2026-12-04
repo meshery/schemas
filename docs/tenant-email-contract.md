@@ -325,7 +325,7 @@ is truncated to the 200-character cap. It never holds message content. Both
 ## Permission sheet
 
 `build/permissions.csv` gains two rows. Both IDs are pinned by
-`validation/tenant_email_contract_test.go`.
+`TestTenantEmailPermissionRows` in `validation/tenant_email_contract_test.go`.
 
 | Row | ID | Roles |
 | --- | --- | --- |
