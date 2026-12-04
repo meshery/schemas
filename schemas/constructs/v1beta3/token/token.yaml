@@ -160,3 +160,20 @@ properties:
       db: keychain_scoped
       json: "keychainScoped,omitempty"
     x-order: 13
+  organizationId:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: >-
+      ID of the one organization the token is bound to. Set when the token is
+      created with `TokenCreatePayload.organizationId`, which the server
+      accepts only together with a non-empty `keychainIds`, and never changed
+      afterwards. Absent for every token that is not bound, which is every
+      token issued before this field existed. Every key decision of a bound
+      token in any other organization answers that the key is not held, and
+      a bound token whose organization is no longer live holds no keys. It is
+      read-only to clients. See docs/token-scoping-contract.md.
+    readOnly: true
+    x-go-name: OrganizationID
+    x-oapi-codegen-extra-tags:
+      db: organization_id
+      json: "organizationId,omitempty"
+    x-order: 14

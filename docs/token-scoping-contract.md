@@ -21,6 +21,7 @@ in the generic `request` construct.
 | `keychainIds` | array of UUID (max 100, unique) | The keychains the token is limited to. |
 | `expiresAt` | date-time, nullable | Time after which the token is no longer accepted. Absent or null means it never expires. |
 | `keychainScoped` | boolean, read-only | Whether the token is limited to its keychains' keys. Server-set. |
+| `organizationId` | UUID, optional | The one organization a keychain-scoped token is bound to. Settable only at creation; read-only afterwards. |
 
 ### `keychainIds`
 
@@ -94,6 +95,45 @@ other at request time.
   `keychainIds` is a restriction even when `keychainScoped` is false, and a
   token is unrestricted only when both fields say so.
 
+### `organizationId`: binding a token to one organization
+
+A token's reach is its owner's keys in the request's organization, and an owner
+can hold a key in several organizations at once: a Provider Organization member
+holds every key in every organization, and a user who is an administrator of
+organization A and of B holds a key in both. A keychain-scoped token minted by
+such a user can therefore act in any organization the request path names. A
+credential meant for one organization (the sending worker of
+[`tenant-email-contract.md`](tenant-email-contract.md)) needs to be tied to it.
+
+`TokenCreatePayload.organizationId` does that.
+
+- **Only with `keychainIds`.** `organizationId` is accepted only together with a
+  non-empty `keychainIds`; sent alone it is refused with `400`. A bound token is
+  therefore always keychain-scoped, and the database holds that as a constraint.
+- **Validated at mint.** The organization must be live, and the caller must hold
+  every key of the named keychains in it. Otherwise the create is refused with
+  one uniform `400` and nothing is minted, so a token is never minted dead.
+- **Permanent.** The binding is written in the same statement that records
+  `keychainScoped`, and cannot be changed or cleared afterwards. A re-scope that
+  names a different organization is refused.
+- **Enforced at every key decision.** For a bound token, the effective keys in
+  any organization other than the bound one are empty: a key check in another
+  organization answers that the key is not held, a key listing is empty, and a
+  check that has no single organization (a shared-organization test) fails
+  closed. The decision lives in the one place the scope is applied, so no route
+  lists it. A bound token whose organization is no longer live holds no keys.
+- **The organization comes from the path, not from a header.** A route that
+  takes the organization from a path parameter resolves it from the path, so an
+  `X-Current-Orgid` naming the bound organization does not move a call to
+  another one.
+- **Read.** `Token.organizationId` and `TokenStanding.organizationId` carry the
+  binding, absent for an unbound token, so the lookup that already runs on every
+  request needs no second round trip.
+- **Strict decode.** `generateToken` decodes `TokenCreatePayload` strictly (the
+  schema already says `additionalProperties: false`): an unknown field is refused
+  with `400`. A server that ignored unknown fields would silently drop an
+  `organizationId` it does not know and mint an unbound token.
+
 ## `TokenStanding`
 
 `TokenStanding` (in `components/schemas` of the token construct's `api.yml`) is
@@ -108,6 +148,7 @@ schema-owned type. The generated Go type is `TokenStanding` in
 | `id` | `TokenID core.Uuid` | `id` | The `user_tokens.id` the `jti` matched; the zero UUID when none matched. |
 | `revoked` | `Revoked bool` | `revoked` | The row has been retired (`deleted_at` is set). |
 | `expired` | `Expired bool` | `expired` | `expires_at <= now()`, evaluated by the database; a `NULL` `expires_at` never expires. |
+| `organizationId` | `OrganizationID *core.Uuid` | `organization_id` | The organization the token is bound to, or absent. See [`organizationId`](#organizationid-binding-a-token-to-one-organization). |
 | `keychainScoped` | `KeychainScoped bool` | `keychain_scoped` | True when the stored `user_tokens.keychain_scoped` flag is true or the token has any keychain mapping. The column is a computed alias for this value, not the raw stored flag, so a consumer that maps the query fails closed. |
 
 `revoked` and `expired` are computed in the lookup query, so the DB column names
@@ -157,7 +198,8 @@ shared `403` response.
 
 ## Compatibility
 
-All three entity fields are additive and optional, and `TokenStanding` is a
+All entity fields are additive and optional, `organizationId` included (a token
+issued before it existed is not bound), and `TokenStanding` is a
 new schema with no operation. `generateToken`'s body is optional, so a
 client that sends only `name` and `purpose` is unchanged, including in the
 generated RTK client, where `GenerateTokenApiArg.body` is optional. Entity consumers see

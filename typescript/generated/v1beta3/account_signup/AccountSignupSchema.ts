@@ -1482,6 +1482,22 @@ const AccountSignupSchema: Record<string, unknown> = {
                             "json": "keychainScoped,omitempty"
                           },
                           "x-order": 13
+                        },
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "readOnly": true,
+                          "x-go-name": "OrganizationID",
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "organization_id",
+                            "json": "organizationId,omitempty"
+                          },
+                          "x-order": 14
                         }
                       }
                     }
@@ -4612,6 +4628,22 @@ const AccountSignupSchema: Record<string, unknown> = {
                   "json": "keychainScoped,omitempty"
                 },
                 "x-order": 13
+              },
+              "organizationId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                "x-go-type": "uuid.UUID",
+                "x-go-type-import": {
+                  "path": "github.com/gofrs/uuid"
+                },
+                "readOnly": true,
+                "x-go-name": "OrganizationID",
+                "x-oapi-codegen-extra-tags": {
+                  "db": "organization_id",
+                  "json": "organizationId,omitempty"
+                },
+                "x-order": 14
               }
             }
           }

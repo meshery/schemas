@@ -48,6 +48,8 @@ export const addTagTypes = [
   "Schedule_schedules",
   "Subscription_Subscriptions",
   "Subscription_Payment Processors",
+  "TenantEmailMessage_tenantEmailMessages",
+  "TenantEmailTemplate_tenantEmailTemplates",
   "token_tokens",
   "Workspace_workspaces",
   "Workspace_designs",
@@ -2493,6 +2495,47 @@ const injectedRtkApi = api
       handleSubscriptionWebhook: build.mutation<HandleSubscriptionWebhookApiResponse, HandleSubscriptionWebhookApiArg>({
         query: (queryArg) => ({ url: `/api/entitlement/subscriptions/webhooks`, method: "POST", body: queryArg.body }),
         invalidatesTags: ["Subscription_Payment Processors"],
+      }),
+      sendTenantEmailMessage: build.mutation<SendTenantEmailMessageApiResponse, SendTenantEmailMessageApiArg>({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/email/messages`,
+          method: "POST",
+          body: queryArg.body,
+        }),
+        invalidatesTags: ["TenantEmailMessage_tenantEmailMessages"],
+      }),
+      getTenantEmailMessage: build.query<GetTenantEmailMessageApiResponse, GetTenantEmailMessageApiArg>({
+        query: (queryArg) => ({ url: `/api/orgs/${queryArg.orgId}/email/messages/${queryArg.emailMessageId}` }),
+        providesTags: ["TenantEmailMessage_tenantEmailMessages"],
+      }),
+      getTenantEmailTemplates: build.query<GetTenantEmailTemplatesApiResponse, GetTenantEmailTemplatesApiArg>({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/email/templates`,
+          params: {
+            page: queryArg?.page,
+            pageSize: queryArg?.pageSize,
+          },
+        }),
+        providesTags: ["TenantEmailTemplate_tenantEmailTemplates"],
+      }),
+      getTenantEmailTemplate: build.query<GetTenantEmailTemplateApiResponse, GetTenantEmailTemplateApiArg>({
+        query: (queryArg) => ({ url: `/api/orgs/${queryArg.orgId}/email/templates/${queryArg.templateSlug}` }),
+        providesTags: ["TenantEmailTemplate_tenantEmailTemplates"],
+      }),
+      upsertTenantEmailTemplate: build.mutation<UpsertTenantEmailTemplateApiResponse, UpsertTenantEmailTemplateApiArg>({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/email/templates/${queryArg.templateSlug}`,
+          method: "PUT",
+          body: queryArg.body,
+        }),
+        invalidatesTags: ["TenantEmailTemplate_tenantEmailTemplates"],
+      }),
+      deleteTenantEmailTemplate: build.mutation<DeleteTenantEmailTemplateApiResponse, DeleteTenantEmailTemplateApiArg>({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/email/templates/${queryArg.templateSlug}`,
+          method: "DELETE",
+        }),
+        invalidatesTags: ["TenantEmailTemplate_tenantEmailTemplates"],
       }),
       getUserTokens: build.query<GetUserTokensApiResponse, GetUserTokensApiArg>({
         query: (queryArg) => ({
@@ -9980,6 +10023,8 @@ export type VerifyAccountSignupApiResponse =
           expiresAt?: string | null;
           /** Whether the token is limited to the keys of its keychains. Set by the server at creation: true when the create has a non-empty `keychainIds`. A re-consent that narrows an unrestricted token (false) changes it to true; no other operation changes it, and it is never reset to false. It is read-only to clients. It is stored on the token and never reset, so a scoped token whose keychains have all been deleted stays scoped and holds no keys; a non-empty set of keychain mappings also always means scoped. A token is unrestricted only when keychainScoped is false or absent and keychainIds is empty or absent. A true flag is never unrestricted, even with an empty list. */
           keychainScoped?: boolean;
+          /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+          organizationId?: string;
         };
       }
     | /** status 202 The account is still being provisioned. Repeat the request after `Retry-After` seconds. */ {
@@ -23614,6 +23659,337 @@ export type HandleSubscriptionWebhookApiResponse = unknown;
 export type HandleSubscriptionWebhookApiArg = {
   body: object;
 };
+export type SendTenantEmailMessageApiResponse =
+  /** status 200 A replay of an earlier send with the same idempotency key. Nothing was sent. `status` is `deduplicated` and `originalStatus` is the first record's status. */
+    | {
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        messageId: string;
+        /** Outcome of a send. `sent`: the relay accepted the message. `suppressed`: the recipient address is on the provider's address-level suppression list and nothing was sent. `failed`: delivery was refused (see `failureReason`). `unknown`: the relay took the message and went silent, so whether it was delivered is not known; the key stays held and a retry is deduplicated, so it is never mailed twice. `deduplicated`: a repeat of an earlier send's `idempotencyKey` within 24 hours; `originalStatus` carries that send's status. */
+        status: "sent" | "suppressed" | "failed" | "unknown" | "deduplicated";
+        /** The status of the original record. Present if and only if `status` is `deduplicated`. A `sending` record older than 5 minutes reads as `unknown`. */
+        originalStatus?: "sent" | "suppressed" | "unknown" | "sending";
+        /** The path a message took. See `TenantEmailMessage.route`. */
+        route?: "organization" | "provider" | "provider_fallback";
+        /** Present only when `status` is `failed`. */
+        failureReason?:
+          | "connect_refused"
+          | "connect_timeout"
+          | "tls_failed"
+          | "starttls_unsupported"
+          | "auth_rejected"
+          | "auth_mechanism_unsupported"
+          | "relay_rejected_sender"
+          | "relay_rejected_recipient"
+          | "delivery_failed"
+          | "credential_unreadable"
+          | "blocked_target"
+          | "relay_required"
+          | "dropped";
+        /** The RFC 5322 Message-ID header value, without angle brackets. Present once delivery was attempted. */
+        smtpMessageId?: string;
+        /** The relay's final reply, sanitized: anything matching `local@domain` is replaced by `[redacted]`, control and non-ASCII characters are dropped, and the result is truncated to 200 characters. At most 200 printable ASCII characters (0x20-0x7E). It never holds message content. Present only when the effective status is `sent`. */
+        serverReply?: string;
+        /** Time the original message was recorded. */
+        createdAt: string;
+      }
+    | /** status 201 A new message was recorded and its delivery attempted. `status` is `sent`, `suppressed`, `failed` or `unknown`. */ {
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        messageId: string;
+        /** Outcome of a send. `sent`: the relay accepted the message. `suppressed`: the recipient address is on the provider's address-level suppression list and nothing was sent. `failed`: delivery was refused (see `failureReason`). `unknown`: the relay took the message and went silent, so whether it was delivered is not known; the key stays held and a retry is deduplicated, so it is never mailed twice. `deduplicated`: a repeat of an earlier send's `idempotencyKey` within 24 hours; `originalStatus` carries that send's status. */
+        status: "sent" | "suppressed" | "failed" | "unknown" | "deduplicated";
+        /** The status of the original record. Present if and only if `status` is `deduplicated`. A `sending` record older than 5 minutes reads as `unknown`. */
+        originalStatus?: "sent" | "suppressed" | "unknown" | "sending";
+        /** The path a message took. See `TenantEmailMessage.route`. */
+        route?: "organization" | "provider" | "provider_fallback";
+        /** Present only when `status` is `failed`. */
+        failureReason?:
+          | "connect_refused"
+          | "connect_timeout"
+          | "tls_failed"
+          | "starttls_unsupported"
+          | "auth_rejected"
+          | "auth_mechanism_unsupported"
+          | "relay_rejected_sender"
+          | "relay_rejected_recipient"
+          | "delivery_failed"
+          | "credential_unreadable"
+          | "blocked_target"
+          | "relay_required"
+          | "dropped";
+        /** The RFC 5322 Message-ID header value, without angle brackets. Present once delivery was attempted. */
+        smtpMessageId?: string;
+        /** The relay's final reply, sanitized: anything matching `local@domain` is replaced by `[redacted]`, control and non-ASCII characters are dropped, and the result is truncated to 200 characters. At most 200 printable ASCII characters (0x20-0x7E). It never holds message content. Present only when the effective status is `sent`. */
+        serverReply?: string;
+        /** Time the original message was recorded. */
+        createdAt: string;
+      };
+export type SendTenantEmailMessageApiArg = {
+  /** Organization ID. Must be a concrete organization UUID; `all`, the zero UUID and a malformed value are refused with 400. */
+  orgId: string;
+  body: {
+    /** Slug of one of the organization's live templates. */
+    templateSlug: string;
+    /** The one recipient: a single bare address (no display name) of at most 254 octets. */
+    to: string;
+    /** Values for the template's variables, by name. Each value is at most 2048 characters and no longer than the variable's declared `maxLength`. Omitted means no variables. */
+    variables?: {
+      [key: string]: string;
+    };
+    /** Caller-chosen key that makes a retry safe. Printable ASCII with no space, 1 to 255 characters. Unique per organization for 24 hours. A realistic key is `<slug>:<rowId>:<RFC3339 timestamp>`, which can run past 200 characters. */
+    idempotencyKey: string;
+  };
+};
+export type GetTenantEmailMessageApiResponse = /** status 200 Tenant email message */ {
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  id: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  organizationId: string;
+  /** The slug of the template the message was sent with, as a snapshot. It survives deletion of the template. */
+  templateSlug: string;
+  /** State of a recorded message. `sending` while the server renders and delivers it, then `sent`, `suppressed`, `failed` or `unknown` (the relay took the message and went silent, so whether it was delivered is not known). A `sending` record older than 5 minutes reads as `unknown`. */
+  status: "sending" | "sent" | "suppressed" | "failed" | "unknown";
+  /** The path the message took, present once delivery was attempted: `organization` (the organization's own mail relay), `provider` (the provider's relay, because the organization has none enabled) or `provider_fallback` (the organization's relay failed and the provider's relay carried the message). */
+  route?: "organization" | "provider" | "provider_fallback";
+  /** Why delivery failed. Present only when `status` is `failed`. */
+  failureReason?:
+    | "connect_refused"
+    | "connect_timeout"
+    | "tls_failed"
+    | "starttls_unsupported"
+    | "auth_rejected"
+    | "auth_mechanism_unsupported"
+    | "relay_rejected_sender"
+    | "relay_rejected_recipient"
+    | "delivery_failed"
+    | "credential_unreadable"
+    | "blocked_target"
+    | "relay_required"
+    | "dropped";
+  /** The RFC 5322 Message-ID header value the message was sent with, without angle brackets. Present once delivery was attempted. Not the record ID, which is `id`. */
+  smtpMessageId?: string;
+  /** The relay's final reply, sanitized: anything matching `local@domain` is replaced by `[redacted]`, control and non-ASCII characters are dropped, and the result is truncated to 200 characters. At most 200 printable ASCII characters (0x20-0x7E). It never holds message content. Present only when `status` is `sent`. */
+  serverReply?: string;
+  /** Time the relay accepted the message. Present only when `status` is `sent`. */
+  sentAt?: string;
+  /** Time the send was accepted and the record created. */
+  createdAt: string;
+  /** Time of the last change to the record. */
+  updatedAt: string;
+  /** Declared for the dual-schema rule and never set. Records are removed after 30 days, not soft-deleted. */
+  deletedAt?: string | null;
+};
+export type GetTenantEmailMessageApiArg = {
+  /** Organization ID. Must be a concrete organization UUID; `all`, the zero UUID and a malformed value are refused with 400. */
+  orgId: string;
+  /** Tenant email message ID, as returned by `sendTenantEmailMessage`. */
+  emailMessageId: string;
+};
+export type GetTenantEmailTemplatesApiResponse = /** status 200 Tenant email template page */ {
+  /** Current page number of the result set. */
+  page: number;
+  /** Number of items per page. */
+  pageSize: number;
+  /** Total number of items available. */
+  totalCount: number;
+  /** Templates included on this page of results. */
+  templates: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** The template's name within the organization, taken from the `templateSlug` of the request path. Lowercase letters, digits and hyphens, starting and ending with a letter or digit. Unique among the organization's live templates, and fixed for the life of the template.
+     */
+    slug: string;
+    /** What the template is for. `confirmation` must declare a required `confirmUrl` variable and carry a `{{confirmUrl}}` variable tag in `htmlBody` (and in `textBody` when present); a `{{#confirmUrl}}` section tag alone does not count. `transactional` has no such rule and no rule restricting it to previously verified recipients. The per-recipient caps, the idempotency rule and every other send check apply to both alike. */
+    category: "confirmation" | "transactional";
+    /** Subject line, as a plain-text template. May be exactly `{{subject}}`. Rendered without HTML escaping; a rendered subject containing a control character (CR and LF included) is refused at send time.
+     */
+    subject: string;
+    /** HTML part, as a template. Checked as the description of this schema states, at write time and again after rendering. */
+    htmlBody: string;
+    /** Optional plain-text part, as a template. Sent as the alternative to `htmlBody` when present. */
+    textBody?: string;
+    /** The variables the template may use. Each placeholder in `subject`, `htmlBody` and `textBody` names one of them, and a send may supply only these. Names are unique within the list.
+     */
+    variables: {
+      /** Variable name, matched case-sensitively by placeholders. A name that, lowercased, ends in `url` (`confirmUrl`, `unsubscribeUrl`) is a URL variable: its value must be an `https` URL whose host belongs to the organization's verified from-domain. */
+      name: string;
+      /** True when a send must supply a non-empty value. A required variable that is absent or empty is refused with 400. */
+      required?: boolean;
+      /** Longest accepted value, counted in characters (runes). */
+      maxLength: number;
+    }[];
+    /** Opt-in to the one-click unsubscribe signal. When a send supplies an `unsubscribeUrl`, the message always carries `List-Unsubscribe: <url>`. Only when this is true does it also carry `List-Unsubscribe-Post: List-Unsubscribe=One-Click`, which promises that a POST to that URL unsubscribes the recipient. Default false.
+     */
+    listUnsubscribePost: boolean;
+    /** Server-generated creation time. */
+    createdAt: string;
+    /** Server-generated time of the last write. */
+    updatedAt: string;
+    /** Set when the template is deleted. A deleted template is never returned and its slug may be registered again. */
+    deletedAt?: string | null;
+  }[];
+};
+export type GetTenantEmailTemplatesApiArg = {
+  /** Organization ID. Must be a concrete organization UUID; `all`, the zero UUID and a malformed value are refused with 400. */
+  orgId: string;
+  /** Get responses by page */
+  page?: number;
+  /** Number of templates per page. Default 10, at most 25. */
+  pageSize?: number;
+};
+export type GetTenantEmailTemplateApiResponse = /** status 200 Tenant email template */ {
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  id: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  organizationId: string;
+  /** The template's name within the organization, taken from the `templateSlug` of the request path. Lowercase letters, digits and hyphens, starting and ending with a letter or digit. Unique among the organization's live templates, and fixed for the life of the template.
+   */
+  slug: string;
+  /** What the template is for. `confirmation` must declare a required `confirmUrl` variable and carry a `{{confirmUrl}}` variable tag in `htmlBody` (and in `textBody` when present); a `{{#confirmUrl}}` section tag alone does not count. `transactional` has no such rule and no rule restricting it to previously verified recipients. The per-recipient caps, the idempotency rule and every other send check apply to both alike. */
+  category: "confirmation" | "transactional";
+  /** Subject line, as a plain-text template. May be exactly `{{subject}}`. Rendered without HTML escaping; a rendered subject containing a control character (CR and LF included) is refused at send time.
+   */
+  subject: string;
+  /** HTML part, as a template. Checked as the description of this schema states, at write time and again after rendering. */
+  htmlBody: string;
+  /** Optional plain-text part, as a template. Sent as the alternative to `htmlBody` when present. */
+  textBody?: string;
+  /** The variables the template may use. Each placeholder in `subject`, `htmlBody` and `textBody` names one of them, and a send may supply only these. Names are unique within the list.
+   */
+  variables: {
+    /** Variable name, matched case-sensitively by placeholders. A name that, lowercased, ends in `url` (`confirmUrl`, `unsubscribeUrl`) is a URL variable: its value must be an `https` URL whose host belongs to the organization's verified from-domain. */
+    name: string;
+    /** True when a send must supply a non-empty value. A required variable that is absent or empty is refused with 400. */
+    required?: boolean;
+    /** Longest accepted value, counted in characters (runes). */
+    maxLength: number;
+  }[];
+  /** Opt-in to the one-click unsubscribe signal. When a send supplies an `unsubscribeUrl`, the message always carries `List-Unsubscribe: <url>`. Only when this is true does it also carry `List-Unsubscribe-Post: List-Unsubscribe=One-Click`, which promises that a POST to that URL unsubscribes the recipient. Default false.
+   */
+  listUnsubscribePost: boolean;
+  /** Server-generated creation time. */
+  createdAt: string;
+  /** Server-generated time of the last write. */
+  updatedAt: string;
+  /** Set when the template is deleted. A deleted template is never returned and its slug may be registered again. */
+  deletedAt?: string | null;
+};
+export type GetTenantEmailTemplateApiArg = {
+  /** Organization ID. Must be a concrete organization UUID; `all`, the zero UUID and a malformed value are refused with 400. */
+  orgId: string;
+  /** The template's slug within the organization. */
+  templateSlug: string;
+};
+export type UpsertTenantEmailTemplateApiResponse = /** status 200 The existing template was replaced */
+  | {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      id: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      organizationId: string;
+      /** The template's name within the organization, taken from the `templateSlug` of the request path. Lowercase letters, digits and hyphens, starting and ending with a letter or digit. Unique among the organization's live templates, and fixed for the life of the template.
+       */
+      slug: string;
+      /** What the template is for. `confirmation` must declare a required `confirmUrl` variable and carry a `{{confirmUrl}}` variable tag in `htmlBody` (and in `textBody` when present); a `{{#confirmUrl}}` section tag alone does not count. `transactional` has no such rule and no rule restricting it to previously verified recipients. The per-recipient caps, the idempotency rule and every other send check apply to both alike. */
+      category: "confirmation" | "transactional";
+      /** Subject line, as a plain-text template. May be exactly `{{subject}}`. Rendered without HTML escaping; a rendered subject containing a control character (CR and LF included) is refused at send time.
+       */
+      subject: string;
+      /** HTML part, as a template. Checked as the description of this schema states, at write time and again after rendering. */
+      htmlBody: string;
+      /** Optional plain-text part, as a template. Sent as the alternative to `htmlBody` when present. */
+      textBody?: string;
+      /** The variables the template may use. Each placeholder in `subject`, `htmlBody` and `textBody` names one of them, and a send may supply only these. Names are unique within the list.
+       */
+      variables: {
+        /** Variable name, matched case-sensitively by placeholders. A name that, lowercased, ends in `url` (`confirmUrl`, `unsubscribeUrl`) is a URL variable: its value must be an `https` URL whose host belongs to the organization's verified from-domain. */
+        name: string;
+        /** True when a send must supply a non-empty value. A required variable that is absent or empty is refused with 400. */
+        required?: boolean;
+        /** Longest accepted value, counted in characters (runes). */
+        maxLength: number;
+      }[];
+      /** Opt-in to the one-click unsubscribe signal. When a send supplies an `unsubscribeUrl`, the message always carries `List-Unsubscribe: <url>`. Only when this is true does it also carry `List-Unsubscribe-Post: List-Unsubscribe=One-Click`, which promises that a POST to that URL unsubscribes the recipient. Default false.
+       */
+      listUnsubscribePost: boolean;
+      /** Server-generated creation time. */
+      createdAt: string;
+      /** Server-generated time of the last write. */
+      updatedAt: string;
+      /** Set when the template is deleted. A deleted template is never returned and its slug may be registered again. */
+      deletedAt?: string | null;
+    }
+  | /** status 201 The template was created */ {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      id: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      organizationId: string;
+      /** The template's name within the organization, taken from the `templateSlug` of the request path. Lowercase letters, digits and hyphens, starting and ending with a letter or digit. Unique among the organization's live templates, and fixed for the life of the template.
+       */
+      slug: string;
+      /** What the template is for. `confirmation` must declare a required `confirmUrl` variable and carry a `{{confirmUrl}}` variable tag in `htmlBody` (and in `textBody` when present); a `{{#confirmUrl}}` section tag alone does not count. `transactional` has no such rule and no rule restricting it to previously verified recipients. The per-recipient caps, the idempotency rule and every other send check apply to both alike. */
+      category: "confirmation" | "transactional";
+      /** Subject line, as a plain-text template. May be exactly `{{subject}}`. Rendered without HTML escaping; a rendered subject containing a control character (CR and LF included) is refused at send time.
+       */
+      subject: string;
+      /** HTML part, as a template. Checked as the description of this schema states, at write time and again after rendering. */
+      htmlBody: string;
+      /** Optional plain-text part, as a template. Sent as the alternative to `htmlBody` when present. */
+      textBody?: string;
+      /** The variables the template may use. Each placeholder in `subject`, `htmlBody` and `textBody` names one of them, and a send may supply only these. Names are unique within the list.
+       */
+      variables: {
+        /** Variable name, matched case-sensitively by placeholders. A name that, lowercased, ends in `url` (`confirmUrl`, `unsubscribeUrl`) is a URL variable: its value must be an `https` URL whose host belongs to the organization's verified from-domain. */
+        name: string;
+        /** True when a send must supply a non-empty value. A required variable that is absent or empty is refused with 400. */
+        required?: boolean;
+        /** Longest accepted value, counted in characters (runes). */
+        maxLength: number;
+      }[];
+      /** Opt-in to the one-click unsubscribe signal. When a send supplies an `unsubscribeUrl`, the message always carries `List-Unsubscribe: <url>`. Only when this is true does it also carry `List-Unsubscribe-Post: List-Unsubscribe=One-Click`, which promises that a POST to that URL unsubscribes the recipient. Default false.
+       */
+      listUnsubscribePost: boolean;
+      /** Server-generated creation time. */
+      createdAt: string;
+      /** Server-generated time of the last write. */
+      updatedAt: string;
+      /** Set when the template is deleted. A deleted template is never returned and its slug may be registered again. */
+      deletedAt?: string | null;
+    };
+export type UpsertTenantEmailTemplateApiArg = {
+  /** Organization ID. Must be a concrete organization UUID; `all`, the zero UUID and a malformed value are refused with 400. */
+  orgId: string;
+  /** The template's slug within the organization. */
+  templateSlug: string;
+  body: {
+    /** What the template is for. `confirmation` must declare a required `confirmUrl` variable and carry a `{{confirmUrl}}` variable tag in `htmlBody` (and in `textBody` when present); a `{{#confirmUrl}}` section tag alone does not count. `transactional` has no such rule and no rule restricting it to previously verified recipients. The per-recipient caps, the idempotency rule and every other send check apply to both alike. */
+    category: "confirmation" | "transactional";
+    /** Subject line, as a plain-text template (see `TenantEmailTemplate`). */
+    subject: string;
+    /** HTML part, as a template (see `TenantEmailTemplate`). */
+    htmlBody: string;
+    /** Optional plain-text part, as a template. */
+    textBody?: string;
+    /** The variables a template declares. May be empty for a template with no placeholders. Stored in one JSON column; the generated Go type has hand-written `Scan` and `Value` methods. */
+    variables: {
+      /** Variable name, matched case-sensitively by placeholders. A name that, lowercased, ends in `url` (`confirmUrl`, `unsubscribeUrl`) is a URL variable: its value must be an `https` URL whose host belongs to the organization's verified from-domain. */
+      name: string;
+      /** True when a send must supply a non-empty value. A required variable that is absent or empty is refused with 400. */
+      required?: boolean;
+      /** Longest accepted value, counted in characters (runes). */
+      maxLength: number;
+    }[];
+    /** Opt-in to `List-Unsubscribe-Post: List-Unsubscribe=One-Click` on a send that supplies an `unsubscribeUrl`. Omitted means false. */
+    listUnsubscribePost?: boolean;
+  };
+};
+export type DeleteTenantEmailTemplateApiResponse = unknown;
+export type DeleteTenantEmailTemplateApiArg = {
+  /** Organization ID. Must be a concrete organization UUID; `all`, the zero UUID and a malformed value are refused with 400. */
+  orgId: string;
+  /** The template's slug within the organization. */
+  templateSlug: string;
+};
 export type GetUserTokensApiResponse = /** status 200 Tokens response */ {
   /** Tokens returned on the current page. */
   tokens: {
@@ -23643,6 +24019,8 @@ export type GetUserTokensApiResponse = /** status 200 Tokens response */ {
     expiresAt?: string | null;
     /** Whether the token is limited to the keys of its keychains. Set by the server at creation: true when the create has a non-empty `keychainIds`. A re-consent that narrows an unrestricted token (false) changes it to true; no other operation changes it, and it is never reset to false. It is read-only to clients. It is stored on the token and never reset, so a scoped token whose keychains have all been deleted stays scoped and holds no keys; a non-empty set of keychain mappings also always means scoped. A token is unrestricted only when keychainScoped is false or absent and keychainIds is empty or absent. A true flag is never unrestricted, even with an empty list. */
     keychainScoped?: boolean;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId?: string;
   }[];
   /** Total number of tokens across all pages. */
   totalCount: number;
@@ -23696,6 +24074,8 @@ export type GenerateTokenApiResponse = /** status 201 Token generated */ {
     expiresAt?: string | null;
     /** Whether the token is limited to the keys of its keychains. Set by the server at creation: true when the create has a non-empty `keychainIds`. A re-consent that narrows an unrestricted token (false) changes it to true; no other operation changes it, and it is never reset to false. It is read-only to clients. It is stored on the token and never reset, so a scoped token whose keychains have all been deleted stays scoped and holds no keys; a non-empty set of keychain mappings also always means scoped. A token is unrestricted only when keychainScoped is false or absent and keychainIds is empty or absent. A true flag is never unrestricted, even with an empty list. */
     keychainScoped?: boolean;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId?: string;
   }[];
   /** Total number of tokens across all pages. */
   totalCount: number;
@@ -23714,6 +24094,8 @@ export type GenerateTokenApiArg = {
     keychainIds?: string[];
     /** Time after which the token is no longer accepted. Absent or null means it never expires. */
     expiresAt?: string | null;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId?: string;
   };
 };
 export type DeleteUserTokenApiResponse = /** status 200 Token deleted */ {
@@ -23745,6 +24127,8 @@ export type DeleteUserTokenApiResponse = /** status 200 Token deleted */ {
     expiresAt?: string | null;
     /** Whether the token is limited to the keys of its keychains. Set by the server at creation: true when the create has a non-empty `keychainIds`. A re-consent that narrows an unrestricted token (false) changes it to true; no other operation changes it, and it is never reset to false. It is read-only to clients. It is stored on the token and never reset, so a scoped token whose keychains have all been deleted stays scoped and holds no keys; a non-empty set of keychain mappings also always means scoped. A token is unrestricted only when keychainScoped is false or absent and keychainIds is empty or absent. A true flag is never unrestricted, even with an empty list. */
     keychainScoped?: boolean;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId?: string;
   }[];
   /** Total number of tokens across all pages. */
   totalCount: number;
@@ -23784,6 +24168,8 @@ export type DownloadTokenApiResponse = /** status 200 Token response */ {
   expiresAt?: string | null;
   /** Whether the token is limited to the keys of its keychains. Set by the server at creation: true when the create has a non-empty `keychainIds`. A re-consent that narrows an unrestricted token (false) changes it to true; no other operation changes it, and it is never reset to false. It is read-only to clients. It is stored on the token and never reset, so a scoped token whose keychains have all been deleted stays scoped and holds no keys; a non-empty set of keychain mappings also always means scoped. A token is unrestricted only when keychainScoped is false or absent and keychainIds is empty or absent. A true flag is never unrestricted, even with an empty list. */
   keychainScoped?: boolean;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  organizationId?: string;
 };
 export type DownloadTokenApiArg = {
   /** Token ID */
@@ -23818,6 +24204,8 @@ export type IssueIndefiniteLifetimeTokenApiResponse = /** status 200 Token gener
     expiresAt?: string | null;
     /** Whether the token is limited to the keys of its keychains. Set by the server at creation: true when the create has a non-empty `keychainIds`. A re-consent that narrows an unrestricted token (false) changes it to true; no other operation changes it, and it is never reset to false. It is read-only to clients. It is stored on the token and never reset, so a scoped token whose keychains have all been deleted stays scoped and holds no keys; a non-empty set of keychain mappings also always means scoped. A token is unrestricted only when keychainScoped is false or absent and keychainIds is empty or absent. A true flag is never unrestricted, even with an empty list. */
     keychainScoped?: boolean;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId?: string;
   }[];
   /** Total number of tokens across all pages. */
   totalCount: number;
@@ -23876,6 +24264,8 @@ export type ExchangeNativeAuthorizationCodeApiResponse = /** status 201 API toke
   expiresAt?: string | null;
   /** Whether the token is limited to the keys of its keychains. Set by the server at creation: true when the create has a non-empty `keychainIds`. A re-consent that narrows an unrestricted token (false) changes it to true; no other operation changes it, and it is never reset to false. It is read-only to clients. It is stored on the token and never reset, so a scoped token whose keychains have all been deleted stays scoped and holds no keys; a non-empty set of keychain mappings also always means scoped. A token is unrestricted only when keychainScoped is false or absent and keychainIds is empty or absent. A true flag is never unrestricted, even with an empty list. */
   keychainScoped?: boolean;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  organizationId?: string;
 };
 export type ExchangeNativeAuthorizationCodeApiArg = {
   body: {
@@ -26012,6 +26402,15 @@ export const {
   useUpgradeSubscriptionMutation,
   usePreviewSubscriptionUpgradeMutation,
   useHandleSubscriptionWebhookMutation,
+  useSendTenantEmailMessageMutation,
+  useGetTenantEmailMessageQuery,
+  useLazyGetTenantEmailMessageQuery,
+  useGetTenantEmailTemplatesQuery,
+  useLazyGetTenantEmailTemplatesQuery,
+  useGetTenantEmailTemplateQuery,
+  useLazyGetTenantEmailTemplateQuery,
+  useUpsertTenantEmailTemplateMutation,
+  useDeleteTenantEmailTemplateMutation,
   useGetUserTokensQuery,
   useLazyGetUserTokensQuery,
   useGenerateTokenMutation,

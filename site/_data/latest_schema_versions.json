@@ -422,6 +422,20 @@
     "extension": true
   },
   {
+    "construct": "tenant_email_message",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/tenant_email_message/tenant_email_message.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "tenant_email_template",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/tenant_email_template/tenant_email_template.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
     "construct": "token",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/token/token.yaml",
