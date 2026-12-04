@@ -6,7 +6,7 @@ package permissions
 import "github.com/gofrs/uuid"
 
 // Index ID used to generate this file
-const IndexID = "750cabe9ca4346e97f35dab5285f6ef2cc47e0ae5d4622ed09b8fda708cced0e"
+const IndexID = "6a071e462e3e3be032f06c6bf0b1e1ee158753613c81f06c92aad0a88e2f25b9"
 
 // PermissionKey represents a permission key identifier.
 type PermissionKey uuid.UUID
@@ -1430,6 +1430,9 @@ var (
 
 	// CatalogManagementDecideContentItemApprovals - Approve or deny a content item written by an AI app, through its content_item_approval request
 	CatalogManagementDecideContentItemApprovals = PermissionKey(uuid.Must(uuid.FromString("c7bbef80-dd16-4396-b028-152f1f85f080")))
+
+	// IdentityAccessManagementSendTenantTransactionalEmail - Render and send one of the organization's registered email templates to one recipient, through the organization's mail relay. Held through a token scoped to the Tenant Transactional Email keychain; granted to Organization Admins so they can mint that token.
+	IdentityAccessManagementSendTenantTransactionalEmail = PermissionKey(uuid.Must(uuid.FromString("0dedcdf5-dda3-4139-827f-3592eee72cb7")))
 
 	// EventsManagementChangeEventReadStatus - Mark your own events read or unread, one at a time or all at once. Changes only the read status; never deletes an event or alters what it records.
 	EventsManagementChangeEventReadStatus = PermissionKey(uuid.Must(uuid.FromString("671f3323-f311-4ea0-9884-539291691bbc")))

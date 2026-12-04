@@ -59,13 +59,16 @@ type NativeCodeExchangePayload struct {
 	CodeVerifier string `json:"codeVerifier" yaml:"codeVerifier"`
 }
 
-// TokenCreatePayload Client-settable limits for a token created with generateToken. Every field is optional; an empty body creates an unrestricted token that never expires. The token's name and purpose are query parameters of the operation, and its id, owner and timestamps are server-generated.
+// TokenCreatePayload Client-settable limits for a token created with generateToken. Every field is optional; an empty body creates an unrestricted token that never expires. The body is decoded strictly: an unknown field is refused with 400, so a field the server does not know is never silently dropped into an unbound token. The token's name and purpose are query parameters of the operation, and its id, owner and timestamps are server-generated.
 type TokenCreatePayload struct {
 	// KeychainIds IDs of the keychains the token is limited to. A non-empty list limits the token to the keys of those keychains, intersected with the owner's keys in the request's organization. An absent list creates an unrestricted token. An explicit empty list is refused with 400, so a selection that ends up empty never mints a full-access token. The server records keychainScoped from this list; clients do not set it.
 	KeychainIds *[]core.Uuid `json:"keychainIds,omitempty" yaml:"keychainIds,omitempty"`
 
 	// ExpiresAt Time after which the token is no longer accepted. Absent or null means it never expires.
 	ExpiresAt *time.Time `json:"expiresAt" yaml:"expiresAt"`
+
+	// OrganizationId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	OrganizationID *core.Uuid `json:"organizationId,omitempty" yaml:"organizationId,omitempty"`
 }
 
 // TokenIntrospection Describes an access token introspectToken accepted, using the RFC 7662 member names where they are single words and their camelCase form where they are not (clientId, tokenType).
@@ -144,6 +147,9 @@ type TokenStanding struct {
 
 	// KeychainScoped True when the token's stored `keychainScoped` flag is true or the token has any keychain mapping. When true the token is limited to the keys of its keychains, and holds no keys if every one of them has been deleted. The lookup's `keychain_scoped` result column is a computed alias for this value (the stored flag OR any keychain mapping), so a query-mapping consumer does not read the raw stored flag.
 	KeychainScoped bool `db:"keychain_scoped" json:"keychainScoped" yaml:"keychainScoped"`
+
+	// OrganizationId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	OrganizationID *core.Uuid `db:"organization_id" json:"organizationId,omitempty" yaml:"organizationId,omitempty"`
 }
 
 // UserToken Represents a user-owned API token or OAuth session. A token may carry two optional limits. `keychainIds` restricts which keys it may use, and `expiresAt` ends its life. A token with neither is unrestricted and never expires, which is what every token issued before these fields existed is. A token with neither limit set is unrestricted only when keychainScoped is false or absent. `keychainScoped` is the server's stored record of whether the token is limited to its keychains' keys. See the token scoping contract in docs/token-scoping-contract.md.
@@ -186,6 +192,9 @@ type UserToken struct {
 
 	// KeychainScoped Whether the token is limited to the keys of its keychains. Set by the server at creation: true when the create has a non-empty `keychainIds`. A re-consent that narrows an unrestricted token (false) changes it to true; no other operation changes it, and it is never reset to false. It is read-only to clients. It is stored on the token and never reset, so a scoped token whose keychains have all been deleted stays scoped and holds no keys; a non-empty set of keychain mappings also always means scoped. A token is unrestricted only when keychainScoped is false or absent and keychainIds is empty or absent. A true flag is never unrestricted, even with an empty list.
 	KeychainScoped bool `db:"keychain_scoped" json:"keychainScoped,omitempty" yaml:"keychainScoped,omitempty"`
+
+	// OrganizationId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	OrganizationID *core.Uuid `db:"organization_id" json:"organizationId,omitempty" yaml:"organizationId,omitempty"`
 }
 
 // IsOauth defines model for isOauth.
