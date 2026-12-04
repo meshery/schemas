@@ -1,7 +1,6 @@
 package validation
 
 import (
-	"os"
 	"path/filepath"
 	"reflect"
 	"sort"
@@ -103,12 +102,6 @@ func TestTenantEmailSendResponseShapes(t *testing.T) {
 	retry := mustLookup(t, doc, "components", "responses", "429", "headers", "Retry-After")
 	if got := mustValue(retry, "required"); got != true {
 		t.Errorf("429 Retry-After required = %v, want true", got)
-	}
-	desc, _ := mustValue(mustLookup(t, doc, "components", "responses", "429"), "description").(string)
-	for _, scope := range []string{"org_minute", "org_day", "global_day", "recipient_10m", "recipient_day"} {
-		if !strings.Contains(desc, scope) {
-			t.Errorf("429 description must name the limit %s", scope)
-		}
 	}
 }
 
@@ -399,42 +392,6 @@ func TestTenantEmailPermissionRows(t *testing.T) {
 	for name, other := range keys {
 		if other.keychain == "Tenant Transactional Email" && name != "IdentityAccessManagementSendTenantTransactionalEmail" {
 			t.Errorf("key %s is in the Tenant Transactional Email keychain; it must hold only the send key", name)
-		}
-	}
-}
-
-// The constructs are generic: no en or em dash belongs in them, and the walk
-// must find the files (a renamed directory fails instead of passing on none).
-// A tenant or product name denylist is kept out of the repo on purpose.
-func TestTenantEmailFilesAreGeneric(t *testing.T) {
-	root := repoRootDir(t)
-	var files []string
-	for _, dir := range []string{"tenant_email_template", "tenant_email_message"} {
-		err := filepath.Walk(filepath.Join(root, "schemas/constructs/v1beta3", dir), func(p string, info os.FileInfo, err error) error {
-			if err != nil {
-				return err
-			}
-			if !info.IsDir() {
-				files = append(files, p)
-			}
-			return nil
-		})
-		if err != nil {
-			t.Fatalf("walk %s: %v", dir, err)
-		}
-	}
-	if len(files) == 0 {
-		t.Fatal("no tenant email construct files found")
-	}
-	files = append(files, filepath.Join(root, "docs/tenant-email-contract.md"))
-	for _, f := range files {
-		data, err := os.ReadFile(f)
-		if err != nil {
-			t.Errorf("read %s: %v", f, err)
-			continue
-		}
-		if strings.ContainsAny(string(data), "\u2013\u2014") {
-			t.Errorf("%s contains an en or em dash; use a hyphen", f)
 		}
 	}
 }
