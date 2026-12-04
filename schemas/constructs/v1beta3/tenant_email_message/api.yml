@@ -1,0 +1,461 @@
+openapi: 3.0.0
+info:
+  title: TenantEmailMessage
+  description: |
+    OpenAPI schema for tenant email messages: sending one of an
+    organization's registered email templates (the `tenant_email_template`
+    construct) to one recipient, through the organization's mail relay, and
+    reading the record of that send.
+    Credential: a send is made by the organization's sending worker, with a
+    keychain-scoped token minted by an Organization Admin
+    (`generateToken` with `keychainIds` naming the Tenant Transactional
+    Email keychain and `organizationId` naming the organization; see
+    `docs/token-scoping-contract.md`). The token holds only the Send Tenant
+    Transactional Email key and only in that organization. A browser session,
+    an unscoped token and a token bound to another organization are refused
+    with 403 on `sendTenantEmailMessage`, even when the caller holds the key
+    through a role.
+    Organization scope: the organization is the `orgId` of the path and
+    nothing else, and must be a concrete organization ID (`all`, the zero
+    UUID and a malformed value are refused with 400). An `X-Current-Orgid`
+    header, a cookie or a stored preference is never consulted. A token bound
+    to organization A that calls organization B's path is refused with 403.
+    A message or template of another organization is never disclosed: it
+    receives the same 404 as an unknown one.
+    Precondition: the organization must have a verified from-domain on its
+    mail-relay configuration (`OrganizationSmtpConfiguration`
+    `fromDomainVerifiedAt` set, for the domain of the current from address).
+    Without one, a send is refused with 412 and nothing is recorded or
+    sent. Routing is otherwise exactly that of the platform's other mail:
+    the organization's relay when it is enabled and healthy, the provider's
+    relay when the organization has none enabled, and the provider's relay as
+    fallback when the organization's relay fails and has not opted out.
+    Limits, for every category alike: per organization 30 sends a minute and
+    1000 a day (provider-configurable), per recipient address per
+    organization 1 in 10 minutes and 3 in 24 hours, and a deployment-wide
+    daily ceiling. A send over a limit is refused with 429 and `Retry-After`;
+    the error names the limit that applied and never the address.
+    Idempotency: every send carries an `idempotencyKey`, unique per
+    organization for 24 hours. See `sendTenantEmailMessage`.
+    Browser access: none of these routes answers a CORS preflight or sets a
+    cross-origin response header. Sending mail is deliberately not exposed as
+    an AI tool, so no operation carries `x-mcp`.
+  version: v1beta3
+  contact:
+    name: Meshery Maintainers
+    email: maintainers@meshery.io
+    url: https://meshery.io
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+
+security:
+  - jwt: []
+tags:
+  - name: tenantEmailMessages
+    description: Operations related to sending tenant email and reading the record of a send.
+
+paths:
+  /api/orgs/{orgId}/email/messages:
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - tenantEmailMessages
+      summary: Send a tenant email template to one recipient
+      operationId: sendTenantEmailMessage
+      description: |
+        Renders the organization's live template `templateSlug` with
+        `variables` and delivers it to `to`. The body is a command, not an
+        entity, so it is `TenantEmailSendRequest` and not a `*Payload`: it
+        carries no server-generated field.
+        Requires the sending worker's credential (see the description of this
+        API). The request body must be `application/json` (415) and at most
+        64 KiB (413).
+        What the server checks, in order, each refusal naming the rule and
+        never the recipient address or a variable value: the credential
+        (403); the body (400); an `idempotencyKey` already used for the same
+        request (a replay, 200); the verified from-domain (412); the template
+        exists in the organization (404); the recipient is one bare address of
+        at most 254 octets (400); the variables (below) (400); the rendered
+        message is safe (500, never expected); the recipient address-level
+        suppression (a `suppressed` result, nothing sent); the limits (429).
+        Variables: each name must be one the template declares, every
+        required variable must be present and non-empty, and no value may be
+        longer than its declared `maxLength`. A value in a variable the
+        subject uses may not contain a control character. A URL variable (a
+        name that, lowercased, ends in `url`) must be an `https` URL with no
+        userinfo, no IP-literal host, port 443 or none, and a host equal to or
+        a subdomain of the registrable domain of the organization's verified
+        from-domain. Any other variable whose value contains `://` is refused,
+        so a text variable cannot inject a link.
+        Result: the answer is `201` for a new message, including one that
+        ended `failed` or `suppressed`, because a delivery refusal is an
+        outcome and not a request error, and a record exists either way so
+        the worker can read it with `getTenantEmailMessage`. A replay of an
+        earlier send answers `200` with `status` `deduplicated`.
+        `suppressed` means the recipient address is on the provider's
+        address-level suppression list (a hard bounce, a complaint, a cleaned
+        address or a manual entry); a provider-level marketing unsubscribe
+        does not suppress tenant mail. It counts toward the organization's
+        quota and nothing else, and it discloses that the address is
+        suppressed.
+        Idempotency: a request with the same `idempotencyKey` and the same
+        `templateSlug`, `to` (normalized) and `variables` within 24 hours
+        returns the original message with `status` `deduplicated`, whatever
+        the original outcome was (`originalStatus`), and sends nothing. The
+        same key with a different request is refused with 422. A repeat
+        while the first request is still in flight (under 5 minutes old) is
+        refused with 409. A message that ended `failed` releases its key, so a
+        retry is processed as new. A replay survives an edit or deletion of
+        the template since the first send.
+        List-Unsubscribe: when `variables` carries an `unsubscribeUrl`, the
+        message carries `List-Unsubscribe: <that url>`. It also carries
+        `List-Unsubscribe-Post: List-Unsubscribe=One-Click` only when the
+        template's `listUnsubscribePost` is true.
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TenantEmailSendRequest"
+      responses:
+        "200":
+          description: A replay of an earlier send with the same idempotency key. Nothing was sent.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantEmailSendResult"
+        "201":
+          description: >-
+            A new message was recorded and its delivery attempted. `status` is
+            `sent`, `suppressed` or `failed`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantEmailSendResult"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          description: >-
+            Conflict - an earlier request with the same `idempotencyKey` is
+            still being processed. Nothing is created by this request. The
+            body's `code` is `idempotency_key_in_flight`.
+          content:
+            application/json:
+              schema:
+                $ref: "../../v1beta2/core/api.yml#/components/schemas/IdempotencyKeyInFlightError"
+        "412":
+          $ref: "#/components/responses/412"
+        "413":
+          $ref: "#/components/responses/413"
+        "415":
+          $ref: "#/components/responses/415"
+        "422":
+          $ref: "#/components/responses/422"
+        "429":
+          $ref: "#/components/responses/429"
+        "500":
+          $ref: "#/components/responses/500"
+        "503":
+          $ref: "#/components/responses/503"
+
+  /api/orgs/{orgId}/email/messages/{emailMessageId}:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - tenantEmailMessages
+      summary: Get the record of a tenant email message
+      operationId: getTenantEmailMessage
+      description: |
+        Returns the record of one send in the organization. Requires the Send
+        Tenant Transactional Email key in the organization, which the sending
+        worker and the organization's administrators hold. The record holds
+        no recipient, variable value, subject or body.
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+        - $ref: "#/components/parameters/emailMessageId"
+      responses:
+        "200":
+          description: Tenant email message
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantEmailMessage"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "500":
+          $ref: "#/components/responses/500"
+
+components:
+  securitySchemes:
+    jwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    400:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError400"
+    401:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/401"
+    403:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
+    404:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError404"
+    412:
+      description: >-
+        Precondition failed - the organization has no verified from-domain on
+        its mail-relay configuration. Nothing is recorded or sent.
+      content:
+        application/json:
+          schema:
+            $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+    413:
+      description: Payload too large - the request body exceeds 64 KiB.
+      content:
+        application/json:
+          schema:
+            $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+    415:
+      description: Unsupported media type - the request is not `application/json`.
+      content:
+        application/json:
+          schema:
+            $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+    422:
+      description: Unprocessable - the `idempotencyKey` was already used with a different request.
+      content:
+        application/json:
+          schema:
+            $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+    429:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
+    500:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError500"
+    503:
+      description: Service unavailable - the token's standing or scope could not be read, so the credential cannot be verified.
+      content:
+        application/json:
+          schema:
+            $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+
+  parameters:
+    orgId:
+      name: orgId
+      in: path
+      description: >-
+        Organization ID. Must be a concrete organization UUID; `all`, the zero
+        UUID and a malformed value are refused with 400.
+      required: true
+      schema:
+        $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+    emailMessageId:
+      name: emailMessageId
+      in: path
+      description: Tenant email message ID, as returned by `sendTenantEmailMessage`.
+      required: true
+      schema:
+        $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+
+  schemas:
+    TenantEmailMessage:
+      $ref: "./tenant_email_message.yaml"
+
+    TenantEmailMessageStatus:
+      type: string
+      description: >-
+        State of a recorded message. `sending` while the server renders and
+        delivers it, then `sent`, `failed` or `suppressed`. A record whose
+        delivery ended without an outcome stays `sending`.
+      enum:
+        - sending
+        - sent
+        - suppressed
+        - failed
+      x-go-name: TenantEmailMessageStatus
+      x-enum-varnames:
+        - TenantEmailMessageStatusSending
+        - TenantEmailMessageStatusSent
+        - TenantEmailMessageStatusSuppressed
+        - TenantEmailMessageStatusFailed
+
+    TenantEmailRoute:
+      type: string
+      description: The path a message took. See `TenantEmailMessage.route`.
+      enum:
+        - organization
+        - provider
+        - provider_fallback
+      x-go-name: TenantEmailRoute
+      x-enum-varnames:
+        - TenantEmailRouteOrganization
+        - TenantEmailRouteProvider
+        - TenantEmailRouteProviderFallback
+
+    TenantEmailFailureReason:
+      type: string
+      description: >-
+        Why delivery failed. The values of `OrganizationSmtpTestResult.outcome`
+        that a failed send can produce, plus `relay_required` and `dropped`.
+        A reason names the stage that refused and carries no text from the
+        remote server.
+      enum:
+        - connect_refused
+        - connect_timeout
+        - tls_failed
+        - starttls_unsupported
+        - auth_rejected
+        - auth_mechanism_unsupported
+        - relay_rejected_sender
+        - relay_rejected_recipient
+        - delivery_failed
+        - credential_unreadable
+        - blocked_target
+        - relay_required
+        - dropped
+      x-go-name: TenantEmailFailureReason
+      x-enum-varnames:
+        - TenantEmailFailureReasonConnectRefused
+        - TenantEmailFailureReasonConnectTimeout
+        - TenantEmailFailureReasonTlsFailed
+        - TenantEmailFailureReasonStarttlsUnsupported
+        - TenantEmailFailureReasonAuthRejected
+        - TenantEmailFailureReasonAuthMechanismUnsupported
+        - TenantEmailFailureReasonRelayRejectedSender
+        - TenantEmailFailureReasonRelayRejectedRecipient
+        - TenantEmailFailureReasonDeliveryFailed
+        - TenantEmailFailureReasonCredentialUnreadable
+        - TenantEmailFailureReasonBlockedTarget
+        - TenantEmailFailureReasonRelayRequired
+        - TenantEmailFailureReasonDropped
+
+    TenantEmailSendStatus:
+      type: string
+      description: >-
+        Outcome of a send. `sent`: the relay accepted the message.
+        `suppressed`: the recipient address is on the provider's
+        address-level suppression list and nothing was sent. `failed`:
+        delivery was refused (see `failureReason`). `deduplicated`: a replay of
+        an earlier send with the same `idempotencyKey`; `originalStatus`
+        carries that send's outcome.
+      enum:
+        - sent
+        - suppressed
+        - failed
+        - deduplicated
+      x-go-name: TenantEmailSendStatus
+      x-enum-varnames:
+        - TenantEmailSendStatusSent
+        - TenantEmailSendStatusSuppressed
+        - TenantEmailSendStatusFailed
+        - TenantEmailSendStatusDeduplicated
+
+    TenantEmailSendRequest:
+      type: object
+      description: >-
+        The command that sends a template. It is not an entity: it carries
+        no server-generated field.
+      additionalProperties: false
+      required:
+        - templateSlug
+        - to
+        - idempotencyKey
+      properties:
+        templateSlug:
+          type: string
+          description: Slug of one of the organization's live templates.
+          minLength: 1
+          maxLength: 64
+          pattern: '^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$'
+        to:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Email"
+          description: >-
+            The one recipient: a single bare address (no display name) of at
+            most 254 octets.
+          maxLength: 254
+        variables:
+          type: object
+          description: >-
+            Values for the template's variables, by name. Each value is at most
+            2048 characters and no longer than the variable's declared
+            `maxLength`. Omitted means no variables.
+          maxProperties: 50
+          additionalProperties:
+            type: string
+            maxLength: 2048
+          default: {}
+        idempotencyKey:
+          type: string
+          description: >-
+            Caller-chosen key that makes a retry safe. Printable ASCII with no
+            space, 1 to 255 characters. Unique per organization for 24 hours.
+          pattern: '^[\x21-\x7E]{1,255}$'
+          minLength: 1
+          maxLength: 255
+
+    TenantEmailSendResult:
+      type: object
+      description: >-
+        The result of a send. Holds no recipient and no variable value.
+        `serverReply` is present only when the effective status is `sent`.
+      additionalProperties: false
+      required:
+        - id
+        - status
+        - createdAt
+      properties:
+        id:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: The message ID, usable with `getTenantEmailMessage`. For a `deduplicated` result, the original message's ID.
+          x-order: 1
+        status:
+          $ref: "#/components/schemas/TenantEmailSendStatus"
+          x-go-name: Status
+          x-order: 2
+        originalStatus:
+          type: string
+          description: >-
+            The outcome of the original send. Present if and only if `status`
+            is `deduplicated`.
+          enum:
+            - sent
+            - suppressed
+          x-order: 3
+        route:
+          $ref: "#/components/schemas/TenantEmailRoute"
+          x-go-name: Route
+          x-order: 4
+        failureReason:
+          $ref: "#/components/schemas/TenantEmailFailureReason"
+          x-go-name: FailureReason
+          description: Present only when `status` is `failed`.
+          x-order: 5
+        messageId:
+          type: string
+          description: The RFC 5322 Message-ID, without angle brackets. Present once delivery was attempted.
+          maxLength: 255
+          x-go-name: MessageID
+          x-order: 6
+        serverReply:
+          type: string
+          description: The relay's sanitized final reply, at most 200 printable ASCII characters. Present only when the effective status is `sent`.
+          maxLength: 200
+          x-order: 7
+        createdAt:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Time"
+          description: Time the original message was recorded.
+          x-order: 8

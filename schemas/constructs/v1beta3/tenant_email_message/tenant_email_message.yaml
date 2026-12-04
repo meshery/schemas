@@ -1,0 +1,138 @@
+$schema: http://json-schema.org/draft-07/schema#
+title: Tenant Email Message Schema
+description: |
+  Server-returned tenant email message: the record of one send of a tenant
+  email template to one recipient. It is the read model of a send: a worker
+  that received a result can read the same message later with
+  `getTenantEmailMessage`.
+  The record holds no recipient address, no variable value, no subject, no
+  body and no idempotency key. It names the template by the `templateSlug`
+  the message was sent with, and that snapshot survives deletion of the
+  template. Records are kept for 30 days and then removed by the server.
+  A message is created `sending` while the server renders and delivers it,
+  and ends `sent` (the relay accepted it), `failed` (it did not, and
+  `failureReason` says why) or `suppressed` (the recipient address is on the
+  provider's address-level suppression list, so nothing was sent). A
+  message whose delivery ended without the server recording an outcome (for
+  example the request was cancelled mid-send) stays `sending`: the outcome
+  is unknown, the message is never sent again automatically, and its
+  idempotency key stays held until the record is removed.
+  Unlike the organization mail-relay test (`OrganizationSmtpTestResult`),
+  which returns the relay's reply once and never stores it, a tenant message
+  stores the sanitized reply as `serverReply`. It carries the relay's queue
+  identifier, which is the only handle an organization has to find the
+  message in its relay's logs. It is readable only by the organization's
+  administrators and its sending worker, and is bounded to 200 printable
+  ASCII characters.
+type: object
+additionalProperties: false
+required:
+  - id
+  - organizationId
+  - templateSlug
+  - status
+  - createdAt
+  - updatedAt
+properties:
+  id:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: Server-generated message ID. The `emailMessageId` of `getTenantEmailMessage`.
+    x-oapi-codegen-extra-tags:
+      db: id
+    x-order: 1
+  organizationId:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: Owning organization ID. Taken from the `orgId` of the request path, never from the body.
+    x-go-name: OrganizationID
+    x-oapi-codegen-extra-tags:
+      db: organization_id
+    x-order: 2
+  templateSlug:
+    type: string
+    description: The slug of the template the message was sent with, as a snapshot. It survives deletion of the template.
+    minLength: 1
+    maxLength: 64
+    pattern: '^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$'
+    x-oapi-codegen-extra-tags:
+      db: template_slug
+    x-order: 3
+  status:
+    $ref: ./api.yml#/components/schemas/TenantEmailMessageStatus
+    x-go-name: Status
+    x-oapi-codegen-extra-tags:
+      db: status
+    x-order: 4
+  route:
+    $ref: ./api.yml#/components/schemas/TenantEmailRoute
+    x-go-name: Route
+    description: >-
+      The path the message took, present once delivery was attempted:
+      `organization` (the organization's own mail relay), `provider` (the
+      provider's relay, because the organization has none enabled) or
+      `provider_fallback` (the organization's relay failed and the provider's
+      relay carried the message).
+    x-oapi-codegen-extra-tags:
+      db: route
+      json: "route,omitempty"
+    x-order: 5
+  failureReason:
+    $ref: ./api.yml#/components/schemas/TenantEmailFailureReason
+    x-go-name: FailureReason
+    description: Why delivery failed. Present only when `status` is `failed`.
+    x-oapi-codegen-extra-tags:
+      db: failure_reason
+      json: "failureReason,omitempty"
+    x-order: 6
+  messageId:
+    type: string
+    description: The RFC 5322 Message-ID the message was sent with, without angle brackets. Present once delivery was attempted.
+    maxLength: 255
+    x-go-name: MessageID
+    x-oapi-codegen-extra-tags:
+      db: message_id
+      json: "messageId,omitempty"
+    x-order: 7
+  serverReply:
+    type: string
+    description: >-
+      The relay's sanitized final reply, bounded to 200 printable ASCII
+      characters. Present only when `status` is `sent`.
+    maxLength: 200
+    x-oapi-codegen-extra-tags:
+      db: server_reply
+      json: "serverReply,omitempty"
+    x-order: 8
+  sentAt:
+    type: string
+    format: date-time
+    description: Time the relay accepted the message. Present only when `status` is `sent`.
+    x-oapi-codegen-extra-tags:
+      db: sent_at
+      json: "sentAt,omitempty"
+    x-order: 9
+  createdAt:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
+    description: Time the send was accepted and the record created.
+    x-oapi-codegen-extra-tags:
+      db: created_at
+    x-order: 10
+  updatedAt:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
+    description: Time of the last change to the record.
+    x-oapi-codegen-extra-tags:
+      db: updated_at
+    x-order: 11
+  deletedAt:
+    type: string
+    format: date-time
+    description: >-
+      Declared for the dual-schema rule and never set. Records are removed after 30 days, not soft-deleted.
+    nullable: true
+    x-go-type: core.NullTime
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/core
+      name: core
+    x-oapi-codegen-extra-tags:
+      db: deleted_at
+      json: "deletedAt,omitempty"
+    x-order: 12
