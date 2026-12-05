@@ -29,12 +29,25 @@ func (us *UserSocials) Scan(value interface{}) error {
 		return nil
 	}
 
-	bytes, ok := value.([]byte)
-	if !ok {
+	var raw []byte
+	switch v := value.(type) {
+	case []byte:
+		raw = v
+	case string:
+		raw = []byte(v)
+	default:
 		return fmt.Errorf("failed to scan UserSocials: %T", value)
 	}
 
-	return json.Unmarshal(bytes, us)
+	// Decode into a fresh value so entries don't keep fields from a previous
+	// Scan, and a failed decode leaves the receiver unchanged.
+	var decoded UserSocials
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		return err
+	}
+
+	*us = decoded
+	return nil
 }
 
 // Value implements driver.Valuer for JSONB storage.
