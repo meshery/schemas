@@ -19,6 +19,13 @@ schemas/constructs/v1beta1/<construct>/
     <action>.ui.json               # RJSF UI Schema (presentation hints)
 ```
 
+## Catalog descriptions
+
+The shared catalog description (`pattern_info`/`patternInfo`) requires at
+least 20 characters and at least one non-whitespace character across its
+schema versions. This filters empty and placeholder values without claiming
+to assess the description's meaning.
+
 ## Dual-schema pattern examples
 
 Worked examples for the three dual-schema rules stated in `AGENTS.md § The Dual-Schema Pattern (REQUIRED)`.
