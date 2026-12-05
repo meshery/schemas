@@ -1,6 +1,7 @@
 package user
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/gofrs/uuid"
@@ -129,5 +130,24 @@ func TestUserSocialsScan_NilAndUnsupportedSource(t *testing.T) {
 	}
 	if err := us.Scan(42); err == nil {
 		t.Fatalf("expected an error for an unsupported source type")
+	}
+}
+
+func TestUserSocialsScan_JSONNullGivesEmpty(t *testing.T) {
+	us := UserSocials{{Site: "github", Link: "https://github.com/a"}}
+	if err := us.Scan([]byte(`null`)); err != nil {
+		t.Fatalf("scan JSON null: %v", err)
+	}
+	// A JSON null must give the same empty, non-nil value as a SQL NULL, so
+	// the field marshals as [] rather than null.
+	if us == nil || len(us) != 0 {
+		t.Fatalf("expected an empty, non-nil value after scanning JSON null, got %#v", us)
+	}
+	out, err := json.Marshal(us)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if string(out) != "[]" {
+		t.Fatalf("expected [] after scanning JSON null, got %s", out)
 	}
 }

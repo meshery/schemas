@@ -46,6 +46,12 @@ func (us *UserSocials) Scan(value interface{}) error {
 		return err
 	}
 
+	// A JSON null decodes to a nil slice. Normalize it to an empty one so it
+	// matches a SQL NULL above and still marshals as [] rather than null.
+	if decoded == nil {
+		decoded = UserSocials{}
+	}
+
 	*us = decoded
 	return nil
 }
