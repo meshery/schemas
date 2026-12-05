@@ -431,7 +431,9 @@ paths:
       description: >
         Returns every live `desktop` connection in the session organization,
         whoever registered it, as a summary: `id`, `name`, `kind`, `owner`,
-        `status`, `organizationId` and `lastSeenAt` only. Any live member of the organization
+        `status`, `organizationId`, `lastSeenAt` and `schedulePause` only.
+        `schedulePause` is the connection's duty state, read separately
+        from `status` and `lastSeenAt`. Any live member of the organization
         may read it, so members can see which computers share its work; a
         guest session cannot. Servers must never include the connection's
         credential, metadata (beyond `lastSeenAt`), URL or description here:
@@ -929,6 +931,65 @@ paths:
           $ref: "../provider_capability/api.yml#/components/responses/ClientUpgradeRequired"
         "429":
           $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+  /api/integrations/connections/{connectionId}/schedule-pause:
+    put:
+      x-internal: ["cloud"]
+      tags:
+        - Connections
+      operationId: updateConnectionSchedulePause
+      summary: Set or lift a connection's schedule pause
+      description: >
+        Set or lift one desktop connection's schedule pause, its
+        administrative duty state, and nothing else about the connection.
+        The body is the closed `ConnectionSchedulePausePayload` (`paused`
+        required, `reason` optional); an echoed `pausedAt` or `pausedBy`
+        is refused with `400`. The call is idempotent: sending the state
+        the connection is in succeeds and returns it, and re-setting a
+        pause keeps the `pausedAt` and `pausedBy` recorded when it was
+        first set. Lifting the pause clears `reason`, `pausedAt` and
+        `pausedBy`. The gate is the key Pause schedules (Workflow
+        Management / Schedules) in the session organization, the same key
+        that sets the organization-wide pause: pausing one computer is
+        strictly less than pausing every schedule in the organization.
+        The `404` cases take precedence: an unknown connection, a
+        connection that is not a live `desktop` connection of the session
+        organization, and a caller who is not a live member of the
+        session organization all receive the same `404`, whether or not
+        they hold the key, so the answer is not an existence oracle.
+        `403` is only for a live member targeting a live `desktop`
+        connection of the session organization who lacks the key. While the pause stands, no schedule
+        is claimed by this connection; the organization `schedulePause`
+        and each schedule's own `paused` state pause independently, and
+        lifting one scope never lifts another. The pause does not change
+        the connection's `status` or `lastSeenAt`, and a heartbeat or
+        re-registration never sets or lifts it. See
+        docs/schedule-pause-contract.md.
+      parameters:
+        - $ref: "#/components/parameters/connectionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConnectionSchedulePausePayload"
+      responses:
+        "200":
+          description: The connection schedule pause after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectionSchedulePause"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "../../v1beta2/core/api.yml#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
         "500":
           $ref: "#/components/responses/500"
 
@@ -1679,7 +1740,10 @@ components:
       type: object
       description: >
         Member-visible summary of a connection. Carries no credential, URL,
-        description or metadata other than `lastSeenAt`.
+        description or metadata other than `lastSeenAt`. `schedulePause` is
+        the connection's administrative pause state, reported separately
+        from `status` and `lastSeenAt`: a paused connection may be
+        connected, and a disconnected connection may be on duty.
       additionalProperties: false
       required:
         - id
@@ -1734,6 +1798,16 @@ components:
           x-oapi-codegen-extra-tags:
             json: organizationId
           x-order: 7
+        schedulePause:
+          $ref: "#/components/schemas/ConnectionSchedulePause"
+          description: >
+            The connection's schedule pause: its administrative duty state.
+            Unset is treated as not paused. Set or lift it through
+            updateConnectionSchedulePause. While it is paused, no schedule
+            is claimed by this connection, whatever the schedule's own
+            paused state; the organization schedulePause pauses every
+            connection at once.
+          x-order: 8
 
     ConnectionSummaryPage:
       type: object
@@ -1813,6 +1887,56 @@ components:
           x-oapi-codegen-extra-tags:
             json: "statusSummary,omitempty"
           x-order: 5
+
+    ConnectionSchedulePause:
+      type: object
+      additionalProperties: false
+      description: >-
+        One connection's pause of scheduled work: the computer's
+        administrative duty state. While `paused` is true no schedule is
+        claimed by this connection. Set or lift it through
+        updateConnectionSchedulePause. Unset is treated as not paused.
+        Lifting the pause (`paused` false) clears `reason`, `pausedAt` and
+        `pausedBy` on the server, so a stored `paused` false never carries
+        a stale pause time or identity. The pause is administrative state:
+        it does not change the connection's `status` or `lastSeenAt`, and
+        a heartbeat, reconnect or claim expiry never sets or lifts it.
+        See docs/schedule-pause-contract.md.
+      properties:
+        paused:
+          type: boolean
+          description: Whether scheduled work is paused for this connection.
+        reason:
+          type: string
+          maxLength: 1000
+          description: Reason given for the pause. Cleared when the pause is lifted.
+        pausedAt:
+          type: string
+          format: date-time
+          description: Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted.
+        pausedBy:
+          type: string
+          maxLength: 255
+          description: Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted.
+
+    ConnectionSchedulePausePayload:
+      type: object
+      additionalProperties: false
+      description: >-
+        Client-settable connection pause. Carries only `paused` and
+        `reason`; `pausedAt` and `pausedBy` are recorded by the server and
+        refused here. `paused` is required, so a write can never lift the
+        pause by omission.
+      required:
+        - paused
+      properties:
+        paused:
+          type: boolean
+          description: Whether scheduled work is paused for this connection.
+        reason:
+          type: string
+          maxLength: 1000
+          description: Reason given for the pause. Cleared when the pause is lifted.
 
     DesktopInstallationId:
       type: string
