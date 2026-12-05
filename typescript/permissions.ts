@@ -24,7 +24,7 @@ export interface Key {
 /**
  * Permissions Index ID used for this generated file.
  */
-export const PERMISSIONS_INDEX_ID = "6a071e462e3e3be032f06c6bf0b1e1ee158753613c81f06c92aad0a88e2f25b9" as const;
+export const PERMISSIONS_INDEX_ID = "750cabe9ca4346e97f35dab5285f6ef2cc47e0ae5d4622ed09b8fda708cced0e" as const;
 
 /**
  * Creates a PermissionKey from a UUID string.
@@ -5188,17 +5188,6 @@ export const Keys = {
   },
 
   /**
-   * Render and send one of the organization's registered email templates to one recipient, through the organization's mail relay. Held through a token scoped to the Tenant Transactional Email keychain; granted to Organization Admins so they can mint that token.
-   */
-  IdentityAccessManagementSendTenantTransactionalEmail: {
-    id: "0dedcdf5-dda3-4139-827f-3592eee72cb7" as PermissionKey,
-    category: "Identity & Access Management",
-    subcategory: "Organization",
-    function: "Send Tenant Transactional Email",
-    description: "Render and send one of the organization's registered email templates to one recipient, through the organization's mail relay. Held through a token scoped to the Tenant Transactional Email keychain; granted to Organization Admins so they can mint that token."
-  },
-
-  /**
    * Mark your own events read or unread, one at a time or all at once. Changes only the read status; never deletes an event or alters what it records.
    */
   EventsManagementChangeEventReadStatus: {
@@ -7554,11 +7543,6 @@ export const PermissionKeys = {
    * Approve or deny a content item written by an AI app, through its content_item_approval request
    */
   CatalogManagementDecideContentItemApprovals: "c7bbef80-dd16-4396-b028-152f1f85f080" as PermissionKey,
-
-  /**
-   * Render and send one of the organization's registered email templates to one recipient, through the organization's mail relay. Held through a token scoped to the Tenant Transactional Email keychain; granted to Organization Admins so they can mint that token.
-   */
-  IdentityAccessManagementSendTenantTransactionalEmail: "0dedcdf5-dda3-4139-827f-3592eee72cb7" as PermissionKey,
 
   /**
    * Mark your own events read or unread, one at a time or all at once. Changes only the read status; never deletes an event or alters what it records.
