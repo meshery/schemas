@@ -3,8 +3,6 @@
 package model
 
 import (
-	"crypto/md5"
-	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"sync"
@@ -13,6 +11,7 @@ import (
 	"github.com/meshery/meshkit/database"
 	"github.com/meshery/meshkit/models/meshmodel/entity"
 	"github.com/meshery/meshkit/utils"
+	"github.com/meshery/schemas/models/core"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -42,22 +41,8 @@ func (m ModelDefinition) Type() entity.EntityType {
 }
 
 func (m *ModelDefinition) GenerateID() (uuid.UUID, error) {
-	modelIdentifier := ModelDefinition{
-		Registrant:    m.Registrant,
-		Version:       m.Version,
-		SchemaVersion: m.SchemaVersion,
-		Name:          m.Name,
-		Model: Model{
-			Version: m.Model.Version,
-		},
-	}
-	byt, err := json.Marshal(modelIdentifier)
-	if err != nil {
-		return uuid.UUID{}, err
-	}
+	return core.ModelIdentityID(m.Name, string(m.Model.Version), m.Registrant.Kind), nil
 
-	hash := md5.Sum(byt)
-	return uuid.UUID(hash), nil
 }
 
 func (m ModelDefinition) GetID() uuid.UUID {
@@ -69,36 +54,68 @@ func (m *ModelDefinition) GetEntityDetail() string {
 }
 
 func (m *ModelDefinition) Create(db *database.Handler, hostID uuid.UUID) (uuid.UUID, error) {
+	if m.Name == "" {
+		return uuid.UUID{}, fmt.Errorf("empty or invalid model name passed")
+	}
 	modelID, err := m.GenerateID()
 	if err != nil {
 		return modelID, err
 	}
 
-	var model ModelDefinition
-	if m.Name == "" {
-		return uuid.UUID{}, fmt.Errorf("empty or invalid model name passed")
-	}
 	modelCreationLock.Lock()
 	defer modelCreationLock.Unlock()
+
+	var model ModelDefinition
 	err = db.First(&model, "id = ? and connection_id = ?", modelID, hostID).Error
-	if err != nil && err != gorm.ErrRecordNotFound {
+	if err == nil {
+		return model.ID, nil
+	}
+	if err != gorm.ErrRecordNotFound {
 		return uuid.UUID{}, err
 	}
-	if err == gorm.ErrRecordNotFound { //The model is already not present and needs to be inserted
-		id, err := m.Category.Create(db, hostID)
-		if err != nil {
-			return uuid.UUID{}, err
-		}
-		m.ID = modelID
-		m.CategoryId = id
-		m.RegistrantId = hostID
-		err = db.Omit(clause.Associations).Create(&m).Error
-		if err != nil {
-			return uuid.UUID{}, err
-		}
-		return m.ID, nil
+
+	// A row stored before #1449 has an ID derived from the old,
+	// representation-dependent hash. Reuse it rather than insert a duplicate.
+	existingID, found, err := findLegacyModelID(db, m.Name, m.Model.Version, hostID)
+	if err != nil {
+		return uuid.UUID{}, err
 	}
-	return model.ID, nil
+	if found {
+		return existingID, nil
+	}
+
+	id, err := m.Category.Create(db, hostID)
+	if err != nil {
+		return uuid.UUID{}, err
+	}
+	m.ID = modelID
+	m.CategoryId = id
+	m.RegistrantId = hostID
+	if err := db.Omit(clause.Associations).Create(&m).Error; err != nil {
+		return uuid.UUID{}, err
+	}
+	return m.ID, nil
+}
+
+// findLegacyModelID finds a model of this name and model version already
+// registered by hostID, whatever ID it was stored under. model.version is
+// matched in Go because the model column is serialized JSON, which the
+// supported databases query differently.
+func findLegacyModelID(db *database.Handler, name string, modelVersion core.SemverString, hostID uuid.UUID) (uuid.UUID, bool, error) {
+	var candidates []ModelDefinition
+	err := db.Omit(clause.Associations).
+		Where("name = ? AND connection_id = ?", name, hostID).
+		Order("id").
+		Find(&candidates).Error
+	if err != nil {
+		return uuid.UUID{}, false, err
+	}
+	for _, c := range candidates {
+		if c.Model.Version == modelVersion {
+			return c.ID, true, nil
+		}
+	}
+	return uuid.UUID{}, false, nil
 }
 
 func (m *ModelDefinition) UpdateStatus(db *database.Handler, status entity.EntityStatus) error {

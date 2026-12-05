@@ -1,0 +1,91 @@
+# Model identity contract
+
+A model definition's ID says which model it is. The same model has the same ID
+in every schema version it is represented in (`v1beta1`, `v1beta2`, and later
+versions). Introduced by [meshery/schemas#1449](https://github.com/meshery/schemas/issues/1449).
+
+## The identity
+
+`ModelDefinition.GenerateID()` in every model package returns
+`core.ModelIdentityID(name, model.version, registrant.kind)`
+([`models/core/helpers.go`](../models/core/helpers.go)):
+
+| Input | Field | Example |
+|---|---|---|
+| Name | `name` | `kubernetes` |
+| Model version | `model.version` | `v1.31.0` |
+| Registrant kind | `registrant.kind` | `github` |
+
+The ID is the MD5 of `"model" NUL name NUL modelVersion NUL registrantKind`,
+read as a UUID. Nothing else goes into it: not `schemaVersion`, not the
+definition `version`, not `displayName` or `status`, not the registrant's ID,
+name or timestamps.
+
+The NUL separator keeps the fields apart, so `("ab", "c")` and `("a", "bc")`
+give different IDs. The `"model"` prefix keeps model IDs apart from other
+constructs' hashes.
+
+### Why not hash the struct
+
+Before #1449, `GenerateID()` hashed the JSON of the model struct, including
+the whole registrant. The JSON differs between versions: v1beta1 embeds a
+`connectionv1beta1.Connection` with snake_case keys and v1beta2 embeds a
+`connectionv1beta3.Connection` with camelCase keys and more fields. The model's
+own keys differ too (`connection_id`/`registrantId`,
+`components_count`/`componentsCount`), and so does `schemaVersion`. The same
+model got a different ID in each version, and registering it through the newer
+version inserted a duplicate row in `model_dbs`.
+
+## Do not change the inputs
+
+Model rows in every Meshery database are stored under this ID, and components
+and relationships refer to their model by it. Adding, removing or reformatting
+an input re-keys every model. `TestModelIdentityID` in
+[`models/core/helpers_test.go`](../models/core/helpers_test.go) pins one expected
+value. A change that breaks it needs its own issue, a migration for the stored
+rows, and the downstream repositories' agreement. Do not update the expected
+value to make the test pass.
+
+A new model schema version must call `core.ModelIdentityID` from its
+`GenerateID()`, not hash its own representation.
+
+## `Create` and rows stored before #1449
+
+Rows registered before #1449 are stored under the old, representation-dependent
+IDs. `ModelDefinition.Create(db, hostID)` resolves a model in this order, under
+the package's `modelCreationLock`:
+
+1. A row with the identity ID and `connection_id = hostID`: return its ID.
+2. Otherwise, a row with the same `name` and `connection_id = hostID` whose
+   `model.version` matches: return **that row's** ID, whatever format it is in.
+   `model.version` is compared in Go, because `model` is a serialized JSON
+   column and SQLite and Postgres query JSON differently.
+3. Otherwise, create the category and insert the model under the identity ID.
+
+Step 2 returns the existing ID rather than re-keying the row, so components
+and relationships that already point at it stay valid. `ComponentDefinition.Create`
+stores whatever ID `Model.Create` returns.
+
+Old rows are found by their columns, not by recomputing the old hash. The old
+hash covered the full registrant, so it is only reproducible if the registrant
+is byte-for-byte what it was when the row was written.
+
+## What stays the same
+
+- No wire, OpenAPI or TypeScript change: `id` is still a UUID.
+- The `model_dbs` table, its columns, and the `Create` signature are unchanged.
+- Rows registered by different registrants (`connection_id`) are never merged.
+- Each distinct `model.version` of a model is still its own row.
+
+## Tests
+
+- [`models/core/helpers_test.go`](../models/core/helpers_test.go): the identity
+  is deterministic, pinned to one value, changed by each input, and its field
+  boundaries are not ambiguous.
+- [`models/v1beta2/model/model_identity_test.go`](../models/v1beta2/model/model_identity_test.go):
+  the same model gives the same ID in v1beta1 and v1beta2; fields outside the
+  identity don't change it; `Create` reuses a legacy row and a row created
+  through v1beta1, is idempotent, and inserts a new row for another model
+  version or another registrant. Uses an in-memory SQLite database.
+- [`models/v1beta1/model/model_identity_test.go`](../models/v1beta1/model/model_identity_test.go):
+  the same `Create` rules for v1beta1.

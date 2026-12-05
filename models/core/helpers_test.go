@@ -21,3 +21,40 @@ func TestUUIDOrUUIDNil(t *testing.T) {
 		assert.Equal(t, testUUID, result)
 	})
 }
+
+func TestModelIdentityID(t *testing.T) {
+	t.Run("is deterministic", func(t *testing.T) {
+		assert.Equal(t,
+			ModelIdentityID("kubernetes", "v1.31.0", "github"),
+			ModelIdentityID("kubernetes", "v1.31.0", "github"))
+	})
+
+	// The value is a stored contract: every registered model row is keyed by
+	// it. If this assertion fails, the change re-keys every model in every
+	// Meshery database. Do not update the expected value to make it pass.
+	t.Run("matches the published identity", func(t *testing.T) {
+		assert.Equal(t,
+			"9e3c3497-1524-dcf0-e832-92c5965a12f2",
+			ModelIdentityID("kubernetes", "v1.31.0", "github").String())
+	})
+
+	t.Run("each input changes the identity", func(t *testing.T) {
+		base := ModelIdentityID("kubernetes", "v1.31.0", "github")
+		assert.NotEqual(t, base, ModelIdentityID("istio", "v1.31.0", "github"), "name")
+		assert.NotEqual(t, base, ModelIdentityID("kubernetes", "v1.32.0", "github"), "model version")
+		assert.NotEqual(t, base, ModelIdentityID("kubernetes", "v1.31.0", "artifacthub"), "registrant kind")
+	})
+
+	t.Run("field boundaries are not ambiguous", func(t *testing.T) {
+		assert.NotEqual(t,
+			ModelIdentityID("ab", "c", "github"),
+			ModelIdentityID("a", "bc", "github"))
+		assert.NotEqual(t,
+			ModelIdentityID("kubernetes", "", "github"),
+			ModelIdentityID("kubernetes", "github", ""))
+	})
+
+	t.Run("is a non-nil UUID", func(t *testing.T) {
+		assert.NotEqual(t, uuid.Nil, ModelIdentityID("", "", ""))
+	})
+}
