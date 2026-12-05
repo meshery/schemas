@@ -45,7 +45,6 @@ func (m ModelDefinition) Type() entity.EntityType {
 // under: Create stores the model under core.ModelRowID(identity, hostID).
 func (m *ModelDefinition) GenerateID() (uuid.UUID, error) {
 	return core.ModelIdentityID(m.Name, string(m.Model.Version), m.Registrant.Kind), nil
-
 }
 
 func (m ModelDefinition) GetID() uuid.UUID {
