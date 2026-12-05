@@ -39,7 +39,7 @@ properties:
   name:
     type: string
     description: Name of the invitation, which can be used to identify the invitation,
-      required and cant be empty string,
+      required and cannot be an empty string,
     minLength: 1
     maxLength: 255
   description:
