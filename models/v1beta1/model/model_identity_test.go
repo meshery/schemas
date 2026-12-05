@@ -79,10 +79,30 @@ func TestCreate_IsIdempotent(t *testing.T) {
 	first := newV1beta1Model("kubernetes", "v1.31.0")
 	id1, err := first.Create(db, hostID)
 	require.NoError(t, err)
+	identityID, err := first.GenerateID()
+	require.NoError(t, err)
+	require.Equal(t, core.ModelRowID(identityID, hostID), id1, "a new row is stored under the row ID")
 	second := newV1beta1Model("kubernetes", "v1.31.0")
 	id2, err := second.Create(db, hostID)
 	require.NoError(t, err)
 
 	require.Equal(t, id1, id2)
 	require.EqualValues(t, 1, countModels(t, db))
+}
+
+// Two hosts of the same registrant kind share the model's identity but each
+// gets its own row; before ModelRowID the second insert hit a primary-key error.
+func TestCreate_SameModelFromTwoHostsInsertsTwoRows(t *testing.T) {
+	db := newModelDB(t)
+
+	a := newV1beta1Model("kubernetes", "v1.31.0")
+	idA, err := a.Create(db, uuid.Must(uuid.NewV4()))
+	require.NoError(t, err)
+
+	b := newV1beta1Model("kubernetes", "v1.31.0")
+	idB, err := b.Create(db, uuid.Must(uuid.NewV4()))
+	require.NoError(t, err)
+
+	require.NotEqual(t, idA, idB)
+	require.EqualValues(t, 2, countModels(t, db))
 }

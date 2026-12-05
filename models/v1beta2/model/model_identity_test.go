@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm/clause"
 
+	"github.com/meshery/schemas/models/core"
 	categoryv1beta1 "github.com/meshery/schemas/models/v1beta1/category"
 	connectionv1beta1 "github.com/meshery/schemas/models/v1beta1/connection"
 	modelv1beta1 "github.com/meshery/schemas/models/v1beta1/model"
@@ -151,9 +152,9 @@ func TestCreate_IsIdempotent(t *testing.T) {
 	id1, err := first.Create(db, hostID)
 	require.NoError(t, err)
 
-	wantID, err := first.GenerateID()
+	identityID, err := first.GenerateID()
 	require.NoError(t, err)
-	require.Equal(t, wantID, id1, "a new row is stored under the identity ID")
+	require.Equal(t, core.ModelRowID(identityID, hostID), id1, "a new row is stored under the row ID")
 
 	second := newV1beta2Model("kubernetes", "v1.31.0", "github")
 	id2, err := second.Create(db, hostID)
@@ -182,6 +183,25 @@ func TestCreate_OtherRegistrantInsertsNewRow(t *testing.T) {
 	got, err := m.Create(db, uuid.Must(uuid.NewV4()))
 	require.NoError(t, err)
 	require.NotEqual(t, legacyID, got, "a row from another registrant is not reused")
+	require.EqualValues(t, 2, countModels(t, db))
+}
+
+// Two hosts of the same registrant kind share the model's identity but each
+// gets its own row; before ModelRowID the second insert hit a primary-key error.
+func TestCreate_SameModelFromTwoHostsInsertsTwoRows(t *testing.T) {
+	db := newModelDB(t)
+	hostA := uuid.Must(uuid.NewV4())
+	hostB := uuid.Must(uuid.NewV4())
+
+	a := newV1beta2Model("kubernetes", "v1.31.0", "github")
+	idA, err := a.Create(db, hostA)
+	require.NoError(t, err)
+
+	b := newV1beta2Model("kubernetes", "v1.31.0", "github")
+	idB, err := b.Create(db, hostB)
+	require.NoError(t, err)
+
+	require.NotEqual(t, idA, idB)
 	require.EqualValues(t, 2, countModels(t, db))
 }
 

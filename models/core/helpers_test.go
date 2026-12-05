@@ -58,3 +58,35 @@ func TestModelIdentityID(t *testing.T) {
 		assert.NotEqual(t, uuid.Nil, ModelIdentityID("", "", ""))
 	})
 }
+
+func TestModelRowID(t *testing.T) {
+	identity := ModelIdentityID("kubernetes", "v1.31.0", "github")
+	hostA := uuid.FromStringOrNil("00000000-0000-0000-0000-000000000001")
+	hostB := uuid.FromStringOrNil("00000000-0000-0000-0000-000000000002")
+
+	t.Run("is deterministic", func(t *testing.T) {
+		assert.Equal(t, ModelRowID(identity, hostA), ModelRowID(identity, hostA))
+	})
+
+	// Computed independently:
+	// printf 'model-row\0%s\0%s' 9e3c3497-1524-dcf0-e832-92c5965a12f2 00000000-0000-0000-0000-000000000001 | md5sum
+	// The value is a stored contract. Do not update it to make the test pass.
+	t.Run("matches the published row ID", func(t *testing.T) {
+		assert.Equal(t,
+			"c39f7c3e-7f67-9ce6-85ac-cb6fa0b0ebd3",
+			ModelRowID(identity, hostA).String())
+	})
+
+	t.Run("differs per host", func(t *testing.T) {
+		assert.NotEqual(t, ModelRowID(identity, hostA), ModelRowID(identity, hostB))
+	})
+
+	t.Run("differs per identity", func(t *testing.T) {
+		other := ModelIdentityID("kubernetes", "v1.32.0", "github")
+		assert.NotEqual(t, ModelRowID(identity, hostA), ModelRowID(other, hostA))
+	})
+
+	t.Run("is not the identity", func(t *testing.T) {
+		assert.NotEqual(t, identity, ModelRowID(identity, hostA))
+	})
+}

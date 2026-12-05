@@ -32,3 +32,21 @@ func ModelIdentityID(name, modelVersion, registrantKind string) uuid.UUID {
 	copy(id[:], h.Sum(nil))
 	return id
 }
+
+// ModelRowID returns the primary key a model is stored under: an MD5-derived
+// UUID of the model's identity (ModelIdentityID) and the registrant host that
+// registered it. There is one row per (model identity, registrant host), so
+// two hosts of the same registrant kind never collide on the primary key.
+// Changing the format changes every stored model key: do not.
+func ModelRowID(identity, hostID uuid.UUID) uuid.UUID {
+	h := md5.New()
+	for i, part := range []string{"model-row", identity.String(), hostID.String()} {
+		if i > 0 {
+			h.Write([]byte{0})
+		}
+		h.Write([]byte(part))
+	}
+	var id uuid.UUID
+	copy(id[:], h.Sum(nil))
+	return id
+}

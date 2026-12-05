@@ -1,8 +1,10 @@
 # Model identity contract
 
-A model definition's ID says which model it is. The same model has the same ID
-in every schema version it is represented in (`v1beta1`, `v1beta2`, and later
-versions). Introduced by [meshery/schemas#1449](https://github.com/meshery/schemas/issues/1449).
+A model definition has two IDs. Its **identity** says which model it is: the
+same model has the same identity in every schema version it is represented in
+(`v1beta1`, `v1beta2`, and later versions), and every registrant host shares
+it. Its **row ID** is the primary key it is stored under: one row per
+(identity, registrant host). Introduced by [meshery/schemas#1449](https://github.com/meshery/schemas/issues/1449).
 
 ## The identity
 
@@ -36,18 +38,34 @@ own keys differ too (`connection_id`/`registrantId`,
 model got a different ID in each version, and registering it through the newer
 version inserted a duplicate row in `model_dbs`.
 
+## The row ID
+
+`Create(db, hostID)` stores a new model under
+`core.ModelRowID(identity, hostID)`: the MD5 of
+`"model-row" NUL identity NUL hostID` (both as UUID strings), read as a UUID.
+
+The identity alone cannot be the primary key. It keeps only the registrant's
+kind, but `hostID` is the registrant connection's own ID, which differs between
+two hosts of the same kind (another name, metadata, status or `schemaVersion`,
+for example after a Meshery upgrade). Rows are scoped by `connection_id`, so a
+second host registering the same model finds no row of its own and inserts
+again. Under the identity alone that insert reuses the first host's primary key
+and fails; under the row ID it gets its own row.
+
 ## Do not change the inputs
 
-Model rows in every Meshery database are stored under this ID, and components
-and relationships refer to their model by it. Adding, removing or reformatting
-an input re-keys every model. `TestModelIdentityID` in
-[`models/core/helpers_test.go`](../models/core/helpers_test.go) pins one expected
-value. A change that breaks it needs its own issue, a migration for the stored
+Model rows in every Meshery database are stored under the row ID, and
+components and relationships refer to their model by it. Adding, removing or
+reformatting an input of either hash re-keys every model.
+`TestModelIdentityID` and `TestModelRowID` in
+[`models/core/helpers_test.go`](../models/core/helpers_test.go) each pin one
+expected value. A change that breaks it needs its own issue, a migration for the stored
 rows, and the downstream repositories' agreement. Do not update the expected
 value to make the test pass.
 
 A new model schema version must call `core.ModelIdentityID` from its
-`GenerateID()`, not hash its own representation.
+`GenerateID()`, not hash its own representation, and store new rows under
+`core.ModelRowID`.
 
 ## `Create` and rows stored before #1449
 
@@ -55,12 +73,13 @@ Rows registered before #1449 are stored under the old, representation-dependent
 IDs. `ModelDefinition.Create(db, hostID)` resolves a model in this order, under
 the package's `modelCreationLock`:
 
-1. A row with the identity ID and `connection_id = hostID`: return its ID.
+1. A row with the row ID `core.ModelRowID(GenerateID(), hostID)` and
+   `connection_id = hostID`: return its ID.
 2. Otherwise, a row with the same `name` and `connection_id = hostID` whose
    `model.version` matches: return **that row's** ID, whatever format it is in.
    `model.version` is compared in Go, because `model` is a serialized JSON
    column and SQLite and Postgres query JSON differently.
-3. Otherwise, create the category and insert the model under the identity ID.
+3. Otherwise, create the category and insert the model under the row ID.
 
 Step 2 returns the existing ID rather than re-keying the row, so components
 and relationships that already point at it stay valid. `ComponentDefinition.Create`
@@ -74,18 +93,21 @@ is byte-for-byte what it was when the row was written.
 
 - No wire, OpenAPI or TypeScript change: `id` is still a UUID.
 - The `model_dbs` table, its columns, and the `Create` signature are unchanged.
-- Rows registered by different registrants (`connection_id`) are never merged.
+- Rows registered by different registrants (`connection_id`) are never merged:
+  each host gets its own row ID.
 - Each distinct `model.version` of a model is still its own row.
 
 ## Tests
 
 - [`models/core/helpers_test.go`](../models/core/helpers_test.go): the identity
   is deterministic, pinned to one value, changed by each input, and its field
-  boundaries are not ambiguous.
+  boundaries are not ambiguous; the row ID is deterministic, pinned to one
+  value, and differs per host and per identity.
 - [`models/v1beta2/model/model_identity_test.go`](../models/v1beta2/model/model_identity_test.go):
   the same model gives the same ID in v1beta1 and v1beta2; fields outside the
   identity don't change it; `Create` reuses a legacy row and a row created
-  through v1beta1, is idempotent, and inserts a new row for another model
-  version or another registrant. Uses an in-memory SQLite database.
+  through v1beta1, is idempotent and stores a new row under the row ID, inserts
+  a new row for another model version or another registrant, and gives the same
+  model registered by two hosts two rows (no primary-key collision). Uses an in-memory SQLite database.
 - [`models/v1beta1/model/model_identity_test.go`](../models/v1beta1/model/model_identity_test.go):
   the same `Create` rules for v1beta1.

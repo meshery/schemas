@@ -40,6 +40,9 @@ func (m ModelDefinition) Type() entity.EntityType {
 	return entity.Model
 }
 
+// GenerateID returns the model's identity, the same in every schema version
+// and shared by every registrant host. It is not the key the model is stored
+// under: Create stores the model under core.ModelRowID(identity, hostID).
 func (m *ModelDefinition) GenerateID() (uuid.UUID, error) {
 	return core.ModelIdentityID(m.Name, string(m.Model.Version), m.Registrant.Kind), nil
 
@@ -57,16 +60,17 @@ func (m *ModelDefinition) Create(db *database.Handler, hostID uuid.UUID) (uuid.U
 	if m.Name == "" {
 		return uuid.UUID{}, fmt.Errorf("empty or invalid model name passed")
 	}
-	modelID, err := m.GenerateID()
+	identityID, err := m.GenerateID()
 	if err != nil {
-		return modelID, err
+		return identityID, err
 	}
+	rowID := core.ModelRowID(identityID, hostID)
 
 	modelCreationLock.Lock()
 	defer modelCreationLock.Unlock()
 
 	var model ModelDefinition
-	err = db.First(&model, "id = ? and connection_id = ?", modelID, hostID).Error
+	err = db.First(&model, "id = ? and connection_id = ?", rowID, hostID).Error
 	if err == nil {
 		return model.ID, nil
 	}
@@ -88,7 +92,7 @@ func (m *ModelDefinition) Create(db *database.Handler, hostID uuid.UUID) (uuid.U
 	if err != nil {
 		return uuid.UUID{}, err
 	}
-	m.ID = modelID
+	m.ID = rowID
 	m.CategoryId = id
 	m.RegistrantId = hostID
 	if err := db.Omit(clause.Associations).Create(&m).Error; err != nil {
