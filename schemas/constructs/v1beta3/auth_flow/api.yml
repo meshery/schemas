@@ -117,6 +117,7 @@ paths:
           required: true
           schema:
             type: string
+            format: uuid
             minLength: 1
       requestBody:
         required: true
@@ -178,6 +179,7 @@ components:
       required: false
       schema:
         type: string
+        format: uuid
         minLength: 1
     orgId:
       name: orgId
@@ -213,7 +215,7 @@ components:
       description: Set to `true` to force re-authentication. Forwarded to the React page.
       required: false
       schema:
-        type: string
+        type: boolean
     oidc:
       name: oidc
       in: query
@@ -313,8 +315,12 @@ components:
           x-order: 5
     KratosNodeAttrs:
       type: object
-      additionalProperties: false
-      description: The attributes of one form node.
+      additionalProperties: true
+      description: >-
+        The attributes of one form node. Kratos defines more attributes than
+        the five named here (for example `node_type`, `autocomplete` and
+        `pattern`) and different ones per node kind, so other fields are
+        allowed.
       required:
         - name
         - type
@@ -422,9 +428,17 @@ components:
           x-order: 6
         authBranding:
           $ref: "../../v1beta2/organization/api.yml#/components/schemas/AuthBranding"
+          x-go-type: organizationv1beta2.AuthBranding
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta2/organization
+            name: organizationv1beta2
           x-order: 7
         links:
           $ref: "../../v1beta2/organization/api.yml#/components/schemas/Links"
+          x-go-type: organizationv1beta2.Links
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta2/organization
+            name: organizationv1beta2
           x-order: 8
         showCarousel:
           type: boolean
