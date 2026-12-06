@@ -1,0 +1,110 @@
+package connection
+
+import (
+	"testing"
+
+	"github.com/gofrs/uuid"
+	"github.com/meshery/meshkit/database"
+	"github.com/stretchr/testify/require"
+
+	"github.com/meshery/schemas/models/core"
+	modelv1beta1 "github.com/meshery/schemas/models/v1beta1/model"
+)
+
+func newDefinitionDB(t *testing.T) *database.Handler {
+	t.Helper()
+	db, err := database.New(database.Options{
+		Engine:   database.SQLITE,
+		Filename: "file:" + uuid.Must(uuid.NewV4()).String() + "?mode=memory&cache=shared",
+	})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(&ConnectionDefinition{}))
+	t.Cleanup(func() { _ = db.DBClose() })
+	return &db
+}
+
+func newDefinition(kind, modelName, modelVersion string) ConnectionDefinition {
+	return ConnectionDefinition{
+		Kind: kind,
+		Name: kind + " connection",
+		ModelReference: &modelv1beta1.ModelReference{
+			Name:    modelName,
+			Version: "v1.0.0",
+			Model:   modelv1beta1.Model{Version: core.SemverString(modelVersion)},
+		},
+	}
+}
+
+func countDefinitions(t *testing.T, db *database.Handler) int64 {
+	t.Helper()
+	var n int64
+	require.NoError(t, db.Model(&ConnectionDefinition{}).Count(&n).Error)
+	return n
+}
+
+// TestCreate_RepeatedRegistrationKeepsOneRow covers meshery/meshery#25134:
+// registering the same definition again (as every Meshery Server boot does)
+// must reuse the existing row instead of inserting a duplicate.
+func TestCreate_RepeatedRegistrationKeepsOneRow(t *testing.T) {
+	db := newDefinitionDB(t)
+	hostID := uuid.Must(uuid.NewV4())
+
+	var firstID uuid.UUID
+	for i := 0; i < 3; i++ {
+		def := newDefinition("github", "github", "v1.0.0")
+		id, err := def.Create(db, hostID)
+		require.NoError(t, err)
+		if i == 0 {
+			firstID = id
+		}
+		require.Equal(t, firstID, id, "pass %d returned a different ID", i+1)
+		require.EqualValues(t, 1, countDefinitions(t, db), "pass %d", i+1)
+	}
+}
+
+func TestCreate_DistinctDefinitionsGetDistinctRows(t *testing.T) {
+	db := newDefinitionDB(t)
+	hostA := uuid.Must(uuid.NewV4())
+	hostB := uuid.Must(uuid.NewV4())
+
+	github := newDefinition("github", "github", "v1.0.0")
+	idGithub, err := github.Create(db, hostA)
+	require.NoError(t, err)
+
+	artifactHub := newDefinition("artifacthub", "artifacthub", "v1.0.0")
+	idArtifactHub, err := artifactHub.Create(db, hostA)
+	require.NoError(t, err)
+
+	otherHost := newDefinition("github", "github", "v1.0.0")
+	idOtherHost, err := otherHost.Create(db, hostB)
+	require.NoError(t, err)
+
+	require.NotEqual(t, idGithub, idArtifactHub)
+	require.NotEqual(t, idGithub, idOtherHost)
+	require.EqualValues(t, 3, countDefinitions(t, db))
+}
+
+func TestGenerateID_ChangesWithModelVersion(t *testing.T) {
+	a := newDefinition("github", "github", "v1.0.0")
+	b := newDefinition("github", "github", "v2.0.0")
+	idA, err := a.GenerateID()
+	require.NoError(t, err)
+	idB, err := b.GenerateID()
+	require.NoError(t, err)
+	require.NotEqual(t, idA, idB)
+}
+
+func TestGenerateID_IsStable(t *testing.T) {
+	a := newDefinition("github", "github", "v1.0.0")
+	b := newDefinition("github", "github", "v1.0.0")
+	b.Name = "renamed"
+	idA, err := a.GenerateID()
+	require.NoError(t, err)
+	idB, err := b.GenerateID()
+	require.NoError(t, err)
+	require.Equal(t, idA, idB)
+
+	noModel := ConnectionDefinition{Kind: "github"}
+	_, err = noModel.GenerateID()
+	require.NoError(t, err)
+}
