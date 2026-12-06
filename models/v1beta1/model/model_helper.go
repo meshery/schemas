@@ -59,6 +59,9 @@ func (m *ModelDefinition) Create(db *database.Handler, hostID uuid.UUID) (uuid.U
 	if m.Name == "" {
 		return uuid.UUID{}, fmt.Errorf("empty or invalid model name passed")
 	}
+	if m.Model.Version == "" {
+		return uuid.UUID{}, fmt.Errorf("empty or invalid model version passed for model %q", m.Name)
+	}
 	identityID, err := m.GenerateID()
 	if err != nil {
 		return identityID, err
@@ -95,6 +98,12 @@ func (m *ModelDefinition) Create(db *database.Handler, hostID uuid.UUID) (uuid.U
 	m.CategoryId = id
 	m.RegistrantId = hostID
 	if err := db.Omit(clause.Associations).Create(&m).Error; err != nil {
+		// The v1beta1 and v1beta2 packages hold separate locks, so a concurrent
+		// Create through the other version can store this row first. Return it.
+		var winner ModelDefinition
+		if db.First(&winner, "id = ? and connection_id = ?", rowID, hostID).Error == nil {
+			return winner.ID, nil
+		}
 		return uuid.UUID{}, err
 	}
 	return m.ID, nil
@@ -103,12 +112,14 @@ func (m *ModelDefinition) Create(db *database.Handler, hostID uuid.UUID) (uuid.U
 // findLegacyModelID finds a model of this name and model version already
 // registered by hostID, whatever ID it was stored under. model.version is
 // matched in Go because the model column is serialized JSON, which the
-// supported databases query differently.
+// supported databases query differently. If the pre-fix bug left several rows
+// for the same model, the earliest registered one wins (ties broken by id),
+// since components registered first reference it.
 func findLegacyModelID(db *database.Handler, name string, modelVersion core.SemverString, hostID uuid.UUID) (uuid.UUID, bool, error) {
 	var candidates []ModelDefinition
 	err := db.Omit(clause.Associations).
 		Where("name = ? AND connection_id = ?", name, hostID).
-		Order("id").
+		Order("created_at, id").
 		Find(&candidates).Error
 	if err != nil {
 		return uuid.UUID{}, false, err

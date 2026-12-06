@@ -2,6 +2,7 @@ package model
 
 import (
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid"
 	"github.com/meshery/meshkit/database"
@@ -104,5 +105,42 @@ func TestCreate_SameModelFromTwoHostsInsertsTwoRows(t *testing.T) {
 	require.NoError(t, err)
 
 	require.NotEqual(t, idA, idB)
+	require.EqualValues(t, 2, countModels(t, db))
+}
+
+func TestCreate_RejectsEmptyModelVersion(t *testing.T) {
+	db := newModelDB(t)
+	m := newV1beta1Model("kubernetes", "")
+	_, err := m.Create(db, uuid.Must(uuid.NewV4()))
+	require.Error(t, err)
+	require.EqualValues(t, 0, countModels(t, db))
+}
+
+func TestCreate_PicksEarliestLegacyRow(t *testing.T) {
+	db := newModelDB(t)
+	hostID := uuid.Must(uuid.NewV4())
+
+	// The earlier row has the larger UUID, so ordering by id alone would
+	// pick the wrong one.
+	earlierID := uuid.FromStringOrNil("ffffffff-0000-4000-8000-000000000001")
+	laterID := uuid.FromStringOrNil("00000000-0000-4000-8000-000000000002")
+	for _, row := range []struct {
+		id uuid.UUID
+		at time.Time
+	}{
+		{laterID, time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)},
+		{earlierID, time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)},
+	} {
+		m := newV1beta1Model("kubernetes", "v1.31.0")
+		m.ID = row.id
+		m.RegistrantId = hostID
+		m.CreatedAt = row.at
+		require.NoError(t, db.Omit(clause.Associations).Create(&m).Error)
+	}
+
+	m := newV1beta1Model("kubernetes", "v1.31.0")
+	got, err := m.Create(db, hostID)
+	require.NoError(t, err)
+	require.Equal(t, earlierID, got)
 	require.EqualValues(t, 2, countModels(t, db))
 }

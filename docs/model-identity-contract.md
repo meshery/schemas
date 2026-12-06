@@ -89,6 +89,44 @@ Old rows are found by their columns, not by recomputing the old hash. The old
 hash covered the full registrant, so it is only reproducible if the registrant
 is byte-for-byte what it was when the row was written.
 
+## `GenerateID()` is not the stored key
+
+`GenerateID()` returns the identity, shared by every registrant host. The key a
+row is stored under is `core.ModelRowID(identity, hostID)`, and `Create`
+returns it. Code that looks up or references a stored model row must use the ID
+`Create` returned, or `ModelRowID`, never `GenerateID()`.
+
+Audit of callers (#1449 review): `meshery/meshkit` v1.0.22 declares
+`GenerateID()` on the `entity.Entity` interface
+(`models/meshmodel/entity/types.go`) and calls it only on its own policy
+definition (`models/meshmodel/core/v1beta1/policy.go`). Nothing in meshkit calls
+it on a model definition: models are registered through
+`RegistryManager.RegisterEntity`, which uses the ID `Create` returns. Callers in
+`meshery/meshery` and `layer5io/meshery-cloud` were not audited here; a caller
+that uses `GenerateID()` as a `model_dbs` primary key must switch to the ID from
+`Create`.
+
+## Input validation
+
+`Create` rejects an empty `name` and an empty `model.version` (the schema
+requires a semantic version), so a model is never keyed under a degenerate
+identity. An empty `registrant.kind` is allowed: models imported from files can
+carry no registrant kind, and the host (`connection_id`) already keeps rows of
+different registrants apart.
+
+## Concurrency and duplicate legacy rows
+
+The v1beta1 and v1beta2 packages each hold their own `modelCreationLock`, so a
+`Create` through one version does not exclude one through the other. Both
+compute the same row ID. If the other version stores the row between this
+call's lookups and its insert, the insert hits the primary key; `Create` then
+reads the row by that ID and host and returns it, and returns the insert error
+only when no such row exists.
+
+If the pre-fix bug left several rows for the same name, `model.version` and
+host, the fallback lookup picks the earliest registered (`created_at`, then
+`id`), the row existing components most likely reference.
+
 ## What stays the same
 
 - No wire, OpenAPI or TypeScript change: `id` is still a UUID.

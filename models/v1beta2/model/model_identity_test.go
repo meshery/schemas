@@ -1,11 +1,14 @@
 package model
 
 import (
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid"
 	"github.com/meshery/meshkit/database"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
 	"github.com/meshery/schemas/models/core"
@@ -234,5 +237,107 @@ func TestCreate_ReusesRowCreatedThroughV1beta1(t *testing.T) {
 	got, err := m.Create(db, hostID)
 	require.NoError(t, err)
 	require.Equal(t, oldID, got)
+	require.EqualValues(t, 1, countModels(t, db))
+}
+
+func TestCreate_RejectsEmptyModelVersion(t *testing.T) {
+	db := newModelDB(t)
+	m := newV1beta2Model("kubernetes", "", "github")
+	_, err := m.Create(db, uuid.Must(uuid.NewV4()))
+	require.Error(t, err)
+	require.EqualValues(t, 0, countModels(t, db))
+}
+
+// An empty registrant kind is allowed on purpose: models imported from files
+// can carry no registrant kind, and the host (connection_id) already keeps
+// rows of different registrants apart.
+func TestCreate_AllowsEmptyRegistrantKind(t *testing.T) {
+	db := newModelDB(t)
+	hostID := uuid.Must(uuid.NewV4())
+
+	m := newV1beta2Model("kubernetes", "v1.31.0", "")
+	id1, err := m.Create(db, hostID)
+	require.NoError(t, err)
+
+	again := newV1beta2Model("kubernetes", "v1.31.0", "")
+	id2, err := again.Create(db, hostID)
+	require.NoError(t, err)
+	require.Equal(t, id1, id2)
+	require.EqualValues(t, 1, countModels(t, db))
+}
+
+// Two rows left by the pre-fix bug for the same model: the earliest registered
+// one is the canonical row, whatever its UUID sorts like.
+func TestCreate_PicksEarliestLegacyRow(t *testing.T) {
+	db := newModelDB(t)
+	hostID := uuid.Must(uuid.NewV4())
+
+	// The earlier row has the larger UUID, so ordering by id alone would
+	// pick the wrong one.
+	earlierID := uuid.FromStringOrNil("ffffffff-0000-4000-8000-000000000001")
+	laterID := uuid.FromStringOrNil("00000000-0000-4000-8000-000000000002")
+	for _, row := range []struct {
+		id uuid.UUID
+		at time.Time
+	}{
+		{laterID, time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)},
+		{earlierID, time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)},
+	} {
+		m := newV1beta2Model("kubernetes", "v1.31.0", "github")
+		m.ID = row.id
+		m.RegistrantId = hostID
+		m.CreatedAt = row.at
+		require.NoError(t, db.Omit(clause.Associations).Create(&m).Error)
+	}
+
+	m := newV1beta2Model("kubernetes", "v1.31.0", "github")
+	got, err := m.Create(db, hostID)
+	require.NoError(t, err)
+	require.Equal(t, earlierID, got)
+	require.EqualValues(t, 2, countModels(t, db), "no row is added or removed")
+}
+
+// The v1beta1 and v1beta2 packages hold separate locks. If the other version
+// stores the row between this Create's lookups and its insert, the insert hits
+// the primary key; Create must return the stored row, not the error. The
+// callback stores that row at exactly that point, so the race is deterministic.
+func TestCreate_ReturnsRowStoredByConcurrentCreateFromOtherVersion(t *testing.T) {
+	db := newModelDB(t)
+	require.NoError(t, db.AutoMigrate(&modelv1beta1.ModelDefinition{}))
+	hostID := uuid.Must(uuid.NewV4())
+
+	m := newV1beta2Model("kubernetes", "v1.31.0", "github")
+	identity, err := m.GenerateID()
+	require.NoError(t, err)
+	rowID := core.ModelRowID(identity, hostID)
+
+	// Create's queries on model_dbs are, in order: the row-ID lookup, then the
+	// legacy lookup. Right after the legacy lookup finds nothing, the other
+	// version stores the row. Queries run outside a transaction, so the write
+	// does not block on SQLite's single writer.
+	var queries int32
+	var insertErr error
+	require.NoError(t, db.Callback().Query().After("gorm:query").Register("test:other-version-wins",
+		func(tx *gorm.DB) {
+			if tx.Statement.Schema == nil || tx.Statement.Schema.Table != "model_dbs" {
+				return
+			}
+			if atomic.AddInt32(&queries, 1) != 2 {
+				return
+			}
+			winner := modelv1beta1.ModelDefinition{
+				ID:            rowID,
+				SchemaVersion: "models.meshery.io/v1beta1",
+				Name:          "kubernetes",
+				RegistrantId:  hostID,
+				Model:         modelv1beta1.Model{Version: "v1.31.0"},
+			}
+			insertErr = tx.Session(&gorm.Session{NewDB: true}).Omit(clause.Associations).Create(&winner).Error
+		}))
+
+	got, err := m.Create(db, hostID)
+	require.NoError(t, insertErr, "the simulated concurrent insert must succeed")
+	require.NoError(t, err)
+	require.Equal(t, rowID, got)
 	require.EqualValues(t, 1, countModels(t, db))
 }
