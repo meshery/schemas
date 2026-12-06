@@ -86,12 +86,27 @@ Always run `make build`, `go test ./...`, and `npm run build` before committing 
   shows the step and its findings, and `no-mistakes axi respond` answers a
   review gate. The pipeline reviews, tests, pushes and opens the pull request.
   Drive it with the vendored skill at
-  `.agents/skills/no-mistakes/SKILL.md`. No Mistakes has no documented
-  hard limit of three runs per pull request. Contributors may initiate
-  additional runs when necessary, following the pipeline's run-state and
-  recovery instructions. Any repository-specific recommended run count is
-  a convention, not a tool-enforced restriction. A successful no-mistakes
-  attestation is still required wherever the repository's merge gate applies.
+  `.agents/skills/no-mistakes/SKILL.md`.
+
+  No Mistakes has no documented hard limit of three runs per pull request.
+  Contributors may initiate additional runs when necessary, following the
+  pipeline's run-state and recovery instructions. The repository's recommended
+  three-run count is a convention, not a tool-enforced restriction. After the
+  third run, open an issue for anything still flagged and hand the pull request
+  to a human. A run that stopped on a usage limit counts; one cancelled before
+  it did anything does not.
+
+  **Merge-gate scope:** A pull request that changes any path outside
+  documentation, the website, and CI requires a green no-mistakes run on its
+  current head. The exempt paths are:
+  - Documentation: `docs/**`
+  - Website: `site/**`, root `CNAME`, `_config.yml`, `Gemfile`, and `Gemfile.lock`
+  - CI: `.github/workflows/**`
+
+  The required check is `PR must be raised via no-mistakes`. The `review`,
+  `test`, and `document` steps must each be `completed` in a head-bound
+  attestation. A successful attestation is required wherever this merge gate
+  applies.
 
 ### Where skills live
 
