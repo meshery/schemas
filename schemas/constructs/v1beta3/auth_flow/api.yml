@@ -1,0 +1,535 @@
+openapi: 3.0.0
+info:
+  title: AuthFlow
+  description: |
+    OpenAPI schema for the browser authentication flows of Meshery Cloud
+    (login, registration, verification, recovery and settings): starting a
+    flow, reading the envelope the React auth pages render, and submitting
+    the form.
+
+    initAuthFlow starts at the server and answers a 302 to the React page for
+    the flow type, with `?flow=<id>` and the forwarded parameters. The page
+    then calls getAuthFlow to read the AuthFlowResponse envelope, and
+    submitAuthFlow to post the form.
+
+    The server stores nothing for a flow. It reads and drives the flow
+    through the identity provider (Kratos) on every call, so a 503 means the
+    identity provider could not be reached or did not answer. On
+    initAuthFlow and getAuthFlow nothing was changed and the call may be
+    retried. On submitAuthFlow the outcome is unknown: the submission may
+    already have been applied, so the page should reload the flow rather than
+    resubmit blindly.
+  version: v1beta3
+  contact:
+    name: Meshery Maintainers
+    email: maintainers@meshery.io
+    url: https://meshery.io
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+
+tags:
+  - name: authFlow
+    description: Start, read and submit browser authentication flows.
+
+paths:
+  /api/auth/flow/init:
+    get:
+      x-internal: ["cloud"]
+      tags: [authFlow]
+      summary: Start an authentication flow
+      operationId: initAuthFlow
+      description: |
+        Starts a flow of the given `type` and redirects the browser to the
+        React page for that type (`/login`, `/registration`,
+        `/verification`, `/recovery` or `/reset`) with `?flow=<id>` plus the
+        forwarded query parameters. The answer is a 302, not a body; the
+        envelope is read with getAuthFlow.
+      parameters:
+        - $ref: "#/components/parameters/flowType"
+        - $ref: "#/components/parameters/orgId"
+        - $ref: "#/components/parameters/returnTo"
+        - $ref: "#/components/parameters/program"
+        - $ref: "#/components/parameters/loginChallenge"
+        - $ref: "#/components/parameters/refresh"
+        - $ref: "#/components/parameters/oidc"
+        - $ref: "#/components/parameters/anonymousUserID"
+      responses:
+        "302":
+          description: Redirect to the React page for the flow type
+          headers:
+            Location:
+              description: The React page URL, with `flow` and the forwarded parameters.
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/MeshkitError400"
+        "500":
+          $ref: "#/components/responses/MeshkitError500"
+        "503":
+          $ref: "#/components/responses/MeshkitError503"
+  /api/auth/flow:
+    get:
+      x-internal: ["cloud"]
+      tags: [authFlow]
+      summary: Get the envelope of an authentication flow
+      operationId: getAuthFlow
+      description: |
+        Returns the AuthFlowResponse envelope the auth pages render: the
+        flow form, the organization's sign-in data and the flow settings.
+        When `id` is omitted, the server starts a flow of the given `type`
+        and returns the envelope inline.
+      parameters:
+        - $ref: "#/components/parameters/flowType"
+        - $ref: "#/components/parameters/flowId"
+      responses:
+        "200":
+          description: The authentication flow envelope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthFlowResponse"
+        "400":
+          $ref: "#/components/responses/MeshkitError400"
+        "500":
+          $ref: "#/components/responses/MeshkitError500"
+        "503":
+          $ref: "#/components/responses/MeshkitError503"
+  /api/auth/flow/submit:
+    post:
+      x-internal: ["cloud"]
+      tags: [authFlow]
+      summary: Submit an authentication flow form
+      operationId: submitAuthFlow
+      description: |
+        Submits the form of the flow named by `type` and `id`. The body is
+        forwarded as sent to the identity provider's
+        `POST /self-service/<type>?flow=<id>`; it is the identity provider's
+        form submission, not a body Meshery Cloud defines. The `Content-Type`
+        is forwarded as sent and defaults to
+        `application/x-www-form-urlencoded`. Bodies larger than 1 MiB are
+        refused.
+      parameters:
+        - $ref: "#/components/parameters/flowType"
+        - name: id
+          in: query
+          description: The identity provider's flow ID.
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/AuthFlowSubmitPayload"
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthFlowSubmitPayload"
+      responses:
+        "200":
+          description: The identity provider's answer to the submission, forwarded
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "400":
+          $ref: "#/components/responses/MeshkitError400"
+        "500":
+          $ref: "#/components/responses/MeshkitError500"
+        "503":
+          $ref: "#/components/responses/MeshkitError503"
+
+components:
+  responses:
+    MeshkitError400:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError400"
+    MeshkitError500:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError500"
+    MeshkitError503:
+      description: >-
+        Service unavailable - the identity provider could not be reached or
+        did not answer. On initAuthFlow and getAuthFlow nothing was changed
+        and the call may be retried. On submitAuthFlow the outcome is
+        unknown: the submission may already have been applied, so reload the
+        flow rather than resubmit blindly.
+      content:
+        application/json:
+          schema:
+            $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+
+  parameters:
+    flowType:
+      name: type
+      in: query
+      description: The kind of authentication flow.
+      required: true
+      schema:
+        type: string
+        enum: [login, registration, verification, recovery, settings]
+    flowId:
+      name: id
+      in: query
+      description: >-
+        The identity provider's flow ID. When omitted, the server starts a
+        flow of the given type.
+      required: false
+      schema:
+        type: string
+        minLength: 1
+    orgId:
+      name: orgId
+      in: query
+      description: Organization the flow is for. Forwarded to the React page.
+      required: false
+      schema:
+        type: string
+    returnTo:
+      name: return_to
+      in: query
+      description: Where to send the user after the flow. Forwarded to the React page.
+      required: false
+      schema:
+        type: string
+    program:
+      name: program
+      in: query
+      description: Program the user signs up for. Forwarded to the React page.
+      required: false
+      schema:
+        type: string
+    loginChallenge:
+      name: login_challenge
+      in: query
+      description: OAuth login challenge. Forwarded to the React page.
+      required: false
+      schema:
+        type: string
+    refresh:
+      name: refresh
+      in: query
+      description: Set to `true` to force re-authentication. Forwarded to the React page.
+      required: false
+      schema:
+        type: string
+    oidc:
+      name: oidc
+      in: query
+      description: Forwarded to the React page.
+      required: false
+      schema:
+        type: string
+    anonymousUserID:
+      name: anonymousUserID
+      in: query
+      description: >-
+        Pre-auth anonymous identity, used by content migration after
+        sign-in. Forwarded to the React page.
+      required: false
+      schema:
+        type: string
+
+  schemas:
+    AuthFlowResponse:
+      $ref: "./auth_flow.yaml"
+    AuthFlowUI:
+      type: object
+      additionalProperties: false
+      description: The identity provider's flow form the auth page renders.
+      required:
+        - action
+        - method
+        - nodes
+        - messages
+      properties:
+        id:
+          type: string
+          description: The identity provider's flow ID. Omitted when empty.
+          format: uuid
+          x-order: 1
+        action:
+          type: string
+          description: The URL the form submits to.
+          maxLength: 2048
+          x-order: 2
+        method:
+          type: string
+          description: The HTTP method the form submits with.
+          maxLength: 16
+          x-order: 3
+        nodes:
+          type: array
+          description: The form fields and other elements of the flow.
+          items:
+            $ref: "#/components/schemas/KratosNode"
+          x-order: 4
+        messages:
+          type: array
+          description: Messages about the flow as a whole.
+          items:
+            $ref: "#/components/schemas/KratosMessage"
+          x-order: 5
+        state:
+          type: string
+          description: >-
+            State of a verification or recovery flow, for example
+            `sent_email` or `passed_challenge`. Sent only for those flows.
+          maxLength: 255
+          x-order: 6
+    KratosNode:
+      type: object
+      additionalProperties: false
+      description: One element of the identity provider's flow form.
+      required:
+        - type
+        - group
+        - attributes
+        - messages
+        - meta
+      properties:
+        type:
+          type: string
+          description: Node type, for example `input`.
+          maxLength: 255
+          x-order: 1
+        group:
+          type: string
+          description: Node group, for example `default` or `password`.
+          maxLength: 255
+          x-order: 2
+        attributes:
+          $ref: "#/components/schemas/KratosNodeAttrs"
+          x-order: 3
+        messages:
+          type: array
+          description: Messages about this node.
+          items:
+            $ref: "#/components/schemas/KratosMessage"
+          x-order: 4
+        meta:
+          $ref: "#/components/schemas/KratosNodeLabel"
+          x-order: 5
+    KratosNodeAttrs:
+      type: object
+      additionalProperties: false
+      description: The attributes of one form node.
+      required:
+        - name
+        - type
+        - value
+        - required
+        - disabled
+      properties:
+        name:
+          type: string
+          description: Form field name.
+          maxLength: 255
+          x-order: 1
+        type:
+          type: string
+          description: Input type, for example `text`, `password` or `hidden`.
+          maxLength: 255
+          x-order: 2
+        value:
+          description: Current value of the field. Any JSON value.
+          x-order: 3
+        required:
+          type: boolean
+          description: Whether the field must be filled in.
+          x-order: 4
+        disabled:
+          type: boolean
+          description: Whether the field is disabled.
+          x-order: 5
+    KratosNodeLabel:
+      type: object
+      additionalProperties: false
+      description: The meta of a form node, which holds its label.
+      properties:
+        label:
+          $ref: "#/components/schemas/KratosMessage"
+          x-order: 1
+    KratosMessage:
+      type: object
+      additionalProperties: false
+      description: A message from the identity provider (Kratos UiText).
+      required:
+        - id
+        - text
+        - type
+      properties:
+        id:
+          type: integer
+          description: Message code.
+          minimum: 0
+          maximum: 2147483647
+          x-order: 1
+        text:
+          type: string
+          description: Message text.
+          maxLength: 4096
+          x-order: 2
+        type:
+          type: string
+          description: Message type, for example `info` or `error`.
+          maxLength: 255
+          x-order: 3
+        context:
+          type: object
+          additionalProperties: true
+          description: Values the message text was built from. Omitted when empty.
+          x-order: 4
+    OrgAuthData:
+      type: object
+      additionalProperties: false
+      description: >-
+        The organization's sign-in data, resolved from the request host.
+      required:
+        - hostResolved
+        - passkeysAvailable
+        - useCloudBrokeredOidc
+        - theme
+        - showCarousel
+      properties:
+        id:
+          type: string
+          description: Organization ID.
+          format: uuid
+          x-order: 1
+        name:
+          type: string
+          description: Organization name.
+          maxLength: 255
+          x-order: 2
+        hostResolved:
+          type: boolean
+          description: >-
+            True when the organization was resolved from the request host (a
+            registered custom domain).
+          x-order: 3
+        passkeysAvailable:
+          type: boolean
+          description: Whether passkeys are available. False on custom-domain hosts.
+          x-order: 4
+        useCloudBrokeredOidc:
+          type: boolean
+          description: True only on registered custom-domain hosts.
+          x-order: 5
+        theme:
+          $ref: "#/components/schemas/OrgAuthTheme"
+          x-order: 6
+        authBranding:
+          $ref: "../../v1beta2/organization/api.yml#/components/schemas/AuthBranding"
+          x-order: 7
+        links:
+          $ref: "../../v1beta2/organization/api.yml#/components/schemas/Links"
+          x-order: 8
+        showCarousel:
+          type: boolean
+          description: Whether the page shows the carousel. Defaults to true.
+          x-order: 9
+    OrgAuthTheme:
+      type: object
+      additionalProperties: false
+      description: The organization's theme for the auth pages.
+      required:
+        - logo
+      properties:
+        id:
+          type: string
+          description: Theme ID.
+          maxLength: 255
+          x-id-format: external
+          x-order: 1
+        logo:
+          $ref: "#/components/schemas/AuthFlowLogo"
+          x-order: 2
+        vars:
+          type: object
+          description: Theme variables, by name.
+          additionalProperties:
+            type: string
+          x-order: 3
+    AuthFlowLogo:
+      type: object
+      additionalProperties: false
+      description: >-
+        The logo URLs the auth pages show. A flattened projection the server
+        builds, deliberately not the organization Logo construct.
+      properties:
+        desktop:
+          type: string
+          description: Logo URL for desktop.
+          maxLength: 2048
+          x-order: 1
+        mobile:
+          type: string
+          description: Logo URL for mobile.
+          maxLength: 2048
+          x-order: 2
+        darkDesktop:
+          type: string
+          description: Logo URL for desktop in dark mode.
+          maxLength: 2048
+          x-order: 3
+    FlowConfig:
+      type: object
+      additionalProperties: false
+      description: Deployment settings the flow pages need.
+      required:
+        - registrationEnabled
+      properties:
+        recaptchaSiteKey:
+          type: string
+          description: reCAPTCHA site key.
+          maxLength: 255
+          x-order: 1
+        registrationEnabled:
+          type: boolean
+          description: Whether registration is open.
+          x-order: 2
+        spamFilter:
+          type: string
+          description: A JSON-encoded SpamFilter. Parse it with JSON.parse.
+          maxLength: 65536
+          x-order: 3
+        programName:
+          type: string
+          description: Name of the program the flow is for.
+          maxLength: 255
+          x-order: 4
+    AuthFlowSubmitPayload:
+      type: object
+      additionalProperties: true
+      description: >-
+        The identity provider's form submission, forwarded as sent. It is not
+        a body Meshery Cloud defines, so fields beyond those named here are
+        allowed: they are the form fields of the flow's nodes.
+      properties:
+        identifier:
+          type: string
+          description: The user's identifier, for example an email.
+          maxLength: 255
+          x-order: 1
+        password:
+          type: string
+          description: The user's password.
+          maxLength: 1024
+          x-order: 2
+        method:
+          type: string
+          description: The submission method, for example `password`.
+          maxLength: 64
+          x-order: 3
+        csrf_token:
+          type: string
+          description: The CSRF token from the flow's hidden node.
+          maxLength: 1024
+          x-order: 4
+        transient_payload:
+          type: string
+          description: Extra payload for the flow, for example a reCAPTCHA token.
+          maxLength: 8192
+          x-order: 5

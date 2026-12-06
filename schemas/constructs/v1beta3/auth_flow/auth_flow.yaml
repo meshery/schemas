@@ -1,0 +1,38 @@
+title: Auth Flow Schema
+description: |
+  The envelope the Meshery Cloud authentication pages fetch to render one
+  browser authentication flow (login, registration, verification, recovery or
+  settings): the identity provider's flow form (`flow`), the organization's
+  sign-in branding (`org`), and the deployment's flow settings (`config`).
+
+  The server stores nothing for a flow. It reads the flow from the identity
+  provider (Kratos) and resolves the organization and settings on every call,
+  so the schema has no `id` or timestamps. `flow.id` is the identity
+  provider's flow ID, not a row of Meshery's own.
+
+  A 503 means the identity provider could not be reached or did not answer.
+  When the envelope is read, or a flow is initialized, nothing was changed and
+  the call may be retried. When a flow is submitted, the outcome is unknown:
+  the submission may already have been applied, so the user should reload the
+  flow rather than resubmit blindly.
+type: object
+additionalProperties: false
+required:
+  - flow
+  - org
+  - config
+properties:
+  flow:
+    $ref: "./api.yml#/components/schemas/AuthFlowUI"
+    description: The identity provider's flow form the page renders.
+    x-order: 1
+  org:
+    $ref: "./api.yml#/components/schemas/OrgAuthData"
+    description: >-
+      The organization's sign-in data: identity, theme, branding and links,
+      resolved from the request host.
+    x-order: 2
+  config:
+    $ref: "./api.yml#/components/schemas/FlowConfig"
+    description: Deployment settings the flow pages need.
+    x-order: 3
