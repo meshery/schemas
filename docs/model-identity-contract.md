@@ -75,14 +75,19 @@ the package's `modelCreationLock`:
 
 1. A row with the row ID `core.ModelRowID(GenerateID(), hostID)` and
    `connection_id = hostID`: return its ID.
-2. Otherwise, a row with the same `name` and `connection_id = hostID` whose
-   `model.version` matches: return **that row's** ID, whatever format it is in.
+2. Otherwise, a row with the same `name`, registrant kind, and
+   `connection_id = hostID` whose `model.version` matches: return **that row's**
+   ID, whatever format it is in. This preserves same-kind legacy rows without
+   allowing a row with a different registrant kind to be reused.
    `model.version` is compared in Go, because `model` is a serialized JSON
    column and SQLite and Postgres query JSON differently.
 3. Otherwise, create the category and insert the model under the row ID.
 
 Step 2 returns the existing ID rather than re-keying the row, so components
-and relationships that already point at it stay valid. `ComponentDefinition.Create`
+and relationships that already point at it stay valid. Callers must use the ID
+returned by `Create` when legacy rows may be reused. `ModelRowID(identity,
+hostID)` identifies only rows known to have been stored in the new format; it
+cannot predict the ID of a reused legacy row. `ComponentDefinition.Create`
 stores whatever ID `Model.Create` returns.
 
 Old rows are found by their columns, not by recomputing the old hash. The old
@@ -93,8 +98,10 @@ is byte-for-byte what it was when the row was written.
 
 `GenerateID()` returns the identity, shared by every registrant host. The key a
 row is stored under is `core.ModelRowID(identity, hostID)`, and `Create`
-returns it. Code that looks up or references a stored model row must use the ID
-`Create` returned, or `ModelRowID`, never `GenerateID()`.
+returns it for a new-format row. Code that looks up or references a stored model
+row must use the ID `Create` returned whenever legacy rows may be reused. Use
+`ModelRowID` only when the row is known to use the new format; never use
+`GenerateID()` as a row key.
 
 Audit of callers (#1449 review): `meshery/meshkit` v1.0.22 declares
 `GenerateID()` on the `entity.Entity` interface

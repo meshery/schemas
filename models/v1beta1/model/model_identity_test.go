@@ -57,9 +57,19 @@ func TestGenerateID_IgnoresRegistrantDetails(t *testing.T) {
 	require.Equal(t, idA, idB)
 }
 
+// insertHost stores the registrant connection a model row points at, the way
+// a real registration does. The fallback lookup reads the registrant's kind
+// from this row.
+func insertHost(t *testing.T, db *database.Handler, hostID uuid.UUID, kind string) {
+	t.Helper()
+	host := connectionv1beta1.Connection{ID: hostID, Name: "host-" + kind, Kind: kind}
+	require.NoError(t, db.Omit(clause.Associations).Create(&host).Error)
+}
+
 func TestCreate_ReusesRowStoredUnderLegacyID(t *testing.T) {
 	db := newModelDB(t)
 	hostID := uuid.Must(uuid.NewV4())
+	insertHost(t, db, hostID, "github")
 
 	legacy := newV1beta1Model("kubernetes", "v1.31.0")
 	legacy.ID = uuid.Must(uuid.NewV4())
@@ -91,6 +101,22 @@ func TestCreate_IsIdempotent(t *testing.T) {
 	require.EqualValues(t, 1, countModels(t, db))
 }
 
+func TestCreate_DistinguishesRegistrantKindsWhenReusingLegacyRows(t *testing.T) {
+	db := newModelDB(t)
+	hostID := uuid.Must(uuid.NewV4())
+
+	emptyKind := newV1beta1Model("kubernetes", "v1.31.0")
+	emptyKind.Registrant.Kind = ""
+	emptyID, err := emptyKind.Create(db, hostID)
+	require.NoError(t, err)
+
+	github := newV1beta1Model("kubernetes", "v1.31.0")
+	githubID, err := github.Create(db, hostID)
+	require.NoError(t, err)
+	require.NotEqual(t, emptyID, githubID)
+	require.EqualValues(t, 2, countModels(t, db))
+}
+
 // Two hosts of the same registrant kind share the model's identity but each
 // gets its own row; before ModelRowID the second insert hit a primary-key error.
 func TestCreate_SameModelFromTwoHostsInsertsTwoRows(t *testing.T) {
@@ -119,6 +145,7 @@ func TestCreate_RejectsEmptyModelVersion(t *testing.T) {
 func TestCreate_PicksEarliestLegacyRow(t *testing.T) {
 	db := newModelDB(t)
 	hostID := uuid.Must(uuid.NewV4())
+	insertHost(t, db, hostID, "github")
 
 	// The earlier row has the larger UUID, so ordering by id alone would
 	// pick the wrong one.

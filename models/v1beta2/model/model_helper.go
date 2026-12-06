@@ -82,7 +82,7 @@ func (m *ModelDefinition) Create(db *database.Handler, hostID uuid.UUID) (uuid.U
 
 	// A row stored before #1449 has an ID derived from the old,
 	// representation-dependent hash. Reuse it rather than insert a duplicate.
-	existingID, found, err := findLegacyModelID(db, m.Name, m.Model.Version, hostID)
+	existingID, found, err := findLegacyModelID(db, m.Name, m.Model.Version, m.Registrant.Kind, hostID)
 	if err != nil {
 		return uuid.UUID{}, err
 	}
@@ -97,14 +97,19 @@ func (m *ModelDefinition) Create(db *database.Handler, hostID uuid.UUID) (uuid.U
 	m.ID = rowID
 	m.CategoryId = id
 	m.RegistrantId = hostID
-	if err := db.Omit(clause.Associations).Create(&m).Error; err != nil {
-		// The v1beta1 and v1beta2 packages hold separate locks, so a concurrent
-		// Create through the other version can store this row first. Return it.
+	result := db.Omit(clause.Associations).Clauses(clause.OnConflict{DoNothing: true}).Create(&m)
+	if result.Error != nil {
+		return uuid.UUID{}, result.Error
+	}
+	if result.RowsAffected == 0 {
+		// The v1beta1 and v1beta2 packages hold separate locks, so another
+		// Create may have stored this row first. Re-read through the same
+		// transaction, which remains usable after ON CONFLICT DO NOTHING.
 		var winner ModelDefinition
-		if db.First(&winner, "id = ? and connection_id = ?", rowID, hostID).Error == nil {
-			return winner.ID, nil
+		if err := db.First(&winner, "id = ? and connection_id = ?", rowID, hostID).Error; err != nil {
+			return uuid.UUID{}, err
 		}
-		return uuid.UUID{}, err
+		return winner.ID, nil
 	}
 	return m.ID, nil
 }
@@ -115,9 +120,9 @@ func (m *ModelDefinition) Create(db *database.Handler, hostID uuid.UUID) (uuid.U
 // supported databases query differently. If the pre-fix bug left several rows
 // for the same model, the earliest registered one wins (ties broken by id),
 // since components registered first reference it.
-func findLegacyModelID(db *database.Handler, name string, modelVersion core.SemverString, hostID uuid.UUID) (uuid.UUID, bool, error) {
+func findLegacyModelID(db *database.Handler, name string, modelVersion core.SemverString, registrantKind string, hostID uuid.UUID) (uuid.UUID, bool, error) {
 	var candidates []ModelDefinition
-	err := db.Omit(clause.Associations).
+	err := db.Omit(clause.Associations).Preload("Registrant").
 		Where("name = ? AND connection_id = ?", name, hostID).
 		Order("created_at, id").
 		Find(&candidates).Error
@@ -125,7 +130,7 @@ func findLegacyModelID(db *database.Handler, name string, modelVersion core.Semv
 		return uuid.UUID{}, false, err
 	}
 	for _, c := range candidates {
-		if c.Model.Version == modelVersion {
+		if c.Model.Version == modelVersion && c.Registrant.Kind == registrantKind {
 			return c.ID, true, nil
 		}
 	}
