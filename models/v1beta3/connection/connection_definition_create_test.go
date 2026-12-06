@@ -108,3 +108,32 @@ func TestGenerateID_IsStable(t *testing.T) {
 	_, err = noModel.GenerateID()
 	require.NoError(t, err)
 }
+
+// TestGenerateID_PinnedFormat pins the identity and row-ID formats. Changing
+// either changes every stored key, so a change here must be deliberate.
+func TestGenerateID_PinnedFormat(t *testing.T) {
+	def := newDefinition("github", "github", "v1.0.0")
+	identity, err := def.GenerateID()
+	require.NoError(t, err)
+	require.Equal(t, "ed272576-7ed8-b356-c626-2f2d7121ef06", identity.String())
+
+	hostID := uuid.FromStringOrNil("00000000-0000-0000-0000-000000000001")
+	require.Equal(t, "5ccf5456-6b52-2d7c-cb3d-d38e720cacd2", connectionDefinitionRowID(identity, hostID).String())
+}
+
+func TestGenerateID_EachInputChangesIdentity(t *testing.T) {
+	base := newDefinition("github", "github", "v1.0.0")
+	baseID, err := base.GenerateID()
+	require.NoError(t, err)
+
+	cases := map[string]ConnectionDefinition{
+		"kind only":          newDefinition("artifacthub", "github", "v1.0.0"),
+		"model name only":    newDefinition("github", "meshery-core", "v1.0.0"),
+		"model version only": newDefinition("github", "github", "v2.0.0"),
+	}
+	for name, def := range cases {
+		id, err := def.GenerateID()
+		require.NoError(t, err)
+		require.NotEqual(t, baseID, id, name)
+	}
+}
