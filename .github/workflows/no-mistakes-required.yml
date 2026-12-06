@@ -4,7 +4,9 @@ run-name: "PR #${{ github.event.pull_request.number }} no-mistakes gate - ${{ gi
 # Not a reusable workflow. Other repositories must not `uses:` this file.
 # A pull request is exempt only when every changed path is documentation,
 # the schemas.meshery.io website, or CI. Any other path must carry a green
-# no-mistakes run bound to the current head. Paths are listed in AGENTS.md.
+# no-mistakes run bound to the current head. The authoritative path
+# classification is in the is_exempt() function below; AGENTS.md documents
+# the same scope for contributors.
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
