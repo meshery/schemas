@@ -383,7 +383,7 @@ func projectionProblems(projection, response *openapi3.Schema, at string) []stri
 	var problems []string
 	if projection.Items != nil && projection.Items.Value != nil {
 		if response.Items == nil || response.Items.Value == nil {
-			return []string{fmt.Sprintf("%s is an array in the projection but not in the response", nonEmpty(at))}
+			return []string{fmt.Sprintf("%s is an array in the projection but not in the response", displayPath(at))}
 		}
 		return projectionProblems(projection.Items.Value, response.Items.Value, at+"[]")
 	}
@@ -408,7 +408,9 @@ func projectionProblems(projection, response *openapi3.Schema, at string) []stri
 	return problems
 }
 
-func nonEmpty(at string) string {
+// displayPath names a projection path in a lint message: the JSON path, or
+// "the root" for the empty path.
+func displayPath(at string) string {
 	if at == "" {
 		return "the root"
 	}

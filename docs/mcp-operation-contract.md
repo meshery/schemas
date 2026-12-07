@@ -110,6 +110,13 @@ projection keeps and refuses a projection that keeps a field named `email`,
 `inviteId`, `domain`, `owner`, `metadata`, `url`, `credentialId` or another
 personal or credential field at any depth.
 
+The profile reads (`getProfiles`, `getProfileById`, `getProfilesOfWorkspace`)
+are not projected. A profile holds no personal data and no credential (the
+profile contract keeps credentials out of its `metadata`); its `owner` and
+`userId` are ids, and its `metadata` holds the run settings a model needs to
+act as the profile. A profile field that carries personal data gets a
+projection first.
+
 **Descriptions.** MCP clients never see HTTP response headers; the hosted
 server maps only the JSON body into the tool result. A shared OpenAPI
 description may therefore say things that are true of the HTTP API and wrong
@@ -272,7 +279,10 @@ the selected organization and the organization memberships with role names.
 query lists organizations the caller is not a member of, needs View All
 Organizations, which no scope carries, and answers `403` to a scoped token.
 `getBlowhornHealth` tells a model whether the organization a call would act in
-is one the caller may act in. A test pins this set: a later change that adds a
+is one the caller may act in. It sits under `account:read` because it reports
+the caller's own account standing (membership in the organization and whether
+it is bound), the same subject as `getUser` and `getOrgs`, and carries no
+organization content. A test pins this set: a later change that adds a
 tool adds one annotation and one line to that test, and one line naming the
 key its route checks (below).
 
@@ -452,7 +462,10 @@ the `409` through the shared `OrganizationSelectionRequired` response in
 `v1beta2/core`, aliased in each construct. `getFeaturesByOrganization` does not,
 because its path `orgId` always names the acting organization. Declaring the
 `409` does not oblige an operation to demand an organization: a call that can
-run without one, such as `getUser`, runs without one. `TestOrganizationSelectionRequiredIsDeclared`
+run without one runs without one and never answers `409`: `getUser`, `getOrgs`
+(the caller's memberships), `getBlowhornHealth` (it reports `bound: false`)
+and `getWorkspaces` with neither header nor `orgId` (it spans every
+organization the caller is a member of). `TestOrganizationSelectionRequiredIsDeclared`
 pins the body, the named `OrganizationSelectionChoice` item and its
 `v1alpha1/core` mirror, and the declaration.
 

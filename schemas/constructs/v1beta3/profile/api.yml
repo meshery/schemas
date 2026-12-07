@@ -724,7 +724,7 @@ components:
         - status
       properties:
         id:
-          $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
           description: Connection ID.
           x-go-name: ID
         name:
