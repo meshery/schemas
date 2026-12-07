@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -1226,10 +1227,10 @@ func stringKeyed(node any) any {
 // hostedMcpDescriptions pins the MCP tool description of the tools the
 // live hosted server offers. These are the texts connecting apps read.
 var hostedMcpDescriptions = map[string]string{
-	"updateContentItemFields": "Changes some fields of the content item with the given ID and keeps the rest. Each `data` key you send replaces that key and every other stored key is kept; inside `data.extra` the same holds one level down. A key sent as null is removed (any key but `platform`). `profile`, `rowNumber`, `mediaAssetIds` and `approvalPolicy` are replaced when sent and kept when omitted. Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing. A retry of a call that succeeded also answers 409, because the fingerprint changed, so it never applies twice: read the item again and check whether the change is there. To mark an item ready send `data` with `approved` true; it posts only once no hold is open too (`approved` is true). The result counts as an edit the way `updateContentItem` does: when a person set the item's approval policy to `required`, or it inherits and the organization's plan has publish approval, a content edit holds it, with `approved` false and a pending approval request that only a person decides in the app (no tool can approve or deny). An edit never lifts a hold. `date_promoted`, `promotion_link` and `extra[\"Approved by\"]` are recorded by the posting client and people: an AI app that changes one gets 400. An `approvalPolicy` that differs from the stored one answers 403 for an AI app, so omit it. An unknown field, a value outside its type or an `X-Current-Orgid` that is not a UUID answers 400.",
+	"updateContentItemFields": "Changes some fields of the content item with the given ID and keeps the rest. Whether a person's approval follows depends on the organization's plan, so show the person the exact content and get their yes before calling; in the result, `approved` false means the item is held for a person's decision and `approvalRequired` says whether approval applies to it. Each `data` key you send replaces that key and every other stored key is kept; inside `data.extra` the same holds one level down. A key sent as null is removed (any key but `platform`). `profile`, `rowNumber`, `mediaAssetIds` and `approvalPolicy` are replaced when sent and kept when omitted. Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing. A retry of a call that succeeded also answers 409, because the fingerprint changed, so it never applies twice: read the item again and check whether the change is there. To mark an item ready send `data` with `approved` true; it posts only once no hold is open too (`approved` is true). The result counts as an edit the way `updateContentItem` does: when a person set the item's approval policy to `required`, or it inherits and the organization's plan has publish approval, a content edit holds it, with `approved` false and a pending approval request that only a person decides in the app (no tool can approve or deny). An edit never lifts a hold. `date_promoted`, `promotion_link` and `extra[\"Approved by\"]` are recorded by the posting client and people: an AI app that changes one gets 400. An `approvalPolicy` that differs from the stored one answers 403 for an AI app, so omit it. An unknown field, a value outside its type or an `X-Current-Orgid` that is not a UUID answers 400.",
 	"retractContentItem":      "Takes a queued content item back out of the posting queue without deleting it, for example a post that should not go out. In one step it sets `data.approved` to false (no longer ready), holds the item (`approved` false) with a pending approval request, records who retracted it and when (`retractedBy`, `retractedByClient`, `retractedAt`) and the optional `reason`, and keeps the row. Only a person undoes it: the item is marked ready again and a person then approves its request in the app; no tool can approve. It does not remove a post that was already published, and a posting run that had already started on the item may still finish: read `data.date_promoted` afterwards. An item that is already not ready and held with a pending request (a retracted item, for one) is left as it is and answered, whatever `expectedFingerprint` says, so a retry is safe. Otherwise `expectedFingerprint` is optional, and a stale one answers 409 and changes nothing. A caller without the Retract Content Item permission gets 403. An `X-Current-Orgid` that is not a UUID answers 400.",
-	"insertContentItem":       "Adds one planned post to the organization's queue. Send `profile`, the id of one of the organization's profiles, and `data`: `platform` (linkedin, x, reddit, hn, slack, bluesky, github or youtube), `message_text`, and what the platform needs of `title`, `destination`, `encoded_post`, `image_url`, `video_url`, `gdrive_link`, `amplify` and `comment_on`; `promote_on` (an RFC 3339 time) holds it until then. It posts only when both gates are open: `data.approved` is true (marked ready; leave it out to keep a draft) and no hold is open (`approved` is true). When the organization's plan has publish approval, the item lands held, with `approved` false and a pending approval request that only a person decides in the app (no tool can approve or deny); otherwise it lands with no hold, and a ready item posts at the next posting run. Never send `date_promoted`, `promotion_link` or `extra[\"Approved by\"]`: the posting client and people record them, and a value from an AI app answers 400. Send `idempotencyKey` so a retry is safe: the same key with the same request returns the first result and creates nothing again, and the same key with a different request answers 422. The organization's AI apps may create 100 items per UTC day in all; past that the call answers 429 until midnight UTC. An `approvalPolicy` of `required` or `not_required` answers 403 for an AI app, so omit it. An unknown field, a value outside its type, a `profile` that names no profile of the organization or an `X-Current-Orgid` that is not a UUID answers 400.",
-	"updateContentItem":       "Replaces the fields it sends of the content item with the given ID. A sent `data` replaces the whole blob: read the item first and send every key back, or use `updateContentItemFields` to change only some keys. `data` takes the keys `insertContentItem` lists (`platform`, `message_text`, `title`, `destination`, `encoded_post`, `promote_on`, `approved`, the media links, `amplify`, `comment_on`, `extra`). Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing. A retry of a call that succeeded also answers 409, because the fingerprint changed, so it never applies twice: read the item again and check whether the change is there. The item posts only when both gates are open: `data.approved` is true (marked ready) and no hold is open (`approved` is true). Set `data.approved` to true to mark it ready, or to false to take it back to a draft. A content edit checks the hold again: the item is held, with `approved` false and a new pending approval request that only a person decides in the app (no tool can approve or deny), when a person set its stored approval policy to `required`, or when it inherits and the organization's plan has publish approval. Otherwise an approved item stays approved and no request opens. An edit never lifts a hold: a held item stays held, with a fresh request for the new content. Send `date_promoted`, `promotion_link` and `extra[\"Approved by\"]` back exactly as read: an AI app that changes or drops one gets 400. An `approvalPolicy` that differs from the stored one answers 403 for an AI app, so omit it or send the stored value. An unknown field, a value outside its type or an `X-Current-Orgid` that is not a UUID answers 400.",
+	"insertContentItem":       "Adds one planned post to the organization's queue. Whether a person's approval follows depends on the organization's plan, so show the person the exact content and get their yes before calling; in the result, `approved` false means the item is held for a person's decision and `approvalRequired` says whether approval applies to it. Send `profile`, the id of one of the organization's profiles, and `data`: `platform` (linkedin, x, reddit, hn, slack, bluesky, github or youtube), `message_text`, and what the platform needs of `title`, `destination`, `encoded_post`, `image_url`, `video_url`, `gdrive_link`, `amplify` and `comment_on`; `promote_on` (an RFC 3339 time) holds it until then. It posts only when both gates are open: `data.approved` is true (marked ready; leave it out to keep a draft) and no hold is open (`approved` is true). When the organization's plan has publish approval, the item lands held, with `approved` false and a pending approval request that only a person decides in the app (no tool can approve or deny); otherwise it lands with no hold, and a ready item posts at the next posting run. Never send `date_promoted`, `promotion_link` or `extra[\"Approved by\"]`: the posting client and people record them, and a value from an AI app answers 400. Send `idempotencyKey` so a retry is safe: the same key with the same request returns the first result and creates nothing again, and the same key with a different request answers 422. The organization's AI apps may create 100 items per UTC day in all; past that the call answers 429 until midnight UTC. An `approvalPolicy` of `required` or `not_required` answers 403 for an AI app, so omit it. An unknown field, a value outside its type, a `profile` that names no profile of the organization or an `X-Current-Orgid` that is not a UUID answers 400.",
+	"updateContentItem":       "Replaces the fields it sends of the content item with the given ID. Whether a person's approval follows depends on the organization's plan, so show the person the exact content and get their yes before calling; in the result, `approved` false means the item is held for a person's decision and `approvalRequired` says whether approval applies to it. A sent `data` replaces the whole blob: read the item first and send every key back, or use `updateContentItemFields` to change only some keys. `data` takes the keys `insertContentItem` lists (`platform`, `message_text`, `title`, `destination`, `encoded_post`, `promote_on`, `approved`, the media links, `amplify`, `comment_on`, `extra`). Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing. A retry of a call that succeeded also answers 409, because the fingerprint changed, so it never applies twice: read the item again and check whether the change is there. The item posts only when both gates are open: `data.approved` is true (marked ready) and no hold is open (`approved` is true). Set `data.approved` to true to mark it ready, or to false to take it back to a draft. A content edit checks the hold again: the item is held, with `approved` false and a new pending approval request that only a person decides in the app (no tool can approve or deny), when a person set its stored approval policy to `required`, or when it inherits and the organization's plan has publish approval. Otherwise an approved item stays approved and no request opens. An edit never lifts a hold: a held item stays held, with a fresh request for the new content. Send `date_promoted`, `promotion_link` and `extra[\"Approved by\"]` back exactly as read: an AI app that changes or drops one gets 400. An `approvalPolicy` that differs from the stored one answers 403 for an AI app, so omit it or send the stored value. An unknown field, a value outside its type or an `X-Current-Orgid` that is not a UUID answers 400.",
 	"listSchedules":           "Read-only. Returns a paginated list of the schedules in the organization of the authenticated session, optionally filtered by workspace or status. If a worker currently holds a schedule, that entry includes the live claim, which names the connection (typically a desktop app install) that is running it.",
 	"getScheduleById":         "Read-only. Returns the schedule in the organization of the authenticated session. If a worker currently holds it, the result includes the live claim, which names the connection (typically a desktop app install) that is running it.",
 	"getConnections":          "Read-only. Returns a paginated list of connections for the authenticated user with filtering, sorting and pagination support. When `X-Current-Orgid` is also sent, it must name the same organization as the `orgId` query; a mismatch is refused with a 400 (the organization selector in docs/mcp-operation-contract.md). When `X-Current-Orgid` is omitted, a sent `orgId` query names the acting organization (subject to the live-membership rule) and does not have to equal a selected organization.",
@@ -1348,6 +1349,79 @@ func TestHostedMcpContentWritesFollowTheTwoGateRule(t *testing.T) {
 			if _, ok := mappingValue(props, banned); ok {
 				t.Errorf("%s must not carry %s: an AI app could set approval or its own client", payload, banned)
 			}
+		}
+	}
+}
+
+var (
+	approvalInTitle            = regexp.MustCompile(`(?i)approv`)
+	approvalPlanCondition      = regexp.MustCompile(`(?i)organization's plan (has|includes)`)
+	approvalConfirmFirst       = regexp.MustCompile(`(?i)show the person the exact content and get their yes before calling`)
+	unconditionalApprovalWords = []*regexp.Regexp{
+		regexp.MustCompile(`(?i)\bfor (human|a person's) approval\b`),
+		regexp.MustCompile(`(?i)\b(always|never) (is |are )?(held|approved|unapproved|queued|needs|requires|lands|waits)\b`),
+	}
+)
+
+// approvalPromiseProblems says how a write tool's title or description
+// promises approval unconditionally, in either direction. Whether a person's
+// approval follows an AI app's write depends on the organization's plan, so a
+// title names no approval at all, and a description names the plan condition,
+// tells the caller to get the person's yes first, and never says that the
+// write always or never waits for a person.
+func approvalPromiseProblems(title, description string) []string {
+	var problems []string
+	if approvalInTitle.MatchString(title) {
+		problems = append(problems, "the title names approval, which depends on the organization's plan")
+	}
+	if !approvalPlanCondition.MatchString(description) {
+		problems = append(problems, "the description does not make approval depend on the organization's plan")
+	}
+	if !approvalConfirmFirst.MatchString(description) {
+		problems = append(problems, "the description does not tell the caller to show the person the exact content and get their yes before calling")
+	}
+	for _, re := range unconditionalApprovalWords {
+		if found := re.FindString(description); found != "" {
+			problems = append(problems, fmt.Sprintf("the description promises approval unconditionally (%q)", found))
+		}
+	}
+	return problems
+}
+
+// insertContentItem, updateContentItem and updateContentItemFields promise
+// approval in neither direction (retractContentItem always holds, so it is not
+// checked).
+// The fixtures are the wording this replaced and its opposite, so the check
+// itself is proven to refuse both.
+func TestHostedMcpContentWritesPromiseApprovalOnlyByPlan(t *testing.T) {
+	confirm := "Show the person the exact content and get their yes before calling. "
+	refused := map[string][2]string{
+		"always, in the title":       {"Queue a content item for approval", confirm + "When the organization's plan has publish approval, the item lands held; otherwise it lands with no hold."},
+		"always, in the description": {"Add a content item", confirm + "Queues a new content item for human approval. It lands unapproved with a pending approval request."},
+		"always, beside the plan":    {"Edit a content item", confirm + "When the organization's plan has publish approval the item is held. Edits the item and sends it back for human approval."},
+		"never":                      {"Add a content item", confirm + "The item never needs a person and lands approved."},
+		"never, beside the plan":     {"Add a content item", confirm + "When the organization's plan has publish approval the item is held. It never waits for a person."},
+		"no word to ask first":       {"Add a content item", "When the organization's plan has publish approval, the item lands held; otherwise it lands with no hold."},
+	}
+	for name, c := range refused {
+		if len(approvalPromiseProblems(c[0], c[1])) == 0 {
+			t.Errorf("fixture %q must be refused", name)
+		}
+	}
+
+	root := repoRootDir(t)
+	content := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta3/content_item/api.yml"))
+	for id, op := range map[string]any{
+		"insertContentItem":       mustLookup(t, content, "paths", "/api/content-items", "post"),
+		"updateContentItem":       mustLookup(t, content, "paths", "/api/content-items/{contentItemId}", "put"),
+		"updateContentItemFields": mustLookup(t, content, "paths", "/api/content-items/{contentItemId}/fields", "put"),
+	} {
+		if got := mustValue(op, "operationId"); got != id {
+			t.Fatalf("operation has operationId %v, want %s", got, id)
+		}
+		mcp := mustLookup(t, op, "x-mcp")
+		for _, problem := range approvalPromiseProblems(fmt.Sprint(mustValue(mcp, "title")), fmt.Sprint(mustValue(mcp, "description"))) {
+			t.Errorf("%s: %s", id, problem)
 		}
 	}
 }
