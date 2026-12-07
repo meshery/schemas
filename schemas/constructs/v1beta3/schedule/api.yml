@@ -9,8 +9,8 @@ info:
     schedulable commands of the posting client (`ScheduleAction`), and
     `params` has a typed layout (`ScheduleParamsPayload` on writes,
     `ScheduleParams` on reads): the profile, the platform, the driver mode,
-    the action's own arguments (`args`, a per-action whitelist) and the
-    risk profile. `params.rowNumber`, the schedule's activity number, is
+    and the action's own arguments (`args`, a per-action whitelist).
+    `params.rowNumber`, the schedule's activity number, is
     assigned by the server in the create transaction, unique among the
     live schedules of the organization, and never written by a client.
     Workers take a schedule through the generic `claim` construct, with
