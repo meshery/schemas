@@ -92,8 +92,14 @@ func (c *ConnectionDefinition) GetEntityDetail() string {
 // derived from the definition's identity and the registrant host, and an
 // existing row is kept rather than duplicated, so re-registering the same
 // models (for example on every Meshery Server boot) does not grow
-// connection_definition_dbs.
+// connection_definition_dbs. A re-registration whose content changed under the
+// same identity keeps the stored row: changing content requires a model
+// version bump. An empty kind is rejected so unrelated definitions cannot
+// collide on one identity.
 func (c *ConnectionDefinition) Create(db *database.Handler, hostID uuid.UUID) (uuid.UUID, error) {
+	if c.Kind == "" {
+		return uuid.Nil, fmt.Errorf("empty or invalid connection definition kind passed")
+	}
 	identity, err := c.GenerateID()
 	if err != nil {
 		return uuid.Nil, err

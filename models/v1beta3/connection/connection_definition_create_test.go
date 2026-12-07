@@ -137,3 +137,43 @@ func TestGenerateID_EachInputChangesIdentity(t *testing.T) {
 		require.NotEqual(t, baseID, id, name)
 	}
 }
+
+func TestCreate_RejectsEmptyKind(t *testing.T) {
+	db := newDefinitionDB(t)
+	def := newDefinition("", "github", "v1.0.0")
+	id, err := def.Create(db, uuid.Must(uuid.NewV4()))
+	require.Error(t, err)
+	require.Equal(t, uuid.Nil, id)
+	require.EqualValues(t, 0, countDefinitions(t, db))
+}
+
+// TestCreate_ChangedContentKeepsStoredRow pins what re-registration does when
+// a non-identity field changed: the first stored row is kept. Changing a
+// definition's content requires a model version bump.
+func TestCreate_ChangedContentKeepsStoredRow(t *testing.T) {
+	db := newDefinitionDB(t)
+	hostID := uuid.Must(uuid.NewV4())
+
+	first := newDefinition("github", "github", "v1.0.0")
+	first.Name = "GitHub"
+	id, err := first.Create(db, hostID)
+	require.NoError(t, err)
+
+	changed := newDefinition("github", "github", "v1.0.0")
+	changed.Name = "GitHub (renamed)"
+	changedID, err := changed.Create(db, hostID)
+	require.NoError(t, err)
+	require.Equal(t, id, changedID)
+
+	var stored ConnectionDefinition
+	require.NoError(t, db.First(&stored, "id = ?", id).Error)
+	require.Equal(t, "GitHub", stored.Name)
+	require.EqualValues(t, 1, countDefinitions(t, db))
+
+	bumped := newDefinition("github", "github", "v2.0.0")
+	bumped.Name = "GitHub (renamed)"
+	bumpedID, err := bumped.Create(db, hostID)
+	require.NoError(t, err)
+	require.NotEqual(t, id, bumpedID)
+	require.EqualValues(t, 2, countDefinitions(t, db))
+}
