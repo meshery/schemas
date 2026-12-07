@@ -41,27 +41,7 @@ const BlowhornHealthSchema: Record<string, unknown> = {
         ],
         "summary": "Get Blowhorn health",
         "operationId": "getBlowhornHealth",
-        "x-mcp": {
-          "expose": true,
-          "title": "Check the account's connection to an organization",
-          "scope": "account:read",
-          "description": "Read-only. Returns the contract version the server speaks (`contractVersion`) and whether the organization the call acts in is bound for the caller (`bound`: the caller is a live member of it), with that organization's `organizationId` when it is and the time of the check. Call it to confirm which organization your other calls will act in before writing: name one with `X-Current-Orgid` (the `organizationId` argument), or omit it to check the caller's selected organization. `bound` false means the call has no organization the caller may act in; pick one from `getUser`. An `X-Current-Orgid` that is not a UUID answers 400."
-        },
-        "description": "Returns the frozen Blowhorn contract version and whether the\norganization of the authenticated session is bound. Migrations move\nserver-side; this endpoint reports the contract the server speaks.\nThe organization is `X-Current-Orgid` when sent, otherwise the\ncaller's selected organization; an organization the caller is not a\nlive member of reads `bound` false and is not named. An\n`X-Current-Orgid` that is not a UUID answers 400.\n",
-        "parameters": [
-          {
-            "name": "X-Current-Orgid",
-            "in": "header",
-            "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
-            "schema": {
-              "type": "string",
-              "minLength": 36,
-              "maxLength": 36,
-              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-            }
-          }
-        ],
+        "description": "Returns the frozen Blowhorn contract version and whether the\norganization of the authenticated session is bound. Migrations move\nserver-side; this endpoint reports the contract the server speaks.\n",
         "responses": {
           "200": {
             "description": "Blowhorn health response",
@@ -107,88 +87,12 @@ const BlowhornHealthSchema: Record<string, unknown> = {
               }
             }
           },
-          "400": {
-            "description": "Invalid request body or request param",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
           "401": {
             "description": "Expired JWT token used or insufficient privilege",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
-                  "required": [
-                    "code",
-                    "message",
-                    "choices"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
-                      "enum": [
-                        "organization_selection_required"
-                      ]
-                    },
-                    "message": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The sentence the caller is shown."
-                    },
-                    "choices": {
-                      "type": "array",
-                      "minItems": 2,
-                      "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
-                      "items": {
-                        "type": "object",
-                        "description": "An organization the call could act in. Same fields as AvailableOrganization.",
-                        "required": [
-                          "id",
-                          "name",
-                          "description"
-                        ],
-                        "additionalProperties": false,
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid",
-                            "x-go-type": "uuid.UUID",
-                            "x-go-type-import": {
-                              "path": "github.com/gofrs/uuid"
-                            },
-                            "description": "Organization ID.",
-                            "x-go-name": "ID"
-                          },
-                          "name": {
-                            "type": "string",
-                            "description": "Name of the organization."
-                          },
-                          "description": {
-                            "type": "string",
-                            "description": "Description of the organization."
-                          }
-                        }
-                      }
-                    }
-                  }
                 }
               }
             }
@@ -272,35 +176,11 @@ const BlowhornHealthSchema: Record<string, unknown> = {
     "securitySchemes": {
       "jwt": {
         "type": "http",
-        "scheme": "bearer",
+        "scheme": "Bearer [REDACTED]",
         "bearerFormat": "JWT"
       }
     },
-    "parameters": {
-      "currentOrgId": {
-        "name": "X-Current-Orgid",
-        "in": "header",
-        "required": false,
-        "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
-        "schema": {
-          "type": "string",
-          "minLength": 36,
-          "maxLength": 36,
-          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-        }
-      }
-    },
     "responses": {
-      "400": {
-        "description": "Invalid request body or request param",
-        "content": {
-          "text/plain": {
-            "schema": {
-              "type": "string"
-            }
-          }
-        }
-      },
       "401": {
         "description": "Expired JWT token used or insufficient privilege",
         "content": {
@@ -317,72 +197,6 @@ const BlowhornHealthSchema: Record<string, unknown> = {
           "text/plain": {
             "schema": {
               "type": "string"
-            }
-          }
-        }
-      },
-      "OrganizationSelectionRequired": {
-        "description": "Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`.",
-        "content": {
-          "application/json": {
-            "schema": {
-              "type": "object",
-              "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
-              "required": [
-                "code",
-                "message",
-                "choices"
-              ],
-              "additionalProperties": false,
-              "properties": {
-                "code": {
-                  "type": "string",
-                  "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
-                  "enum": [
-                    "organization_selection_required"
-                  ]
-                },
-                "message": {
-                  "type": "string",
-                  "minLength": 1,
-                  "description": "The sentence the caller is shown."
-                },
-                "choices": {
-                  "type": "array",
-                  "minItems": 2,
-                  "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
-                  "items": {
-                    "type": "object",
-                    "description": "An organization the call could act in. Same fields as AvailableOrganization.",
-                    "required": [
-                      "id",
-                      "name",
-                      "description"
-                    ],
-                    "additionalProperties": false,
-                    "properties": {
-                      "id": {
-                        "type": "string",
-                        "format": "uuid",
-                        "x-go-type": "uuid.UUID",
-                        "x-go-type-import": {
-                          "path": "github.com/gofrs/uuid"
-                        },
-                        "description": "Organization ID.",
-                        "x-go-name": "ID"
-                      },
-                      "name": {
-                        "type": "string",
-                        "description": "Name of the organization."
-                      },
-                      "description": {
-                        "type": "string",
-                        "description": "Description of the organization."
-                      }
-                    }
-                  }
-                }
-              }
             }
           }
         }

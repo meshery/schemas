@@ -41,28 +41,9 @@ const OrganizationSchema: Record<string, unknown> = {
           }
         ],
         "summary": "Read organizations",
-        "description": "Returns organizations for the current user. `all` widens the list to every organization of the deployment and needs View All Organizations; without it the call answers 403. The list does not depend on an acting organization: `X-Current-Orgid` is accepted and does not narrow it. An `X-Current-Orgid` that is not a UUID answers 400.",
+        "description": "Returns organizations for the current user.",
         "operationId": "getOrgs",
-        "x-mcp": {
-          "expose": true,
-          "title": "List my organizations",
-          "scope": "account:read",
-          "outputSchema": "#/components/schemas/OrganizationSummaryPage",
-          "description": "Read-only. Returns a page of the organizations the caller is a live member of, each with its `id`, `name` and `description` only. Use an `id` as the `organizationId` argument of another tool to act in that organization, and ask the person which one they mean when more than one could fit. The list does not depend on the organization a call acts in. `search` matches the name. Never send `all`: it lists organizations the caller is not a member of, needs a key no scope carries, and answers 403. An `X-Current-Orgid` that is not a UUID answers 400."
-        },
         "parameters": [
-          {
-            "name": "X-Current-Orgid",
-            "in": "header",
-            "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
-            "schema": {
-              "type": "string",
-              "minLength": 36,
-              "maxLength": 36,
-              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-            }
-          },
           {
             "name": "page",
             "in": "query",
@@ -537,98 +518,12 @@ const OrganizationSchema: Record<string, unknown> = {
           "204": {
             "description": "No content"
           },
-          "400": {
-            "description": "Invalid request body or request param",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
           "401": {
             "description": "Expired JWT token used or insufficient privilege",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
-                  "required": [
-                    "code",
-                    "message",
-                    "choices"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
-                      "enum": [
-                        "organization_selection_required"
-                      ]
-                    },
-                    "message": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The sentence the caller is shown."
-                    },
-                    "choices": {
-                      "type": "array",
-                      "minItems": 2,
-                      "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
-                      "items": {
-                        "type": "object",
-                        "description": "An organization the call could act in. Same fields as AvailableOrganization.",
-                        "required": [
-                          "id",
-                          "name",
-                          "description"
-                        ],
-                        "additionalProperties": false,
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid",
-                            "x-go-type": "uuid.UUID",
-                            "x-go-type-import": {
-                              "path": "github.com/gofrs/uuid"
-                            },
-                            "description": "Organization ID.",
-                            "x-go-name": "ID"
-                          },
-                          "name": {
-                            "type": "string",
-                            "description": "Name of the organization."
-                          },
-                          "description": {
-                            "type": "string",
-                            "description": "Description of the organization."
-                          }
-                        }
-                      }
-                    }
-                  }
                 }
               }
             }
@@ -5318,7 +5213,7 @@ const OrganizationSchema: Record<string, unknown> = {
           }
         ],
         "summary": "Set or lift the organization schedule pause",
-        "description": "Sets or lifts the organization-wide schedule pause and changes nothing else about the organization: no other preference, no branding, no links. The body is the closed SchedulePausePayload (`paused` required, `reason` optional); an echoed `pausedAt` or `pausedBy` is refused with 400. `paused` true pauses every schedule in the organization, and the server records `pausedAt` and `pausedBy`. `paused` false lifts the pause and clears `reason`, `pausedAt` and `pausedBy`. The call is idempotent: sending the state the organization is already in succeeds and returns it. It answers the resulting SchedulePause. Authorization is one permission key in the organization named by `orgId` (\"Workflow Management / Schedules: Pause schedules\", in the Control Edit keychain, whose OAuth scope is `controls:write`), seeded to the organization admin role; a caller without it receives 403 and nothing is written. The broad updateOrg and patchOrgPreferences operations can still change `schedulePause`; there the change requires organization admin, as before. The caller must be a live member of the organization named by `orgId`; a caller who is not receives 404, and this operation does not take `X-Current-Orgid` (see the organization selector in docs/mcp-operation-contract.md). See docs/schedule-pause-contract.md.",
+        "description": "Sets or lifts the organization-wide schedule pause and changes nothing else about the organization: no other preference, no branding, no links. The body is the closed SchedulePausePayload (`paused` required, `reason` optional); an echoed `pausedAt` or `pausedBy` is refused with 400. `paused` true pauses every schedule in the organization, and the server records `pausedAt` and `pausedBy`. `paused` false lifts the pause and clears `reason`, `pausedAt` and `pausedBy`. The call is idempotent: sending the state the organization is already in succeeds and returns it. It answers the resulting SchedulePause. Authorization is one permission key in the organization named by `orgId` (\"Workflow Management / Schedules: Pause schedules\", in the Schedule Edit keychain, whose OAuth scope is `schedule:write`), seeded to the organization admin role; a caller without it receives 403 and nothing is written. The broad updateOrg and patchOrgPreferences operations can still change `schedulePause`; there the change requires organization admin, as before. The caller must be a live member of the organization named by `orgId`; a caller who is not receives 404, and this operation does not take `X-Current-Orgid` (see the organization selector in docs/mcp-operation-contract.md). See docs/schedule-pause-contract.md.",
         "operationId": "updateOrgSchedulePause",
         "parameters": [
           {
@@ -6254,87 +6149,9 @@ const OrganizationSchema: Record<string, unknown> = {
             }
           }
         }
-      },
-      "OrganizationSelectionRequired": {
-        "description": "Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`.",
-        "content": {
-          "application/json": {
-            "schema": {
-              "type": "object",
-              "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
-              "required": [
-                "code",
-                "message",
-                "choices"
-              ],
-              "additionalProperties": false,
-              "properties": {
-                "code": {
-                  "type": "string",
-                  "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
-                  "enum": [
-                    "organization_selection_required"
-                  ]
-                },
-                "message": {
-                  "type": "string",
-                  "minLength": 1,
-                  "description": "The sentence the caller is shown."
-                },
-                "choices": {
-                  "type": "array",
-                  "minItems": 2,
-                  "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
-                  "items": {
-                    "type": "object",
-                    "description": "An organization the call could act in. Same fields as AvailableOrganization.",
-                    "required": [
-                      "id",
-                      "name",
-                      "description"
-                    ],
-                    "additionalProperties": false,
-                    "properties": {
-                      "id": {
-                        "type": "string",
-                        "format": "uuid",
-                        "x-go-type": "uuid.UUID",
-                        "x-go-type-import": {
-                          "path": "github.com/gofrs/uuid"
-                        },
-                        "description": "Organization ID.",
-                        "x-go-name": "ID"
-                      },
-                      "name": {
-                        "type": "string",
-                        "description": "Name of the organization."
-                      },
-                      "description": {
-                        "type": "string",
-                        "description": "Description of the organization."
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
       }
     },
     "parameters": {
-      "currentOrgId": {
-        "name": "X-Current-Orgid",
-        "in": "header",
-        "required": false,
-        "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
-        "schema": {
-          "type": "string",
-          "minLength": 36,
-          "maxLength": 36,
-          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-        }
-      },
       "orgId": {
         "name": "orgId",
         "in": "path",
@@ -9468,87 +9285,6 @@ const OrganizationSchema: Record<string, unknown> = {
                   "x-go-type-import": {
                     "path": "database/sql"
                   },
-                  "x-go-type-skip-optional-pointer": true
-                }
-              }
-            }
-          }
-        }
-      },
-      "OrganizationSummary": {
-        "type": "object",
-        "description": "An organization as a hosted MCP tool returns it (each item of OrganizationSummaryPage, the `outputSchema` of getOrgs): its `id`, `name` and `description` only, the fields an organization selection `choices` item carries. A projection of AvailableOrganization that never carries the open invitation id, the custom domain, the owner, the location or the metadata a server may serve on the row.",
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "description": "Organization ID.",
-            "x-go-name": "ID",
-            "type": "string",
-            "format": "uuid",
-            "x-go-type": "uuid.UUID",
-            "x-go-type-import": {
-              "path": "github.com/gofrs/uuid"
-            }
-          },
-          "name": {
-            "description": "Name of the organization.",
-            "type": "string",
-            "x-go-type-skip-optional-pointer": true
-          },
-          "description": {
-            "description": "Description of the organization.",
-            "type": "string",
-            "x-go-type-skip-optional-pointer": true
-          }
-        }
-      },
-      "OrganizationSummaryPage": {
-        "type": "object",
-        "description": "A page of organizations, each as an OrganizationSummary: the projection a hosted MCP tool returns for getOrgs.",
-        "additionalProperties": false,
-        "properties": {
-          "page": {
-            "type": "integer",
-            "description": "Zero-based page index returned in this response.",
-            "minimum": 0
-          },
-          "pageSize": {
-            "type": "integer",
-            "description": "Maximum number of items returned on each page.",
-            "minimum": 1
-          },
-          "totalCount": {
-            "type": "integer",
-            "description": "Total number of items across all pages.",
-            "minimum": 0
-          },
-          "organizations": {
-            "type": "array",
-            "description": "Organizations in this page.",
-            "items": {
-              "x-go-type": "OrganizationSummary",
-              "type": "object",
-              "description": "An organization as a hosted MCP tool returns it (each item of OrganizationSummaryPage, the `outputSchema` of getOrgs): its `id`, `name` and `description` only, the fields an organization selection `choices` item carries. A projection of AvailableOrganization that never carries the open invitation id, the custom domain, the owner, the location or the metadata a server may serve on the row.",
-              "additionalProperties": false,
-              "properties": {
-                "id": {
-                  "description": "Organization ID.",
-                  "x-go-name": "ID",
-                  "type": "string",
-                  "format": "uuid",
-                  "x-go-type": "uuid.UUID",
-                  "x-go-type-import": {
-                    "path": "github.com/gofrs/uuid"
-                  }
-                },
-                "name": {
-                  "description": "Name of the organization.",
-                  "type": "string",
-                  "x-go-type-skip-optional-pointer": true
-                },
-                "description": {
-                  "description": "Description of the organization.",
-                  "type": "string",
                   "x-go-type-skip-optional-pointer": true
                 }
               }

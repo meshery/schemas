@@ -230,30 +230,6 @@ type OrganizationPayload struct {
 	Region      Text                `json:"region,omitempty" yaml:"region,omitempty"`
 }
 
-// OrganizationSummary An organization as a hosted MCP tool returns it (each item of OrganizationSummaryPage, the `outputSchema` of getOrgs): its `id`, `name` and `description` only, the fields an organization selection `choices` item carries. A projection of AvailableOrganization that never carries the open invitation id, the custom domain, the owner, the location or the metadata a server may serve on the row.
-type OrganizationSummary struct {
-	Description Text `json:"description,omitempty" yaml:"description,omitempty"`
-
-	// Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-	ID   *UUID `json:"id,omitempty" yaml:"id,omitempty"`
-	Name Text  `json:"name,omitempty" yaml:"name,omitempty"`
-}
-
-// OrganizationSummaryPage A page of organizations, each as an OrganizationSummary: the projection a hosted MCP tool returns for getOrgs.
-type OrganizationSummaryPage struct {
-	// Organizations Organizations in this page.
-	Organizations *[]OrganizationSummary `json:"organizations,omitempty" yaml:"organizations,omitempty"`
-
-	// Page Zero-based page index returned in this response.
-	Page *int `json:"page,omitempty" yaml:"page,omitempty"`
-
-	// PageSize Maximum number of items returned on each page.
-	PageSize *int `json:"pageSize,omitempty" yaml:"pageSize,omitempty"`
-
-	// TotalCount Total number of items across all pages.
-	TotalCount *int `json:"totalCount,omitempty" yaml:"totalCount,omitempty"`
-}
-
 // OrganizationsPage Paginated list of organizations.
 type OrganizationsPage struct {
 	// Organizations Organizations in this page.
@@ -475,7 +451,7 @@ type IfMatch = string
 type Order = string
 
 // OrgId defines model for orgId.
-type OrgId = string
+type OrgId = core.OrganizationId
 
 // Page defines model for page.
 type Page = int
@@ -491,6 +467,3 @@ type TeamId = core.TeamId
 
 // UserId defines model for userId.
 type UserId = core.UserUuid
-
-// CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
-type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError

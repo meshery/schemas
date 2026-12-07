@@ -7,7 +7,7 @@ const ContentItemSchema: Record<string, unknown> = {
   "openapi": "3.0.0",
   "info": {
     "title": "ContentItem",
-    "description": "OpenAPI schema for content items - fingerprinted content\nvalues keyed by organization and row number, with conditional\nupdates.\nAn item's `data` is typed (`ContentItemData`): the keys the posting\nclient reads, with their types and the platform spellings it posts to.\nKeys outside the typed set are kept as given. `date_promoted`,\n`promotion_link` and `extra[\"Approved by\"]` record what the posting\nclient and a person did; an AI app (an OAuth client) may send them only\nunchanged.\nThree writes change an item: `updateContentItem` replaces the fields it\nsends (a sent `data` replaces the whole blob), `updateContentItemFields`\nmerges the `data` keys it sends into the stored ones, and\n`retractContentItem` takes a queued item back out of the queue without\ndeleting it. All three are conditional on the item's fingerprint.\nPer-item rules of engagement and thread links are not part of this\ncontract: the posting client cannot run them yet, so a write that sends\n`rulesOfEngagement`, `threadId`, `replyToId` or `threadIndex` is refused\nwith a 400 like any other unknown field (docs/content-item-contract.md).\nAn item's approval is resolved at insert and again at each content edit\nfrom its `approvalPolicy` (explicit `required` or `not_required` wins;\n`inherit` or absent inherits from higher-level settings, hierarchy defined\nin https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until\nthe upstream policies exist, `inherit` or absent resolves by the\norganization's plan: to `required` for a write by an AI app (an OAuth\nclient) when the plan has publish approval, and to `not_required` for\nevery other write. The posting client posts an item only when its\n`data.approved` is true (marked ready) and its `approved` is true (no\nhold), so a hold is the second gate, never the only one (the two-gate\nrule in docs/content-item-contract.md).\nA content edit that resolves to required resets an approved item to\nunapproved. Any content edit supersedes the item's open request, if any,\nand an item it leaves unapproved gets a fresh pending request for the\ncontent as it now is, so after the edit an unapproved item has an open\nrequest (see updateContentItem and the invariant in\ndocs/content-item-contract.md). A change to `approvalPolicy` alone whose\nresolved result is required resets an approved item the same way. Only a person\nholding Decide Content Item Approvals may write an `approvalPolicy` value\nthat changes the stored one.\nOrganization scope: every operation acts only in the organization the\nsession resolved to (X-Current-Orgid, then the user's selected\norganization), and only when the caller is a live member of it.\nAuthorization: each operation requires one permission key in that\norganization (Catalog Management / Content Items: View Content\nItems for the reads, Create Content Item, Edit Content Item, Retract\nContent Item and Delete Content Item for the writes); a caller without\nit receives a\n403 before any row is read. Past that check, an id that does not name\na live content item of the organization, and a caller who is not a\nlive member of it, receive the same 404, so the existence of another\norganization's rows is never disclosed.\n",
+    "description": "OpenAPI schema for content items - fingerprinted content\nvalues keyed by organization and row number, with conditional\nupdates.\nA content item may carry its own rules of engagement\n(`rulesOfEngagement`), which can only tighten the rules its profile and\nplatform run under, and may belong to a thread (`threadId`,\n`replyToId`, `threadIndex`): the parts of a split post, or the replies\nof a conversation between profiles.\nAn item's approval is resolved at insert and again at each content edit\nfrom its `approvalPolicy` (explicit `required` or `not_required` wins;\n`inherit` or absent inherits from higher-level settings, hierarchy defined\nin https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until\nthe upstream policies exist, `inherit` or absent resolves to `required`.\nA content edit that resolves to required resets an approved item to\nunapproved. Any content edit supersedes the item's open request, if any,\nand an item it leaves unapproved gets a fresh pending request for the\ncontent as it now is, so after the edit an unapproved item has an open\nrequest (see updateContentItem and the invariant in\ndocs/content-item-contract.md). A change to `approvalPolicy` alone whose\nresolved result is required resets an approved item the same way. Only a person\nholding Decide Content Item Approvals may write an `approvalPolicy` value\nthat changes the stored one.\nOrganization scope: every operation acts only in the organization the\nsession resolved to (X-Current-Orgid, then the user's selected\norganization), and only when the caller is a live member of it.\nAuthorization: each operation requires one permission key in that\norganization (Catalog Management / Content Items: View Content\nItems for the reads, Create Content Item, Edit Content Item and\nDelete Content Item for the writes); a caller without it receives a\n403 before any row is read. Past that check, an id that does not name\na live content item of the organization, and a caller who is not a\nlive member of it, receive the same 404, so the existence of another\norganization's rows is never disclosed.\n",
     "version": "v1beta3",
     "contact": {
       "name": "Meshery Maintainers",
@@ -45,9 +45,9 @@ const ContentItemSchema: Record<string, unknown> = {
           "expose": true,
           "title": "List content items",
           "scope": "content:read",
-          "description": "Read-only. Returns a paginated list of the live content items in the organization of the authenticated session, ordered by `rowNumber` unless `order` names another column (`rowNumber`, `createdAt`, `updatedAt`). `search` matches the profile or the content values, case-insensitively. Each item's `data` holds what it posts (`platform`, `message_text` and the other typed keys), whether it is marked ready (`data.approved`) and, once posted, `date_promoted` and `promotion_link`; its `approved` is false while a person's approval is pending. An `X-Current-Orgid` that is not a UUID answers 400."
+          "description": "Read-only. Returns a paginated list of the live content items in the organization of the authenticated session, ordered by `rowNumber` unless `order` names another column (`rowNumber`, `createdAt`, `updatedAt`). `search` matches the profile or the content values, case-insensitively. `threadId` returns one whole thread: the root item it names and every live item whose `threadId` names it, ordered by `threadIndex` (the root first) unless `order` names another column. A `threadId` or `X-Current-Orgid` that is not a UUID answers 400."
         },
-        "description": "Returns a paginated list of the live content items in the\norganization of the authenticated session, ordered by `rowNumber`\nunless `order` names another column (`rowNumber`, `createdAt`,\n`updatedAt`). `search` matches the profile or the content values,\ncase-insensitively. An `X-Current-Orgid` that is not a UUID answers\n400. A `threadId` query parameter is not part of this operation; a\nserver ignores it like any unknown query parameter.\n",
+        "description": "Returns a paginated list of the live content items in the\norganization of the authenticated session, ordered by `rowNumber`\nunless `order` names another column (`rowNumber`, `createdAt`,\n`updatedAt`). `search` matches the profile or the content values,\ncase-insensitively. `threadId` returns one whole thread: the root\nitem it names and every live item whose `threadId` names it,\nordered by `threadIndex` (the root first) unless `order` names\nanother column. A `threadId` or `X-Current-Orgid` that is not a\nUUID answers 400.\n",
         "parameters": [
           {
             "name": "page",
@@ -103,6 +103,21 @@ const ContentItemSchema: Record<string, unknown> = {
             }
           },
           {
+            "name": "threadId",
+            "in": "query",
+            "required": false,
+            "description": "Return one thread: the root item this ID names and every live item\nwhose `threadId` names it.\n",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+              "x-go-type": "uuid.UUID",
+              "x-go-type-import": {
+                "path": "github.com/gofrs/uuid"
+              }
+            }
+          },
+          {
             "name": "X-Current-Orgid",
             "in": "header",
             "required": false,
@@ -145,7 +160,7 @@ const ContentItemSchema: Record<string, unknown> = {
                         "x-go-type": "ContentItem",
                         "$schema": "http://json-schema.org/draft-07/schema#",
                         "title": "Content Item Schema",
-                        "description": "Server-returned content item as persisted by the owning service.\nContent items carry a row number and a server-computed fingerprint over\ntheir canonical values; updates are conditional on the fingerprint the\nwriter read, so stale writes are refused rather than silently applied.\n`data` is typed by `ContentItemData` (the keys the posting client reads).\nA retracted item keeps its row and records who retracted it. See\ndocs/content-item-contract.md.\n",
+                        "description": "Server-returned content item as persisted by the owning service.\nContent items carry a row number and a server-computed fingerprint over\ntheir canonical values; updates are conditional on the fingerprint the\nwriter read, so stale writes are refused rather than silently applied.\nAn item may carry its own rules of engagement, which can only tighten,\nand may belong to a thread through `threadId`, `replyToId` and\n`threadIndex`. See docs/content-item-contract.md.\n",
                         "type": "object",
                         "additionalProperties": false,
                         "required": [
@@ -159,35 +174,35 @@ const ContentItemSchema: Record<string, unknown> = {
                         ],
                         "properties": {
                           "id": {
-                            "description": "Server-generated content item ID.",
-                            "x-oapi-codegen-extra-tags": {
-                              "db": "id"
-                            },
-                            "x-order": 1,
                             "type": "string",
                             "format": "uuid",
+                            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
                             "x-go-type": "uuid.UUID",
                             "x-go-type-import": {
                               "path": "github.com/gofrs/uuid"
-                            }
+                            },
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "id"
+                            },
+                            "x-order": 1
                           },
                           "organizationId": {
-                            "description": "Owning organization ID. Derived from the authenticated session, never client-settable.",
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                            "x-go-type": "uuid.UUID",
+                            "x-go-type-import": {
+                              "path": "github.com/gofrs/uuid"
+                            },
                             "x-go-name": "OrganizationID",
                             "x-oapi-codegen-extra-tags": {
                               "db": "organization_id"
                             },
-                            "x-order": 2,
-                            "type": "string",
-                            "format": "uuid",
-                            "x-go-type": "uuid.UUID",
-                            "x-go-type-import": {
-                              "path": "github.com/gofrs/uuid"
-                            }
+                            "x-order": 2
                           },
                           "profile": {
                             "type": "string",
-                            "description": "ID of the owning profile, a profile of the organization. Items stored before writes were checked may carry another subject, which the posting client reads as a profile name.\n",
+                            "description": "Subject of the owning profile.",
                             "minLength": 1,
                             "maxLength": 255,
                             "x-oapi-codegen-extra-tags": {
@@ -206,7 +221,7 @@ const ContentItemSchema: Record<string, unknown> = {
                           },
                           "fingerprint": {
                             "type": "string",
-                            "description": "Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without `mediaAssetIds` hashes exactly as it did before the field existed. Every write that changes one of them changes it, a result write-back and a retraction included. Server-computed; used for conditional updates.\n",
+                            "description": "Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `rulesOfEngagement` and `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without them hashes exactly as it did before the fields existed. The thread fields are fixed at insert and are not part of it. Server-computed; used for conditional updates.\n",
                             "minLength": 1,
                             "maxLength": 255,
                             "x-oapi-codegen-extra-tags": {
@@ -215,7 +230,8 @@ const ContentItemSchema: Record<string, unknown> = {
                             "x-order": 5
                           },
                           "data": {
-                            "description": "The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.\n",
+                            "type": "object",
+                            "description": "Content values, stored as a JSON blob.",
                             "x-go-type": "core.Map",
                             "x-go-type-import": {
                               "path": "github.com/meshery/schemas/models/core",
@@ -225,179 +241,7 @@ const ContentItemSchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "data"
                             },
-                            "x-order": 6,
-                            "type": "object",
-                            "additionalProperties": true,
-                            "properties": {
-                              "platform": {
-                                "type": "string",
-                                "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
-                                "enum": [
-                                  "linkedin",
-                                  "x",
-                                  "twitter",
-                                  "reddit",
-                                  "hn",
-                                  "slack",
-                                  "bluesky",
-                                  "bsky",
-                                  "github",
-                                  "youtube",
-                                  "layer5",
-                                  "meshery"
-                                ],
-                                "x-enum-varnames": [
-                                  "ContentItemPlatformLinkedin",
-                                  "ContentItemPlatformX",
-                                  "ContentItemPlatformTwitter",
-                                  "ContentItemPlatformReddit",
-                                  "ContentItemPlatformHn",
-                                  "ContentItemPlatformSlack",
-                                  "ContentItemPlatformBluesky",
-                                  "ContentItemPlatformBsky",
-                                  "ContentItemPlatformGithub",
-                                  "ContentItemPlatformYoutube",
-                                  "ContentItemPlatformLayer5",
-                                  "ContentItemPlatformMeshery"
-                                ]
-                              },
-                              "approved": {
-                                "type": "boolean",
-                                "nullable": true,
-                                "description": "Marked ready: the first posting gate. `true` lets the posting\nclient post the item once no hold is open (the typed `approved`\nof the item is true); absent, `null` or `false` keeps it a draft\nthat never posts. Only a boolean is accepted: a text value such\nas \"no\" would read as ready to an older posting client.\n"
-                              },
-                              "promote_on": {
-                                "type": "string",
-                                "format": "date-time",
-                                "nullable": true,
-                                "description": "The earliest time the item may post, an RFC 3339 time with a\nzone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent\nor `null`, the item posts at the next posting run once both\ngates are open.\n"
-                              },
-                              "message_text": {
-                                "type": "string",
-                                "nullable": true,
-                                "maxLength": 40000,
-                                "description": "The text to post: the post body on LinkedIn, X, Bluesky, Reddit\n(a text post) and Slack, the comment text when `comment_on` is\nset, the description of a YouTube upload, and the text of a\nHacker News text submission.\n"
-                              },
-                              "title": {
-                                "type": "string",
-                                "nullable": true,
-                                "maxLength": 300,
-                                "description": "The title of a Hacker News submission, a Reddit post or a\nYouTube upload. Unused on the other platforms.\n"
-                              },
-                              "destination": {
-                                "type": "string",
-                                "nullable": true,
-                                "maxLength": 2048,
-                                "description": "Where the post goes: `r/<name>` on Reddit; a channel (`#name`),\na person (`@name`) or a Slack link on Slack; the link a Hacker\nNews submission points at; on LinkedIn, the name of one of the\nprofile's configured Group or Page destinations. Absent, the\nitem posts to the profile's own feed.\n"
-                              },
-                              "encoded_post": {
-                                "type": "string",
-                                "nullable": true,
-                                "maxLength": 40000,
-                                "description": "The pre-encoded form of a LinkedIn feed post, when the item\ncarries one; the posting client passes it with `message_text`.\nUnused on the other platforms.\n"
-                              },
-                              "image_url": {
-                                "type": "string",
-                                "nullable": true,
-                                "maxLength": 2048,
-                                "pattern": "^(https?://\\S+)?$",
-                                "description": "An http or https link to the image to attach on X or LinkedIn,\nfetched without credentials when the item posts.\n"
-                              },
-                              "video_url": {
-                                "type": "string",
-                                "nullable": true,
-                                "maxLength": 2048,
-                                "pattern": "^(https?://\\S+)?$",
-                                "description": "An http or https link to the video to attach on X or LinkedIn,\nor to upload to YouTube, fetched without credentials.\n"
-                              },
-                              "gdrive_link": {
-                                "type": "string",
-                                "nullable": true,
-                                "maxLength": 2048,
-                                "pattern": "^(https?://\\S+)?$",
-                                "description": "A shared Google Drive link to the image, used when `image_url`\nis empty; the posting client turns it into a direct download\nlink and fetches it without credentials.\n"
-                              },
-                              "amplify": {
-                                "type": "string",
-                                "nullable": true,
-                                "maxLength": 2048,
-                                "description": "The post to amplify instead of writing a new one: a link to an\nX or LinkedIn post to repost (with `message_text` as the\nrepost's own words when set), or the GitHub issue or pull\nrequest to react to. A profile never amplifies its own post.\n"
-                              },
-                              "comment_on": {
-                                "type": "string",
-                                "nullable": true,
-                                "maxLength": 2048,
-                                "pattern": "^(https?://\\S+)?$",
-                                "description": "A link to the post to comment on with `message_text`, on\nLinkedIn, X, Reddit, Hacker News or YouTube.\n"
-                              },
-                              "date_promoted": {
-                                "type": "string",
-                                "nullable": true,
-                                "maxLength": 65535,
-                                "description": "Result key, written by the posting client: when the item was\nposted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time\nzone, `<profile>: <time>` entries joined by `; ` for an item\naddressed to every profile, or `clicked, outcome not read\n<time>` when a submission's outcome could not be read. Set means\nposted: the item is not posted again. An AI app may send it only\nas stored.\n"
-                              },
-                              "promotion_link": {
-                                "type": "string",
-                                "nullable": true,
-                                "maxLength": 65535,
-                                "description": "Result key, written by the posting client: the link of the\npublished post, or `<profile>: <link>` entries joined by `; ` for\nan item addressed to every profile. An AI app may send it only\nas stored.\n"
-                              },
-                              "extra": {
-                                "type": "object",
-                                "additionalProperties": true,
-                                "nullable": true,
-                                "description": "Values beside the posting columns: the YouTube settings, the record\nof who marked the item ready, and any key a writer keeps for itself\n(kept as given). In a merge (`updateContentItemFields`) it is merged\none level down, and a key sent as `null` is removed.\n",
-                                "properties": {
-                                  "Visibility": {
-                                    "type": "string",
-                                    "nullable": true,
-                                    "description": "YouTube only. Who can see the upload.",
-                                    "enum": [
-                                      "private",
-                                      "unlisted",
-                                      "public"
-                                    ],
-                                    "x-enum-varnames": [
-                                      "ContentItemVisibilityPrivate",
-                                      "ContentItemVisibilityUnlisted",
-                                      "ContentItemVisibilityPublic"
-                                    ]
-                                  },
-                                  "Short": {
-                                    "type": "string",
-                                    "nullable": true,
-                                    "description": "YouTube only. Whether the upload is a Short.",
-                                    "enum": [
-                                      "yes",
-                                      "no"
-                                    ],
-                                    "x-enum-varnames": [
-                                      "ContentItemShortYes",
-                                      "ContentItemShortNo"
-                                    ]
-                                  },
-                                  "Community": {
-                                    "type": "string",
-                                    "nullable": true,
-                                    "description": "YouTube only. Whether the upload is shared to the channel's community.",
-                                    "enum": [
-                                      "yes",
-                                      "no"
-                                    ],
-                                    "x-enum-varnames": [
-                                      "ContentItemCommunityYes",
-                                      "ContentItemCommunityNo"
-                                    ]
-                                  },
-                                  "Approved by": {
-                                    "type": "string",
-                                    "nullable": true,
-                                    "maxLength": 500,
-                                    "description": "Record key: who marked the item ready and when, as\n`<who> at <time>`, written when a person marks it ready in the\napp. Display only; it approves nothing. An AI app may send it\nonly as stored.\n"
-                                  }
-                                }
-                              }
-                            }
+                            "x-order": 6
                           },
                           "createdAt": {
                             "description": "Timestamp of content item creation.",
@@ -436,19 +280,155 @@ const ContentItemSchema: Record<string, unknown> = {
                             "x-order": 9
                           },
                           "createdBy": {
-                            "description": "ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.\n",
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                            "x-go-type": "uuid.UUID",
+                            "x-go-type-import": {
+                              "path": "github.com/gofrs/uuid"
+                            },
                             "x-go-name": "CreatedBy",
                             "x-oapi-codegen-extra-tags": {
                               "db": "created_by",
                               "json": "createdBy,omitempty"
                             },
-                            "x-order": 10,
+                            "x-order": 10
+                          },
+                          "rulesOfEngagement": {
+                            "description": "The item's own rules of engagement, set by the order that wrote it. They can only tighten: the client that runs the item applies the stricter of these and the rules that apply to the item's profile and platform without them, and the warm-up and the pause after a sign-in challenge always apply. The server validates the shape and stores the value; it does not resolve it. Omitted when the item has none, in which case the item runs under the rules that apply without them.\n",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "rules_of_engagement",
+                              "json": "rulesOfEngagement,omitempty"
+                            },
+                            "x-order": 11,
+                            "type": "object",
+                            "x-generate-db-helpers": true,
+                            "additionalProperties": false,
+                            "required": [
+                              "preset"
+                            ],
+                            "properties": {
+                              "preset": {
+                                "x-go-type": "posturev1beta3.Posture",
+                                "x-go-type-import": {
+                                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                  "name": "posturev1beta3"
+                                },
+                                "description": "The preset the item asks for. It applies only when it is at\nleast as cautious as the preset its profile and platform\nresolve to.\n",
+                                "$schema": "http://json-schema.org/draft-07/schema#",
+                                "title": "Posture Schema",
+                                "type": "string",
+                                "enum": [
+                                  "cautious",
+                                  "standard",
+                                  "brisk"
+                                ]
+                              },
+                              "dials": {
+                                "description": "Dials changed for this item only. Omitted when none were\nchanged; present, the item's rules read as adjusted.\n",
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                  "pace": {
+                                    "type": "string",
+                                    "description": "Typing and interaction pace.",
+                                    "enum": [
+                                      "slow",
+                                      "normal",
+                                      "fast"
+                                    ],
+                                    "x-enum-varnames": [
+                                      "ContentItemPaceSlow",
+                                      "ContentItemPaceNormal",
+                                      "ContentItemPaceFast"
+                                    ]
+                                  },
+                                  "minDelaySeconds": {
+                                    "type": "integer",
+                                    "description": "Least time, in seconds, between two public actions on one platform for one profile.",
+                                    "minimum": 0,
+                                    "maximum": 86400
+                                  },
+                                  "quietHours": {
+                                    "description": "Local hours with no public actions.",
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                      "start",
+                                      "end"
+                                    ],
+                                    "properties": {
+                                      "start": {
+                                        "type": "integer",
+                                        "description": "Local hour the window opens.",
+                                        "minimum": 0,
+                                        "maximum": 23
+                                      },
+                                      "end": {
+                                        "type": "integer",
+                                        "description": "Local hour the window closes.",
+                                        "minimum": 0,
+                                        "maximum": 23
+                                      }
+                                    }
+                                  },
+                                  "capFraction": {
+                                    "type": "number",
+                                    "format": "double",
+                                    "description": "Share of each built-in daily cap the item may use, above 0 and at most 1.",
+                                    "minimum": 0,
+                                    "exclusiveMinimum": true,
+                                    "maximum": 1
+                                  },
+                                  "noMouseMove": {
+                                    "type": "boolean",
+                                    "description": "Whether the item runs without pointer movement."
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "threadId": {
                             "type": "string",
                             "format": "uuid",
-                            "x-go-type": "uuid.UUID",
+                            "x-go-type": "core.Uuid",
                             "x-go-type-import": {
-                              "path": "github.com/gofrs/uuid"
-                            }
+                              "path": "github.com/meshery/schemas/models/core",
+                              "name": "core"
+                            },
+                            "description": "ID of the root item of the thread this item belongs to: the first post of a split thread, or the first transmission of a conversation between profiles. Omitted on a standalone item and on a root itself; a root is the item other items name here. Set on insert only.\n",
+                            "x-go-name": "ThreadID",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "thread_id",
+                              "json": "threadId,omitempty"
+                            },
+                            "x-order": 12
+                          },
+                          "replyToId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "x-go-type": "core.Uuid",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/core",
+                              "name": "core"
+                            },
+                            "description": "ID of the item this item answers directly: the thread root or another item of the same thread. A split thread's part names the part before it; a reply in a conversation between profiles names the transmission above it. Omitted when the item answers nothing. Never set without `threadId`. Set on insert only.\n",
+                            "x-go-name": "ReplyToID",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "reply_to_id",
+                              "json": "replyToId,omitempty"
+                            },
+                            "x-order": 13
+                          },
+                          "threadIndex": {
+                            "type": "integer",
+                            "description": "Position of the item in its thread, counting the root as 0. Present exactly when `threadId` is, unique among the live items of the thread, and greater than the position of the item named by `replyToId`. Set on insert only.\n",
+                            "minimum": 1,
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "thread_index",
+                              "json": "threadIndex,omitempty"
+                            },
+                            "x-order": 14
                           },
                           "mediaAssetIds": {
                             "type": "array",
@@ -469,18 +449,18 @@ const ContentItemSchema: Record<string, unknown> = {
                               "db": "media_asset_ids",
                               "json": "mediaAssetIds,omitempty"
                             },
-                            "x-order": 11
+                            "x-order": 15
                           },
                           "approved": {
                             "type": "boolean",
-                            "description": "Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.\n",
+                            "description": "Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item. The client that runs the queue reads this field. For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.\n",
                             "default": false,
                             "x-go-type-skip-optional-pointer": true,
                             "x-oapi-codegen-extra-tags": {
                               "db": "approved",
                               "json": "approved"
                             },
-                            "x-order": 12
+                            "x-order": 16
                           },
                           "createdByClient": {
                             "type": "string",
@@ -490,15 +470,15 @@ const ContentItemSchema: Record<string, unknown> = {
                               "db": "created_by_client",
                               "json": "createdByClient,omitempty"
                             },
-                            "x-order": 13
+                            "x-order": 17
                           },
                           "approvalPolicy": {
-                            "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` for a write by an AI app when the plan has publish approval, and to `not_required` for every other write. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
+                            "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves to `required`. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent in the interim, which resolves to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
                             "x-oapi-codegen-extra-tags": {
                               "db": "approval_policy",
                               "json": "approvalPolicy,omitempty"
                             },
-                            "x-order": 14,
+                            "x-order": 18,
                             "type": "string",
                             "enum": [
                               "required",
@@ -514,17 +494,17 @@ const ContentItemSchema: Record<string, unknown> = {
                           "approvalRequired": {
                             "type": "boolean",
                             "readOnly": true,
-                            "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` for a write by an AI app when the organization's plan has publish approval and to `false` for every other write. Absent on items inserted before this field shipped.\n",
+                            "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves to `true` (approval source `fallback`). Absent on items inserted before this field shipped.\n",
                             "x-oapi-codegen-extra-tags": {
                               "db": "approval_required",
                               "json": "approvalRequired,omitempty"
                             },
-                            "x-order": 15
+                            "x-order": 19
                           },
                           "approvalPolicySource": {
                             "type": "string",
                             "readOnly": true,
-                            "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
+                            "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and approval is required. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
                             "enum": [
                               "item",
                               "workspace",
@@ -544,57 +524,6 @@ const ContentItemSchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "approval_policy_source",
                               "json": "approvalPolicySource,omitempty"
-                            },
-                            "x-order": 16
-                          },
-                          "retractedAt": {
-                            "type": "string",
-                            "format": "date-time",
-                            "description": "When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.\n",
-                            "nullable": true,
-                            "x-go-type": "core.NullTime",
-                            "x-go-type-import": {
-                              "path": "github.com/meshery/schemas/models/core",
-                              "name": "core"
-                            },
-                            "x-oapi-codegen-extra-tags": {
-                              "db": "retracted_at",
-                              "json": "retractedAt,omitempty"
-                            },
-                            "x-order": 17
-                          },
-                          "retractedBy": {
-                            "description": "ID of the user whose session last retracted the item. Server-set, never in a payload. Omitted on an item never retracted.\n",
-                            "x-go-name": "RetractedBy",
-                            "x-oapi-codegen-extra-tags": {
-                              "db": "retracted_by",
-                              "json": "retractedBy,omitempty"
-                            },
-                            "x-order": 18,
-                            "type": "string",
-                            "format": "uuid",
-                            "x-go-type": "uuid.UUID",
-                            "x-go-type-import": {
-                              "path": "github.com/gofrs/uuid"
-                            }
-                          },
-                          "retractedByClient": {
-                            "type": "string",
-                            "description": "OAuth client ID of the AI app that last retracted the item, from the access token. Server-set, never in a payload. Empty or omitted when a person retracted it, or when it was never retracted.\n",
-                            "maxLength": 255,
-                            "x-oapi-codegen-extra-tags": {
-                              "db": "retracted_by_client",
-                              "json": "retractedByClient,omitempty"
-                            },
-                            "x-order": 19
-                          },
-                          "retractionReason": {
-                            "type": "string",
-                            "description": "The `reason` sent with the last retraction, shown to the person who decides the item's request. Server-set from that call, never in a content payload. Omitted when none was sent.\n",
-                            "maxLength": 500,
-                            "x-oapi-codegen-extra-tags": {
-                              "db": "retraction_reason",
-                              "json": "retractionReason,omitempty"
                             },
                             "x-order": 20
                           }
@@ -797,9 +726,9 @@ const ContentItemSchema: Record<string, unknown> = {
         "operationId": "insertContentItem",
         "x-mcp": {
           "expose": true,
-          "title": "Add a content item to the queue",
+          "title": "Queue a content item for approval",
           "scope": "content:write",
-          "description": "Adds one planned post to the organization's queue. Send `profile`, the id of one of the organization's profiles, and `data`: `platform` (linkedin, x, reddit, hn, slack, bluesky, github or youtube), `message_text`, and what the platform needs of `title`, `destination`, `encoded_post`, `image_url`, `video_url`, `gdrive_link`, `amplify` and `comment_on`; `promote_on` (an RFC 3339 time) holds it until then. It posts only when both gates are open: `data.approved` is true (marked ready; leave it out to keep a draft) and no hold is open (`approved` is true). When the organization's plan has publish approval, the item lands held, with `approved` false and a pending approval request that only a person decides in the app (no tool can approve or deny); otherwise it lands with no hold, and a ready item posts at the next posting run. Never send `date_promoted`, `promotion_link` or `extra[\"Approved by\"]`: the posting client and people record them, and a value from an AI app answers 400. Send `idempotencyKey` so a retry is safe: the same key with the same request returns the first result and creates nothing again, and the same key with a different request answers 422. The organization's AI apps may create 100 items per UTC day in all; past that the call answers 429 until midnight UTC. An `approvalPolicy` of `required` or `not_required` answers 403 for an AI app, so omit it. An unknown field, a value outside its type, a `profile` that names no profile of the organization or an `X-Current-Orgid` that is not a UUID answers 400."
+          "description": "Queues a new content item for human approval. It lands unapproved with a pending approval request; only a person approves it in the app, and no tool can. Send `profile` and the content `data`. Send an `Idempotency-Key` so a retry is safe: the same key with the same request returns the first result and creates nothing again, and the same key with a different request answers 422. An `approvalPolicy` of `required` or `not_required` answers 403 for an AI app, so omit it. A per-organization daily limit on items created by AI apps answers 429. An `X-Current-Orgid` that is not a UUID answers 400."
         },
         "parameters": [
           {
@@ -826,34 +755,33 @@ const ContentItemSchema: Record<string, unknown> = {
             }
           }
         ],
-        "description": "Inserts a new content item. Insert-only: any supplied\n`id` and `expectedFingerprint` are ignored; existing rows change\nonly through the conditional `updateContentItem`. The\n`fingerprint` is server-computed. Row numbers are unique across\nthe live content items of the organization, whatever their\n`profile`. When `rowNumber` is omitted the server assigns the next\nrow number of the organization (one more than the highest row\nnumber the organization has used, counting soft-deleted content\nitems so a deleted item's number is not handed out again by\nassignment), atomically with the insert, so\nconcurrent inserts never receive the same number. An organization\nthat has never had a content item is assigned row number 1 first.\nA supplied\n`rowNumber` that another live content item of the organization\nalready holds refuses the insert with a 409 (`code`\n`row_number_taken`).\nThe body is closed: a field it does not declare is refused with a\n400 and nothing is inserted. That includes `rulesOfEngagement`,\n`threadId`, `replyToId` and `threadIndex`, which the posting client\ncannot run (docs/content-item-contract.md, \"Not in the contract\").\n`data` is checked against `ContentItemData` (types, the platform\nspellings, the `promote_on` time, lengths), and a value outside it\nis refused with a 400; keys outside the typed set are stored as\ngiven. `profile` must name a live profile of the session\norganization, else 400.\nResult and record keys: a write by an AI app (the access token\ncarries an OAuth client) that sends a non-empty `date_promoted`,\n`promotion_link` or `extra[\"Approved by\"]` is refused with a 400\nand nothing is inserted. A person's write and the posting client's\nmay set them.\nEach `mediaAssetIds` entry must name a media asset of the session\norganization, else 400 (the same 400 for a missing, another\norganization's and a deleted asset), on insert and on update alike.\nEach must also be a `ready` asset: a `pending`, `rejected` or\n`expired` asset answers 400 too, so an approver always reviews media\nwhose bytes are final (a `ready` asset's bytes never change).\nDeleting an asset afterwards does not check content item\nreferences, so the posting client still checks readiness when the\nitem posts.\nAn AI app's inserts count against a cap of 100 items per\norganization per UTC day (items whose `createdByClient` is set,\ndeleted ones included); an insert past it answers 429 with a\n`Retry-After` that reaches the next midnight UTC.\nThe optional `Idempotency-Key` header makes the insert safe to\nretry: within 24 hours the same key with the same request hash\nreturns the first response without inserting again, and the same\nkey with a different request hash answers 422 and inserts nothing.\nA retry with the same key that arrives while the first request with\nthat key is still being processed answers 409 with the body `code`\n`idempotency_key_in_flight` and inserts nothing. Once the first request\nhas finished without a 5xx, a retry receives the stored response; after\na 5xx, a retry is processed as new. Precedence: while the\nfirst request with a key is in flight, every retry with that key\nanswers 409 whatever its body; only once the first request has finished\ndoes a retry with a different body answer 422. An in-flight claim on a\nrequest that never finished expires 24 hours after it was taken, the\nsame TTL as the stored response (no shorter in-flight lease applies),\nand a retry after that is processed as new. The permanent 409 of\nthis operation carries `row_number_taken`, so a client tells the\nin-flight case by its `code`.\nA caller whose effective keys lack Decide Content Item Approvals in\nthe session organization who sends `approvalPolicy` `required` or\n`not_required` gets a 403 and nothing is inserted; a caller holding\nthat key may send any value. Omitted or `inherit`, the item inherits\n(the server stores both as null, so they are the same value). The server resolves the effective approval once,\nhere: when it is required the item lands `approved` false with a\npending `content_item_approval` request; when it is not required the\nserver sets `approved` true and opens no request. Interim: until the\nupstream policies exist, inherit resolves by the organization's plan:\nto required for a write by an AI app when the plan has publish\napproval, and to not required for every other write.\n`approved` is never in the payload (docs/content-item-contract.md,\nApproval policy).\n",
+        "description": "Inserts a new content item. Insert-only: any supplied\n`id` and `expectedFingerprint` are ignored; existing rows change\nonly through the conditional `updateContentItem`. The\n`fingerprint` is server-computed. Row numbers are unique across\nthe live content items of the organization, whatever their\n`profile`. When `rowNumber` is omitted the server assigns the next\nrow number of the organization (one more than the highest row\nnumber the organization has used, counting soft-deleted content\nitems so a deleted item's number is not handed out again by\nassignment), atomically with the insert, so\nconcurrent inserts never receive the same number. An organization\nthat has never had a content item is assigned row number 1 first.\nA supplied\n`rowNumber` that another live content item of the organization\nalready holds refuses the insert with a 409 (`code`\n`row_number_taken`).\nA `rulesOfEngagement` outside its schema (an unknown preset or\ndial, or a value out of range) is refused with a 400, on insert\nand on update alike.\nEach `mediaAssetIds` entry must name a media asset of the session\norganization, else 400 (the same 400 for a missing, another\norganization's and a deleted asset), on insert and on update alike.\nEach must also be a `ready` asset: a `pending`, `rejected` or\n`expired` asset answers 400 too, so an approver always reviews media\nwhose bytes are final (a `ready` asset's bytes never change).\nDeleting an asset afterwards does not check content item\nreferences, so the posting client still checks readiness when the\nitem posts.\nThread fields are checked against the organization's live content\nitems in the same transaction as the insert, and a violation is\nrefused with a 400: `threadId` must name a live item of the\norganization that is not itself part of a thread; `replyToId`\nrequires `threadId` and must name that root or a live item of the\nsame thread; `threadIndex` is required exactly when `threadId` is\ngiven and must exceed the position of the item `replyToId` names\n(the root counts as 0). An item of another organization, a deleted\nitem and a missing one receive the same 400. A `threadIndex` that\nanother live item of the same thread already holds refuses the\ninsert with a 409 (`code` `thread_index_taken`).\nThe optional `Idempotency-Key` header makes the insert safe to\nretry: within 24 hours the same key with the same request hash\nreturns the first response without inserting again, and the same\nkey with a different request hash answers 422 and inserts nothing.\nA retry with the same key that arrives while the first request with\nthat key is still being processed answers 409 with the body `code`\n`idempotency_key_in_flight` and inserts nothing. Once the first request\nhas finished without a 5xx, a retry receives the stored response; after\na 5xx, a retry is processed as new. Precedence: while the\nfirst request with a key is in flight, every retry with that key\nanswers 409 whatever its body; only once the first request has finished\ndoes a retry with a different body answer 422. An in-flight claim on a\nrequest that never finished expires 24 hours after it was taken, the\nsame TTL as the stored response (no shorter in-flight lease applies),\nand a retry after that is processed as new. The permanent 409s of\nthis operation carry `row_number_taken` and `thread_index_taken`, so\na client tells the in-flight case by its `code`.\nA caller whose effective keys lack Decide Content Item Approvals in\nthe session organization who sends `approvalPolicy` `required` or\n`not_required` gets a 403 and nothing is inserted; a caller holding\nthat key may send any value. Omitted or `inherit`, the item inherits\n(the server stores both as null, so they are the same value). The server resolves the effective approval once,\nhere: when it is required the item lands `approved` false with a\npending `content_item_approval` request; when it is not required the\nserver sets `approved` true and opens no request. Interim: until the\nupstream policies exist, inherit resolves to required.\n`approved` is never in the payload (docs/content-item-contract.md,\nApproval policy).\n",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
-                "additionalProperties": false,
-                "description": "Payload for inserting or updating a content item (`insertContentItem`\nand `updateContentItem`). Contains only client-settable fields, and it\nis closed: a server refuses a field it does not declare with a 400 and\nwrites nothing. The owning `organizationId` (derived from the\nauthenticated session), the server-computed `fingerprint`, the\nserver-set `createdByClient`, `approved` (set only by\n`approveRequest` in the request construct), the server-computed\n`approvalRequired` and `approvalPolicySource`, the retraction record\n(set only by `retractContentItem`) and the server-generated\n`createdAt` / `updatedAt` timestamps are intentionally excluded.\n`approvalPolicy` is the one approval field a write carries; a caller\nwithout Decide Content Item Approvals may send only the stored value,\nor omit it (docs/content-item-contract.md, Approval policy).\n",
+                "description": "Payload for inserting or updating a content item.\nContains only client-settable fields; the owning\n`organizationId` (derived from the authenticated session), the\nserver-computed `fingerprint`, the server-set `createdByClient`,\n`approved` (set only by `approveRequest` in the request construct),\nthe server-computed `approvalRequired` and `approvalPolicySource`\nand the server-generated `createdAt` / `updatedAt` timestamps are\nintentionally excluded. `approvalPolicy` is the one approval field a\nwrite carries; a caller without Decide Content Item Approvals may send\nonly the stored value, or omit it (docs/content-item-contract.md,\nApproval policy).\n",
                 "required": [
                   "profile"
                 ],
                 "properties": {
                   "id": {
-                    "description": "Existing content item ID for updates; ignored on insert.",
-                    "x-oapi-codegen-extra-tags": {
-                      "json": "id,omitempty"
-                    },
                     "type": "string",
                     "format": "uuid",
+                    "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
                     "x-go-type": "uuid.UUID",
                     "x-go-type-import": {
                       "path": "github.com/gofrs/uuid"
+                    },
+                    "x-oapi-codegen-extra-tags": {
+                      "json": "id,omitempty"
                     }
                   },
                   "profile": {
                     "type": "string",
-                    "description": "ID of the owning profile: a live profile of the session\norganization. A write that sets it, or changes it, to a value\nthat names no such profile is refused with a 400; a write that\nsends back the stored value is never refused for it.\n",
+                    "description": "Subject of the owning profile.",
                     "minLength": 1,
                     "maxLength": 255
                   },
@@ -863,190 +791,150 @@ const ContentItemSchema: Record<string, unknown> = {
                     "minimum": 1
                   },
                   "data": {
-                    "description": "The content values (`ContentItemData`). On insert, the item's\nvalues; on update, a sent `data` replaces the stored blob whole\nand an omitted one keeps it.\n",
+                    "type": "object",
+                    "description": "Content values, stored as a JSON blob.",
                     "x-go-type": "core.Map",
                     "x-go-type-import": {
                       "path": "github.com/meshery/schemas/models/core",
                       "name": "core"
                     },
-                    "x-go-type-skip-optional-pointer": true,
-                    "type": "object",
-                    "additionalProperties": true,
-                    "properties": {
-                      "platform": {
-                        "type": "string",
-                        "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
-                        "enum": [
-                          "linkedin",
-                          "x",
-                          "twitter",
-                          "reddit",
-                          "hn",
-                          "slack",
-                          "bluesky",
-                          "bsky",
-                          "github",
-                          "youtube",
-                          "layer5",
-                          "meshery"
-                        ],
-                        "x-enum-varnames": [
-                          "ContentItemPlatformLinkedin",
-                          "ContentItemPlatformX",
-                          "ContentItemPlatformTwitter",
-                          "ContentItemPlatformReddit",
-                          "ContentItemPlatformHn",
-                          "ContentItemPlatformSlack",
-                          "ContentItemPlatformBluesky",
-                          "ContentItemPlatformBsky",
-                          "ContentItemPlatformGithub",
-                          "ContentItemPlatformYoutube",
-                          "ContentItemPlatformLayer5",
-                          "ContentItemPlatformMeshery"
-                        ]
-                      },
-                      "approved": {
-                        "type": "boolean",
-                        "nullable": true,
-                        "description": "Marked ready: the first posting gate. `true` lets the posting\nclient post the item once no hold is open (the typed `approved`\nof the item is true); absent, `null` or `false` keeps it a draft\nthat never posts. Only a boolean is accepted: a text value such\nas \"no\" would read as ready to an older posting client.\n"
-                      },
-                      "promote_on": {
-                        "type": "string",
-                        "format": "date-time",
-                        "nullable": true,
-                        "description": "The earliest time the item may post, an RFC 3339 time with a\nzone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent\nor `null`, the item posts at the next posting run once both\ngates are open.\n"
-                      },
-                      "message_text": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 40000,
-                        "description": "The text to post: the post body on LinkedIn, X, Bluesky, Reddit\n(a text post) and Slack, the comment text when `comment_on` is\nset, the description of a YouTube upload, and the text of a\nHacker News text submission.\n"
-                      },
-                      "title": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 300,
-                        "description": "The title of a Hacker News submission, a Reddit post or a\nYouTube upload. Unused on the other platforms.\n"
-                      },
-                      "destination": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 2048,
-                        "description": "Where the post goes: `r/<name>` on Reddit; a channel (`#name`),\na person (`@name`) or a Slack link on Slack; the link a Hacker\nNews submission points at; on LinkedIn, the name of one of the\nprofile's configured Group or Page destinations. Absent, the\nitem posts to the profile's own feed.\n"
-                      },
-                      "encoded_post": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 40000,
-                        "description": "The pre-encoded form of a LinkedIn feed post, when the item\ncarries one; the posting client passes it with `message_text`.\nUnused on the other platforms.\n"
-                      },
-                      "image_url": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 2048,
-                        "pattern": "^(https?://\\S+)?$",
-                        "description": "An http or https link to the image to attach on X or LinkedIn,\nfetched without credentials when the item posts.\n"
-                      },
-                      "video_url": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 2048,
-                        "pattern": "^(https?://\\S+)?$",
-                        "description": "An http or https link to the video to attach on X or LinkedIn,\nor to upload to YouTube, fetched without credentials.\n"
-                      },
-                      "gdrive_link": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 2048,
-                        "pattern": "^(https?://\\S+)?$",
-                        "description": "A shared Google Drive link to the image, used when `image_url`\nis empty; the posting client turns it into a direct download\nlink and fetches it without credentials.\n"
-                      },
-                      "amplify": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 2048,
-                        "description": "The post to amplify instead of writing a new one: a link to an\nX or LinkedIn post to repost (with `message_text` as the\nrepost's own words when set), or the GitHub issue or pull\nrequest to react to. A profile never amplifies its own post.\n"
-                      },
-                      "comment_on": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 2048,
-                        "pattern": "^(https?://\\S+)?$",
-                        "description": "A link to the post to comment on with `message_text`, on\nLinkedIn, X, Reddit, Hacker News or YouTube.\n"
-                      },
-                      "date_promoted": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 65535,
-                        "description": "Result key, written by the posting client: when the item was\nposted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time\nzone, `<profile>: <time>` entries joined by `; ` for an item\naddressed to every profile, or `clicked, outcome not read\n<time>` when a submission's outcome could not be read. Set means\nposted: the item is not posted again. An AI app may send it only\nas stored.\n"
-                      },
-                      "promotion_link": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 65535,
-                        "description": "Result key, written by the posting client: the link of the\npublished post, or `<profile>: <link>` entries joined by `; ` for\nan item addressed to every profile. An AI app may send it only\nas stored.\n"
-                      },
-                      "extra": {
-                        "type": "object",
-                        "additionalProperties": true,
-                        "nullable": true,
-                        "description": "Values beside the posting columns: the YouTube settings, the record\nof who marked the item ready, and any key a writer keeps for itself\n(kept as given). In a merge (`updateContentItemFields`) it is merged\none level down, and a key sent as `null` is removed.\n",
-                        "properties": {
-                          "Visibility": {
-                            "type": "string",
-                            "nullable": true,
-                            "description": "YouTube only. Who can see the upload.",
-                            "enum": [
-                              "private",
-                              "unlisted",
-                              "public"
-                            ],
-                            "x-enum-varnames": [
-                              "ContentItemVisibilityPrivate",
-                              "ContentItemVisibilityUnlisted",
-                              "ContentItemVisibilityPublic"
-                            ]
-                          },
-                          "Short": {
-                            "type": "string",
-                            "nullable": true,
-                            "description": "YouTube only. Whether the upload is a Short.",
-                            "enum": [
-                              "yes",
-                              "no"
-                            ],
-                            "x-enum-varnames": [
-                              "ContentItemShortYes",
-                              "ContentItemShortNo"
-                            ]
-                          },
-                          "Community": {
-                            "type": "string",
-                            "nullable": true,
-                            "description": "YouTube only. Whether the upload is shared to the channel's community.",
-                            "enum": [
-                              "yes",
-                              "no"
-                            ],
-                            "x-enum-varnames": [
-                              "ContentItemCommunityYes",
-                              "ContentItemCommunityNo"
-                            ]
-                          },
-                          "Approved by": {
-                            "type": "string",
-                            "nullable": true,
-                            "maxLength": 500,
-                            "description": "Record key: who marked the item ready and when, as\n`<who> at <time>`, written when a person marks it ready in the\napp. Display only; it approves nothing. An AI app may send it\nonly as stored.\n"
-                          }
-                        }
-                      }
-                    }
+                    "x-go-type-skip-optional-pointer": true
                   },
                   "expectedFingerprint": {
                     "type": "string",
                     "description": "Optimistic-concurrency precondition for update: when supplied,\nthe update applies only when the stored fingerprint still\nmatches, and is refused with a 409 otherwise. Ignored on\ninsert.\n",
                     "maxLength": 255
+                  },
+                  "rulesOfEngagement": {
+                    "allOf": [
+                      {
+                        "type": "object",
+                        "x-generate-db-helpers": true,
+                        "additionalProperties": false,
+                        "description": "A content item's own rules of engagement: a Posture preset and,\noptionally, dials changed for this item only. Every value can only\ntighten. The client that runs the item resolves the effective rules\nas the stricter of these and the rules that apply to its profile and\nplatform without them (the more cautious preset wins, and each dial\napplies only where it is stricter than the resolved preset's own);\nthe warm-up and the pause after a sign-in challenge always apply.\nThe server validates the shape and stores the value as given; it\nnever resolves or loosens it.\n",
+                        "required": [
+                          "preset"
+                        ],
+                        "properties": {
+                          "preset": {
+                            "x-go-type": "posturev1beta3.Posture",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                              "name": "posturev1beta3"
+                            },
+                            "description": "The preset the item asks for. It applies only when it is at\nleast as cautious as the preset its profile and platform\nresolve to.\n",
+                            "$schema": "http://json-schema.org/draft-07/schema#",
+                            "title": "Posture Schema",
+                            "type": "string",
+                            "enum": [
+                              "cautious",
+                              "standard",
+                              "brisk"
+                            ]
+                          },
+                          "dials": {
+                            "description": "Dials changed for this item only. Omitted when none were\nchanged; present, the item's rules read as adjusted.\n",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "pace": {
+                                "type": "string",
+                                "description": "Typing and interaction pace.",
+                                "enum": [
+                                  "slow",
+                                  "normal",
+                                  "fast"
+                                ],
+                                "x-enum-varnames": [
+                                  "ContentItemPaceSlow",
+                                  "ContentItemPaceNormal",
+                                  "ContentItemPaceFast"
+                                ]
+                              },
+                              "minDelaySeconds": {
+                                "type": "integer",
+                                "description": "Least time, in seconds, between two public actions on one platform for one profile.",
+                                "minimum": 0,
+                                "maximum": 86400
+                              },
+                              "quietHours": {
+                                "description": "Local hours with no public actions.",
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "start",
+                                  "end"
+                                ],
+                                "properties": {
+                                  "start": {
+                                    "type": "integer",
+                                    "description": "Local hour the window opens.",
+                                    "minimum": 0,
+                                    "maximum": 23
+                                  },
+                                  "end": {
+                                    "type": "integer",
+                                    "description": "Local hour the window closes.",
+                                    "minimum": 0,
+                                    "maximum": 23
+                                  }
+                                }
+                              },
+                              "capFraction": {
+                                "type": "number",
+                                "format": "double",
+                                "description": "Share of each built-in daily cap the item may use, above 0 and at most 1.",
+                                "minimum": 0,
+                                "exclusiveMinimum": true,
+                                "maximum": 1
+                              },
+                              "noMouseMove": {
+                                "type": "boolean",
+                                "description": "Whether the item runs without pointer movement."
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ],
+                    "description": "The item's own rules of engagement, which can only tighten the\nrules its profile and platform run under. Omitted on insert, the\nitem has none; omitted on update, the stored rules are kept;\n`null` on update clears them.\n",
+                    "nullable": true,
+                    "x-oapi-codegen-extra-tags": {
+                      "json": "rulesOfEngagement,omitempty"
+                    }
+                  },
+                  "threadId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "x-go-type": "core.Uuid",
+                    "x-go-type-import": {
+                      "path": "github.com/meshery/schemas/models/core",
+                      "name": "core"
+                    },
+                    "description": "ID of the thread's root item. Read on insert; on update it must\nbe omitted or equal the stored value.\n",
+                    "x-go-name": "ThreadID",
+                    "x-oapi-codegen-extra-tags": {
+                      "json": "threadId,omitempty"
+                    }
+                  },
+                  "replyToId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "x-go-type": "core.Uuid",
+                    "x-go-type-import": {
+                      "path": "github.com/meshery/schemas/models/core",
+                      "name": "core"
+                    },
+                    "description": "ID of the item this item answers directly: the root named by\n`threadId` or an item of the same thread. Requires `threadId`.\nRead on insert; on update it must be omitted or equal the stored\nvalue.\n",
+                    "x-go-name": "ReplyToID",
+                    "x-oapi-codegen-extra-tags": {
+                      "json": "replyToId,omitempty"
+                    }
+                  },
+                  "threadIndex": {
+                    "type": "integer",
+                    "description": "Position of the item in its thread, the root counting as 0.\nRequired exactly when `threadId` is given. Read on insert; on\nupdate it must be omitted or equal the stored value.\n",
+                    "minimum": 1
                   },
                   "mediaAssetIds": {
                     "type": "array",
@@ -1068,7 +956,7 @@ const ContentItemSchema: Record<string, unknown> = {
                     }
                   },
                   "approvalPolicy": {
-                    "description": "The item's own approval policy. Optional: omitted on insert, the\nitem inherits; omitted on update, the stored value is kept;\n`inherit` on update clears an explicit value back to inherit; the\nfield does not accept null.\nA caller without Decide Content Item Approvals in the session\norganization is refused with a 403 and nothing changes when it\nsends a value that would change the stored one: on insert,\n`required` or `not_required`; on update, a value different from\nthe stored one (absent and `inherit` are one value, since the\nserver stores `inherit` as null). Sending back the unchanged stored value\nis accepted, and an omitted value on update keeps the stored one and is\nnever refused. An AI app token never carries that key. Interim: until\nthe upstream policies exist, `inherit` or absent resolves by the\norganization's plan (to `required` for a write by an AI app when\nthe plan has publish approval, to `not_required` otherwise), and\nthe item's approval source is `item` for an explicit value or\n`fallback` for `inherit` or absent.\n",
+                    "description": "The item's own approval policy. Optional: omitted on insert, the\nitem inherits; omitted on update, the stored value is kept;\n`inherit` on update clears an explicit value back to inherit; the\nfield does not accept null.\nA caller without Decide Content Item Approvals in the session\norganization is refused with a 403 and nothing changes when it\nsends a value that would change the stored one: on insert,\n`required` or `not_required`; on update, a value different from\nthe stored one (absent and `inherit` are one value, since the\nserver stores `inherit` as null). Sending back the unchanged stored value\nis accepted, and an omitted value on update keeps the stored one and is\nnever refused. An AI app token never carries that key. Interim: until\nthe upstream policies exist, `inherit` or absent resolves to\n`required`, and the item's approval source is `item` for an\nexplicit value or `fallback` for `inherit` or absent.\n",
                     "x-oapi-codegen-extra-tags": {
                       "json": "approvalPolicy,omitempty"
                     },
@@ -1097,7 +985,7 @@ const ContentItemSchema: Record<string, unknown> = {
                 "schema": {
                   "$schema": "http://json-schema.org/draft-07/schema#",
                   "title": "Content Item Schema",
-                  "description": "Server-returned content item as persisted by the owning service.\nContent items carry a row number and a server-computed fingerprint over\ntheir canonical values; updates are conditional on the fingerprint the\nwriter read, so stale writes are refused rather than silently applied.\n`data` is typed by `ContentItemData` (the keys the posting client reads).\nA retracted item keeps its row and records who retracted it. See\ndocs/content-item-contract.md.\n",
+                  "description": "Server-returned content item as persisted by the owning service.\nContent items carry a row number and a server-computed fingerprint over\ntheir canonical values; updates are conditional on the fingerprint the\nwriter read, so stale writes are refused rather than silently applied.\nAn item may carry its own rules of engagement, which can only tighten,\nand may belong to a thread through `threadId`, `replyToId` and\n`threadIndex`. See docs/content-item-contract.md.\n",
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
@@ -1111,35 +999,35 @@ const ContentItemSchema: Record<string, unknown> = {
                   ],
                   "properties": {
                     "id": {
-                      "description": "Server-generated content item ID.",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "id"
-                      },
-                      "x-order": 1,
                       "type": "string",
                       "format": "uuid",
+                      "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
                       "x-go-type": "uuid.UUID",
                       "x-go-type-import": {
                         "path": "github.com/gofrs/uuid"
-                      }
+                      },
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "id"
+                      },
+                      "x-order": 1
                     },
                     "organizationId": {
-                      "description": "Owning organization ID. Derived from the authenticated session, never client-settable.",
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
                       "x-go-name": "OrganizationID",
                       "x-oapi-codegen-extra-tags": {
                         "db": "organization_id"
                       },
-                      "x-order": 2,
-                      "type": "string",
-                      "format": "uuid",
-                      "x-go-type": "uuid.UUID",
-                      "x-go-type-import": {
-                        "path": "github.com/gofrs/uuid"
-                      }
+                      "x-order": 2
                     },
                     "profile": {
                       "type": "string",
-                      "description": "ID of the owning profile, a profile of the organization. Items stored before writes were checked may carry another subject, which the posting client reads as a profile name.\n",
+                      "description": "Subject of the owning profile.",
                       "minLength": 1,
                       "maxLength": 255,
                       "x-oapi-codegen-extra-tags": {
@@ -1158,7 +1046,7 @@ const ContentItemSchema: Record<string, unknown> = {
                     },
                     "fingerprint": {
                       "type": "string",
-                      "description": "Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without `mediaAssetIds` hashes exactly as it did before the field existed. Every write that changes one of them changes it, a result write-back and a retraction included. Server-computed; used for conditional updates.\n",
+                      "description": "Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `rulesOfEngagement` and `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without them hashes exactly as it did before the fields existed. The thread fields are fixed at insert and are not part of it. Server-computed; used for conditional updates.\n",
                       "minLength": 1,
                       "maxLength": 255,
                       "x-oapi-codegen-extra-tags": {
@@ -1167,7 +1055,8 @@ const ContentItemSchema: Record<string, unknown> = {
                       "x-order": 5
                     },
                     "data": {
-                      "description": "The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.\n",
+                      "type": "object",
+                      "description": "Content values, stored as a JSON blob.",
                       "x-go-type": "core.Map",
                       "x-go-type-import": {
                         "path": "github.com/meshery/schemas/models/core",
@@ -1177,179 +1066,7 @@ const ContentItemSchema: Record<string, unknown> = {
                       "x-oapi-codegen-extra-tags": {
                         "db": "data"
                       },
-                      "x-order": 6,
-                      "type": "object",
-                      "additionalProperties": true,
-                      "properties": {
-                        "platform": {
-                          "type": "string",
-                          "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
-                          "enum": [
-                            "linkedin",
-                            "x",
-                            "twitter",
-                            "reddit",
-                            "hn",
-                            "slack",
-                            "bluesky",
-                            "bsky",
-                            "github",
-                            "youtube",
-                            "layer5",
-                            "meshery"
-                          ],
-                          "x-enum-varnames": [
-                            "ContentItemPlatformLinkedin",
-                            "ContentItemPlatformX",
-                            "ContentItemPlatformTwitter",
-                            "ContentItemPlatformReddit",
-                            "ContentItemPlatformHn",
-                            "ContentItemPlatformSlack",
-                            "ContentItemPlatformBluesky",
-                            "ContentItemPlatformBsky",
-                            "ContentItemPlatformGithub",
-                            "ContentItemPlatformYoutube",
-                            "ContentItemPlatformLayer5",
-                            "ContentItemPlatformMeshery"
-                          ]
-                        },
-                        "approved": {
-                          "type": "boolean",
-                          "nullable": true,
-                          "description": "Marked ready: the first posting gate. `true` lets the posting\nclient post the item once no hold is open (the typed `approved`\nof the item is true); absent, `null` or `false` keeps it a draft\nthat never posts. Only a boolean is accepted: a text value such\nas \"no\" would read as ready to an older posting client.\n"
-                        },
-                        "promote_on": {
-                          "type": "string",
-                          "format": "date-time",
-                          "nullable": true,
-                          "description": "The earliest time the item may post, an RFC 3339 time with a\nzone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent\nor `null`, the item posts at the next posting run once both\ngates are open.\n"
-                        },
-                        "message_text": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 40000,
-                          "description": "The text to post: the post body on LinkedIn, X, Bluesky, Reddit\n(a text post) and Slack, the comment text when `comment_on` is\nset, the description of a YouTube upload, and the text of a\nHacker News text submission.\n"
-                        },
-                        "title": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 300,
-                          "description": "The title of a Hacker News submission, a Reddit post or a\nYouTube upload. Unused on the other platforms.\n"
-                        },
-                        "destination": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "description": "Where the post goes: `r/<name>` on Reddit; a channel (`#name`),\na person (`@name`) or a Slack link on Slack; the link a Hacker\nNews submission points at; on LinkedIn, the name of one of the\nprofile's configured Group or Page destinations. Absent, the\nitem posts to the profile's own feed.\n"
-                        },
-                        "encoded_post": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 40000,
-                          "description": "The pre-encoded form of a LinkedIn feed post, when the item\ncarries one; the posting client passes it with `message_text`.\nUnused on the other platforms.\n"
-                        },
-                        "image_url": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "pattern": "^(https?://\\S+)?$",
-                          "description": "An http or https link to the image to attach on X or LinkedIn,\nfetched without credentials when the item posts.\n"
-                        },
-                        "video_url": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "pattern": "^(https?://\\S+)?$",
-                          "description": "An http or https link to the video to attach on X or LinkedIn,\nor to upload to YouTube, fetched without credentials.\n"
-                        },
-                        "gdrive_link": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "pattern": "^(https?://\\S+)?$",
-                          "description": "A shared Google Drive link to the image, used when `image_url`\nis empty; the posting client turns it into a direct download\nlink and fetches it without credentials.\n"
-                        },
-                        "amplify": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "description": "The post to amplify instead of writing a new one: a link to an\nX or LinkedIn post to repost (with `message_text` as the\nrepost's own words when set), or the GitHub issue or pull\nrequest to react to. A profile never amplifies its own post.\n"
-                        },
-                        "comment_on": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "pattern": "^(https?://\\S+)?$",
-                          "description": "A link to the post to comment on with `message_text`, on\nLinkedIn, X, Reddit, Hacker News or YouTube.\n"
-                        },
-                        "date_promoted": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 65535,
-                          "description": "Result key, written by the posting client: when the item was\nposted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time\nzone, `<profile>: <time>` entries joined by `; ` for an item\naddressed to every profile, or `clicked, outcome not read\n<time>` when a submission's outcome could not be read. Set means\nposted: the item is not posted again. An AI app may send it only\nas stored.\n"
-                        },
-                        "promotion_link": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 65535,
-                          "description": "Result key, written by the posting client: the link of the\npublished post, or `<profile>: <link>` entries joined by `; ` for\nan item addressed to every profile. An AI app may send it only\nas stored.\n"
-                        },
-                        "extra": {
-                          "type": "object",
-                          "additionalProperties": true,
-                          "nullable": true,
-                          "description": "Values beside the posting columns: the YouTube settings, the record\nof who marked the item ready, and any key a writer keeps for itself\n(kept as given). In a merge (`updateContentItemFields`) it is merged\none level down, and a key sent as `null` is removed.\n",
-                          "properties": {
-                            "Visibility": {
-                              "type": "string",
-                              "nullable": true,
-                              "description": "YouTube only. Who can see the upload.",
-                              "enum": [
-                                "private",
-                                "unlisted",
-                                "public"
-                              ],
-                              "x-enum-varnames": [
-                                "ContentItemVisibilityPrivate",
-                                "ContentItemVisibilityUnlisted",
-                                "ContentItemVisibilityPublic"
-                              ]
-                            },
-                            "Short": {
-                              "type": "string",
-                              "nullable": true,
-                              "description": "YouTube only. Whether the upload is a Short.",
-                              "enum": [
-                                "yes",
-                                "no"
-                              ],
-                              "x-enum-varnames": [
-                                "ContentItemShortYes",
-                                "ContentItemShortNo"
-                              ]
-                            },
-                            "Community": {
-                              "type": "string",
-                              "nullable": true,
-                              "description": "YouTube only. Whether the upload is shared to the channel's community.",
-                              "enum": [
-                                "yes",
-                                "no"
-                              ],
-                              "x-enum-varnames": [
-                                "ContentItemCommunityYes",
-                                "ContentItemCommunityNo"
-                              ]
-                            },
-                            "Approved by": {
-                              "type": "string",
-                              "nullable": true,
-                              "maxLength": 500,
-                              "description": "Record key: who marked the item ready and when, as\n`<who> at <time>`, written when a person marks it ready in the\napp. Display only; it approves nothing. An AI app may send it\nonly as stored.\n"
-                            }
-                          }
-                        }
-                      }
+                      "x-order": 6
                     },
                     "createdAt": {
                       "description": "Timestamp of content item creation.",
@@ -1388,19 +1105,155 @@ const ContentItemSchema: Record<string, unknown> = {
                       "x-order": 9
                     },
                     "createdBy": {
-                      "description": "ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.\n",
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
                       "x-go-name": "CreatedBy",
                       "x-oapi-codegen-extra-tags": {
                         "db": "created_by",
                         "json": "createdBy,omitempty"
                       },
-                      "x-order": 10,
+                      "x-order": 10
+                    },
+                    "rulesOfEngagement": {
+                      "description": "The item's own rules of engagement, set by the order that wrote it. They can only tighten: the client that runs the item applies the stricter of these and the rules that apply to the item's profile and platform without them, and the warm-up and the pause after a sign-in challenge always apply. The server validates the shape and stores the value; it does not resolve it. Omitted when the item has none, in which case the item runs under the rules that apply without them.\n",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "rules_of_engagement",
+                        "json": "rulesOfEngagement,omitempty"
+                      },
+                      "x-order": 11,
+                      "type": "object",
+                      "x-generate-db-helpers": true,
+                      "additionalProperties": false,
+                      "required": [
+                        "preset"
+                      ],
+                      "properties": {
+                        "preset": {
+                          "x-go-type": "posturev1beta3.Posture",
+                          "x-go-type-import": {
+                            "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                            "name": "posturev1beta3"
+                          },
+                          "description": "The preset the item asks for. It applies only when it is at\nleast as cautious as the preset its profile and platform\nresolve to.\n",
+                          "$schema": "http://json-schema.org/draft-07/schema#",
+                          "title": "Posture Schema",
+                          "type": "string",
+                          "enum": [
+                            "cautious",
+                            "standard",
+                            "brisk"
+                          ]
+                        },
+                        "dials": {
+                          "description": "Dials changed for this item only. Omitted when none were\nchanged; present, the item's rules read as adjusted.\n",
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "pace": {
+                              "type": "string",
+                              "description": "Typing and interaction pace.",
+                              "enum": [
+                                "slow",
+                                "normal",
+                                "fast"
+                              ],
+                              "x-enum-varnames": [
+                                "ContentItemPaceSlow",
+                                "ContentItemPaceNormal",
+                                "ContentItemPaceFast"
+                              ]
+                            },
+                            "minDelaySeconds": {
+                              "type": "integer",
+                              "description": "Least time, in seconds, between two public actions on one platform for one profile.",
+                              "minimum": 0,
+                              "maximum": 86400
+                            },
+                            "quietHours": {
+                              "description": "Local hours with no public actions.",
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "start",
+                                "end"
+                              ],
+                              "properties": {
+                                "start": {
+                                  "type": "integer",
+                                  "description": "Local hour the window opens.",
+                                  "minimum": 0,
+                                  "maximum": 23
+                                },
+                                "end": {
+                                  "type": "integer",
+                                  "description": "Local hour the window closes.",
+                                  "minimum": 0,
+                                  "maximum": 23
+                                }
+                              }
+                            },
+                            "capFraction": {
+                              "type": "number",
+                              "format": "double",
+                              "description": "Share of each built-in daily cap the item may use, above 0 and at most 1.",
+                              "minimum": 0,
+                              "exclusiveMinimum": true,
+                              "maximum": 1
+                            },
+                            "noMouseMove": {
+                              "type": "boolean",
+                              "description": "Whether the item runs without pointer movement."
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "threadId": {
                       "type": "string",
                       "format": "uuid",
-                      "x-go-type": "uuid.UUID",
+                      "x-go-type": "core.Uuid",
                       "x-go-type-import": {
-                        "path": "github.com/gofrs/uuid"
-                      }
+                        "path": "github.com/meshery/schemas/models/core",
+                        "name": "core"
+                      },
+                      "description": "ID of the root item of the thread this item belongs to: the first post of a split thread, or the first transmission of a conversation between profiles. Omitted on a standalone item and on a root itself; a root is the item other items name here. Set on insert only.\n",
+                      "x-go-name": "ThreadID",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "thread_id",
+                        "json": "threadId,omitempty"
+                      },
+                      "x-order": 12
+                    },
+                    "replyToId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "x-go-type": "core.Uuid",
+                      "x-go-type-import": {
+                        "path": "github.com/meshery/schemas/models/core",
+                        "name": "core"
+                      },
+                      "description": "ID of the item this item answers directly: the thread root or another item of the same thread. A split thread's part names the part before it; a reply in a conversation between profiles names the transmission above it. Omitted when the item answers nothing. Never set without `threadId`. Set on insert only.\n",
+                      "x-go-name": "ReplyToID",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "reply_to_id",
+                        "json": "replyToId,omitempty"
+                      },
+                      "x-order": 13
+                    },
+                    "threadIndex": {
+                      "type": "integer",
+                      "description": "Position of the item in its thread, counting the root as 0. Present exactly when `threadId` is, unique among the live items of the thread, and greater than the position of the item named by `replyToId`. Set on insert only.\n",
+                      "minimum": 1,
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "thread_index",
+                        "json": "threadIndex,omitempty"
+                      },
+                      "x-order": 14
                     },
                     "mediaAssetIds": {
                       "type": "array",
@@ -1421,18 +1274,18 @@ const ContentItemSchema: Record<string, unknown> = {
                         "db": "media_asset_ids",
                         "json": "mediaAssetIds,omitempty"
                       },
-                      "x-order": 11
+                      "x-order": 15
                     },
                     "approved": {
                       "type": "boolean",
-                      "description": "Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.\n",
+                      "description": "Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item. The client that runs the queue reads this field. For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.\n",
                       "default": false,
                       "x-go-type-skip-optional-pointer": true,
                       "x-oapi-codegen-extra-tags": {
                         "db": "approved",
                         "json": "approved"
                       },
-                      "x-order": 12
+                      "x-order": 16
                     },
                     "createdByClient": {
                       "type": "string",
@@ -1442,15 +1295,15 @@ const ContentItemSchema: Record<string, unknown> = {
                         "db": "created_by_client",
                         "json": "createdByClient,omitempty"
                       },
-                      "x-order": 13
+                      "x-order": 17
                     },
                     "approvalPolicy": {
-                      "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` for a write by an AI app when the plan has publish approval, and to `not_required` for every other write. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
+                      "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves to `required`. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent in the interim, which resolves to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
                       "x-oapi-codegen-extra-tags": {
                         "db": "approval_policy",
                         "json": "approvalPolicy,omitempty"
                       },
-                      "x-order": 14,
+                      "x-order": 18,
                       "type": "string",
                       "enum": [
                         "required",
@@ -1466,17 +1319,17 @@ const ContentItemSchema: Record<string, unknown> = {
                     "approvalRequired": {
                       "type": "boolean",
                       "readOnly": true,
-                      "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` for a write by an AI app when the organization's plan has publish approval and to `false` for every other write. Absent on items inserted before this field shipped.\n",
+                      "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves to `true` (approval source `fallback`). Absent on items inserted before this field shipped.\n",
                       "x-oapi-codegen-extra-tags": {
                         "db": "approval_required",
                         "json": "approvalRequired,omitempty"
                       },
-                      "x-order": 15
+                      "x-order": 19
                     },
                     "approvalPolicySource": {
                       "type": "string",
                       "readOnly": true,
-                      "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
+                      "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and approval is required. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
                       "enum": [
                         "item",
                         "workspace",
@@ -1496,57 +1349,6 @@ const ContentItemSchema: Record<string, unknown> = {
                       "x-oapi-codegen-extra-tags": {
                         "db": "approval_policy_source",
                         "json": "approvalPolicySource,omitempty"
-                      },
-                      "x-order": 16
-                    },
-                    "retractedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "description": "When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.\n",
-                      "nullable": true,
-                      "x-go-type": "core.NullTime",
-                      "x-go-type-import": {
-                        "path": "github.com/meshery/schemas/models/core",
-                        "name": "core"
-                      },
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "retracted_at",
-                        "json": "retractedAt,omitempty"
-                      },
-                      "x-order": 17
-                    },
-                    "retractedBy": {
-                      "description": "ID of the user whose session last retracted the item. Server-set, never in a payload. Omitted on an item never retracted.\n",
-                      "x-go-name": "RetractedBy",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "retracted_by",
-                        "json": "retractedBy,omitempty"
-                      },
-                      "x-order": 18,
-                      "type": "string",
-                      "format": "uuid",
-                      "x-go-type": "uuid.UUID",
-                      "x-go-type-import": {
-                        "path": "github.com/gofrs/uuid"
-                      }
-                    },
-                    "retractedByClient": {
-                      "type": "string",
-                      "description": "OAuth client ID of the AI app that last retracted the item, from the access token. Server-set, never in a payload. Empty or omitted when a person retracted it, or when it was never retracted.\n",
-                      "maxLength": 255,
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "retracted_by_client",
-                        "json": "retractedByClient,omitempty"
-                      },
-                      "x-order": 19
-                    },
-                    "retractionReason": {
-                      "type": "string",
-                      "description": "The `reason` sent with the last retraction, shown to the person who decides the item's request. Server-set from that call, never in a content payload. Omitted when none was sent.\n",
-                      "maxLength": 500,
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "retraction_reason",
-                        "json": "retractionReason,omitempty"
                       },
                       "x-order": 20
                     }
@@ -1596,7 +1398,7 @@ const ContentItemSchema: Record<string, unknown> = {
             }
           },
           "409": {
-            "description": "Conflict on insert. The body's `code` says which: `row_number_taken` is permanent for this payload, and `idempotency_key_in_flight` is a retry whose first request with the same Idempotency-Key is still being processed. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new. A body whose `code` is `organization_selection_required` means the call needs an organization, none was named, and more than one of the caller's organizations qualifies: repeat the call with one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). Nothing is inserted in any case.\n",
+            "description": "Conflict on insert. The body's `code` says which: `row_number_taken` or `thread_index_taken` is permanent for this payload, and `idempotency_key_in_flight` is a retry whose first request with the same Idempotency-Key is still being processed. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new. A body whose `code` is `organization_selection_required` means the call needs an organization, none was named, and more than one of the caller's organizations qualifies: repeat the call with one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). Nothing is inserted in any case.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -1612,9 +1414,10 @@ const ContentItemSchema: Record<string, unknown> = {
                       "properties": {
                         "code": {
                           "type": "string",
-                          "description": "`row_number_taken`: a live item of the organization holds the `rowNumber`.\n",
+                          "description": "`row_number_taken`: a live item of the organization holds the `rowNumber`. `thread_index_taken`: a live item of the same thread holds the `threadIndex`.\n",
                           "enum": [
-                            "row_number_taken"
+                            "row_number_taken",
+                            "thread_index_taken"
                           ]
                         },
                         "message": {
@@ -1848,7 +1651,7 @@ const ContentItemSchema: Record<string, unknown> = {
                 "schema": {
                   "$schema": "http://json-schema.org/draft-07/schema#",
                   "title": "Content Item Schema",
-                  "description": "Server-returned content item as persisted by the owning service.\nContent items carry a row number and a server-computed fingerprint over\ntheir canonical values; updates are conditional on the fingerprint the\nwriter read, so stale writes are refused rather than silently applied.\n`data` is typed by `ContentItemData` (the keys the posting client reads).\nA retracted item keeps its row and records who retracted it. See\ndocs/content-item-contract.md.\n",
+                  "description": "Server-returned content item as persisted by the owning service.\nContent items carry a row number and a server-computed fingerprint over\ntheir canonical values; updates are conditional on the fingerprint the\nwriter read, so stale writes are refused rather than silently applied.\nAn item may carry its own rules of engagement, which can only tighten,\nand may belong to a thread through `threadId`, `replyToId` and\n`threadIndex`. See docs/content-item-contract.md.\n",
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
@@ -1862,35 +1665,35 @@ const ContentItemSchema: Record<string, unknown> = {
                   ],
                   "properties": {
                     "id": {
-                      "description": "Server-generated content item ID.",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "id"
-                      },
-                      "x-order": 1,
                       "type": "string",
                       "format": "uuid",
+                      "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
                       "x-go-type": "uuid.UUID",
                       "x-go-type-import": {
                         "path": "github.com/gofrs/uuid"
-                      }
+                      },
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "id"
+                      },
+                      "x-order": 1
                     },
                     "organizationId": {
-                      "description": "Owning organization ID. Derived from the authenticated session, never client-settable.",
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
                       "x-go-name": "OrganizationID",
                       "x-oapi-codegen-extra-tags": {
                         "db": "organization_id"
                       },
-                      "x-order": 2,
-                      "type": "string",
-                      "format": "uuid",
-                      "x-go-type": "uuid.UUID",
-                      "x-go-type-import": {
-                        "path": "github.com/gofrs/uuid"
-                      }
+                      "x-order": 2
                     },
                     "profile": {
                       "type": "string",
-                      "description": "ID of the owning profile, a profile of the organization. Items stored before writes were checked may carry another subject, which the posting client reads as a profile name.\n",
+                      "description": "Subject of the owning profile.",
                       "minLength": 1,
                       "maxLength": 255,
                       "x-oapi-codegen-extra-tags": {
@@ -1909,7 +1712,7 @@ const ContentItemSchema: Record<string, unknown> = {
                     },
                     "fingerprint": {
                       "type": "string",
-                      "description": "Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without `mediaAssetIds` hashes exactly as it did before the field existed. Every write that changes one of them changes it, a result write-back and a retraction included. Server-computed; used for conditional updates.\n",
+                      "description": "Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `rulesOfEngagement` and `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without them hashes exactly as it did before the fields existed. The thread fields are fixed at insert and are not part of it. Server-computed; used for conditional updates.\n",
                       "minLength": 1,
                       "maxLength": 255,
                       "x-oapi-codegen-extra-tags": {
@@ -1918,7 +1721,8 @@ const ContentItemSchema: Record<string, unknown> = {
                       "x-order": 5
                     },
                     "data": {
-                      "description": "The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.\n",
+                      "type": "object",
+                      "description": "Content values, stored as a JSON blob.",
                       "x-go-type": "core.Map",
                       "x-go-type-import": {
                         "path": "github.com/meshery/schemas/models/core",
@@ -1928,179 +1732,7 @@ const ContentItemSchema: Record<string, unknown> = {
                       "x-oapi-codegen-extra-tags": {
                         "db": "data"
                       },
-                      "x-order": 6,
-                      "type": "object",
-                      "additionalProperties": true,
-                      "properties": {
-                        "platform": {
-                          "type": "string",
-                          "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
-                          "enum": [
-                            "linkedin",
-                            "x",
-                            "twitter",
-                            "reddit",
-                            "hn",
-                            "slack",
-                            "bluesky",
-                            "bsky",
-                            "github",
-                            "youtube",
-                            "layer5",
-                            "meshery"
-                          ],
-                          "x-enum-varnames": [
-                            "ContentItemPlatformLinkedin",
-                            "ContentItemPlatformX",
-                            "ContentItemPlatformTwitter",
-                            "ContentItemPlatformReddit",
-                            "ContentItemPlatformHn",
-                            "ContentItemPlatformSlack",
-                            "ContentItemPlatformBluesky",
-                            "ContentItemPlatformBsky",
-                            "ContentItemPlatformGithub",
-                            "ContentItemPlatformYoutube",
-                            "ContentItemPlatformLayer5",
-                            "ContentItemPlatformMeshery"
-                          ]
-                        },
-                        "approved": {
-                          "type": "boolean",
-                          "nullable": true,
-                          "description": "Marked ready: the first posting gate. `true` lets the posting\nclient post the item once no hold is open (the typed `approved`\nof the item is true); absent, `null` or `false` keeps it a draft\nthat never posts. Only a boolean is accepted: a text value such\nas \"no\" would read as ready to an older posting client.\n"
-                        },
-                        "promote_on": {
-                          "type": "string",
-                          "format": "date-time",
-                          "nullable": true,
-                          "description": "The earliest time the item may post, an RFC 3339 time with a\nzone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent\nor `null`, the item posts at the next posting run once both\ngates are open.\n"
-                        },
-                        "message_text": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 40000,
-                          "description": "The text to post: the post body on LinkedIn, X, Bluesky, Reddit\n(a text post) and Slack, the comment text when `comment_on` is\nset, the description of a YouTube upload, and the text of a\nHacker News text submission.\n"
-                        },
-                        "title": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 300,
-                          "description": "The title of a Hacker News submission, a Reddit post or a\nYouTube upload. Unused on the other platforms.\n"
-                        },
-                        "destination": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "description": "Where the post goes: `r/<name>` on Reddit; a channel (`#name`),\na person (`@name`) or a Slack link on Slack; the link a Hacker\nNews submission points at; on LinkedIn, the name of one of the\nprofile's configured Group or Page destinations. Absent, the\nitem posts to the profile's own feed.\n"
-                        },
-                        "encoded_post": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 40000,
-                          "description": "The pre-encoded form of a LinkedIn feed post, when the item\ncarries one; the posting client passes it with `message_text`.\nUnused on the other platforms.\n"
-                        },
-                        "image_url": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "pattern": "^(https?://\\S+)?$",
-                          "description": "An http or https link to the image to attach on X or LinkedIn,\nfetched without credentials when the item posts.\n"
-                        },
-                        "video_url": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "pattern": "^(https?://\\S+)?$",
-                          "description": "An http or https link to the video to attach on X or LinkedIn,\nor to upload to YouTube, fetched without credentials.\n"
-                        },
-                        "gdrive_link": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "pattern": "^(https?://\\S+)?$",
-                          "description": "A shared Google Drive link to the image, used when `image_url`\nis empty; the posting client turns it into a direct download\nlink and fetches it without credentials.\n"
-                        },
-                        "amplify": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "description": "The post to amplify instead of writing a new one: a link to an\nX or LinkedIn post to repost (with `message_text` as the\nrepost's own words when set), or the GitHub issue or pull\nrequest to react to. A profile never amplifies its own post.\n"
-                        },
-                        "comment_on": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "pattern": "^(https?://\\S+)?$",
-                          "description": "A link to the post to comment on with `message_text`, on\nLinkedIn, X, Reddit, Hacker News or YouTube.\n"
-                        },
-                        "date_promoted": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 65535,
-                          "description": "Result key, written by the posting client: when the item was\nposted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time\nzone, `<profile>: <time>` entries joined by `; ` for an item\naddressed to every profile, or `clicked, outcome not read\n<time>` when a submission's outcome could not be read. Set means\nposted: the item is not posted again. An AI app may send it only\nas stored.\n"
-                        },
-                        "promotion_link": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 65535,
-                          "description": "Result key, written by the posting client: the link of the\npublished post, or `<profile>: <link>` entries joined by `; ` for\nan item addressed to every profile. An AI app may send it only\nas stored.\n"
-                        },
-                        "extra": {
-                          "type": "object",
-                          "additionalProperties": true,
-                          "nullable": true,
-                          "description": "Values beside the posting columns: the YouTube settings, the record\nof who marked the item ready, and any key a writer keeps for itself\n(kept as given). In a merge (`updateContentItemFields`) it is merged\none level down, and a key sent as `null` is removed.\n",
-                          "properties": {
-                            "Visibility": {
-                              "type": "string",
-                              "nullable": true,
-                              "description": "YouTube only. Who can see the upload.",
-                              "enum": [
-                                "private",
-                                "unlisted",
-                                "public"
-                              ],
-                              "x-enum-varnames": [
-                                "ContentItemVisibilityPrivate",
-                                "ContentItemVisibilityUnlisted",
-                                "ContentItemVisibilityPublic"
-                              ]
-                            },
-                            "Short": {
-                              "type": "string",
-                              "nullable": true,
-                              "description": "YouTube only. Whether the upload is a Short.",
-                              "enum": [
-                                "yes",
-                                "no"
-                              ],
-                              "x-enum-varnames": [
-                                "ContentItemShortYes",
-                                "ContentItemShortNo"
-                              ]
-                            },
-                            "Community": {
-                              "type": "string",
-                              "nullable": true,
-                              "description": "YouTube only. Whether the upload is shared to the channel's community.",
-                              "enum": [
-                                "yes",
-                                "no"
-                              ],
-                              "x-enum-varnames": [
-                                "ContentItemCommunityYes",
-                                "ContentItemCommunityNo"
-                              ]
-                            },
-                            "Approved by": {
-                              "type": "string",
-                              "nullable": true,
-                              "maxLength": 500,
-                              "description": "Record key: who marked the item ready and when, as\n`<who> at <time>`, written when a person marks it ready in the\napp. Display only; it approves nothing. An AI app may send it\nonly as stored.\n"
-                            }
-                          }
-                        }
-                      }
+                      "x-order": 6
                     },
                     "createdAt": {
                       "description": "Timestamp of content item creation.",
@@ -2139,19 +1771,155 @@ const ContentItemSchema: Record<string, unknown> = {
                       "x-order": 9
                     },
                     "createdBy": {
-                      "description": "ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.\n",
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
                       "x-go-name": "CreatedBy",
                       "x-oapi-codegen-extra-tags": {
                         "db": "created_by",
                         "json": "createdBy,omitempty"
                       },
-                      "x-order": 10,
+                      "x-order": 10
+                    },
+                    "rulesOfEngagement": {
+                      "description": "The item's own rules of engagement, set by the order that wrote it. They can only tighten: the client that runs the item applies the stricter of these and the rules that apply to the item's profile and platform without them, and the warm-up and the pause after a sign-in challenge always apply. The server validates the shape and stores the value; it does not resolve it. Omitted when the item has none, in which case the item runs under the rules that apply without them.\n",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "rules_of_engagement",
+                        "json": "rulesOfEngagement,omitempty"
+                      },
+                      "x-order": 11,
+                      "type": "object",
+                      "x-generate-db-helpers": true,
+                      "additionalProperties": false,
+                      "required": [
+                        "preset"
+                      ],
+                      "properties": {
+                        "preset": {
+                          "x-go-type": "posturev1beta3.Posture",
+                          "x-go-type-import": {
+                            "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                            "name": "posturev1beta3"
+                          },
+                          "description": "The preset the item asks for. It applies only when it is at\nleast as cautious as the preset its profile and platform\nresolve to.\n",
+                          "$schema": "http://json-schema.org/draft-07/schema#",
+                          "title": "Posture Schema",
+                          "type": "string",
+                          "enum": [
+                            "cautious",
+                            "standard",
+                            "brisk"
+                          ]
+                        },
+                        "dials": {
+                          "description": "Dials changed for this item only. Omitted when none were\nchanged; present, the item's rules read as adjusted.\n",
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "pace": {
+                              "type": "string",
+                              "description": "Typing and interaction pace.",
+                              "enum": [
+                                "slow",
+                                "normal",
+                                "fast"
+                              ],
+                              "x-enum-varnames": [
+                                "ContentItemPaceSlow",
+                                "ContentItemPaceNormal",
+                                "ContentItemPaceFast"
+                              ]
+                            },
+                            "minDelaySeconds": {
+                              "type": "integer",
+                              "description": "Least time, in seconds, between two public actions on one platform for one profile.",
+                              "minimum": 0,
+                              "maximum": 86400
+                            },
+                            "quietHours": {
+                              "description": "Local hours with no public actions.",
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "start",
+                                "end"
+                              ],
+                              "properties": {
+                                "start": {
+                                  "type": "integer",
+                                  "description": "Local hour the window opens.",
+                                  "minimum": 0,
+                                  "maximum": 23
+                                },
+                                "end": {
+                                  "type": "integer",
+                                  "description": "Local hour the window closes.",
+                                  "minimum": 0,
+                                  "maximum": 23
+                                }
+                              }
+                            },
+                            "capFraction": {
+                              "type": "number",
+                              "format": "double",
+                              "description": "Share of each built-in daily cap the item may use, above 0 and at most 1.",
+                              "minimum": 0,
+                              "exclusiveMinimum": true,
+                              "maximum": 1
+                            },
+                            "noMouseMove": {
+                              "type": "boolean",
+                              "description": "Whether the item runs without pointer movement."
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "threadId": {
                       "type": "string",
                       "format": "uuid",
-                      "x-go-type": "uuid.UUID",
+                      "x-go-type": "core.Uuid",
                       "x-go-type-import": {
-                        "path": "github.com/gofrs/uuid"
-                      }
+                        "path": "github.com/meshery/schemas/models/core",
+                        "name": "core"
+                      },
+                      "description": "ID of the root item of the thread this item belongs to: the first post of a split thread, or the first transmission of a conversation between profiles. Omitted on a standalone item and on a root itself; a root is the item other items name here. Set on insert only.\n",
+                      "x-go-name": "ThreadID",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "thread_id",
+                        "json": "threadId,omitempty"
+                      },
+                      "x-order": 12
+                    },
+                    "replyToId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "x-go-type": "core.Uuid",
+                      "x-go-type-import": {
+                        "path": "github.com/meshery/schemas/models/core",
+                        "name": "core"
+                      },
+                      "description": "ID of the item this item answers directly: the thread root or another item of the same thread. A split thread's part names the part before it; a reply in a conversation between profiles names the transmission above it. Omitted when the item answers nothing. Never set without `threadId`. Set on insert only.\n",
+                      "x-go-name": "ReplyToID",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "reply_to_id",
+                        "json": "replyToId,omitempty"
+                      },
+                      "x-order": 13
+                    },
+                    "threadIndex": {
+                      "type": "integer",
+                      "description": "Position of the item in its thread, counting the root as 0. Present exactly when `threadId` is, unique among the live items of the thread, and greater than the position of the item named by `replyToId`. Set on insert only.\n",
+                      "minimum": 1,
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "thread_index",
+                        "json": "threadIndex,omitempty"
+                      },
+                      "x-order": 14
                     },
                     "mediaAssetIds": {
                       "type": "array",
@@ -2172,18 +1940,18 @@ const ContentItemSchema: Record<string, unknown> = {
                         "db": "media_asset_ids",
                         "json": "mediaAssetIds,omitempty"
                       },
-                      "x-order": 11
+                      "x-order": 15
                     },
                     "approved": {
                       "type": "boolean",
-                      "description": "Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.\n",
+                      "description": "Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item. The client that runs the queue reads this field. For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.\n",
                       "default": false,
                       "x-go-type-skip-optional-pointer": true,
                       "x-oapi-codegen-extra-tags": {
                         "db": "approved",
                         "json": "approved"
                       },
-                      "x-order": 12
+                      "x-order": 16
                     },
                     "createdByClient": {
                       "type": "string",
@@ -2193,15 +1961,15 @@ const ContentItemSchema: Record<string, unknown> = {
                         "db": "created_by_client",
                         "json": "createdByClient,omitempty"
                       },
-                      "x-order": 13
+                      "x-order": 17
                     },
                     "approvalPolicy": {
-                      "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` for a write by an AI app when the plan has publish approval, and to `not_required` for every other write. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
+                      "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves to `required`. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent in the interim, which resolves to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
                       "x-oapi-codegen-extra-tags": {
                         "db": "approval_policy",
                         "json": "approvalPolicy,omitempty"
                       },
-                      "x-order": 14,
+                      "x-order": 18,
                       "type": "string",
                       "enum": [
                         "required",
@@ -2217,17 +1985,17 @@ const ContentItemSchema: Record<string, unknown> = {
                     "approvalRequired": {
                       "type": "boolean",
                       "readOnly": true,
-                      "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` for a write by an AI app when the organization's plan has publish approval and to `false` for every other write. Absent on items inserted before this field shipped.\n",
+                      "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves to `true` (approval source `fallback`). Absent on items inserted before this field shipped.\n",
                       "x-oapi-codegen-extra-tags": {
                         "db": "approval_required",
                         "json": "approvalRequired,omitempty"
                       },
-                      "x-order": 15
+                      "x-order": 19
                     },
                     "approvalPolicySource": {
                       "type": "string",
                       "readOnly": true,
-                      "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
+                      "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and approval is required. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
                       "enum": [
                         "item",
                         "workspace",
@@ -2247,57 +2015,6 @@ const ContentItemSchema: Record<string, unknown> = {
                       "x-oapi-codegen-extra-tags": {
                         "db": "approval_policy_source",
                         "json": "approvalPolicySource,omitempty"
-                      },
-                      "x-order": 16
-                    },
-                    "retractedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "description": "When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.\n",
-                      "nullable": true,
-                      "x-go-type": "core.NullTime",
-                      "x-go-type-import": {
-                        "path": "github.com/meshery/schemas/models/core",
-                        "name": "core"
-                      },
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "retracted_at",
-                        "json": "retractedAt,omitempty"
-                      },
-                      "x-order": 17
-                    },
-                    "retractedBy": {
-                      "description": "ID of the user whose session last retracted the item. Server-set, never in a payload. Omitted on an item never retracted.\n",
-                      "x-go-name": "RetractedBy",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "retracted_by",
-                        "json": "retractedBy,omitempty"
-                      },
-                      "x-order": 18,
-                      "type": "string",
-                      "format": "uuid",
-                      "x-go-type": "uuid.UUID",
-                      "x-go-type-import": {
-                        "path": "github.com/gofrs/uuid"
-                      }
-                    },
-                    "retractedByClient": {
-                      "type": "string",
-                      "description": "OAuth client ID of the AI app that last retracted the item, from the access token. Server-set, never in a payload. Empty or omitted when a person retracted it, or when it was never retracted.\n",
-                      "maxLength": 255,
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "retracted_by_client",
-                        "json": "retractedByClient,omitempty"
-                      },
-                      "x-order": 19
-                    },
-                    "retractionReason": {
-                      "type": "string",
-                      "description": "The `reason` sent with the last retraction, shown to the person who decides the item's request. Server-set from that call, never in a content payload. Omitted when none was sent.\n",
-                      "maxLength": 500,
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "retraction_reason",
-                        "json": "retractionReason,omitempty"
                       },
                       "x-order": 20
                     }
@@ -2496,11 +2213,11 @@ const ContentItemSchema: Record<string, unknown> = {
         "operationId": "updateContentItem",
         "x-mcp": {
           "expose": true,
-          "title": "Edit a content item",
+          "title": "Edit a content item and re-queue it for approval",
           "scope": "content:write",
-          "description": "Replaces the fields it sends of the content item with the given ID. A sent `data` replaces the whole blob: read the item first and send every key back, or use `updateContentItemFields` to change only some keys. `data` takes the keys `insertContentItem` lists (`platform`, `message_text`, `title`, `destination`, `encoded_post`, `promote_on`, `approved`, the media links, `amplify`, `comment_on`, `extra`). Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing. A retry of a call that succeeded also answers 409, because the fingerprint changed, so it never applies twice: read the item again and check whether the change is there. The item posts only when both gates are open: `data.approved` is true (marked ready) and no hold is open (`approved` is true). Set `data.approved` to true to mark it ready, or to false to take it back to a draft. A content edit checks the hold again: the item is held, with `approved` false and a new pending approval request that only a person decides in the app (no tool can approve or deny), when a person set its stored approval policy to `required`, or when it inherits and the organization's plan has publish approval. Otherwise an approved item stays approved and no request opens. An edit never lifts a hold: a held item stays held, with a fresh request for the new content. Send `date_promoted`, `promotion_link` and `extra[\"Approved by\"]` back exactly as read: an AI app that changes or drops one gets 400. An `approvalPolicy` that differs from the stored one answers 403 for an AI app, so omit it or send the stored value. An unknown field, a value outside its type or an `X-Current-Orgid` that is not a UUID answers 400."
+          "description": "Edits the content item with the given ID and sends it back for human approval. Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing. An edit to the content of an approved item makes it unapproved again with a new pending approval request, unless a person set the item's stored approval policy to `not_required`, in which case it stays approved and no request opens. Only a person approves an item in the app, and no tool can. An `approvalPolicy` that differs from the stored one answers 403 for an AI app, so omit it or send the stored value. An `X-Current-Orgid` that is not a UUID answers 400."
         },
-        "description": "Conditionally updates the content item. When\n`expectedFingerprint` is supplied and stale, the update is\nrefused with a 409, as is an update that would move the item\nonto a `rowNumber` another live content item of the organization\nholds. An omitted `rowNumber` keeps the stored one.\nAn omitted `mediaAssetIds` keeps the stored list and `[]`\nclears it. A sent `data` replaces the stored blob whole; an omitted\n`data` keeps it (`updateContentItemFields` merges keys instead).\nThe body is closed, as on insert: an undeclared field, including\n`rulesOfEngagement`, `threadId`, `replyToId` and `threadIndex`, is\nrefused with a 400 and nothing changes.\nValidation: each `data` key whose value the write changes is checked\nagainst `ContentItemData`, and a `profile` the write changes must\nname a live profile of the session organization; a value outside\nthem is refused with a 400 and nothing changes. A key the write\nsends back as stored is never refused, so a write-back of an item\nstored before `data` was typed keeps working.\nResult and record keys: a write by an AI app (the access token\ncarries an OAuth client) whose `data` would change the stored\n`date_promoted`, `promotion_link` or `extra[\"Approved by\"]`\n(including dropping one from a replaced blob) is refused with a 400\nand nothing changes; sending them back unchanged is accepted. A\nperson's write and the posting client's may change them.\n`approved` is not in the payload, and no update sets it to true;\nonly `approveRequest` does. A content edit, or an `approvalPolicy`\nchange whose resolved result is required, can reset it, as described\nbelow. A caller without Decide Content Item\nApprovals gets a 403 if it sends an `approvalPolicy` different from\nthe stored one (absent and `inherit` count as one value, since\nthe server stores `inherit` as null);\nsending back the unchanged stored value is accepted and changes\nnothing. An omitted `approvalPolicy` keeps the stored value and is not\na change, so it is never refused.\nApproval on a content edit. An update that changes the item's\ncontent re-resolves its effective approval in the same transaction,\nwith the same rule as insert: the `approvalPolicy` the update stores,\nthen the higher-level settings (interim: `inherit` or absent resolves\nby the organization's plan, to `required` for a write by an AI app\nwhen the plan has publish approval and to `not_required` otherwise). It records `approvalRequired` and\n`approvalPolicySource` again. Content is `profile`, `rowNumber`,\n`data` (without the server-owned `Approved?` mirror and the result\nand record keys) and `mediaAssetIds`, compared with the stored\nvalues, so a write-back that sends them unchanged is not an edit.\nThese never trigger it: the `approvalPolicy` (a change to it alone\nis handled below), `expectedFingerprint`, `id`, and a change to\nthe result and record keys `date_promoted`, `promotion_link` and\n`extra[\"Approved by\"]` (the posting client recording a post, a\nperson recording an approval). The one exception: a write that\nempties a `date_promoted` that was set puts the item back in the\nqueue, so it is a content edit.\nWhatever the resolved approval, the item's open\n`content_item_approval` request, if it has one, is superseded: it is\nclosed with `status` `superseded`, `decidedAt` set to the edit time,\nand no `decidedBy` and no `note`. When approval resolves to required,\nan item that was `approved` is set to `approved` false. When approval\nresolves to not required, `approved` is unchanged: an approved item\nstays approved and opens no request. An item the edit leaves\nunapproved gets a fresh pending request for the content as it now is,\nin the same transaction, so after the edit an unapproved item has an\nopen request\n(the open-request invariant in docs/content-item-contract.md). An\nupdate never approves: the item stays unapproved until a decider\napproves that request. A failed write keeps none of these changes, the item and\nits requests alike.\nApproval on an `approvalPolicy` change. A write that changes the stored\npolicy and no content re-resolves the approval the same way, in the\nsame transaction. When the result is required and the item was\n`approved`, `approved` is set to false and a pending request opens,\nunless one is already pending. Any other result changes no `approved`\nand closes no request: a result that is not required leaves an unapproved\nitem unapproved, and its open request stays pending for a decider. An\nunapproved item with no open request, after a denial for example, gets\na fresh pending request in the same write, whatever the result. The\nstored `approvalRequired` and `approvalPolicySource` are rewritten to\nthe new result. Sending back the unchanged stored policy re-resolves\nnothing. A write that changes nothing (a whole-item write-back of the\nstored content and policy) opens no request and closes none, so a\ndenied item stays denied until a content edit or an `approvalPolicy`\nchange. This applies to every writer, a person included.\n",
+        "description": "Conditionally updates the content item. When\n`expectedFingerprint` is supplied and stale, the update is\nrefused with a 409, as is an update that would move the item\nonto a `rowNumber` another live content item of the organization\nholds. An omitted `rowNumber` keeps the stored one.\nAn omitted `rulesOfEngagement` keeps the stored rules and `null`\nclears them, so a writer that does not know the field never erases\nit. An omitted `mediaAssetIds` keeps the stored list and `[]`\nclears it. The thread fields are fixed at insert: omitted, or equal to the\nstored values, they are kept; any other value is refused with a 400.\n`approved` is not in the payload, and no update sets it to true;\nonly `approveRequest` does. A content edit, or an `approvalPolicy`\nchange whose resolved result is required, can reset it, as described\nbelow. A caller without Decide Content Item\nApprovals gets a 403 if it sends an `approvalPolicy` different from\nthe stored one (absent and `inherit` count as one value, since\nthe server stores `inherit` as null);\nsending back the unchanged stored value is accepted and changes\nnothing. An omitted `approvalPolicy` keeps the stored value and is not\na change, so it is never refused.\nApproval on a content edit. An update that changes the item's\ncontent re-resolves its effective approval in the same transaction,\nwith the same rule as insert: the `approvalPolicy` the update stores,\nthen the higher-level settings (interim: `inherit` or absent resolves\nto `required`). It records `approvalRequired` and\n`approvalPolicySource` again. Content is `profile`, `rowNumber`,\n`data` (without the server-owned `Approved?` mirror),\n`rulesOfEngagement` and `mediaAssetIds`, the fields the fingerprint\ncovers, compared with the stored values, so a write-back that sends\nthem unchanged is not an edit. These never trigger it: the\n`approvalPolicy` (a change to it alone is handled below),\n`expectedFingerprint`, `id` and the thread fields (`threadId`,\n`replyToId`, `threadIndex`, fixed at insert).\nWhatever the resolved approval, the item's open\n`content_item_approval` request, if it has one, is superseded: it is\nclosed with `status` `superseded`, `decidedAt` set to the edit time,\nand no `decidedBy` and no `note`. When approval resolves to required,\nan item that was `approved` is set to `approved` false. When approval\nresolves to not required, `approved` is unchanged: an approved item\nstays approved and opens no request. An item the edit leaves\nunapproved gets a fresh pending request for the content as it now is,\nin the same transaction, so after the edit an unapproved item has an\nopen request\n(the open-request invariant in docs/content-item-contract.md). An\nupdate never approves: the item stays unapproved until a decider\napproves that request. A failed write keeps none of these changes, the item and\nits requests alike.\nApproval on an `approvalPolicy` change. A write that changes the stored\npolicy and no content re-resolves the approval the same way, in the\nsame transaction. When the result is required and the item was\n`approved`, `approved` is set to false and a pending request opens,\nunless one is already pending. Any other result changes no `approved`\nand closes no request: a result that is not required leaves an unapproved\nitem unapproved, and its open request stays pending for a decider. An\nunapproved item with no open request, after a denial for example, gets\na fresh pending request in the same write, whatever the result. The\nstored `approvalRequired` and `approvalPolicySource` are rewritten to\nthe new result. Sending back the unchanged stored policy re-resolves\nnothing. A write that changes nothing (a whole-item write-back of the\nstored content and policy) opens no request and closes none, so a\ndenied item stays denied until a content edit or an `approvalPolicy`\nchange. This applies to every writer, a person included.\n",
         "parameters": [
           {
             "name": "contentItemId",
@@ -2536,27 +2253,26 @@ const ContentItemSchema: Record<string, unknown> = {
             "application/json": {
               "schema": {
                 "type": "object",
-                "additionalProperties": false,
-                "description": "Payload for inserting or updating a content item (`insertContentItem`\nand `updateContentItem`). Contains only client-settable fields, and it\nis closed: a server refuses a field it does not declare with a 400 and\nwrites nothing. The owning `organizationId` (derived from the\nauthenticated session), the server-computed `fingerprint`, the\nserver-set `createdByClient`, `approved` (set only by\n`approveRequest` in the request construct), the server-computed\n`approvalRequired` and `approvalPolicySource`, the retraction record\n(set only by `retractContentItem`) and the server-generated\n`createdAt` / `updatedAt` timestamps are intentionally excluded.\n`approvalPolicy` is the one approval field a write carries; a caller\nwithout Decide Content Item Approvals may send only the stored value,\nor omit it (docs/content-item-contract.md, Approval policy).\n",
+                "description": "Payload for inserting or updating a content item.\nContains only client-settable fields; the owning\n`organizationId` (derived from the authenticated session), the\nserver-computed `fingerprint`, the server-set `createdByClient`,\n`approved` (set only by `approveRequest` in the request construct),\nthe server-computed `approvalRequired` and `approvalPolicySource`\nand the server-generated `createdAt` / `updatedAt` timestamps are\nintentionally excluded. `approvalPolicy` is the one approval field a\nwrite carries; a caller without Decide Content Item Approvals may send\nonly the stored value, or omit it (docs/content-item-contract.md,\nApproval policy).\n",
                 "required": [
                   "profile"
                 ],
                 "properties": {
                   "id": {
-                    "description": "Existing content item ID for updates; ignored on insert.",
-                    "x-oapi-codegen-extra-tags": {
-                      "json": "id,omitempty"
-                    },
                     "type": "string",
                     "format": "uuid",
+                    "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
                     "x-go-type": "uuid.UUID",
                     "x-go-type-import": {
                       "path": "github.com/gofrs/uuid"
+                    },
+                    "x-oapi-codegen-extra-tags": {
+                      "json": "id,omitempty"
                     }
                   },
                   "profile": {
                     "type": "string",
-                    "description": "ID of the owning profile: a live profile of the session\norganization. A write that sets it, or changes it, to a value\nthat names no such profile is refused with a 400; a write that\nsends back the stored value is never refused for it.\n",
+                    "description": "Subject of the owning profile.",
                     "minLength": 1,
                     "maxLength": 255
                   },
@@ -2566,190 +2282,150 @@ const ContentItemSchema: Record<string, unknown> = {
                     "minimum": 1
                   },
                   "data": {
-                    "description": "The content values (`ContentItemData`). On insert, the item's\nvalues; on update, a sent `data` replaces the stored blob whole\nand an omitted one keeps it.\n",
+                    "type": "object",
+                    "description": "Content values, stored as a JSON blob.",
                     "x-go-type": "core.Map",
                     "x-go-type-import": {
                       "path": "github.com/meshery/schemas/models/core",
                       "name": "core"
                     },
-                    "x-go-type-skip-optional-pointer": true,
-                    "type": "object",
-                    "additionalProperties": true,
-                    "properties": {
-                      "platform": {
-                        "type": "string",
-                        "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
-                        "enum": [
-                          "linkedin",
-                          "x",
-                          "twitter",
-                          "reddit",
-                          "hn",
-                          "slack",
-                          "bluesky",
-                          "bsky",
-                          "github",
-                          "youtube",
-                          "layer5",
-                          "meshery"
-                        ],
-                        "x-enum-varnames": [
-                          "ContentItemPlatformLinkedin",
-                          "ContentItemPlatformX",
-                          "ContentItemPlatformTwitter",
-                          "ContentItemPlatformReddit",
-                          "ContentItemPlatformHn",
-                          "ContentItemPlatformSlack",
-                          "ContentItemPlatformBluesky",
-                          "ContentItemPlatformBsky",
-                          "ContentItemPlatformGithub",
-                          "ContentItemPlatformYoutube",
-                          "ContentItemPlatformLayer5",
-                          "ContentItemPlatformMeshery"
-                        ]
-                      },
-                      "approved": {
-                        "type": "boolean",
-                        "nullable": true,
-                        "description": "Marked ready: the first posting gate. `true` lets the posting\nclient post the item once no hold is open (the typed `approved`\nof the item is true); absent, `null` or `false` keeps it a draft\nthat never posts. Only a boolean is accepted: a text value such\nas \"no\" would read as ready to an older posting client.\n"
-                      },
-                      "promote_on": {
-                        "type": "string",
-                        "format": "date-time",
-                        "nullable": true,
-                        "description": "The earliest time the item may post, an RFC 3339 time with a\nzone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent\nor `null`, the item posts at the next posting run once both\ngates are open.\n"
-                      },
-                      "message_text": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 40000,
-                        "description": "The text to post: the post body on LinkedIn, X, Bluesky, Reddit\n(a text post) and Slack, the comment text when `comment_on` is\nset, the description of a YouTube upload, and the text of a\nHacker News text submission.\n"
-                      },
-                      "title": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 300,
-                        "description": "The title of a Hacker News submission, a Reddit post or a\nYouTube upload. Unused on the other platforms.\n"
-                      },
-                      "destination": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 2048,
-                        "description": "Where the post goes: `r/<name>` on Reddit; a channel (`#name`),\na person (`@name`) or a Slack link on Slack; the link a Hacker\nNews submission points at; on LinkedIn, the name of one of the\nprofile's configured Group or Page destinations. Absent, the\nitem posts to the profile's own feed.\n"
-                      },
-                      "encoded_post": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 40000,
-                        "description": "The pre-encoded form of a LinkedIn feed post, when the item\ncarries one; the posting client passes it with `message_text`.\nUnused on the other platforms.\n"
-                      },
-                      "image_url": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 2048,
-                        "pattern": "^(https?://\\S+)?$",
-                        "description": "An http or https link to the image to attach on X or LinkedIn,\nfetched without credentials when the item posts.\n"
-                      },
-                      "video_url": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 2048,
-                        "pattern": "^(https?://\\S+)?$",
-                        "description": "An http or https link to the video to attach on X or LinkedIn,\nor to upload to YouTube, fetched without credentials.\n"
-                      },
-                      "gdrive_link": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 2048,
-                        "pattern": "^(https?://\\S+)?$",
-                        "description": "A shared Google Drive link to the image, used when `image_url`\nis empty; the posting client turns it into a direct download\nlink and fetches it without credentials.\n"
-                      },
-                      "amplify": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 2048,
-                        "description": "The post to amplify instead of writing a new one: a link to an\nX or LinkedIn post to repost (with `message_text` as the\nrepost's own words when set), or the GitHub issue or pull\nrequest to react to. A profile never amplifies its own post.\n"
-                      },
-                      "comment_on": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 2048,
-                        "pattern": "^(https?://\\S+)?$",
-                        "description": "A link to the post to comment on with `message_text`, on\nLinkedIn, X, Reddit, Hacker News or YouTube.\n"
-                      },
-                      "date_promoted": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 65535,
-                        "description": "Result key, written by the posting client: when the item was\nposted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time\nzone, `<profile>: <time>` entries joined by `; ` for an item\naddressed to every profile, or `clicked, outcome not read\n<time>` when a submission's outcome could not be read. Set means\nposted: the item is not posted again. An AI app may send it only\nas stored.\n"
-                      },
-                      "promotion_link": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 65535,
-                        "description": "Result key, written by the posting client: the link of the\npublished post, or `<profile>: <link>` entries joined by `; ` for\nan item addressed to every profile. An AI app may send it only\nas stored.\n"
-                      },
-                      "extra": {
-                        "type": "object",
-                        "additionalProperties": true,
-                        "nullable": true,
-                        "description": "Values beside the posting columns: the YouTube settings, the record\nof who marked the item ready, and any key a writer keeps for itself\n(kept as given). In a merge (`updateContentItemFields`) it is merged\none level down, and a key sent as `null` is removed.\n",
-                        "properties": {
-                          "Visibility": {
-                            "type": "string",
-                            "nullable": true,
-                            "description": "YouTube only. Who can see the upload.",
-                            "enum": [
-                              "private",
-                              "unlisted",
-                              "public"
-                            ],
-                            "x-enum-varnames": [
-                              "ContentItemVisibilityPrivate",
-                              "ContentItemVisibilityUnlisted",
-                              "ContentItemVisibilityPublic"
-                            ]
-                          },
-                          "Short": {
-                            "type": "string",
-                            "nullable": true,
-                            "description": "YouTube only. Whether the upload is a Short.",
-                            "enum": [
-                              "yes",
-                              "no"
-                            ],
-                            "x-enum-varnames": [
-                              "ContentItemShortYes",
-                              "ContentItemShortNo"
-                            ]
-                          },
-                          "Community": {
-                            "type": "string",
-                            "nullable": true,
-                            "description": "YouTube only. Whether the upload is shared to the channel's community.",
-                            "enum": [
-                              "yes",
-                              "no"
-                            ],
-                            "x-enum-varnames": [
-                              "ContentItemCommunityYes",
-                              "ContentItemCommunityNo"
-                            ]
-                          },
-                          "Approved by": {
-                            "type": "string",
-                            "nullable": true,
-                            "maxLength": 500,
-                            "description": "Record key: who marked the item ready and when, as\n`<who> at <time>`, written when a person marks it ready in the\napp. Display only; it approves nothing. An AI app may send it\nonly as stored.\n"
-                          }
-                        }
-                      }
-                    }
+                    "x-go-type-skip-optional-pointer": true
                   },
                   "expectedFingerprint": {
                     "type": "string",
                     "description": "Optimistic-concurrency precondition for update: when supplied,\nthe update applies only when the stored fingerprint still\nmatches, and is refused with a 409 otherwise. Ignored on\ninsert.\n",
                     "maxLength": 255
+                  },
+                  "rulesOfEngagement": {
+                    "allOf": [
+                      {
+                        "type": "object",
+                        "x-generate-db-helpers": true,
+                        "additionalProperties": false,
+                        "description": "A content item's own rules of engagement: a Posture preset and,\noptionally, dials changed for this item only. Every value can only\ntighten. The client that runs the item resolves the effective rules\nas the stricter of these and the rules that apply to its profile and\nplatform without them (the more cautious preset wins, and each dial\napplies only where it is stricter than the resolved preset's own);\nthe warm-up and the pause after a sign-in challenge always apply.\nThe server validates the shape and stores the value as given; it\nnever resolves or loosens it.\n",
+                        "required": [
+                          "preset"
+                        ],
+                        "properties": {
+                          "preset": {
+                            "x-go-type": "posturev1beta3.Posture",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                              "name": "posturev1beta3"
+                            },
+                            "description": "The preset the item asks for. It applies only when it is at\nleast as cautious as the preset its profile and platform\nresolve to.\n",
+                            "$schema": "http://json-schema.org/draft-07/schema#",
+                            "title": "Posture Schema",
+                            "type": "string",
+                            "enum": [
+                              "cautious",
+                              "standard",
+                              "brisk"
+                            ]
+                          },
+                          "dials": {
+                            "description": "Dials changed for this item only. Omitted when none were\nchanged; present, the item's rules read as adjusted.\n",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "pace": {
+                                "type": "string",
+                                "description": "Typing and interaction pace.",
+                                "enum": [
+                                  "slow",
+                                  "normal",
+                                  "fast"
+                                ],
+                                "x-enum-varnames": [
+                                  "ContentItemPaceSlow",
+                                  "ContentItemPaceNormal",
+                                  "ContentItemPaceFast"
+                                ]
+                              },
+                              "minDelaySeconds": {
+                                "type": "integer",
+                                "description": "Least time, in seconds, between two public actions on one platform for one profile.",
+                                "minimum": 0,
+                                "maximum": 86400
+                              },
+                              "quietHours": {
+                                "description": "Local hours with no public actions.",
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "start",
+                                  "end"
+                                ],
+                                "properties": {
+                                  "start": {
+                                    "type": "integer",
+                                    "description": "Local hour the window opens.",
+                                    "minimum": 0,
+                                    "maximum": 23
+                                  },
+                                  "end": {
+                                    "type": "integer",
+                                    "description": "Local hour the window closes.",
+                                    "minimum": 0,
+                                    "maximum": 23
+                                  }
+                                }
+                              },
+                              "capFraction": {
+                                "type": "number",
+                                "format": "double",
+                                "description": "Share of each built-in daily cap the item may use, above 0 and at most 1.",
+                                "minimum": 0,
+                                "exclusiveMinimum": true,
+                                "maximum": 1
+                              },
+                              "noMouseMove": {
+                                "type": "boolean",
+                                "description": "Whether the item runs without pointer movement."
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ],
+                    "description": "The item's own rules of engagement, which can only tighten the\nrules its profile and platform run under. Omitted on insert, the\nitem has none; omitted on update, the stored rules are kept;\n`null` on update clears them.\n",
+                    "nullable": true,
+                    "x-oapi-codegen-extra-tags": {
+                      "json": "rulesOfEngagement,omitempty"
+                    }
+                  },
+                  "threadId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "x-go-type": "core.Uuid",
+                    "x-go-type-import": {
+                      "path": "github.com/meshery/schemas/models/core",
+                      "name": "core"
+                    },
+                    "description": "ID of the thread's root item. Read on insert; on update it must\nbe omitted or equal the stored value.\n",
+                    "x-go-name": "ThreadID",
+                    "x-oapi-codegen-extra-tags": {
+                      "json": "threadId,omitempty"
+                    }
+                  },
+                  "replyToId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "x-go-type": "core.Uuid",
+                    "x-go-type-import": {
+                      "path": "github.com/meshery/schemas/models/core",
+                      "name": "core"
+                    },
+                    "description": "ID of the item this item answers directly: the root named by\n`threadId` or an item of the same thread. Requires `threadId`.\nRead on insert; on update it must be omitted or equal the stored\nvalue.\n",
+                    "x-go-name": "ReplyToID",
+                    "x-oapi-codegen-extra-tags": {
+                      "json": "replyToId,omitempty"
+                    }
+                  },
+                  "threadIndex": {
+                    "type": "integer",
+                    "description": "Position of the item in its thread, the root counting as 0.\nRequired exactly when `threadId` is given. Read on insert; on\nupdate it must be omitted or equal the stored value.\n",
+                    "minimum": 1
                   },
                   "mediaAssetIds": {
                     "type": "array",
@@ -2771,7 +2447,7 @@ const ContentItemSchema: Record<string, unknown> = {
                     }
                   },
                   "approvalPolicy": {
-                    "description": "The item's own approval policy. Optional: omitted on insert, the\nitem inherits; omitted on update, the stored value is kept;\n`inherit` on update clears an explicit value back to inherit; the\nfield does not accept null.\nA caller without Decide Content Item Approvals in the session\norganization is refused with a 403 and nothing changes when it\nsends a value that would change the stored one: on insert,\n`required` or `not_required`; on update, a value different from\nthe stored one (absent and `inherit` are one value, since the\nserver stores `inherit` as null). Sending back the unchanged stored value\nis accepted, and an omitted value on update keeps the stored one and is\nnever refused. An AI app token never carries that key. Interim: until\nthe upstream policies exist, `inherit` or absent resolves by the\norganization's plan (to `required` for a write by an AI app when\nthe plan has publish approval, to `not_required` otherwise), and\nthe item's approval source is `item` for an explicit value or\n`fallback` for `inherit` or absent.\n",
+                    "description": "The item's own approval policy. Optional: omitted on insert, the\nitem inherits; omitted on update, the stored value is kept;\n`inherit` on update clears an explicit value back to inherit; the\nfield does not accept null.\nA caller without Decide Content Item Approvals in the session\norganization is refused with a 403 and nothing changes when it\nsends a value that would change the stored one: on insert,\n`required` or `not_required`; on update, a value different from\nthe stored one (absent and `inherit` are one value, since the\nserver stores `inherit` as null). Sending back the unchanged stored value\nis accepted, and an omitted value on update keeps the stored one and is\nnever refused. An AI app token never carries that key. Interim: until\nthe upstream policies exist, `inherit` or absent resolves to\n`required`, and the item's approval source is `item` for an\nexplicit value or `fallback` for `inherit` or absent.\n",
                     "x-oapi-codegen-extra-tags": {
                       "json": "approvalPolicy,omitempty"
                     },
@@ -2800,7 +2476,7 @@ const ContentItemSchema: Record<string, unknown> = {
                 "schema": {
                   "$schema": "http://json-schema.org/draft-07/schema#",
                   "title": "Content Item Schema",
-                  "description": "Server-returned content item as persisted by the owning service.\nContent items carry a row number and a server-computed fingerprint over\ntheir canonical values; updates are conditional on the fingerprint the\nwriter read, so stale writes are refused rather than silently applied.\n`data` is typed by `ContentItemData` (the keys the posting client reads).\nA retracted item keeps its row and records who retracted it. See\ndocs/content-item-contract.md.\n",
+                  "description": "Server-returned content item as persisted by the owning service.\nContent items carry a row number and a server-computed fingerprint over\ntheir canonical values; updates are conditional on the fingerprint the\nwriter read, so stale writes are refused rather than silently applied.\nAn item may carry its own rules of engagement, which can only tighten,\nand may belong to a thread through `threadId`, `replyToId` and\n`threadIndex`. See docs/content-item-contract.md.\n",
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
@@ -2814,35 +2490,35 @@ const ContentItemSchema: Record<string, unknown> = {
                   ],
                   "properties": {
                     "id": {
-                      "description": "Server-generated content item ID.",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "id"
-                      },
-                      "x-order": 1,
                       "type": "string",
                       "format": "uuid",
+                      "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
                       "x-go-type": "uuid.UUID",
                       "x-go-type-import": {
                         "path": "github.com/gofrs/uuid"
-                      }
+                      },
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "id"
+                      },
+                      "x-order": 1
                     },
                     "organizationId": {
-                      "description": "Owning organization ID. Derived from the authenticated session, never client-settable.",
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
                       "x-go-name": "OrganizationID",
                       "x-oapi-codegen-extra-tags": {
                         "db": "organization_id"
                       },
-                      "x-order": 2,
-                      "type": "string",
-                      "format": "uuid",
-                      "x-go-type": "uuid.UUID",
-                      "x-go-type-import": {
-                        "path": "github.com/gofrs/uuid"
-                      }
+                      "x-order": 2
                     },
                     "profile": {
                       "type": "string",
-                      "description": "ID of the owning profile, a profile of the organization. Items stored before writes were checked may carry another subject, which the posting client reads as a profile name.\n",
+                      "description": "Subject of the owning profile.",
                       "minLength": 1,
                       "maxLength": 255,
                       "x-oapi-codegen-extra-tags": {
@@ -2861,7 +2537,7 @@ const ContentItemSchema: Record<string, unknown> = {
                     },
                     "fingerprint": {
                       "type": "string",
-                      "description": "Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without `mediaAssetIds` hashes exactly as it did before the field existed. Every write that changes one of them changes it, a result write-back and a retraction included. Server-computed; used for conditional updates.\n",
+                      "description": "Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `rulesOfEngagement` and `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without them hashes exactly as it did before the fields existed. The thread fields are fixed at insert and are not part of it. Server-computed; used for conditional updates.\n",
                       "minLength": 1,
                       "maxLength": 255,
                       "x-oapi-codegen-extra-tags": {
@@ -2870,7 +2546,8 @@ const ContentItemSchema: Record<string, unknown> = {
                       "x-order": 5
                     },
                     "data": {
-                      "description": "The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.\n",
+                      "type": "object",
+                      "description": "Content values, stored as a JSON blob.",
                       "x-go-type": "core.Map",
                       "x-go-type-import": {
                         "path": "github.com/meshery/schemas/models/core",
@@ -2880,179 +2557,7 @@ const ContentItemSchema: Record<string, unknown> = {
                       "x-oapi-codegen-extra-tags": {
                         "db": "data"
                       },
-                      "x-order": 6,
-                      "type": "object",
-                      "additionalProperties": true,
-                      "properties": {
-                        "platform": {
-                          "type": "string",
-                          "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
-                          "enum": [
-                            "linkedin",
-                            "x",
-                            "twitter",
-                            "reddit",
-                            "hn",
-                            "slack",
-                            "bluesky",
-                            "bsky",
-                            "github",
-                            "youtube",
-                            "layer5",
-                            "meshery"
-                          ],
-                          "x-enum-varnames": [
-                            "ContentItemPlatformLinkedin",
-                            "ContentItemPlatformX",
-                            "ContentItemPlatformTwitter",
-                            "ContentItemPlatformReddit",
-                            "ContentItemPlatformHn",
-                            "ContentItemPlatformSlack",
-                            "ContentItemPlatformBluesky",
-                            "ContentItemPlatformBsky",
-                            "ContentItemPlatformGithub",
-                            "ContentItemPlatformYoutube",
-                            "ContentItemPlatformLayer5",
-                            "ContentItemPlatformMeshery"
-                          ]
-                        },
-                        "approved": {
-                          "type": "boolean",
-                          "nullable": true,
-                          "description": "Marked ready: the first posting gate. `true` lets the posting\nclient post the item once no hold is open (the typed `approved`\nof the item is true); absent, `null` or `false` keeps it a draft\nthat never posts. Only a boolean is accepted: a text value such\nas \"no\" would read as ready to an older posting client.\n"
-                        },
-                        "promote_on": {
-                          "type": "string",
-                          "format": "date-time",
-                          "nullable": true,
-                          "description": "The earliest time the item may post, an RFC 3339 time with a\nzone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent\nor `null`, the item posts at the next posting run once both\ngates are open.\n"
-                        },
-                        "message_text": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 40000,
-                          "description": "The text to post: the post body on LinkedIn, X, Bluesky, Reddit\n(a text post) and Slack, the comment text when `comment_on` is\nset, the description of a YouTube upload, and the text of a\nHacker News text submission.\n"
-                        },
-                        "title": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 300,
-                          "description": "The title of a Hacker News submission, a Reddit post or a\nYouTube upload. Unused on the other platforms.\n"
-                        },
-                        "destination": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "description": "Where the post goes: `r/<name>` on Reddit; a channel (`#name`),\na person (`@name`) or a Slack link on Slack; the link a Hacker\nNews submission points at; on LinkedIn, the name of one of the\nprofile's configured Group or Page destinations. Absent, the\nitem posts to the profile's own feed.\n"
-                        },
-                        "encoded_post": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 40000,
-                          "description": "The pre-encoded form of a LinkedIn feed post, when the item\ncarries one; the posting client passes it with `message_text`.\nUnused on the other platforms.\n"
-                        },
-                        "image_url": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "pattern": "^(https?://\\S+)?$",
-                          "description": "An http or https link to the image to attach on X or LinkedIn,\nfetched without credentials when the item posts.\n"
-                        },
-                        "video_url": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "pattern": "^(https?://\\S+)?$",
-                          "description": "An http or https link to the video to attach on X or LinkedIn,\nor to upload to YouTube, fetched without credentials.\n"
-                        },
-                        "gdrive_link": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "pattern": "^(https?://\\S+)?$",
-                          "description": "A shared Google Drive link to the image, used when `image_url`\nis empty; the posting client turns it into a direct download\nlink and fetches it without credentials.\n"
-                        },
-                        "amplify": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "description": "The post to amplify instead of writing a new one: a link to an\nX or LinkedIn post to repost (with `message_text` as the\nrepost's own words when set), or the GitHub issue or pull\nrequest to react to. A profile never amplifies its own post.\n"
-                        },
-                        "comment_on": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "pattern": "^(https?://\\S+)?$",
-                          "description": "A link to the post to comment on with `message_text`, on\nLinkedIn, X, Reddit, Hacker News or YouTube.\n"
-                        },
-                        "date_promoted": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 65535,
-                          "description": "Result key, written by the posting client: when the item was\nposted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time\nzone, `<profile>: <time>` entries joined by `; ` for an item\naddressed to every profile, or `clicked, outcome not read\n<time>` when a submission's outcome could not be read. Set means\nposted: the item is not posted again. An AI app may send it only\nas stored.\n"
-                        },
-                        "promotion_link": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 65535,
-                          "description": "Result key, written by the posting client: the link of the\npublished post, or `<profile>: <link>` entries joined by `; ` for\nan item addressed to every profile. An AI app may send it only\nas stored.\n"
-                        },
-                        "extra": {
-                          "type": "object",
-                          "additionalProperties": true,
-                          "nullable": true,
-                          "description": "Values beside the posting columns: the YouTube settings, the record\nof who marked the item ready, and any key a writer keeps for itself\n(kept as given). In a merge (`updateContentItemFields`) it is merged\none level down, and a key sent as `null` is removed.\n",
-                          "properties": {
-                            "Visibility": {
-                              "type": "string",
-                              "nullable": true,
-                              "description": "YouTube only. Who can see the upload.",
-                              "enum": [
-                                "private",
-                                "unlisted",
-                                "public"
-                              ],
-                              "x-enum-varnames": [
-                                "ContentItemVisibilityPrivate",
-                                "ContentItemVisibilityUnlisted",
-                                "ContentItemVisibilityPublic"
-                              ]
-                            },
-                            "Short": {
-                              "type": "string",
-                              "nullable": true,
-                              "description": "YouTube only. Whether the upload is a Short.",
-                              "enum": [
-                                "yes",
-                                "no"
-                              ],
-                              "x-enum-varnames": [
-                                "ContentItemShortYes",
-                                "ContentItemShortNo"
-                              ]
-                            },
-                            "Community": {
-                              "type": "string",
-                              "nullable": true,
-                              "description": "YouTube only. Whether the upload is shared to the channel's community.",
-                              "enum": [
-                                "yes",
-                                "no"
-                              ],
-                              "x-enum-varnames": [
-                                "ContentItemCommunityYes",
-                                "ContentItemCommunityNo"
-                              ]
-                            },
-                            "Approved by": {
-                              "type": "string",
-                              "nullable": true,
-                              "maxLength": 500,
-                              "description": "Record key: who marked the item ready and when, as\n`<who> at <time>`, written when a person marks it ready in the\napp. Display only; it approves nothing. An AI app may send it\nonly as stored.\n"
-                            }
-                          }
-                        }
-                      }
+                      "x-order": 6
                     },
                     "createdAt": {
                       "description": "Timestamp of content item creation.",
@@ -3091,19 +2596,155 @@ const ContentItemSchema: Record<string, unknown> = {
                       "x-order": 9
                     },
                     "createdBy": {
-                      "description": "ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.\n",
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
                       "x-go-name": "CreatedBy",
                       "x-oapi-codegen-extra-tags": {
                         "db": "created_by",
                         "json": "createdBy,omitempty"
                       },
-                      "x-order": 10,
+                      "x-order": 10
+                    },
+                    "rulesOfEngagement": {
+                      "description": "The item's own rules of engagement, set by the order that wrote it. They can only tighten: the client that runs the item applies the stricter of these and the rules that apply to the item's profile and platform without them, and the warm-up and the pause after a sign-in challenge always apply. The server validates the shape and stores the value; it does not resolve it. Omitted when the item has none, in which case the item runs under the rules that apply without them.\n",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "rules_of_engagement",
+                        "json": "rulesOfEngagement,omitempty"
+                      },
+                      "x-order": 11,
+                      "type": "object",
+                      "x-generate-db-helpers": true,
+                      "additionalProperties": false,
+                      "required": [
+                        "preset"
+                      ],
+                      "properties": {
+                        "preset": {
+                          "x-go-type": "posturev1beta3.Posture",
+                          "x-go-type-import": {
+                            "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                            "name": "posturev1beta3"
+                          },
+                          "description": "The preset the item asks for. It applies only when it is at\nleast as cautious as the preset its profile and platform\nresolve to.\n",
+                          "$schema": "http://json-schema.org/draft-07/schema#",
+                          "title": "Posture Schema",
+                          "type": "string",
+                          "enum": [
+                            "cautious",
+                            "standard",
+                            "brisk"
+                          ]
+                        },
+                        "dials": {
+                          "description": "Dials changed for this item only. Omitted when none were\nchanged; present, the item's rules read as adjusted.\n",
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "pace": {
+                              "type": "string",
+                              "description": "Typing and interaction pace.",
+                              "enum": [
+                                "slow",
+                                "normal",
+                                "fast"
+                              ],
+                              "x-enum-varnames": [
+                                "ContentItemPaceSlow",
+                                "ContentItemPaceNormal",
+                                "ContentItemPaceFast"
+                              ]
+                            },
+                            "minDelaySeconds": {
+                              "type": "integer",
+                              "description": "Least time, in seconds, between two public actions on one platform for one profile.",
+                              "minimum": 0,
+                              "maximum": 86400
+                            },
+                            "quietHours": {
+                              "description": "Local hours with no public actions.",
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "start",
+                                "end"
+                              ],
+                              "properties": {
+                                "start": {
+                                  "type": "integer",
+                                  "description": "Local hour the window opens.",
+                                  "minimum": 0,
+                                  "maximum": 23
+                                },
+                                "end": {
+                                  "type": "integer",
+                                  "description": "Local hour the window closes.",
+                                  "minimum": 0,
+                                  "maximum": 23
+                                }
+                              }
+                            },
+                            "capFraction": {
+                              "type": "number",
+                              "format": "double",
+                              "description": "Share of each built-in daily cap the item may use, above 0 and at most 1.",
+                              "minimum": 0,
+                              "exclusiveMinimum": true,
+                              "maximum": 1
+                            },
+                            "noMouseMove": {
+                              "type": "boolean",
+                              "description": "Whether the item runs without pointer movement."
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "threadId": {
                       "type": "string",
                       "format": "uuid",
-                      "x-go-type": "uuid.UUID",
+                      "x-go-type": "core.Uuid",
                       "x-go-type-import": {
-                        "path": "github.com/gofrs/uuid"
-                      }
+                        "path": "github.com/meshery/schemas/models/core",
+                        "name": "core"
+                      },
+                      "description": "ID of the root item of the thread this item belongs to: the first post of a split thread, or the first transmission of a conversation between profiles. Omitted on a standalone item and on a root itself; a root is the item other items name here. Set on insert only.\n",
+                      "x-go-name": "ThreadID",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "thread_id",
+                        "json": "threadId,omitempty"
+                      },
+                      "x-order": 12
+                    },
+                    "replyToId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "x-go-type": "core.Uuid",
+                      "x-go-type-import": {
+                        "path": "github.com/meshery/schemas/models/core",
+                        "name": "core"
+                      },
+                      "description": "ID of the item this item answers directly: the thread root or another item of the same thread. A split thread's part names the part before it; a reply in a conversation between profiles names the transmission above it. Omitted when the item answers nothing. Never set without `threadId`. Set on insert only.\n",
+                      "x-go-name": "ReplyToID",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "reply_to_id",
+                        "json": "replyToId,omitempty"
+                      },
+                      "x-order": 13
+                    },
+                    "threadIndex": {
+                      "type": "integer",
+                      "description": "Position of the item in its thread, counting the root as 0. Present exactly when `threadId` is, unique among the live items of the thread, and greater than the position of the item named by `replyToId`. Set on insert only.\n",
+                      "minimum": 1,
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "thread_index",
+                        "json": "threadIndex,omitempty"
+                      },
+                      "x-order": 14
                     },
                     "mediaAssetIds": {
                       "type": "array",
@@ -3124,18 +2765,18 @@ const ContentItemSchema: Record<string, unknown> = {
                         "db": "media_asset_ids",
                         "json": "mediaAssetIds,omitempty"
                       },
-                      "x-order": 11
+                      "x-order": 15
                     },
                     "approved": {
                       "type": "boolean",
-                      "description": "Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.\n",
+                      "description": "Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item. The client that runs the queue reads this field. For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.\n",
                       "default": false,
                       "x-go-type-skip-optional-pointer": true,
                       "x-oapi-codegen-extra-tags": {
                         "db": "approved",
                         "json": "approved"
                       },
-                      "x-order": 12
+                      "x-order": 16
                     },
                     "createdByClient": {
                       "type": "string",
@@ -3145,15 +2786,15 @@ const ContentItemSchema: Record<string, unknown> = {
                         "db": "created_by_client",
                         "json": "createdByClient,omitempty"
                       },
-                      "x-order": 13
+                      "x-order": 17
                     },
                     "approvalPolicy": {
-                      "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` for a write by an AI app when the plan has publish approval, and to `not_required` for every other write. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
+                      "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves to `required`. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent in the interim, which resolves to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
                       "x-oapi-codegen-extra-tags": {
                         "db": "approval_policy",
                         "json": "approvalPolicy,omitempty"
                       },
-                      "x-order": 14,
+                      "x-order": 18,
                       "type": "string",
                       "enum": [
                         "required",
@@ -3169,17 +2810,17 @@ const ContentItemSchema: Record<string, unknown> = {
                     "approvalRequired": {
                       "type": "boolean",
                       "readOnly": true,
-                      "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` for a write by an AI app when the organization's plan has publish approval and to `false` for every other write. Absent on items inserted before this field shipped.\n",
+                      "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves to `true` (approval source `fallback`). Absent on items inserted before this field shipped.\n",
                       "x-oapi-codegen-extra-tags": {
                         "db": "approval_required",
                         "json": "approvalRequired,omitempty"
                       },
-                      "x-order": 15
+                      "x-order": 19
                     },
                     "approvalPolicySource": {
                       "type": "string",
                       "readOnly": true,
-                      "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
+                      "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and approval is required. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
                       "enum": [
                         "item",
                         "workspace",
@@ -3199,57 +2840,6 @@ const ContentItemSchema: Record<string, unknown> = {
                       "x-oapi-codegen-extra-tags": {
                         "db": "approval_policy_source",
                         "json": "approvalPolicySource,omitempty"
-                      },
-                      "x-order": 16
-                    },
-                    "retractedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "description": "When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.\n",
-                      "nullable": true,
-                      "x-go-type": "core.NullTime",
-                      "x-go-type-import": {
-                        "path": "github.com/meshery/schemas/models/core",
-                        "name": "core"
-                      },
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "retracted_at",
-                        "json": "retractedAt,omitempty"
-                      },
-                      "x-order": 17
-                    },
-                    "retractedBy": {
-                      "description": "ID of the user whose session last retracted the item. Server-set, never in a payload. Omitted on an item never retracted.\n",
-                      "x-go-name": "RetractedBy",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "retracted_by",
-                        "json": "retractedBy,omitempty"
-                      },
-                      "x-order": 18,
-                      "type": "string",
-                      "format": "uuid",
-                      "x-go-type": "uuid.UUID",
-                      "x-go-type-import": {
-                        "path": "github.com/gofrs/uuid"
-                      }
-                    },
-                    "retractedByClient": {
-                      "type": "string",
-                      "description": "OAuth client ID of the AI app that last retracted the item, from the access token. Server-set, never in a payload. Empty or omitted when a person retracted it, or when it was never retracted.\n",
-                      "maxLength": 255,
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "retracted_by_client",
-                        "json": "retractedByClient,omitempty"
-                      },
-                      "x-order": 19
-                    },
-                    "retractionReason": {
-                      "type": "string",
-                      "description": "The `reason` sent with the last retraction, shown to the person who decides the item's request. Server-set from that call, never in a content payload. Omitted when none was sent.\n",
-                      "maxLength": 500,
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "retraction_reason",
-                        "json": "retractionReason,omitempty"
                       },
                       "x-order": 20
                     }
@@ -3451,7 +3041,7 @@ const ContentItemSchema: Record<string, unknown> = {
         ],
         "summary": "Delete a content item",
         "operationId": "deleteContentItem",
-        "description": "Soft-deletes the content item. When `expectedFingerprint` is\nsupplied, the delete applies only when the stored fingerprint\nstill matches and is refused with a 409 otherwise; without it the\ndelete is unconditional. Deleting is not a tool; to take a queued\nitem out of the queue and keep it, use `retractContentItem`.\nDeleting an item that has an open `content_item_approval` request\ncloses that request as `superseded` in the same transaction:\n`decidedAt` is set to the delete time, and no `decidedBy` and no\n`note` are set. `approveRequest` and `denyRequest` on it then answer\n`409`, as for any request that is not pending, and change nothing.\n",
+        "description": "Soft-deletes the content item. When `expectedFingerprint` is\nsupplied, the delete applies only when the stored fingerprint\nstill matches and is refused with a 409 otherwise; without it the\ndelete is unconditional. Deleting an item that other items name in\n`threadId` or `replyToId` leaves their references as they are.\nDeleting an item that has an open `content_item_approval` request\ncloses that request as `superseded` in the same transaction:\n`decidedAt` is set to the delete time, and no `decidedBy` and no\n`note` are set. `approveRequest` and `denyRequest` on it then answer\n`409`, as for any request that is not pending, and change nothing.\n",
         "parameters": [
           {
             "name": "contentItemId",
@@ -3529,1678 +3119,6 @@ const ContentItemSchema: Record<string, unknown> = {
               "text/plain": {
                 "schema": {
                   "type": "string"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying.",
-            "headers": {
-              "Retry-After": {
-                "description": "Number of seconds the caller must wait before retrying.",
-                "required": true,
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "error": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The sentence the caller is shown."
-                    },
-                    "code": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
-                    },
-                    "severity": {
-                      "type": "string",
-                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
-                      "enum": [
-                        "emergency",
-                        "alert",
-                        "critical",
-                        "fatal"
-                      ]
-                    },
-                    "probableCause": {
-                      "type": "array",
-                      "description": "MeshKit's probable causes of the error.",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "suggestedRemediation": {
-                      "type": "array",
-                      "description": "MeshKit's suggested remediations for the error.",
-                      "items": {
-                        "type": "string"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/content-items/{contentItemId}/fields": {
-      "put": {
-        "x-internal": [
-          "cloud"
-        ],
-        "tags": [
-          "contentItems"
-        ],
-        "summary": "Update some fields of a content item",
-        "operationId": "updateContentItemFields",
-        "x-mcp": {
-          "expose": true,
-          "title": "Change some fields of a content item",
-          "scope": "content:write",
-          "description": "Changes some fields of the content item with the given ID and keeps the rest. Each `data` key you send replaces that key and every other stored key is kept; inside `data.extra` the same holds one level down. A key sent as null is removed (any key but `platform`). `profile`, `rowNumber`, `mediaAssetIds` and `approvalPolicy` are replaced when sent and kept when omitted. Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing. A retry of a call that succeeded also answers 409, because the fingerprint changed, so it never applies twice: read the item again and check whether the change is there. To mark an item ready send `data` with `approved` true; it posts only once no hold is open too (`approved` is true). The result counts as an edit the way `updateContentItem` does: when a person set the item's approval policy to `required`, or it inherits and the organization's plan has publish approval, a content edit holds it, with `approved` false and a pending approval request that only a person decides in the app (no tool can approve or deny). An edit never lifts a hold. `date_promoted`, `promotion_link` and `extra[\"Approved by\"]` are recorded by the posting client and people: an AI app that changes one gets 400. An `approvalPolicy` that differs from the stored one answers 403 for an AI app, so omit it. An unknown field, a value outside its type or an `X-Current-Orgid` that is not a UUID answers 400."
-        },
-        "description": "Conditionally merges the sent fields into the content item. It is\n`updateContentItem` with merge semantics, and every rule of that\noperation applies to the merged result: the closed body, the\nvalidation of changed `data` keys and of a changed `profile`, the\nresult and record keys an AI app may not change, the\n`approvalPolicy` key check, the re-resolution of approval on a\ncontent edit and the open-request invariant.\nMerge: a top-level field sent replaces the stored one and an\nomitted one is kept. `data` is merged key by key: each key sent\nreplaces the stored key, a key not sent is kept, and a key sent as\n`null` is removed (every key may be `null` except `platform`). `data.extra` is\nmerged the same way one level down. A merge never touches the\nserver-owned `Approved?` mirror. `mediaAssetIds` sent replaces the\nstored list and `[]` clears it.\nConcurrency: `expectedFingerprint` is required. A value that no\nlonger matches the stored fingerprint refuses the write with a 409\nand nothing changes, so two merges never interleave. A body that\nmerges to the stored item changes nothing, opens no request and\ncloses none, and answers the item.\nAuthorization is the Edit Content Item key, as for\n`updateContentItem`.\n",
-        "parameters": [
-          {
-            "name": "contentItemId",
-            "in": "path",
-            "description": "Content item ID",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-              "x-go-type": "uuid.UUID",
-              "x-go-type-import": {
-                "path": "github.com/gofrs/uuid"
-              }
-            }
-          },
-          {
-            "name": "X-Current-Orgid",
-            "in": "header",
-            "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
-            "schema": {
-              "type": "string",
-              "minLength": 36,
-              "maxLength": 36,
-              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "description": "Body of `updateContentItemFields`: the fields to merge into a\ncontent item. Closed like `ContentItemPayload`. A top-level field\nsent replaces the stored one and an omitted one is kept. `data` is\nmerged key by key, and `data.extra` one level down: a key sent\nreplaces the stored key, a key not sent is kept, and a key sent as\n`null` is removed. `expectedFingerprint` is required, so a merge\nnever applies over a write it did not read.\n",
-                "required": [
-                  "expectedFingerprint"
-                ],
-                "properties": {
-                  "profile": {
-                    "type": "string",
-                    "description": "ID of the owning profile, as in `ContentItemPayload.profile`.\nOmitted keeps the stored one.\n",
-                    "minLength": 1,
-                    "maxLength": 255
-                  },
-                  "rowNumber": {
-                    "type": "integer",
-                    "description": "Row number of the content item, unique across the live content\nitems of the organization. Omitted keeps the stored one.\n",
-                    "minimum": 1
-                  },
-                  "data": {
-                    "description": "The `data` keys to change (`ContentItemData`). Each key sent\nreplaces the stored key, each key not sent is kept, and a key\nsent as `null` is removed. `extra` is merged the same way one\nlevel down.\n",
-                    "x-go-type": "core.Map",
-                    "x-go-type-import": {
-                      "path": "github.com/meshery/schemas/models/core",
-                      "name": "core"
-                    },
-                    "x-go-type-skip-optional-pointer": true,
-                    "type": "object",
-                    "additionalProperties": true,
-                    "properties": {
-                      "platform": {
-                        "type": "string",
-                        "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
-                        "enum": [
-                          "linkedin",
-                          "x",
-                          "twitter",
-                          "reddit",
-                          "hn",
-                          "slack",
-                          "bluesky",
-                          "bsky",
-                          "github",
-                          "youtube",
-                          "layer5",
-                          "meshery"
-                        ],
-                        "x-enum-varnames": [
-                          "ContentItemPlatformLinkedin",
-                          "ContentItemPlatformX",
-                          "ContentItemPlatformTwitter",
-                          "ContentItemPlatformReddit",
-                          "ContentItemPlatformHn",
-                          "ContentItemPlatformSlack",
-                          "ContentItemPlatformBluesky",
-                          "ContentItemPlatformBsky",
-                          "ContentItemPlatformGithub",
-                          "ContentItemPlatformYoutube",
-                          "ContentItemPlatformLayer5",
-                          "ContentItemPlatformMeshery"
-                        ]
-                      },
-                      "approved": {
-                        "type": "boolean",
-                        "nullable": true,
-                        "description": "Marked ready: the first posting gate. `true` lets the posting\nclient post the item once no hold is open (the typed `approved`\nof the item is true); absent, `null` or `false` keeps it a draft\nthat never posts. Only a boolean is accepted: a text value such\nas \"no\" would read as ready to an older posting client.\n"
-                      },
-                      "promote_on": {
-                        "type": "string",
-                        "format": "date-time",
-                        "nullable": true,
-                        "description": "The earliest time the item may post, an RFC 3339 time with a\nzone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent\nor `null`, the item posts at the next posting run once both\ngates are open.\n"
-                      },
-                      "message_text": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 40000,
-                        "description": "The text to post: the post body on LinkedIn, X, Bluesky, Reddit\n(a text post) and Slack, the comment text when `comment_on` is\nset, the description of a YouTube upload, and the text of a\nHacker News text submission.\n"
-                      },
-                      "title": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 300,
-                        "description": "The title of a Hacker News submission, a Reddit post or a\nYouTube upload. Unused on the other platforms.\n"
-                      },
-                      "destination": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 2048,
-                        "description": "Where the post goes: `r/<name>` on Reddit; a channel (`#name`),\na person (`@name`) or a Slack link on Slack; the link a Hacker\nNews submission points at; on LinkedIn, the name of one of the\nprofile's configured Group or Page destinations. Absent, the\nitem posts to the profile's own feed.\n"
-                      },
-                      "encoded_post": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 40000,
-                        "description": "The pre-encoded form of a LinkedIn feed post, when the item\ncarries one; the posting client passes it with `message_text`.\nUnused on the other platforms.\n"
-                      },
-                      "image_url": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 2048,
-                        "pattern": "^(https?://\\S+)?$",
-                        "description": "An http or https link to the image to attach on X or LinkedIn,\nfetched without credentials when the item posts.\n"
-                      },
-                      "video_url": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 2048,
-                        "pattern": "^(https?://\\S+)?$",
-                        "description": "An http or https link to the video to attach on X or LinkedIn,\nor to upload to YouTube, fetched without credentials.\n"
-                      },
-                      "gdrive_link": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 2048,
-                        "pattern": "^(https?://\\S+)?$",
-                        "description": "A shared Google Drive link to the image, used when `image_url`\nis empty; the posting client turns it into a direct download\nlink and fetches it without credentials.\n"
-                      },
-                      "amplify": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 2048,
-                        "description": "The post to amplify instead of writing a new one: a link to an\nX or LinkedIn post to repost (with `message_text` as the\nrepost's own words when set), or the GitHub issue or pull\nrequest to react to. A profile never amplifies its own post.\n"
-                      },
-                      "comment_on": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 2048,
-                        "pattern": "^(https?://\\S+)?$",
-                        "description": "A link to the post to comment on with `message_text`, on\nLinkedIn, X, Reddit, Hacker News or YouTube.\n"
-                      },
-                      "date_promoted": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 65535,
-                        "description": "Result key, written by the posting client: when the item was\nposted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time\nzone, `<profile>: <time>` entries joined by `; ` for an item\naddressed to every profile, or `clicked, outcome not read\n<time>` when a submission's outcome could not be read. Set means\nposted: the item is not posted again. An AI app may send it only\nas stored.\n"
-                      },
-                      "promotion_link": {
-                        "type": "string",
-                        "nullable": true,
-                        "maxLength": 65535,
-                        "description": "Result key, written by the posting client: the link of the\npublished post, or `<profile>: <link>` entries joined by `; ` for\nan item addressed to every profile. An AI app may send it only\nas stored.\n"
-                      },
-                      "extra": {
-                        "type": "object",
-                        "additionalProperties": true,
-                        "nullable": true,
-                        "description": "Values beside the posting columns: the YouTube settings, the record\nof who marked the item ready, and any key a writer keeps for itself\n(kept as given). In a merge (`updateContentItemFields`) it is merged\none level down, and a key sent as `null` is removed.\n",
-                        "properties": {
-                          "Visibility": {
-                            "type": "string",
-                            "nullable": true,
-                            "description": "YouTube only. Who can see the upload.",
-                            "enum": [
-                              "private",
-                              "unlisted",
-                              "public"
-                            ],
-                            "x-enum-varnames": [
-                              "ContentItemVisibilityPrivate",
-                              "ContentItemVisibilityUnlisted",
-                              "ContentItemVisibilityPublic"
-                            ]
-                          },
-                          "Short": {
-                            "type": "string",
-                            "nullable": true,
-                            "description": "YouTube only. Whether the upload is a Short.",
-                            "enum": [
-                              "yes",
-                              "no"
-                            ],
-                            "x-enum-varnames": [
-                              "ContentItemShortYes",
-                              "ContentItemShortNo"
-                            ]
-                          },
-                          "Community": {
-                            "type": "string",
-                            "nullable": true,
-                            "description": "YouTube only. Whether the upload is shared to the channel's community.",
-                            "enum": [
-                              "yes",
-                              "no"
-                            ],
-                            "x-enum-varnames": [
-                              "ContentItemCommunityYes",
-                              "ContentItemCommunityNo"
-                            ]
-                          },
-                          "Approved by": {
-                            "type": "string",
-                            "nullable": true,
-                            "maxLength": 500,
-                            "description": "Record key: who marked the item ready and when, as\n`<who> at <time>`, written when a person marks it ready in the\napp. Display only; it approves nothing. An AI app may send it\nonly as stored.\n"
-                          }
-                        }
-                      }
-                    }
-                  },
-                  "expectedFingerprint": {
-                    "type": "string",
-                    "description": "The fingerprint of the item as last read. Required: a value that\nno longer matches the stored fingerprint refuses the write with a\n409 and nothing changes.\n",
-                    "minLength": 1,
-                    "maxLength": 255
-                  },
-                  "mediaAssetIds": {
-                    "type": "array",
-                    "uniqueItems": true,
-                    "maxItems": 20,
-                    "x-go-type": "pq.StringArray",
-                    "x-go-type-import": {
-                      "path": "github.com/lib/pq"
-                    },
-                    "x-go-type-skip-optional-pointer": true,
-                    "items": {
-                      "type": "string",
-                      "format": "uuid",
-                      "description": "ID of a media_asset in the same organization."
-                    },
-                    "description": "Replaces the stored list when sent, in posting order; an empty\narray clears it; omitted keeps it. Every id must name a live\n`ready` media asset of the session organization, else 400.\n",
-                    "x-oapi-codegen-extra-tags": {
-                      "json": "mediaAssetIds,omitempty"
-                    }
-                  },
-                  "approvalPolicy": {
-                    "description": "As in `ContentItemPayload.approvalPolicy`: omitted keeps the\nstored value, and a caller without Decide Content Item Approvals\nthat sends a value different from the stored one is refused with\na 403.\n",
-                    "x-oapi-codegen-extra-tags": {
-                      "json": "approvalPolicy,omitempty"
-                    },
-                    "type": "string",
-                    "enum": [
-                      "required",
-                      "not_required",
-                      "inherit"
-                    ],
-                    "x-enum-varnames": [
-                      "ApprovalPolicyRequired",
-                      "ApprovalPolicyNotRequired",
-                      "ApprovalPolicyInherit"
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Content item updated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "title": "Content Item Schema",
-                  "description": "Server-returned content item as persisted by the owning service.\nContent items carry a row number and a server-computed fingerprint over\ntheir canonical values; updates are conditional on the fingerprint the\nwriter read, so stale writes are refused rather than silently applied.\n`data` is typed by `ContentItemData` (the keys the posting client reads).\nA retracted item keeps its row and records who retracted it. See\ndocs/content-item-contract.md.\n",
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "id",
-                    "organizationId",
-                    "profile",
-                    "rowNumber",
-                    "fingerprint",
-                    "createdAt",
-                    "updatedAt"
-                  ],
-                  "properties": {
-                    "id": {
-                      "description": "Server-generated content item ID.",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "id"
-                      },
-                      "x-order": 1,
-                      "type": "string",
-                      "format": "uuid",
-                      "x-go-type": "uuid.UUID",
-                      "x-go-type-import": {
-                        "path": "github.com/gofrs/uuid"
-                      }
-                    },
-                    "organizationId": {
-                      "description": "Owning organization ID. Derived from the authenticated session, never client-settable.",
-                      "x-go-name": "OrganizationID",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "organization_id"
-                      },
-                      "x-order": 2,
-                      "type": "string",
-                      "format": "uuid",
-                      "x-go-type": "uuid.UUID",
-                      "x-go-type-import": {
-                        "path": "github.com/gofrs/uuid"
-                      }
-                    },
-                    "profile": {
-                      "type": "string",
-                      "description": "ID of the owning profile, a profile of the organization. Items stored before writes were checked may carry another subject, which the posting client reads as a profile name.\n",
-                      "minLength": 1,
-                      "maxLength": 255,
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "profile"
-                      },
-                      "x-order": 3
-                    },
-                    "rowNumber": {
-                      "type": "integer",
-                      "description": "Row number of the content item, unique across the live content items of the organization.",
-                      "minimum": 1,
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "row_number"
-                      },
-                      "x-order": 4
-                    },
-                    "fingerprint": {
-                      "type": "string",
-                      "description": "Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without `mediaAssetIds` hashes exactly as it did before the field existed. Every write that changes one of them changes it, a result write-back and a retraction included. Server-computed; used for conditional updates.\n",
-                      "minLength": 1,
-                      "maxLength": 255,
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "fingerprint"
-                      },
-                      "x-order": 5
-                    },
-                    "data": {
-                      "description": "The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.\n",
-                      "x-go-type": "core.Map",
-                      "x-go-type-import": {
-                        "path": "github.com/meshery/schemas/models/core",
-                        "name": "core"
-                      },
-                      "x-go-type-skip-optional-pointer": true,
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "data"
-                      },
-                      "x-order": 6,
-                      "type": "object",
-                      "additionalProperties": true,
-                      "properties": {
-                        "platform": {
-                          "type": "string",
-                          "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
-                          "enum": [
-                            "linkedin",
-                            "x",
-                            "twitter",
-                            "reddit",
-                            "hn",
-                            "slack",
-                            "bluesky",
-                            "bsky",
-                            "github",
-                            "youtube",
-                            "layer5",
-                            "meshery"
-                          ],
-                          "x-enum-varnames": [
-                            "ContentItemPlatformLinkedin",
-                            "ContentItemPlatformX",
-                            "ContentItemPlatformTwitter",
-                            "ContentItemPlatformReddit",
-                            "ContentItemPlatformHn",
-                            "ContentItemPlatformSlack",
-                            "ContentItemPlatformBluesky",
-                            "ContentItemPlatformBsky",
-                            "ContentItemPlatformGithub",
-                            "ContentItemPlatformYoutube",
-                            "ContentItemPlatformLayer5",
-                            "ContentItemPlatformMeshery"
-                          ]
-                        },
-                        "approved": {
-                          "type": "boolean",
-                          "nullable": true,
-                          "description": "Marked ready: the first posting gate. `true` lets the posting\nclient post the item once no hold is open (the typed `approved`\nof the item is true); absent, `null` or `false` keeps it a draft\nthat never posts. Only a boolean is accepted: a text value such\nas \"no\" would read as ready to an older posting client.\n"
-                        },
-                        "promote_on": {
-                          "type": "string",
-                          "format": "date-time",
-                          "nullable": true,
-                          "description": "The earliest time the item may post, an RFC 3339 time with a\nzone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent\nor `null`, the item posts at the next posting run once both\ngates are open.\n"
-                        },
-                        "message_text": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 40000,
-                          "description": "The text to post: the post body on LinkedIn, X, Bluesky, Reddit\n(a text post) and Slack, the comment text when `comment_on` is\nset, the description of a YouTube upload, and the text of a\nHacker News text submission.\n"
-                        },
-                        "title": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 300,
-                          "description": "The title of a Hacker News submission, a Reddit post or a\nYouTube upload. Unused on the other platforms.\n"
-                        },
-                        "destination": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "description": "Where the post goes: `r/<name>` on Reddit; a channel (`#name`),\na person (`@name`) or a Slack link on Slack; the link a Hacker\nNews submission points at; on LinkedIn, the name of one of the\nprofile's configured Group or Page destinations. Absent, the\nitem posts to the profile's own feed.\n"
-                        },
-                        "encoded_post": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 40000,
-                          "description": "The pre-encoded form of a LinkedIn feed post, when the item\ncarries one; the posting client passes it with `message_text`.\nUnused on the other platforms.\n"
-                        },
-                        "image_url": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "pattern": "^(https?://\\S+)?$",
-                          "description": "An http or https link to the image to attach on X or LinkedIn,\nfetched without credentials when the item posts.\n"
-                        },
-                        "video_url": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "pattern": "^(https?://\\S+)?$",
-                          "description": "An http or https link to the video to attach on X or LinkedIn,\nor to upload to YouTube, fetched without credentials.\n"
-                        },
-                        "gdrive_link": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "pattern": "^(https?://\\S+)?$",
-                          "description": "A shared Google Drive link to the image, used when `image_url`\nis empty; the posting client turns it into a direct download\nlink and fetches it without credentials.\n"
-                        },
-                        "amplify": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "description": "The post to amplify instead of writing a new one: a link to an\nX or LinkedIn post to repost (with `message_text` as the\nrepost's own words when set), or the GitHub issue or pull\nrequest to react to. A profile never amplifies its own post.\n"
-                        },
-                        "comment_on": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "pattern": "^(https?://\\S+)?$",
-                          "description": "A link to the post to comment on with `message_text`, on\nLinkedIn, X, Reddit, Hacker News or YouTube.\n"
-                        },
-                        "date_promoted": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 65535,
-                          "description": "Result key, written by the posting client: when the item was\nposted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time\nzone, `<profile>: <time>` entries joined by `; ` for an item\naddressed to every profile, or `clicked, outcome not read\n<time>` when a submission's outcome could not be read. Set means\nposted: the item is not posted again. An AI app may send it only\nas stored.\n"
-                        },
-                        "promotion_link": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 65535,
-                          "description": "Result key, written by the posting client: the link of the\npublished post, or `<profile>: <link>` entries joined by `; ` for\nan item addressed to every profile. An AI app may send it only\nas stored.\n"
-                        },
-                        "extra": {
-                          "type": "object",
-                          "additionalProperties": true,
-                          "nullable": true,
-                          "description": "Values beside the posting columns: the YouTube settings, the record\nof who marked the item ready, and any key a writer keeps for itself\n(kept as given). In a merge (`updateContentItemFields`) it is merged\none level down, and a key sent as `null` is removed.\n",
-                          "properties": {
-                            "Visibility": {
-                              "type": "string",
-                              "nullable": true,
-                              "description": "YouTube only. Who can see the upload.",
-                              "enum": [
-                                "private",
-                                "unlisted",
-                                "public"
-                              ],
-                              "x-enum-varnames": [
-                                "ContentItemVisibilityPrivate",
-                                "ContentItemVisibilityUnlisted",
-                                "ContentItemVisibilityPublic"
-                              ]
-                            },
-                            "Short": {
-                              "type": "string",
-                              "nullable": true,
-                              "description": "YouTube only. Whether the upload is a Short.",
-                              "enum": [
-                                "yes",
-                                "no"
-                              ],
-                              "x-enum-varnames": [
-                                "ContentItemShortYes",
-                                "ContentItemShortNo"
-                              ]
-                            },
-                            "Community": {
-                              "type": "string",
-                              "nullable": true,
-                              "description": "YouTube only. Whether the upload is shared to the channel's community.",
-                              "enum": [
-                                "yes",
-                                "no"
-                              ],
-                              "x-enum-varnames": [
-                                "ContentItemCommunityYes",
-                                "ContentItemCommunityNo"
-                              ]
-                            },
-                            "Approved by": {
-                              "type": "string",
-                              "nullable": true,
-                              "maxLength": 500,
-                              "description": "Record key: who marked the item ready and when, as\n`<who> at <time>`, written when a person marks it ready in the\napp. Display only; it approves nothing. An AI app may send it\nonly as stored.\n"
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "createdAt": {
-                      "description": "Timestamp of content item creation.",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "created_at"
-                      },
-                      "x-order": 7,
-                      "type": "string",
-                      "format": "date-time",
-                      "x-go-type-skip-optional-pointer": true
-                    },
-                    "updatedAt": {
-                      "description": "Timestamp of last content item modification.",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "updated_at"
-                      },
-                      "x-order": 8,
-                      "type": "string",
-                      "format": "date-time",
-                      "x-go-type-skip-optional-pointer": true
-                    },
-                    "deletedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "description": "Timestamp when the content item was soft-deleted.",
-                      "nullable": true,
-                      "x-go-type": "core.NullTime",
-                      "x-go-type-import": {
-                        "path": "github.com/meshery/schemas/models/core",
-                        "name": "core"
-                      },
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "deleted_at",
-                        "json": "deletedAt,omitempty"
-                      },
-                      "x-order": 9
-                    },
-                    "createdBy": {
-                      "description": "ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.\n",
-                      "x-go-name": "CreatedBy",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "created_by",
-                        "json": "createdBy,omitempty"
-                      },
-                      "x-order": 10,
-                      "type": "string",
-                      "format": "uuid",
-                      "x-go-type": "uuid.UUID",
-                      "x-go-type-import": {
-                        "path": "github.com/gofrs/uuid"
-                      }
-                    },
-                    "mediaAssetIds": {
-                      "type": "array",
-                      "uniqueItems": true,
-                      "maxItems": 20,
-                      "x-go-type": "pq.StringArray",
-                      "x-go-type-import": {
-                        "path": "github.com/lib/pq"
-                      },
-                      "x-go-type-skip-optional-pointer": true,
-                      "items": {
-                        "type": "string",
-                        "format": "uuid",
-                        "description": "ID of a media_asset in the same organization."
-                      },
-                      "description": "The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.\n",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "media_asset_ids",
-                        "json": "mediaAssetIds,omitempty"
-                      },
-                      "x-order": 11
-                    },
-                    "approved": {
-                      "type": "boolean",
-                      "description": "Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.\n",
-                      "default": false,
-                      "x-go-type-skip-optional-pointer": true,
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "approved",
-                        "json": "approved"
-                      },
-                      "x-order": 12
-                    },
-                    "createdByClient": {
-                      "type": "string",
-                      "description": "OAuth client ID of the AI app that created the item. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.\n",
-                      "maxLength": 255,
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "created_by_client",
-                        "json": "createdByClient,omitempty"
-                      },
-                      "x-order": 13
-                    },
-                    "approvalPolicy": {
-                      "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` for a write by an AI app when the plan has publish approval, and to `not_required` for every other write. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "approval_policy",
-                        "json": "approvalPolicy,omitempty"
-                      },
-                      "x-order": 14,
-                      "type": "string",
-                      "enum": [
-                        "required",
-                        "not_required",
-                        "inherit"
-                      ],
-                      "x-enum-varnames": [
-                        "ApprovalPolicyRequired",
-                        "ApprovalPolicyNotRequired",
-                        "ApprovalPolicyInherit"
-                      ]
-                    },
-                    "approvalRequired": {
-                      "type": "boolean",
-                      "readOnly": true,
-                      "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` for a write by an AI app when the organization's plan has publish approval and to `false` for every other write. Absent on items inserted before this field shipped.\n",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "approval_required",
-                        "json": "approvalRequired,omitempty"
-                      },
-                      "x-order": 15
-                    },
-                    "approvalPolicySource": {
-                      "type": "string",
-                      "readOnly": true,
-                      "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
-                      "enum": [
-                        "item",
-                        "workspace",
-                        "profile",
-                        "organization",
-                        "platform",
-                        "fallback"
-                      ],
-                      "x-enum-varnames": [
-                        "ApprovalPolicySourceItem",
-                        "ApprovalPolicySourceWorkspace",
-                        "ApprovalPolicySourceProfile",
-                        "ApprovalPolicySourceOrganization",
-                        "ApprovalPolicySourcePlatform",
-                        "ApprovalPolicySourceFallback"
-                      ],
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "approval_policy_source",
-                        "json": "approvalPolicySource,omitempty"
-                      },
-                      "x-order": 16
-                    },
-                    "retractedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "description": "When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.\n",
-                      "nullable": true,
-                      "x-go-type": "core.NullTime",
-                      "x-go-type-import": {
-                        "path": "github.com/meshery/schemas/models/core",
-                        "name": "core"
-                      },
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "retracted_at",
-                        "json": "retractedAt,omitempty"
-                      },
-                      "x-order": 17
-                    },
-                    "retractedBy": {
-                      "description": "ID of the user whose session last retracted the item. Server-set, never in a payload. Omitted on an item never retracted.\n",
-                      "x-go-name": "RetractedBy",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "retracted_by",
-                        "json": "retractedBy,omitempty"
-                      },
-                      "x-order": 18,
-                      "type": "string",
-                      "format": "uuid",
-                      "x-go-type": "uuid.UUID",
-                      "x-go-type-import": {
-                        "path": "github.com/gofrs/uuid"
-                      }
-                    },
-                    "retractedByClient": {
-                      "type": "string",
-                      "description": "OAuth client ID of the AI app that last retracted the item, from the access token. Server-set, never in a payload. Empty or omitted when a person retracted it, or when it was never retracted.\n",
-                      "maxLength": 255,
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "retracted_by_client",
-                        "json": "retractedByClient,omitempty"
-                      },
-                      "x-order": 19
-                    },
-                    "retractionReason": {
-                      "type": "string",
-                      "description": "The `reason` sent with the last retraction, shown to the person who decides the item's request. Server-set from that call, never in a content payload. Omitted when none was sent.\n",
-                      "maxLength": 500,
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "retraction_reason",
-                        "json": "retractionReason,omitempty"
-                      },
-                      "x-order": 20
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request body or request param",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Expired JWT token used or insufficient privilege",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Result not found",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict on update. A text body means the stale expectedFingerprint precondition no longer matches the stored content fingerprint, or another live content item of the organization already holds the same rowNumber; nothing changes. A JSON body whose `code` is `organization_selection_required` means the call needs an organization, none was named, and more than one of the caller's organizations qualifies: repeat the call with one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). Nothing changes in either case.\n",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
-                  "required": [
-                    "code",
-                    "message",
-                    "choices"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
-                      "enum": [
-                        "organization_selection_required"
-                      ]
-                    },
-                    "message": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The sentence the caller is shown."
-                    },
-                    "choices": {
-                      "type": "array",
-                      "minItems": 2,
-                      "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
-                      "items": {
-                        "type": "object",
-                        "description": "An organization the call could act in. Same fields as AvailableOrganization.",
-                        "required": [
-                          "id",
-                          "name",
-                          "description"
-                        ],
-                        "additionalProperties": false,
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid",
-                            "x-go-type": "uuid.UUID",
-                            "x-go-type-import": {
-                              "path": "github.com/gofrs/uuid"
-                            },
-                            "description": "Organization ID.",
-                            "x-go-name": "ID"
-                          },
-                          "name": {
-                            "type": "string",
-                            "description": "Name of the organization."
-                          },
-                          "description": {
-                            "type": "string",
-                            "description": "Description of the organization."
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying.",
-            "headers": {
-              "Retry-After": {
-                "description": "Number of seconds the caller must wait before retrying.",
-                "required": true,
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "error": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The sentence the caller is shown."
-                    },
-                    "code": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
-                    },
-                    "severity": {
-                      "type": "string",
-                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
-                      "enum": [
-                        "emergency",
-                        "alert",
-                        "critical",
-                        "fatal"
-                      ]
-                    },
-                    "probableCause": {
-                      "type": "array",
-                      "description": "MeshKit's probable causes of the error.",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "suggestedRemediation": {
-                      "type": "array",
-                      "description": "MeshKit's suggested remediations for the error.",
-                      "items": {
-                        "type": "string"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/content-items/{contentItemId}/retract": {
-      "post": {
-        "x-internal": [
-          "cloud"
-        ],
-        "tags": [
-          "contentItems"
-        ],
-        "summary": "Retract a content item",
-        "operationId": "retractContentItem",
-        "x-mcp": {
-          "expose": true,
-          "title": "Take a content item back out of the queue",
-          "scope": "content:write",
-          "destructive": true,
-          "idempotent": true,
-          "description": "Takes a queued content item back out of the posting queue without deleting it, for example a post that should not go out. In one step it sets `data.approved` to false (no longer ready), holds the item (`approved` false) with a pending approval request, records who retracted it and when (`retractedBy`, `retractedByClient`, `retractedAt`) and the optional `reason`, and keeps the row. Only a person undoes it: the item is marked ready again and a person then approves its request in the app; no tool can approve. It does not remove a post that was already published, and a posting run that had already started on the item may still finish: read `data.date_promoted` afterwards. An item that is already not ready and held with a pending request (a retracted item, for one) is left as it is and answered, whatever `expectedFingerprint` says, so a retry is safe. Otherwise `expectedFingerprint` is optional, and a stale one answers 409 and changes nothing. A caller without the Retract Content Item permission gets 403. An `X-Current-Orgid` that is not a UUID answers 400."
-        },
-        "description": "Retracts the content item: a state change that takes it back out of\nthe posting queue and keeps the row. In one transaction the server\nsets `data.approved` to false (the item is no longer marked ready,\nso a posting client that reads only that key stops too), sets\n`approved` to false (the item is held), opens a pending\n`content_item_approval` request for it unless one is already open\n(requester the session user, `createdByClient` the caller's OAuth\nclient), records `retractedAt`, `retractedBy`, `retractedByClient`\nand `retractionReason`, and recomputes the fingerprint. Nothing else\nchanges: `date_promoted`, `promotion_link`, `mediaAssetIds`, the\npolicy and every other `data` key are kept, and the row is not\ndeleted.\nIdempotent: when the item is already not marked ready, held and has\nan open request, the call changes nothing (the retraction record\nincluded) and answers the item. This check comes before the\n`expectedFingerprint` check, so a retry of a retraction that\nsucceeded answers 200, never 409. Such an item that was never\nretracted (a held draft) gets no retraction record.\nUndo is a person's act, in this order. First the item is marked\nready again (`data.approved` true) by a content write; that is a\ncontent edit, so the item stays held and its request is replaced\nby a fresh one for the content as written. Then a person holding\nDecide Content Item Approvals approves that request\n(`approveRequest`, never a tool), which lifts the hold. Approving\nfirst and marking ready afterwards does not work under a required\npolicy: the edit holds the item again. An AI app may mark the item\nready but cannot approve, so it cannot undo its own or another's\nretraction.\nA retraction tells no platform anything: a post already published\nstays published, and a posting run that read the item before the\nretraction may still publish it and record `date_promoted`.\n`expectedFingerprint`, when sent and stale, refuses a call that\nwould change the item with a 409 and nothing changes; omitted, the retraction applies to the\nitem as it is. Authorization is the Retract Content Item key\n(Catalog Management / Content Items), carried by the\n`content:write` scope.\n",
-        "parameters": [
-          {
-            "name": "contentItemId",
-            "in": "path",
-            "description": "Content item ID",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-              "x-go-type": "uuid.UUID",
-              "x-go-type-import": {
-                "path": "github.com/gofrs/uuid"
-              }
-            }
-          },
-          {
-            "name": "X-Current-Orgid",
-            "in": "header",
-            "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
-            "schema": {
-              "type": "string",
-              "minLength": 36,
-              "maxLength": 36,
-              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "description": "Body of `retractContentItem`. Both fields are optional, so `{}`\nretracts the item as it is.\n",
-                "properties": {
-                  "expectedFingerprint": {
-                    "type": "string",
-                    "description": "When sent, the retraction applies only while the stored\nfingerprint still matches, and is refused with a 409 otherwise\n(an item already out of the queue is answered without the\ncheck).\n",
-                    "minLength": 1,
-                    "maxLength": 255
-                  },
-                  "reason": {
-                    "type": "string",
-                    "description": "Why the item was taken out of the queue, shown to the person who\ndecides its request. Stored as `retractionReason`.\n",
-                    "maxLength": 500
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Content item retracted, or already out of the queue and left as it was",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "http://json-schema.org/draft-07/schema#",
-                  "title": "Content Item Schema",
-                  "description": "Server-returned content item as persisted by the owning service.\nContent items carry a row number and a server-computed fingerprint over\ntheir canonical values; updates are conditional on the fingerprint the\nwriter read, so stale writes are refused rather than silently applied.\n`data` is typed by `ContentItemData` (the keys the posting client reads).\nA retracted item keeps its row and records who retracted it. See\ndocs/content-item-contract.md.\n",
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "id",
-                    "organizationId",
-                    "profile",
-                    "rowNumber",
-                    "fingerprint",
-                    "createdAt",
-                    "updatedAt"
-                  ],
-                  "properties": {
-                    "id": {
-                      "description": "Server-generated content item ID.",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "id"
-                      },
-                      "x-order": 1,
-                      "type": "string",
-                      "format": "uuid",
-                      "x-go-type": "uuid.UUID",
-                      "x-go-type-import": {
-                        "path": "github.com/gofrs/uuid"
-                      }
-                    },
-                    "organizationId": {
-                      "description": "Owning organization ID. Derived from the authenticated session, never client-settable.",
-                      "x-go-name": "OrganizationID",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "organization_id"
-                      },
-                      "x-order": 2,
-                      "type": "string",
-                      "format": "uuid",
-                      "x-go-type": "uuid.UUID",
-                      "x-go-type-import": {
-                        "path": "github.com/gofrs/uuid"
-                      }
-                    },
-                    "profile": {
-                      "type": "string",
-                      "description": "ID of the owning profile, a profile of the organization. Items stored before writes were checked may carry another subject, which the posting client reads as a profile name.\n",
-                      "minLength": 1,
-                      "maxLength": 255,
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "profile"
-                      },
-                      "x-order": 3
-                    },
-                    "rowNumber": {
-                      "type": "integer",
-                      "description": "Row number of the content item, unique across the live content items of the organization.",
-                      "minimum": 1,
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "row_number"
-                      },
-                      "x-order": 4
-                    },
-                    "fingerprint": {
-                      "type": "string",
-                      "description": "Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without `mediaAssetIds` hashes exactly as it did before the field existed. Every write that changes one of them changes it, a result write-back and a retraction included. Server-computed; used for conditional updates.\n",
-                      "minLength": 1,
-                      "maxLength": 255,
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "fingerprint"
-                      },
-                      "x-order": 5
-                    },
-                    "data": {
-                      "description": "The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.\n",
-                      "x-go-type": "core.Map",
-                      "x-go-type-import": {
-                        "path": "github.com/meshery/schemas/models/core",
-                        "name": "core"
-                      },
-                      "x-go-type-skip-optional-pointer": true,
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "data"
-                      },
-                      "x-order": 6,
-                      "type": "object",
-                      "additionalProperties": true,
-                      "properties": {
-                        "platform": {
-                          "type": "string",
-                          "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
-                          "enum": [
-                            "linkedin",
-                            "x",
-                            "twitter",
-                            "reddit",
-                            "hn",
-                            "slack",
-                            "bluesky",
-                            "bsky",
-                            "github",
-                            "youtube",
-                            "layer5",
-                            "meshery"
-                          ],
-                          "x-enum-varnames": [
-                            "ContentItemPlatformLinkedin",
-                            "ContentItemPlatformX",
-                            "ContentItemPlatformTwitter",
-                            "ContentItemPlatformReddit",
-                            "ContentItemPlatformHn",
-                            "ContentItemPlatformSlack",
-                            "ContentItemPlatformBluesky",
-                            "ContentItemPlatformBsky",
-                            "ContentItemPlatformGithub",
-                            "ContentItemPlatformYoutube",
-                            "ContentItemPlatformLayer5",
-                            "ContentItemPlatformMeshery"
-                          ]
-                        },
-                        "approved": {
-                          "type": "boolean",
-                          "nullable": true,
-                          "description": "Marked ready: the first posting gate. `true` lets the posting\nclient post the item once no hold is open (the typed `approved`\nof the item is true); absent, `null` or `false` keeps it a draft\nthat never posts. Only a boolean is accepted: a text value such\nas \"no\" would read as ready to an older posting client.\n"
-                        },
-                        "promote_on": {
-                          "type": "string",
-                          "format": "date-time",
-                          "nullable": true,
-                          "description": "The earliest time the item may post, an RFC 3339 time with a\nzone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent\nor `null`, the item posts at the next posting run once both\ngates are open.\n"
-                        },
-                        "message_text": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 40000,
-                          "description": "The text to post: the post body on LinkedIn, X, Bluesky, Reddit\n(a text post) and Slack, the comment text when `comment_on` is\nset, the description of a YouTube upload, and the text of a\nHacker News text submission.\n"
-                        },
-                        "title": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 300,
-                          "description": "The title of a Hacker News submission, a Reddit post or a\nYouTube upload. Unused on the other platforms.\n"
-                        },
-                        "destination": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "description": "Where the post goes: `r/<name>` on Reddit; a channel (`#name`),\na person (`@name`) or a Slack link on Slack; the link a Hacker\nNews submission points at; on LinkedIn, the name of one of the\nprofile's configured Group or Page destinations. Absent, the\nitem posts to the profile's own feed.\n"
-                        },
-                        "encoded_post": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 40000,
-                          "description": "The pre-encoded form of a LinkedIn feed post, when the item\ncarries one; the posting client passes it with `message_text`.\nUnused on the other platforms.\n"
-                        },
-                        "image_url": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "pattern": "^(https?://\\S+)?$",
-                          "description": "An http or https link to the image to attach on X or LinkedIn,\nfetched without credentials when the item posts.\n"
-                        },
-                        "video_url": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "pattern": "^(https?://\\S+)?$",
-                          "description": "An http or https link to the video to attach on X or LinkedIn,\nor to upload to YouTube, fetched without credentials.\n"
-                        },
-                        "gdrive_link": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "pattern": "^(https?://\\S+)?$",
-                          "description": "A shared Google Drive link to the image, used when `image_url`\nis empty; the posting client turns it into a direct download\nlink and fetches it without credentials.\n"
-                        },
-                        "amplify": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "description": "The post to amplify instead of writing a new one: a link to an\nX or LinkedIn post to repost (with `message_text` as the\nrepost's own words when set), or the GitHub issue or pull\nrequest to react to. A profile never amplifies its own post.\n"
-                        },
-                        "comment_on": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 2048,
-                          "pattern": "^(https?://\\S+)?$",
-                          "description": "A link to the post to comment on with `message_text`, on\nLinkedIn, X, Reddit, Hacker News or YouTube.\n"
-                        },
-                        "date_promoted": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 65535,
-                          "description": "Result key, written by the posting client: when the item was\nposted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time\nzone, `<profile>: <time>` entries joined by `; ` for an item\naddressed to every profile, or `clicked, outcome not read\n<time>` when a submission's outcome could not be read. Set means\nposted: the item is not posted again. An AI app may send it only\nas stored.\n"
-                        },
-                        "promotion_link": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 65535,
-                          "description": "Result key, written by the posting client: the link of the\npublished post, or `<profile>: <link>` entries joined by `; ` for\nan item addressed to every profile. An AI app may send it only\nas stored.\n"
-                        },
-                        "extra": {
-                          "type": "object",
-                          "additionalProperties": true,
-                          "nullable": true,
-                          "description": "Values beside the posting columns: the YouTube settings, the record\nof who marked the item ready, and any key a writer keeps for itself\n(kept as given). In a merge (`updateContentItemFields`) it is merged\none level down, and a key sent as `null` is removed.\n",
-                          "properties": {
-                            "Visibility": {
-                              "type": "string",
-                              "nullable": true,
-                              "description": "YouTube only. Who can see the upload.",
-                              "enum": [
-                                "private",
-                                "unlisted",
-                                "public"
-                              ],
-                              "x-enum-varnames": [
-                                "ContentItemVisibilityPrivate",
-                                "ContentItemVisibilityUnlisted",
-                                "ContentItemVisibilityPublic"
-                              ]
-                            },
-                            "Short": {
-                              "type": "string",
-                              "nullable": true,
-                              "description": "YouTube only. Whether the upload is a Short.",
-                              "enum": [
-                                "yes",
-                                "no"
-                              ],
-                              "x-enum-varnames": [
-                                "ContentItemShortYes",
-                                "ContentItemShortNo"
-                              ]
-                            },
-                            "Community": {
-                              "type": "string",
-                              "nullable": true,
-                              "description": "YouTube only. Whether the upload is shared to the channel's community.",
-                              "enum": [
-                                "yes",
-                                "no"
-                              ],
-                              "x-enum-varnames": [
-                                "ContentItemCommunityYes",
-                                "ContentItemCommunityNo"
-                              ]
-                            },
-                            "Approved by": {
-                              "type": "string",
-                              "nullable": true,
-                              "maxLength": 500,
-                              "description": "Record key: who marked the item ready and when, as\n`<who> at <time>`, written when a person marks it ready in the\napp. Display only; it approves nothing. An AI app may send it\nonly as stored.\n"
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "createdAt": {
-                      "description": "Timestamp of content item creation.",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "created_at"
-                      },
-                      "x-order": 7,
-                      "type": "string",
-                      "format": "date-time",
-                      "x-go-type-skip-optional-pointer": true
-                    },
-                    "updatedAt": {
-                      "description": "Timestamp of last content item modification.",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "updated_at"
-                      },
-                      "x-order": 8,
-                      "type": "string",
-                      "format": "date-time",
-                      "x-go-type-skip-optional-pointer": true
-                    },
-                    "deletedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "description": "Timestamp when the content item was soft-deleted.",
-                      "nullable": true,
-                      "x-go-type": "core.NullTime",
-                      "x-go-type-import": {
-                        "path": "github.com/meshery/schemas/models/core",
-                        "name": "core"
-                      },
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "deleted_at",
-                        "json": "deletedAt,omitempty"
-                      },
-                      "x-order": 9
-                    },
-                    "createdBy": {
-                      "description": "ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.\n",
-                      "x-go-name": "CreatedBy",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "created_by",
-                        "json": "createdBy,omitempty"
-                      },
-                      "x-order": 10,
-                      "type": "string",
-                      "format": "uuid",
-                      "x-go-type": "uuid.UUID",
-                      "x-go-type-import": {
-                        "path": "github.com/gofrs/uuid"
-                      }
-                    },
-                    "mediaAssetIds": {
-                      "type": "array",
-                      "uniqueItems": true,
-                      "maxItems": 20,
-                      "x-go-type": "pq.StringArray",
-                      "x-go-type-import": {
-                        "path": "github.com/lib/pq"
-                      },
-                      "x-go-type-skip-optional-pointer": true,
-                      "items": {
-                        "type": "string",
-                        "format": "uuid",
-                        "description": "ID of a media_asset in the same organization."
-                      },
-                      "description": "The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.\n",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "media_asset_ids",
-                        "json": "mediaAssetIds,omitempty"
-                      },
-                      "x-order": 11
-                    },
-                    "approved": {
-                      "type": "boolean",
-                      "description": "Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.\n",
-                      "default": false,
-                      "x-go-type-skip-optional-pointer": true,
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "approved",
-                        "json": "approved"
-                      },
-                      "x-order": 12
-                    },
-                    "createdByClient": {
-                      "type": "string",
-                      "description": "OAuth client ID of the AI app that created the item. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.\n",
-                      "maxLength": 255,
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "created_by_client",
-                        "json": "createdByClient,omitempty"
-                      },
-                      "x-order": 13
-                    },
-                    "approvalPolicy": {
-                      "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` for a write by an AI app when the plan has publish approval, and to `not_required` for every other write. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "approval_policy",
-                        "json": "approvalPolicy,omitempty"
-                      },
-                      "x-order": 14,
-                      "type": "string",
-                      "enum": [
-                        "required",
-                        "not_required",
-                        "inherit"
-                      ],
-                      "x-enum-varnames": [
-                        "ApprovalPolicyRequired",
-                        "ApprovalPolicyNotRequired",
-                        "ApprovalPolicyInherit"
-                      ]
-                    },
-                    "approvalRequired": {
-                      "type": "boolean",
-                      "readOnly": true,
-                      "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` for a write by an AI app when the organization's plan has publish approval and to `false` for every other write. Absent on items inserted before this field shipped.\n",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "approval_required",
-                        "json": "approvalRequired,omitempty"
-                      },
-                      "x-order": 15
-                    },
-                    "approvalPolicySource": {
-                      "type": "string",
-                      "readOnly": true,
-                      "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
-                      "enum": [
-                        "item",
-                        "workspace",
-                        "profile",
-                        "organization",
-                        "platform",
-                        "fallback"
-                      ],
-                      "x-enum-varnames": [
-                        "ApprovalPolicySourceItem",
-                        "ApprovalPolicySourceWorkspace",
-                        "ApprovalPolicySourceProfile",
-                        "ApprovalPolicySourceOrganization",
-                        "ApprovalPolicySourcePlatform",
-                        "ApprovalPolicySourceFallback"
-                      ],
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "approval_policy_source",
-                        "json": "approvalPolicySource,omitempty"
-                      },
-                      "x-order": 16
-                    },
-                    "retractedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "description": "When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.\n",
-                      "nullable": true,
-                      "x-go-type": "core.NullTime",
-                      "x-go-type-import": {
-                        "path": "github.com/meshery/schemas/models/core",
-                        "name": "core"
-                      },
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "retracted_at",
-                        "json": "retractedAt,omitempty"
-                      },
-                      "x-order": 17
-                    },
-                    "retractedBy": {
-                      "description": "ID of the user whose session last retracted the item. Server-set, never in a payload. Omitted on an item never retracted.\n",
-                      "x-go-name": "RetractedBy",
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "retracted_by",
-                        "json": "retractedBy,omitempty"
-                      },
-                      "x-order": 18,
-                      "type": "string",
-                      "format": "uuid",
-                      "x-go-type": "uuid.UUID",
-                      "x-go-type-import": {
-                        "path": "github.com/gofrs/uuid"
-                      }
-                    },
-                    "retractedByClient": {
-                      "type": "string",
-                      "description": "OAuth client ID of the AI app that last retracted the item, from the access token. Server-set, never in a payload. Empty or omitted when a person retracted it, or when it was never retracted.\n",
-                      "maxLength": 255,
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "retracted_by_client",
-                        "json": "retractedByClient,omitempty"
-                      },
-                      "x-order": 19
-                    },
-                    "retractionReason": {
-                      "type": "string",
-                      "description": "The `reason` sent with the last retraction, shown to the person who decides the item's request. Server-set from that call, never in a content payload. Omitted when none was sent.\n",
-                      "maxLength": 500,
-                      "x-oapi-codegen-extra-tags": {
-                        "db": "retraction_reason",
-                        "json": "retractionReason,omitempty"
-                      },
-                      "x-order": 20
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request body or request param",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Expired JWT token used or insufficient privilege",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Result not found",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict on update. A text body means the stale expectedFingerprint precondition no longer matches the stored content fingerprint, or another live content item of the organization already holds the same rowNumber; nothing changes. A JSON body whose `code` is `organization_selection_required` means the call needs an organization, none was named, and more than one of the caller's organizations qualifies: repeat the call with one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). Nothing changes in either case.\n",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
-                  "required": [
-                    "code",
-                    "message",
-                    "choices"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
-                      "enum": [
-                        "organization_selection_required"
-                      ]
-                    },
-                    "message": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The sentence the caller is shown."
-                    },
-                    "choices": {
-                      "type": "array",
-                      "minItems": 2,
-                      "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
-                      "items": {
-                        "type": "object",
-                        "description": "An organization the call could act in. Same fields as AvailableOrganization.",
-                        "required": [
-                          "id",
-                          "name",
-                          "description"
-                        ],
-                        "additionalProperties": false,
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid",
-                            "x-go-type": "uuid.UUID",
-                            "x-go-type-import": {
-                              "path": "github.com/gofrs/uuid"
-                            },
-                            "description": "Organization ID.",
-                            "x-go-name": "ID"
-                          },
-                          "name": {
-                            "type": "string",
-                            "description": "Name of the organization."
-                          },
-                          "description": {
-                            "type": "string",
-                            "description": "Description of the organization."
-                          }
-                        }
-                      }
-                    }
-                  }
                 }
               }
             }
@@ -5497,7 +3415,7 @@ const ContentItemSchema: Record<string, unknown> = {
         }
       },
       "InsertConflict": {
-        "description": "Conflict on insert. The body's `code` says which: `row_number_taken` is permanent for this payload, and `idempotency_key_in_flight` is a retry whose first request with the same Idempotency-Key is still being processed. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new. A body whose `code` is `organization_selection_required` means the call needs an organization, none was named, and more than one of the caller's organizations qualifies: repeat the call with one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). Nothing is inserted in any case.\n",
+        "description": "Conflict on insert. The body's `code` says which: `row_number_taken` or `thread_index_taken` is permanent for this payload, and `idempotency_key_in_flight` is a retry whose first request with the same Idempotency-Key is still being processed. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new. A body whose `code` is `organization_selection_required` means the call needs an organization, none was named, and more than one of the caller's organizations qualifies: repeat the call with one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). Nothing is inserted in any case.\n",
         "content": {
           "application/json": {
             "schema": {
@@ -5513,9 +3431,10 @@ const ContentItemSchema: Record<string, unknown> = {
                   "properties": {
                     "code": {
                       "type": "string",
-                      "description": "`row_number_taken`: a live item of the organization holds the `rowNumber`.\n",
+                      "description": "`row_number_taken`: a live item of the organization holds the `rowNumber`. `thread_index_taken`: a live item of the same thread holds the `threadIndex`.\n",
                       "enum": [
-                        "row_number_taken"
+                        "row_number_taken",
+                        "thread_index_taken"
                       ]
                     },
                     "message": {
@@ -5685,6 +3604,21 @@ const ContentItemSchema: Record<string, unknown> = {
           "maxLength": 255
         }
       },
+      "threadId": {
+        "name": "threadId",
+        "in": "query",
+        "required": false,
+        "description": "Return one thread: the root item this ID names and every live item\nwhose `threadId` names it.\n",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+          "x-go-type": "uuid.UUID",
+          "x-go-type-import": {
+            "path": "github.com/gofrs/uuid"
+          }
+        }
+      },
       "currentOrgId": {
         "name": "X-Current-Orgid",
         "in": "header",
@@ -5772,7 +3706,7 @@ const ContentItemSchema: Record<string, unknown> = {
       "ContentItem": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "title": "Content Item Schema",
-        "description": "Server-returned content item as persisted by the owning service.\nContent items carry a row number and a server-computed fingerprint over\ntheir canonical values; updates are conditional on the fingerprint the\nwriter read, so stale writes are refused rather than silently applied.\n`data` is typed by `ContentItemData` (the keys the posting client reads).\nA retracted item keeps its row and records who retracted it. See\ndocs/content-item-contract.md.\n",
+        "description": "Server-returned content item as persisted by the owning service.\nContent items carry a row number and a server-computed fingerprint over\ntheir canonical values; updates are conditional on the fingerprint the\nwriter read, so stale writes are refused rather than silently applied.\nAn item may carry its own rules of engagement, which can only tighten,\nand may belong to a thread through `threadId`, `replyToId` and\n`threadIndex`. See docs/content-item-contract.md.\n",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -5786,35 +3720,35 @@ const ContentItemSchema: Record<string, unknown> = {
         ],
         "properties": {
           "id": {
-            "description": "Server-generated content item ID.",
-            "x-oapi-codegen-extra-tags": {
-              "db": "id"
-            },
-            "x-order": 1,
             "type": "string",
             "format": "uuid",
+            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
             "x-go-type": "uuid.UUID",
             "x-go-type-import": {
               "path": "github.com/gofrs/uuid"
-            }
+            },
+            "x-oapi-codegen-extra-tags": {
+              "db": "id"
+            },
+            "x-order": 1
           },
           "organizationId": {
-            "description": "Owning organization ID. Derived from the authenticated session, never client-settable.",
+            "type": "string",
+            "format": "uuid",
+            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+            "x-go-type": "uuid.UUID",
+            "x-go-type-import": {
+              "path": "github.com/gofrs/uuid"
+            },
             "x-go-name": "OrganizationID",
             "x-oapi-codegen-extra-tags": {
               "db": "organization_id"
             },
-            "x-order": 2,
-            "type": "string",
-            "format": "uuid",
-            "x-go-type": "uuid.UUID",
-            "x-go-type-import": {
-              "path": "github.com/gofrs/uuid"
-            }
+            "x-order": 2
           },
           "profile": {
             "type": "string",
-            "description": "ID of the owning profile, a profile of the organization. Items stored before writes were checked may carry another subject, which the posting client reads as a profile name.\n",
+            "description": "Subject of the owning profile.",
             "minLength": 1,
             "maxLength": 255,
             "x-oapi-codegen-extra-tags": {
@@ -5833,7 +3767,7 @@ const ContentItemSchema: Record<string, unknown> = {
           },
           "fingerprint": {
             "type": "string",
-            "description": "Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without `mediaAssetIds` hashes exactly as it did before the field existed. Every write that changes one of them changes it, a result write-back and a retraction included. Server-computed; used for conditional updates.\n",
+            "description": "Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `rulesOfEngagement` and `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without them hashes exactly as it did before the fields existed. The thread fields are fixed at insert and are not part of it. Server-computed; used for conditional updates.\n",
             "minLength": 1,
             "maxLength": 255,
             "x-oapi-codegen-extra-tags": {
@@ -5842,7 +3776,8 @@ const ContentItemSchema: Record<string, unknown> = {
             "x-order": 5
           },
           "data": {
-            "description": "The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.\n",
+            "type": "object",
+            "description": "Content values, stored as a JSON blob.",
             "x-go-type": "core.Map",
             "x-go-type-import": {
               "path": "github.com/meshery/schemas/models/core",
@@ -5852,179 +3787,7 @@ const ContentItemSchema: Record<string, unknown> = {
             "x-oapi-codegen-extra-tags": {
               "db": "data"
             },
-            "x-order": 6,
-            "type": "object",
-            "additionalProperties": true,
-            "properties": {
-              "platform": {
-                "type": "string",
-                "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
-                "enum": [
-                  "linkedin",
-                  "x",
-                  "twitter",
-                  "reddit",
-                  "hn",
-                  "slack",
-                  "bluesky",
-                  "bsky",
-                  "github",
-                  "youtube",
-                  "layer5",
-                  "meshery"
-                ],
-                "x-enum-varnames": [
-                  "ContentItemPlatformLinkedin",
-                  "ContentItemPlatformX",
-                  "ContentItemPlatformTwitter",
-                  "ContentItemPlatformReddit",
-                  "ContentItemPlatformHn",
-                  "ContentItemPlatformSlack",
-                  "ContentItemPlatformBluesky",
-                  "ContentItemPlatformBsky",
-                  "ContentItemPlatformGithub",
-                  "ContentItemPlatformYoutube",
-                  "ContentItemPlatformLayer5",
-                  "ContentItemPlatformMeshery"
-                ]
-              },
-              "approved": {
-                "type": "boolean",
-                "nullable": true,
-                "description": "Marked ready: the first posting gate. `true` lets the posting\nclient post the item once no hold is open (the typed `approved`\nof the item is true); absent, `null` or `false` keeps it a draft\nthat never posts. Only a boolean is accepted: a text value such\nas \"no\" would read as ready to an older posting client.\n"
-              },
-              "promote_on": {
-                "type": "string",
-                "format": "date-time",
-                "nullable": true,
-                "description": "The earliest time the item may post, an RFC 3339 time with a\nzone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent\nor `null`, the item posts at the next posting run once both\ngates are open.\n"
-              },
-              "message_text": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 40000,
-                "description": "The text to post: the post body on LinkedIn, X, Bluesky, Reddit\n(a text post) and Slack, the comment text when `comment_on` is\nset, the description of a YouTube upload, and the text of a\nHacker News text submission.\n"
-              },
-              "title": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 300,
-                "description": "The title of a Hacker News submission, a Reddit post or a\nYouTube upload. Unused on the other platforms.\n"
-              },
-              "destination": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 2048,
-                "description": "Where the post goes: `r/<name>` on Reddit; a channel (`#name`),\na person (`@name`) or a Slack link on Slack; the link a Hacker\nNews submission points at; on LinkedIn, the name of one of the\nprofile's configured Group or Page destinations. Absent, the\nitem posts to the profile's own feed.\n"
-              },
-              "encoded_post": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 40000,
-                "description": "The pre-encoded form of a LinkedIn feed post, when the item\ncarries one; the posting client passes it with `message_text`.\nUnused on the other platforms.\n"
-              },
-              "image_url": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 2048,
-                "pattern": "^(https?://\\S+)?$",
-                "description": "An http or https link to the image to attach on X or LinkedIn,\nfetched without credentials when the item posts.\n"
-              },
-              "video_url": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 2048,
-                "pattern": "^(https?://\\S+)?$",
-                "description": "An http or https link to the video to attach on X or LinkedIn,\nor to upload to YouTube, fetched without credentials.\n"
-              },
-              "gdrive_link": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 2048,
-                "pattern": "^(https?://\\S+)?$",
-                "description": "A shared Google Drive link to the image, used when `image_url`\nis empty; the posting client turns it into a direct download\nlink and fetches it without credentials.\n"
-              },
-              "amplify": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 2048,
-                "description": "The post to amplify instead of writing a new one: a link to an\nX or LinkedIn post to repost (with `message_text` as the\nrepost's own words when set), or the GitHub issue or pull\nrequest to react to. A profile never amplifies its own post.\n"
-              },
-              "comment_on": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 2048,
-                "pattern": "^(https?://\\S+)?$",
-                "description": "A link to the post to comment on with `message_text`, on\nLinkedIn, X, Reddit, Hacker News or YouTube.\n"
-              },
-              "date_promoted": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 65535,
-                "description": "Result key, written by the posting client: when the item was\nposted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time\nzone, `<profile>: <time>` entries joined by `; ` for an item\naddressed to every profile, or `clicked, outcome not read\n<time>` when a submission's outcome could not be read. Set means\nposted: the item is not posted again. An AI app may send it only\nas stored.\n"
-              },
-              "promotion_link": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 65535,
-                "description": "Result key, written by the posting client: the link of the\npublished post, or `<profile>: <link>` entries joined by `; ` for\nan item addressed to every profile. An AI app may send it only\nas stored.\n"
-              },
-              "extra": {
-                "type": "object",
-                "additionalProperties": true,
-                "nullable": true,
-                "description": "Values beside the posting columns: the YouTube settings, the record\nof who marked the item ready, and any key a writer keeps for itself\n(kept as given). In a merge (`updateContentItemFields`) it is merged\none level down, and a key sent as `null` is removed.\n",
-                "properties": {
-                  "Visibility": {
-                    "type": "string",
-                    "nullable": true,
-                    "description": "YouTube only. Who can see the upload.",
-                    "enum": [
-                      "private",
-                      "unlisted",
-                      "public"
-                    ],
-                    "x-enum-varnames": [
-                      "ContentItemVisibilityPrivate",
-                      "ContentItemVisibilityUnlisted",
-                      "ContentItemVisibilityPublic"
-                    ]
-                  },
-                  "Short": {
-                    "type": "string",
-                    "nullable": true,
-                    "description": "YouTube only. Whether the upload is a Short.",
-                    "enum": [
-                      "yes",
-                      "no"
-                    ],
-                    "x-enum-varnames": [
-                      "ContentItemShortYes",
-                      "ContentItemShortNo"
-                    ]
-                  },
-                  "Community": {
-                    "type": "string",
-                    "nullable": true,
-                    "description": "YouTube only. Whether the upload is shared to the channel's community.",
-                    "enum": [
-                      "yes",
-                      "no"
-                    ],
-                    "x-enum-varnames": [
-                      "ContentItemCommunityYes",
-                      "ContentItemCommunityNo"
-                    ]
-                  },
-                  "Approved by": {
-                    "type": "string",
-                    "nullable": true,
-                    "maxLength": 500,
-                    "description": "Record key: who marked the item ready and when, as\n`<who> at <time>`, written when a person marks it ready in the\napp. Display only; it approves nothing. An AI app may send it\nonly as stored.\n"
-                  }
-                }
-              }
-            }
+            "x-order": 6
           },
           "createdAt": {
             "description": "Timestamp of content item creation.",
@@ -6063,19 +3826,155 @@ const ContentItemSchema: Record<string, unknown> = {
             "x-order": 9
           },
           "createdBy": {
-            "description": "ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.\n",
+            "type": "string",
+            "format": "uuid",
+            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+            "x-go-type": "uuid.UUID",
+            "x-go-type-import": {
+              "path": "github.com/gofrs/uuid"
+            },
             "x-go-name": "CreatedBy",
             "x-oapi-codegen-extra-tags": {
               "db": "created_by",
               "json": "createdBy,omitempty"
             },
-            "x-order": 10,
+            "x-order": 10
+          },
+          "rulesOfEngagement": {
+            "description": "The item's own rules of engagement, set by the order that wrote it. They can only tighten: the client that runs the item applies the stricter of these and the rules that apply to the item's profile and platform without them, and the warm-up and the pause after a sign-in challenge always apply. The server validates the shape and stores the value; it does not resolve it. Omitted when the item has none, in which case the item runs under the rules that apply without them.\n",
+            "x-oapi-codegen-extra-tags": {
+              "db": "rules_of_engagement",
+              "json": "rulesOfEngagement,omitempty"
+            },
+            "x-order": 11,
+            "type": "object",
+            "x-generate-db-helpers": true,
+            "additionalProperties": false,
+            "required": [
+              "preset"
+            ],
+            "properties": {
+              "preset": {
+                "x-go-type": "posturev1beta3.Posture",
+                "x-go-type-import": {
+                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                  "name": "posturev1beta3"
+                },
+                "description": "The preset the item asks for. It applies only when it is at\nleast as cautious as the preset its profile and platform\nresolve to.\n",
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "title": "Posture Schema",
+                "type": "string",
+                "enum": [
+                  "cautious",
+                  "standard",
+                  "brisk"
+                ]
+              },
+              "dials": {
+                "description": "Dials changed for this item only. Omitted when none were\nchanged; present, the item's rules read as adjusted.\n",
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "pace": {
+                    "type": "string",
+                    "description": "Typing and interaction pace.",
+                    "enum": [
+                      "slow",
+                      "normal",
+                      "fast"
+                    ],
+                    "x-enum-varnames": [
+                      "ContentItemPaceSlow",
+                      "ContentItemPaceNormal",
+                      "ContentItemPaceFast"
+                    ]
+                  },
+                  "minDelaySeconds": {
+                    "type": "integer",
+                    "description": "Least time, in seconds, between two public actions on one platform for one profile.",
+                    "minimum": 0,
+                    "maximum": 86400
+                  },
+                  "quietHours": {
+                    "description": "Local hours with no public actions.",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "start",
+                      "end"
+                    ],
+                    "properties": {
+                      "start": {
+                        "type": "integer",
+                        "description": "Local hour the window opens.",
+                        "minimum": 0,
+                        "maximum": 23
+                      },
+                      "end": {
+                        "type": "integer",
+                        "description": "Local hour the window closes.",
+                        "minimum": 0,
+                        "maximum": 23
+                      }
+                    }
+                  },
+                  "capFraction": {
+                    "type": "number",
+                    "format": "double",
+                    "description": "Share of each built-in daily cap the item may use, above 0 and at most 1.",
+                    "minimum": 0,
+                    "exclusiveMinimum": true,
+                    "maximum": 1
+                  },
+                  "noMouseMove": {
+                    "type": "boolean",
+                    "description": "Whether the item runs without pointer movement."
+                  }
+                }
+              }
+            }
+          },
+          "threadId": {
             "type": "string",
             "format": "uuid",
-            "x-go-type": "uuid.UUID",
+            "x-go-type": "core.Uuid",
             "x-go-type-import": {
-              "path": "github.com/gofrs/uuid"
-            }
+              "path": "github.com/meshery/schemas/models/core",
+              "name": "core"
+            },
+            "description": "ID of the root item of the thread this item belongs to: the first post of a split thread, or the first transmission of a conversation between profiles. Omitted on a standalone item and on a root itself; a root is the item other items name here. Set on insert only.\n",
+            "x-go-name": "ThreadID",
+            "x-oapi-codegen-extra-tags": {
+              "db": "thread_id",
+              "json": "threadId,omitempty"
+            },
+            "x-order": 12
+          },
+          "replyToId": {
+            "type": "string",
+            "format": "uuid",
+            "x-go-type": "core.Uuid",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/core",
+              "name": "core"
+            },
+            "description": "ID of the item this item answers directly: the thread root or another item of the same thread. A split thread's part names the part before it; a reply in a conversation between profiles names the transmission above it. Omitted when the item answers nothing. Never set without `threadId`. Set on insert only.\n",
+            "x-go-name": "ReplyToID",
+            "x-oapi-codegen-extra-tags": {
+              "db": "reply_to_id",
+              "json": "replyToId,omitempty"
+            },
+            "x-order": 13
+          },
+          "threadIndex": {
+            "type": "integer",
+            "description": "Position of the item in its thread, counting the root as 0. Present exactly when `threadId` is, unique among the live items of the thread, and greater than the position of the item named by `replyToId`. Set on insert only.\n",
+            "minimum": 1,
+            "x-oapi-codegen-extra-tags": {
+              "db": "thread_index",
+              "json": "threadIndex,omitempty"
+            },
+            "x-order": 14
           },
           "mediaAssetIds": {
             "type": "array",
@@ -6096,18 +3995,18 @@ const ContentItemSchema: Record<string, unknown> = {
               "db": "media_asset_ids",
               "json": "mediaAssetIds,omitempty"
             },
-            "x-order": 11
+            "x-order": 15
           },
           "approved": {
             "type": "boolean",
-            "description": "Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.\n",
+            "description": "Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item. The client that runs the queue reads this field. For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.\n",
             "default": false,
             "x-go-type-skip-optional-pointer": true,
             "x-oapi-codegen-extra-tags": {
               "db": "approved",
               "json": "approved"
             },
-            "x-order": 12
+            "x-order": 16
           },
           "createdByClient": {
             "type": "string",
@@ -6117,15 +4016,15 @@ const ContentItemSchema: Record<string, unknown> = {
               "db": "created_by_client",
               "json": "createdByClient,omitempty"
             },
-            "x-order": 13
+            "x-order": 17
           },
           "approvalPolicy": {
-            "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` for a write by an AI app when the plan has publish approval, and to `not_required` for every other write. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
+            "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves to `required`. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent in the interim, which resolves to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
             "x-oapi-codegen-extra-tags": {
               "db": "approval_policy",
               "json": "approvalPolicy,omitempty"
             },
-            "x-order": 14,
+            "x-order": 18,
             "type": "string",
             "enum": [
               "required",
@@ -6141,17 +4040,17 @@ const ContentItemSchema: Record<string, unknown> = {
           "approvalRequired": {
             "type": "boolean",
             "readOnly": true,
-            "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` for a write by an AI app when the organization's plan has publish approval and to `false` for every other write. Absent on items inserted before this field shipped.\n",
+            "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves to `true` (approval source `fallback`). Absent on items inserted before this field shipped.\n",
             "x-oapi-codegen-extra-tags": {
               "db": "approval_required",
               "json": "approvalRequired,omitempty"
             },
-            "x-order": 15
+            "x-order": 19
           },
           "approvalPolicySource": {
             "type": "string",
             "readOnly": true,
-            "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
+            "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and approval is required. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
             "enum": [
               "item",
               "workspace",
@@ -6172,84 +4071,32 @@ const ContentItemSchema: Record<string, unknown> = {
               "db": "approval_policy_source",
               "json": "approvalPolicySource,omitempty"
             },
-            "x-order": 16
-          },
-          "retractedAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.\n",
-            "nullable": true,
-            "x-go-type": "core.NullTime",
-            "x-go-type-import": {
-              "path": "github.com/meshery/schemas/models/core",
-              "name": "core"
-            },
-            "x-oapi-codegen-extra-tags": {
-              "db": "retracted_at",
-              "json": "retractedAt,omitempty"
-            },
-            "x-order": 17
-          },
-          "retractedBy": {
-            "description": "ID of the user whose session last retracted the item. Server-set, never in a payload. Omitted on an item never retracted.\n",
-            "x-go-name": "RetractedBy",
-            "x-oapi-codegen-extra-tags": {
-              "db": "retracted_by",
-              "json": "retractedBy,omitempty"
-            },
-            "x-order": 18,
-            "type": "string",
-            "format": "uuid",
-            "x-go-type": "uuid.UUID",
-            "x-go-type-import": {
-              "path": "github.com/gofrs/uuid"
-            }
-          },
-          "retractedByClient": {
-            "type": "string",
-            "description": "OAuth client ID of the AI app that last retracted the item, from the access token. Server-set, never in a payload. Empty or omitted when a person retracted it, or when it was never retracted.\n",
-            "maxLength": 255,
-            "x-oapi-codegen-extra-tags": {
-              "db": "retracted_by_client",
-              "json": "retractedByClient,omitempty"
-            },
-            "x-order": 19
-          },
-          "retractionReason": {
-            "type": "string",
-            "description": "The `reason` sent with the last retraction, shown to the person who decides the item's request. Server-set from that call, never in a content payload. Omitted when none was sent.\n",
-            "maxLength": 500,
-            "x-oapi-codegen-extra-tags": {
-              "db": "retraction_reason",
-              "json": "retractionReason,omitempty"
-            },
             "x-order": 20
           }
         }
       },
       "ContentItemPayload": {
         "type": "object",
-        "additionalProperties": false,
-        "description": "Payload for inserting or updating a content item (`insertContentItem`\nand `updateContentItem`). Contains only client-settable fields, and it\nis closed: a server refuses a field it does not declare with a 400 and\nwrites nothing. The owning `organizationId` (derived from the\nauthenticated session), the server-computed `fingerprint`, the\nserver-set `createdByClient`, `approved` (set only by\n`approveRequest` in the request construct), the server-computed\n`approvalRequired` and `approvalPolicySource`, the retraction record\n(set only by `retractContentItem`) and the server-generated\n`createdAt` / `updatedAt` timestamps are intentionally excluded.\n`approvalPolicy` is the one approval field a write carries; a caller\nwithout Decide Content Item Approvals may send only the stored value,\nor omit it (docs/content-item-contract.md, Approval policy).\n",
+        "description": "Payload for inserting or updating a content item.\nContains only client-settable fields; the owning\n`organizationId` (derived from the authenticated session), the\nserver-computed `fingerprint`, the server-set `createdByClient`,\n`approved` (set only by `approveRequest` in the request construct),\nthe server-computed `approvalRequired` and `approvalPolicySource`\nand the server-generated `createdAt` / `updatedAt` timestamps are\nintentionally excluded. `approvalPolicy` is the one approval field a\nwrite carries; a caller without Decide Content Item Approvals may send\nonly the stored value, or omit it (docs/content-item-contract.md,\nApproval policy).\n",
         "required": [
           "profile"
         ],
         "properties": {
           "id": {
-            "description": "Existing content item ID for updates; ignored on insert.",
-            "x-oapi-codegen-extra-tags": {
-              "json": "id,omitempty"
-            },
             "type": "string",
             "format": "uuid",
+            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
             "x-go-type": "uuid.UUID",
             "x-go-type-import": {
               "path": "github.com/gofrs/uuid"
+            },
+            "x-oapi-codegen-extra-tags": {
+              "json": "id,omitempty"
             }
           },
           "profile": {
             "type": "string",
-            "description": "ID of the owning profile: a live profile of the session\norganization. A write that sets it, or changes it, to a value\nthat names no such profile is refused with a 400; a write that\nsends back the stored value is never refused for it.\n",
+            "description": "Subject of the owning profile.",
             "minLength": 1,
             "maxLength": 255
           },
@@ -6259,190 +4106,150 @@ const ContentItemSchema: Record<string, unknown> = {
             "minimum": 1
           },
           "data": {
-            "description": "The content values (`ContentItemData`). On insert, the item's\nvalues; on update, a sent `data` replaces the stored blob whole\nand an omitted one keeps it.\n",
+            "type": "object",
+            "description": "Content values, stored as a JSON blob.",
             "x-go-type": "core.Map",
             "x-go-type-import": {
               "path": "github.com/meshery/schemas/models/core",
               "name": "core"
             },
-            "x-go-type-skip-optional-pointer": true,
-            "type": "object",
-            "additionalProperties": true,
-            "properties": {
-              "platform": {
-                "type": "string",
-                "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
-                "enum": [
-                  "linkedin",
-                  "x",
-                  "twitter",
-                  "reddit",
-                  "hn",
-                  "slack",
-                  "bluesky",
-                  "bsky",
-                  "github",
-                  "youtube",
-                  "layer5",
-                  "meshery"
-                ],
-                "x-enum-varnames": [
-                  "ContentItemPlatformLinkedin",
-                  "ContentItemPlatformX",
-                  "ContentItemPlatformTwitter",
-                  "ContentItemPlatformReddit",
-                  "ContentItemPlatformHn",
-                  "ContentItemPlatformSlack",
-                  "ContentItemPlatformBluesky",
-                  "ContentItemPlatformBsky",
-                  "ContentItemPlatformGithub",
-                  "ContentItemPlatformYoutube",
-                  "ContentItemPlatformLayer5",
-                  "ContentItemPlatformMeshery"
-                ]
-              },
-              "approved": {
-                "type": "boolean",
-                "nullable": true,
-                "description": "Marked ready: the first posting gate. `true` lets the posting\nclient post the item once no hold is open (the typed `approved`\nof the item is true); absent, `null` or `false` keeps it a draft\nthat never posts. Only a boolean is accepted: a text value such\nas \"no\" would read as ready to an older posting client.\n"
-              },
-              "promote_on": {
-                "type": "string",
-                "format": "date-time",
-                "nullable": true,
-                "description": "The earliest time the item may post, an RFC 3339 time with a\nzone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent\nor `null`, the item posts at the next posting run once both\ngates are open.\n"
-              },
-              "message_text": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 40000,
-                "description": "The text to post: the post body on LinkedIn, X, Bluesky, Reddit\n(a text post) and Slack, the comment text when `comment_on` is\nset, the description of a YouTube upload, and the text of a\nHacker News text submission.\n"
-              },
-              "title": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 300,
-                "description": "The title of a Hacker News submission, a Reddit post or a\nYouTube upload. Unused on the other platforms.\n"
-              },
-              "destination": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 2048,
-                "description": "Where the post goes: `r/<name>` on Reddit; a channel (`#name`),\na person (`@name`) or a Slack link on Slack; the link a Hacker\nNews submission points at; on LinkedIn, the name of one of the\nprofile's configured Group or Page destinations. Absent, the\nitem posts to the profile's own feed.\n"
-              },
-              "encoded_post": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 40000,
-                "description": "The pre-encoded form of a LinkedIn feed post, when the item\ncarries one; the posting client passes it with `message_text`.\nUnused on the other platforms.\n"
-              },
-              "image_url": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 2048,
-                "pattern": "^(https?://\\S+)?$",
-                "description": "An http or https link to the image to attach on X or LinkedIn,\nfetched without credentials when the item posts.\n"
-              },
-              "video_url": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 2048,
-                "pattern": "^(https?://\\S+)?$",
-                "description": "An http or https link to the video to attach on X or LinkedIn,\nor to upload to YouTube, fetched without credentials.\n"
-              },
-              "gdrive_link": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 2048,
-                "pattern": "^(https?://\\S+)?$",
-                "description": "A shared Google Drive link to the image, used when `image_url`\nis empty; the posting client turns it into a direct download\nlink and fetches it without credentials.\n"
-              },
-              "amplify": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 2048,
-                "description": "The post to amplify instead of writing a new one: a link to an\nX or LinkedIn post to repost (with `message_text` as the\nrepost's own words when set), or the GitHub issue or pull\nrequest to react to. A profile never amplifies its own post.\n"
-              },
-              "comment_on": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 2048,
-                "pattern": "^(https?://\\S+)?$",
-                "description": "A link to the post to comment on with `message_text`, on\nLinkedIn, X, Reddit, Hacker News or YouTube.\n"
-              },
-              "date_promoted": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 65535,
-                "description": "Result key, written by the posting client: when the item was\nposted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time\nzone, `<profile>: <time>` entries joined by `; ` for an item\naddressed to every profile, or `clicked, outcome not read\n<time>` when a submission's outcome could not be read. Set means\nposted: the item is not posted again. An AI app may send it only\nas stored.\n"
-              },
-              "promotion_link": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 65535,
-                "description": "Result key, written by the posting client: the link of the\npublished post, or `<profile>: <link>` entries joined by `; ` for\nan item addressed to every profile. An AI app may send it only\nas stored.\n"
-              },
-              "extra": {
-                "type": "object",
-                "additionalProperties": true,
-                "nullable": true,
-                "description": "Values beside the posting columns: the YouTube settings, the record\nof who marked the item ready, and any key a writer keeps for itself\n(kept as given). In a merge (`updateContentItemFields`) it is merged\none level down, and a key sent as `null` is removed.\n",
-                "properties": {
-                  "Visibility": {
-                    "type": "string",
-                    "nullable": true,
-                    "description": "YouTube only. Who can see the upload.",
-                    "enum": [
-                      "private",
-                      "unlisted",
-                      "public"
-                    ],
-                    "x-enum-varnames": [
-                      "ContentItemVisibilityPrivate",
-                      "ContentItemVisibilityUnlisted",
-                      "ContentItemVisibilityPublic"
-                    ]
-                  },
-                  "Short": {
-                    "type": "string",
-                    "nullable": true,
-                    "description": "YouTube only. Whether the upload is a Short.",
-                    "enum": [
-                      "yes",
-                      "no"
-                    ],
-                    "x-enum-varnames": [
-                      "ContentItemShortYes",
-                      "ContentItemShortNo"
-                    ]
-                  },
-                  "Community": {
-                    "type": "string",
-                    "nullable": true,
-                    "description": "YouTube only. Whether the upload is shared to the channel's community.",
-                    "enum": [
-                      "yes",
-                      "no"
-                    ],
-                    "x-enum-varnames": [
-                      "ContentItemCommunityYes",
-                      "ContentItemCommunityNo"
-                    ]
-                  },
-                  "Approved by": {
-                    "type": "string",
-                    "nullable": true,
-                    "maxLength": 500,
-                    "description": "Record key: who marked the item ready and when, as\n`<who> at <time>`, written when a person marks it ready in the\napp. Display only; it approves nothing. An AI app may send it\nonly as stored.\n"
-                  }
-                }
-              }
-            }
+            "x-go-type-skip-optional-pointer": true
           },
           "expectedFingerprint": {
             "type": "string",
             "description": "Optimistic-concurrency precondition for update: when supplied,\nthe update applies only when the stored fingerprint still\nmatches, and is refused with a 409 otherwise. Ignored on\ninsert.\n",
             "maxLength": 255
+          },
+          "rulesOfEngagement": {
+            "allOf": [
+              {
+                "type": "object",
+                "x-generate-db-helpers": true,
+                "additionalProperties": false,
+                "description": "A content item's own rules of engagement: a Posture preset and,\noptionally, dials changed for this item only. Every value can only\ntighten. The client that runs the item resolves the effective rules\nas the stricter of these and the rules that apply to its profile and\nplatform without them (the more cautious preset wins, and each dial\napplies only where it is stricter than the resolved preset's own);\nthe warm-up and the pause after a sign-in challenge always apply.\nThe server validates the shape and stores the value as given; it\nnever resolves or loosens it.\n",
+                "required": [
+                  "preset"
+                ],
+                "properties": {
+                  "preset": {
+                    "x-go-type": "posturev1beta3.Posture",
+                    "x-go-type-import": {
+                      "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                      "name": "posturev1beta3"
+                    },
+                    "description": "The preset the item asks for. It applies only when it is at\nleast as cautious as the preset its profile and platform\nresolve to.\n",
+                    "$schema": "http://json-schema.org/draft-07/schema#",
+                    "title": "Posture Schema",
+                    "type": "string",
+                    "enum": [
+                      "cautious",
+                      "standard",
+                      "brisk"
+                    ]
+                  },
+                  "dials": {
+                    "description": "Dials changed for this item only. Omitted when none were\nchanged; present, the item's rules read as adjusted.\n",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "pace": {
+                        "type": "string",
+                        "description": "Typing and interaction pace.",
+                        "enum": [
+                          "slow",
+                          "normal",
+                          "fast"
+                        ],
+                        "x-enum-varnames": [
+                          "ContentItemPaceSlow",
+                          "ContentItemPaceNormal",
+                          "ContentItemPaceFast"
+                        ]
+                      },
+                      "minDelaySeconds": {
+                        "type": "integer",
+                        "description": "Least time, in seconds, between two public actions on one platform for one profile.",
+                        "minimum": 0,
+                        "maximum": 86400
+                      },
+                      "quietHours": {
+                        "description": "Local hours with no public actions.",
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "start",
+                          "end"
+                        ],
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "description": "Local hour the window opens.",
+                            "minimum": 0,
+                            "maximum": 23
+                          },
+                          "end": {
+                            "type": "integer",
+                            "description": "Local hour the window closes.",
+                            "minimum": 0,
+                            "maximum": 23
+                          }
+                        }
+                      },
+                      "capFraction": {
+                        "type": "number",
+                        "format": "double",
+                        "description": "Share of each built-in daily cap the item may use, above 0 and at most 1.",
+                        "minimum": 0,
+                        "exclusiveMinimum": true,
+                        "maximum": 1
+                      },
+                      "noMouseMove": {
+                        "type": "boolean",
+                        "description": "Whether the item runs without pointer movement."
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "description": "The item's own rules of engagement, which can only tighten the\nrules its profile and platform run under. Omitted on insert, the\nitem has none; omitted on update, the stored rules are kept;\n`null` on update clears them.\n",
+            "nullable": true,
+            "x-oapi-codegen-extra-tags": {
+              "json": "rulesOfEngagement,omitempty"
+            }
+          },
+          "threadId": {
+            "type": "string",
+            "format": "uuid",
+            "x-go-type": "core.Uuid",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/core",
+              "name": "core"
+            },
+            "description": "ID of the thread's root item. Read on insert; on update it must\nbe omitted or equal the stored value.\n",
+            "x-go-name": "ThreadID",
+            "x-oapi-codegen-extra-tags": {
+              "json": "threadId,omitempty"
+            }
+          },
+          "replyToId": {
+            "type": "string",
+            "format": "uuid",
+            "x-go-type": "core.Uuid",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/core",
+              "name": "core"
+            },
+            "description": "ID of the item this item answers directly: the root named by\n`threadId` or an item of the same thread. Requires `threadId`.\nRead on insert; on update it must be omitted or equal the stored\nvalue.\n",
+            "x-go-name": "ReplyToID",
+            "x-oapi-codegen-extra-tags": {
+              "json": "replyToId,omitempty"
+            }
+          },
+          "threadIndex": {
+            "type": "integer",
+            "description": "Position of the item in its thread, the root counting as 0.\nRequired exactly when `threadId` is given. Read on insert; on\nupdate it must be omitted or equal the stored value.\n",
+            "minimum": 1
           },
           "mediaAssetIds": {
             "type": "array",
@@ -6464,7 +4271,7 @@ const ContentItemSchema: Record<string, unknown> = {
             }
           },
           "approvalPolicy": {
-            "description": "The item's own approval policy. Optional: omitted on insert, the\nitem inherits; omitted on update, the stored value is kept;\n`inherit` on update clears an explicit value back to inherit; the\nfield does not accept null.\nA caller without Decide Content Item Approvals in the session\norganization is refused with a 403 and nothing changes when it\nsends a value that would change the stored one: on insert,\n`required` or `not_required`; on update, a value different from\nthe stored one (absent and `inherit` are one value, since the\nserver stores `inherit` as null). Sending back the unchanged stored value\nis accepted, and an omitted value on update keeps the stored one and is\nnever refused. An AI app token never carries that key. Interim: until\nthe upstream policies exist, `inherit` or absent resolves by the\norganization's plan (to `required` for a write by an AI app when\nthe plan has publish approval, to `not_required` otherwise), and\nthe item's approval source is `item` for an explicit value or\n`fallback` for `inherit` or absent.\n",
+            "description": "The item's own approval policy. Optional: omitted on insert, the\nitem inherits; omitted on update, the stored value is kept;\n`inherit` on update clears an explicit value back to inherit; the\nfield does not accept null.\nA caller without Decide Content Item Approvals in the session\norganization is refused with a 403 and nothing changes when it\nsends a value that would change the stored one: on insert,\n`required` or `not_required`; on update, a value different from\nthe stored one (absent and `inherit` are one value, since the\nserver stores `inherit` as null). Sending back the unchanged stored value\nis accepted, and an omitted value on update keeps the stored one and is\nnever refused. An AI app token never carries that key. Interim: until\nthe upstream policies exist, `inherit` or absent resolves to\n`required`, and the item's approval source is `item` for an\nexplicit value or `fallback` for `inherit` or absent.\n",
             "x-oapi-codegen-extra-tags": {
               "json": "approvalPolicy,omitempty"
             },
@@ -6481,534 +4288,10 @@ const ContentItemSchema: Record<string, unknown> = {
             ]
           }
         }
-      },
-      "ContentItemFieldsPayload": {
-        "type": "object",
-        "additionalProperties": false,
-        "description": "Body of `updateContentItemFields`: the fields to merge into a\ncontent item. Closed like `ContentItemPayload`. A top-level field\nsent replaces the stored one and an omitted one is kept. `data` is\nmerged key by key, and `data.extra` one level down: a key sent\nreplaces the stored key, a key not sent is kept, and a key sent as\n`null` is removed. `expectedFingerprint` is required, so a merge\nnever applies over a write it did not read.\n",
-        "required": [
-          "expectedFingerprint"
-        ],
-        "properties": {
-          "profile": {
-            "type": "string",
-            "description": "ID of the owning profile, as in `ContentItemPayload.profile`.\nOmitted keeps the stored one.\n",
-            "minLength": 1,
-            "maxLength": 255
-          },
-          "rowNumber": {
-            "type": "integer",
-            "description": "Row number of the content item, unique across the live content\nitems of the organization. Omitted keeps the stored one.\n",
-            "minimum": 1
-          },
-          "data": {
-            "description": "The `data` keys to change (`ContentItemData`). Each key sent\nreplaces the stored key, each key not sent is kept, and a key\nsent as `null` is removed. `extra` is merged the same way one\nlevel down.\n",
-            "x-go-type": "core.Map",
-            "x-go-type-import": {
-              "path": "github.com/meshery/schemas/models/core",
-              "name": "core"
-            },
-            "x-go-type-skip-optional-pointer": true,
-            "type": "object",
-            "additionalProperties": true,
-            "properties": {
-              "platform": {
-                "type": "string",
-                "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
-                "enum": [
-                  "linkedin",
-                  "x",
-                  "twitter",
-                  "reddit",
-                  "hn",
-                  "slack",
-                  "bluesky",
-                  "bsky",
-                  "github",
-                  "youtube",
-                  "layer5",
-                  "meshery"
-                ],
-                "x-enum-varnames": [
-                  "ContentItemPlatformLinkedin",
-                  "ContentItemPlatformX",
-                  "ContentItemPlatformTwitter",
-                  "ContentItemPlatformReddit",
-                  "ContentItemPlatformHn",
-                  "ContentItemPlatformSlack",
-                  "ContentItemPlatformBluesky",
-                  "ContentItemPlatformBsky",
-                  "ContentItemPlatformGithub",
-                  "ContentItemPlatformYoutube",
-                  "ContentItemPlatformLayer5",
-                  "ContentItemPlatformMeshery"
-                ]
-              },
-              "approved": {
-                "type": "boolean",
-                "nullable": true,
-                "description": "Marked ready: the first posting gate. `true` lets the posting\nclient post the item once no hold is open (the typed `approved`\nof the item is true); absent, `null` or `false` keeps it a draft\nthat never posts. Only a boolean is accepted: a text value such\nas \"no\" would read as ready to an older posting client.\n"
-              },
-              "promote_on": {
-                "type": "string",
-                "format": "date-time",
-                "nullable": true,
-                "description": "The earliest time the item may post, an RFC 3339 time with a\nzone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent\nor `null`, the item posts at the next posting run once both\ngates are open.\n"
-              },
-              "message_text": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 40000,
-                "description": "The text to post: the post body on LinkedIn, X, Bluesky, Reddit\n(a text post) and Slack, the comment text when `comment_on` is\nset, the description of a YouTube upload, and the text of a\nHacker News text submission.\n"
-              },
-              "title": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 300,
-                "description": "The title of a Hacker News submission, a Reddit post or a\nYouTube upload. Unused on the other platforms.\n"
-              },
-              "destination": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 2048,
-                "description": "Where the post goes: `r/<name>` on Reddit; a channel (`#name`),\na person (`@name`) or a Slack link on Slack; the link a Hacker\nNews submission points at; on LinkedIn, the name of one of the\nprofile's configured Group or Page destinations. Absent, the\nitem posts to the profile's own feed.\n"
-              },
-              "encoded_post": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 40000,
-                "description": "The pre-encoded form of a LinkedIn feed post, when the item\ncarries one; the posting client passes it with `message_text`.\nUnused on the other platforms.\n"
-              },
-              "image_url": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 2048,
-                "pattern": "^(https?://\\S+)?$",
-                "description": "An http or https link to the image to attach on X or LinkedIn,\nfetched without credentials when the item posts.\n"
-              },
-              "video_url": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 2048,
-                "pattern": "^(https?://\\S+)?$",
-                "description": "An http or https link to the video to attach on X or LinkedIn,\nor to upload to YouTube, fetched without credentials.\n"
-              },
-              "gdrive_link": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 2048,
-                "pattern": "^(https?://\\S+)?$",
-                "description": "A shared Google Drive link to the image, used when `image_url`\nis empty; the posting client turns it into a direct download\nlink and fetches it without credentials.\n"
-              },
-              "amplify": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 2048,
-                "description": "The post to amplify instead of writing a new one: a link to an\nX or LinkedIn post to repost (with `message_text` as the\nrepost's own words when set), or the GitHub issue or pull\nrequest to react to. A profile never amplifies its own post.\n"
-              },
-              "comment_on": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 2048,
-                "pattern": "^(https?://\\S+)?$",
-                "description": "A link to the post to comment on with `message_text`, on\nLinkedIn, X, Reddit, Hacker News or YouTube.\n"
-              },
-              "date_promoted": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 65535,
-                "description": "Result key, written by the posting client: when the item was\nposted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time\nzone, `<profile>: <time>` entries joined by `; ` for an item\naddressed to every profile, or `clicked, outcome not read\n<time>` when a submission's outcome could not be read. Set means\nposted: the item is not posted again. An AI app may send it only\nas stored.\n"
-              },
-              "promotion_link": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 65535,
-                "description": "Result key, written by the posting client: the link of the\npublished post, or `<profile>: <link>` entries joined by `; ` for\nan item addressed to every profile. An AI app may send it only\nas stored.\n"
-              },
-              "extra": {
-                "type": "object",
-                "additionalProperties": true,
-                "nullable": true,
-                "description": "Values beside the posting columns: the YouTube settings, the record\nof who marked the item ready, and any key a writer keeps for itself\n(kept as given). In a merge (`updateContentItemFields`) it is merged\none level down, and a key sent as `null` is removed.\n",
-                "properties": {
-                  "Visibility": {
-                    "type": "string",
-                    "nullable": true,
-                    "description": "YouTube only. Who can see the upload.",
-                    "enum": [
-                      "private",
-                      "unlisted",
-                      "public"
-                    ],
-                    "x-enum-varnames": [
-                      "ContentItemVisibilityPrivate",
-                      "ContentItemVisibilityUnlisted",
-                      "ContentItemVisibilityPublic"
-                    ]
-                  },
-                  "Short": {
-                    "type": "string",
-                    "nullable": true,
-                    "description": "YouTube only. Whether the upload is a Short.",
-                    "enum": [
-                      "yes",
-                      "no"
-                    ],
-                    "x-enum-varnames": [
-                      "ContentItemShortYes",
-                      "ContentItemShortNo"
-                    ]
-                  },
-                  "Community": {
-                    "type": "string",
-                    "nullable": true,
-                    "description": "YouTube only. Whether the upload is shared to the channel's community.",
-                    "enum": [
-                      "yes",
-                      "no"
-                    ],
-                    "x-enum-varnames": [
-                      "ContentItemCommunityYes",
-                      "ContentItemCommunityNo"
-                    ]
-                  },
-                  "Approved by": {
-                    "type": "string",
-                    "nullable": true,
-                    "maxLength": 500,
-                    "description": "Record key: who marked the item ready and when, as\n`<who> at <time>`, written when a person marks it ready in the\napp. Display only; it approves nothing. An AI app may send it\nonly as stored.\n"
-                  }
-                }
-              }
-            }
-          },
-          "expectedFingerprint": {
-            "type": "string",
-            "description": "The fingerprint of the item as last read. Required: a value that\nno longer matches the stored fingerprint refuses the write with a\n409 and nothing changes.\n",
-            "minLength": 1,
-            "maxLength": 255
-          },
-          "mediaAssetIds": {
-            "type": "array",
-            "uniqueItems": true,
-            "maxItems": 20,
-            "x-go-type": "pq.StringArray",
-            "x-go-type-import": {
-              "path": "github.com/lib/pq"
-            },
-            "x-go-type-skip-optional-pointer": true,
-            "items": {
-              "type": "string",
-              "format": "uuid",
-              "description": "ID of a media_asset in the same organization."
-            },
-            "description": "Replaces the stored list when sent, in posting order; an empty\narray clears it; omitted keeps it. Every id must name a live\n`ready` media asset of the session organization, else 400.\n",
-            "x-oapi-codegen-extra-tags": {
-              "json": "mediaAssetIds,omitempty"
-            }
-          },
-          "approvalPolicy": {
-            "description": "As in `ContentItemPayload.approvalPolicy`: omitted keeps the\nstored value, and a caller without Decide Content Item Approvals\nthat sends a value different from the stored one is refused with\na 403.\n",
-            "x-oapi-codegen-extra-tags": {
-              "json": "approvalPolicy,omitempty"
-            },
-            "type": "string",
-            "enum": [
-              "required",
-              "not_required",
-              "inherit"
-            ],
-            "x-enum-varnames": [
-              "ApprovalPolicyRequired",
-              "ApprovalPolicyNotRequired",
-              "ApprovalPolicyInherit"
-            ]
-          }
-        }
-      },
-      "ContentItemRetractPayload": {
-        "type": "object",
-        "additionalProperties": false,
-        "description": "Body of `retractContentItem`. Both fields are optional, so `{}`\nretracts the item as it is.\n",
-        "properties": {
-          "expectedFingerprint": {
-            "type": "string",
-            "description": "When sent, the retraction applies only while the stored\nfingerprint still matches, and is refused with a 409 otherwise\n(an item already out of the queue is answered without the\ncheck).\n",
-            "minLength": 1,
-            "maxLength": 255
-          },
-          "reason": {
-            "type": "string",
-            "description": "Why the item was taken out of the queue, shown to the person who\ndecides its request. Stored as `retractionReason`.\n",
-            "maxLength": 500
-          }
-        }
-      },
-      "ContentItemData": {
-        "type": "object",
-        "additionalProperties": true,
-        "description": "The content values of one item: the keys the posting client reads to\ndecide whether and how to post it. Key names are the posting\nclient's own published spellings (snake_case), the wire contract of\nstored items, so they are kept as they are. No key is required: an\nitem without a supported `platform` is never posted, and one without\n`approved` true is a draft.\nWho writes which key:\n- Writer keys, any writer, an AI app included: `platform`,\n  `message_text`, `title`, `destination`, `encoded_post`,\n  `image_url`, `video_url`, `gdrive_link`, `amplify`, `comment_on`,\n  `promote_on`, `approved` (marked ready, the first of the two\n  posting gates) and the YouTube settings in `extra`.\n- Result keys, written by the posting client when it posts:\n  `date_promoted` and `promotion_link`. An AI app may send them only\n  as stored.\n- Record key, written when a person marks an item ready in the app:\n  `extra[\"Approved by\"]`. An AI app may send it only as stored.\n- Server-owned: `Approved?`, the mirror of the typed `approved`; the\n  server replaces whatever a client sends under it on every write.\nKeys outside the typed set are kept as given and the posting client\nreads them as part of `extra`; new writers put such values under\n`extra`. A typed key sent as `null` is the same as absent; in a\nmerge (`updateContentItemFields`) it removes the key.\n",
-        "properties": {
-          "platform": {
-            "type": "string",
-            "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
-            "enum": [
-              "linkedin",
-              "x",
-              "twitter",
-              "reddit",
-              "hn",
-              "slack",
-              "bluesky",
-              "bsky",
-              "github",
-              "youtube",
-              "layer5",
-              "meshery"
-            ],
-            "x-enum-varnames": [
-              "ContentItemPlatformLinkedin",
-              "ContentItemPlatformX",
-              "ContentItemPlatformTwitter",
-              "ContentItemPlatformReddit",
-              "ContentItemPlatformHn",
-              "ContentItemPlatformSlack",
-              "ContentItemPlatformBluesky",
-              "ContentItemPlatformBsky",
-              "ContentItemPlatformGithub",
-              "ContentItemPlatformYoutube",
-              "ContentItemPlatformLayer5",
-              "ContentItemPlatformMeshery"
-            ]
-          },
-          "approved": {
-            "type": "boolean",
-            "nullable": true,
-            "description": "Marked ready: the first posting gate. `true` lets the posting\nclient post the item once no hold is open (the typed `approved`\nof the item is true); absent, `null` or `false` keeps it a draft\nthat never posts. Only a boolean is accepted: a text value such\nas \"no\" would read as ready to an older posting client.\n"
-          },
-          "promote_on": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true,
-            "description": "The earliest time the item may post, an RFC 3339 time with a\nzone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent\nor `null`, the item posts at the next posting run once both\ngates are open.\n"
-          },
-          "message_text": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 40000,
-            "description": "The text to post: the post body on LinkedIn, X, Bluesky, Reddit\n(a text post) and Slack, the comment text when `comment_on` is\nset, the description of a YouTube upload, and the text of a\nHacker News text submission.\n"
-          },
-          "title": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 300,
-            "description": "The title of a Hacker News submission, a Reddit post or a\nYouTube upload. Unused on the other platforms.\n"
-          },
-          "destination": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 2048,
-            "description": "Where the post goes: `r/<name>` on Reddit; a channel (`#name`),\na person (`@name`) or a Slack link on Slack; the link a Hacker\nNews submission points at; on LinkedIn, the name of one of the\nprofile's configured Group or Page destinations. Absent, the\nitem posts to the profile's own feed.\n"
-          },
-          "encoded_post": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 40000,
-            "description": "The pre-encoded form of a LinkedIn feed post, when the item\ncarries one; the posting client passes it with `message_text`.\nUnused on the other platforms.\n"
-          },
-          "image_url": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 2048,
-            "pattern": "^(https?://\\S+)?$",
-            "description": "An http or https link to the image to attach on X or LinkedIn,\nfetched without credentials when the item posts.\n"
-          },
-          "video_url": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 2048,
-            "pattern": "^(https?://\\S+)?$",
-            "description": "An http or https link to the video to attach on X or LinkedIn,\nor to upload to YouTube, fetched without credentials.\n"
-          },
-          "gdrive_link": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 2048,
-            "pattern": "^(https?://\\S+)?$",
-            "description": "A shared Google Drive link to the image, used when `image_url`\nis empty; the posting client turns it into a direct download\nlink and fetches it without credentials.\n"
-          },
-          "amplify": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 2048,
-            "description": "The post to amplify instead of writing a new one: a link to an\nX or LinkedIn post to repost (with `message_text` as the\nrepost's own words when set), or the GitHub issue or pull\nrequest to react to. A profile never amplifies its own post.\n"
-          },
-          "comment_on": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 2048,
-            "pattern": "^(https?://\\S+)?$",
-            "description": "A link to the post to comment on with `message_text`, on\nLinkedIn, X, Reddit, Hacker News or YouTube.\n"
-          },
-          "date_promoted": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 65535,
-            "description": "Result key, written by the posting client: when the item was\nposted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time\nzone, `<profile>: <time>` entries joined by `; ` for an item\naddressed to every profile, or `clicked, outcome not read\n<time>` when a submission's outcome could not be read. Set means\nposted: the item is not posted again. An AI app may send it only\nas stored.\n"
-          },
-          "promotion_link": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 65535,
-            "description": "Result key, written by the posting client: the link of the\npublished post, or `<profile>: <link>` entries joined by `; ` for\nan item addressed to every profile. An AI app may send it only\nas stored.\n"
-          },
-          "extra": {
-            "type": "object",
-            "additionalProperties": true,
-            "nullable": true,
-            "description": "Values beside the posting columns: the YouTube settings, the record\nof who marked the item ready, and any key a writer keeps for itself\n(kept as given). In a merge (`updateContentItemFields`) it is merged\none level down, and a key sent as `null` is removed.\n",
-            "properties": {
-              "Visibility": {
-                "type": "string",
-                "nullable": true,
-                "description": "YouTube only. Who can see the upload.",
-                "enum": [
-                  "private",
-                  "unlisted",
-                  "public"
-                ],
-                "x-enum-varnames": [
-                  "ContentItemVisibilityPrivate",
-                  "ContentItemVisibilityUnlisted",
-                  "ContentItemVisibilityPublic"
-                ]
-              },
-              "Short": {
-                "type": "string",
-                "nullable": true,
-                "description": "YouTube only. Whether the upload is a Short.",
-                "enum": [
-                  "yes",
-                  "no"
-                ],
-                "x-enum-varnames": [
-                  "ContentItemShortYes",
-                  "ContentItemShortNo"
-                ]
-              },
-              "Community": {
-                "type": "string",
-                "nullable": true,
-                "description": "YouTube only. Whether the upload is shared to the channel's community.",
-                "enum": [
-                  "yes",
-                  "no"
-                ],
-                "x-enum-varnames": [
-                  "ContentItemCommunityYes",
-                  "ContentItemCommunityNo"
-                ]
-              },
-              "Approved by": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 500,
-                "description": "Record key: who marked the item ready and when, as\n`<who> at <time>`, written when a person marks it ready in the\napp. Display only; it approves nothing. An AI app may send it\nonly as stored.\n"
-              }
-            }
-          }
-        }
-      },
-      "ContentItemDataExtra": {
-        "type": "object",
-        "additionalProperties": true,
-        "nullable": true,
-        "description": "Values beside the posting columns: the YouTube settings, the record\nof who marked the item ready, and any key a writer keeps for itself\n(kept as given). In a merge (`updateContentItemFields`) it is merged\none level down, and a key sent as `null` is removed.\n",
-        "properties": {
-          "Visibility": {
-            "type": "string",
-            "nullable": true,
-            "description": "YouTube only. Who can see the upload.",
-            "enum": [
-              "private",
-              "unlisted",
-              "public"
-            ],
-            "x-enum-varnames": [
-              "ContentItemVisibilityPrivate",
-              "ContentItemVisibilityUnlisted",
-              "ContentItemVisibilityPublic"
-            ]
-          },
-          "Short": {
-            "type": "string",
-            "nullable": true,
-            "description": "YouTube only. Whether the upload is a Short.",
-            "enum": [
-              "yes",
-              "no"
-            ],
-            "x-enum-varnames": [
-              "ContentItemShortYes",
-              "ContentItemShortNo"
-            ]
-          },
-          "Community": {
-            "type": "string",
-            "nullable": true,
-            "description": "YouTube only. Whether the upload is shared to the channel's community.",
-            "enum": [
-              "yes",
-              "no"
-            ],
-            "x-enum-varnames": [
-              "ContentItemCommunityYes",
-              "ContentItemCommunityNo"
-            ]
-          },
-          "Approved by": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 500,
-            "description": "Record key: who marked the item ready and when, as\n`<who> at <time>`, written when a person marks it ready in the\napp. Display only; it approves nothing. An AI app may send it\nonly as stored.\n"
-          }
-        }
-      },
-      "ContentItemPlatform": {
-        "type": "string",
-        "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
-        "enum": [
-          "linkedin",
-          "x",
-          "twitter",
-          "reddit",
-          "hn",
-          "slack",
-          "bluesky",
-          "bsky",
-          "github",
-          "youtube",
-          "layer5",
-          "meshery"
-        ],
-        "x-enum-varnames": [
-          "ContentItemPlatformLinkedin",
-          "ContentItemPlatformX",
-          "ContentItemPlatformTwitter",
-          "ContentItemPlatformReddit",
-          "ContentItemPlatformHn",
-          "ContentItemPlatformSlack",
-          "ContentItemPlatformBluesky",
-          "ContentItemPlatformBsky",
-          "ContentItemPlatformGithub",
-          "ContentItemPlatformYoutube",
-          "ContentItemPlatformLayer5",
-          "ContentItemPlatformMeshery"
-        ]
       },
       "ApprovalPolicy": {
         "type": "string",
-        "description": "Whether an item needs a person's approval before it runs. `required`\nand `not_required` are explicit and win over every higher-level\nsetting. `inherit`, and an absent value, inherit from higher-level\nsettings (platform, workspace, profile), hierarchy defined in\nhttps://github.com/layer5io/meshery-cloud/issues/6365. When no level\nsets a value, approval is required (fail closed); this fallback is\nstill open for confirmation in that issue. The effective result is\nresolved at insert, again at each content edit, and again when the\nstored value changes. AI apps can never set\n`approved`; this value only says whether approval is needed.\nInterim: until the upstream platform, workspace and profile policies\nexist, `inherit` and an absent value resolve with approval source\n`fallback`, by the organization's plan: to `required` for a write by\nan AI app (an OAuth client) when the plan has publish approval, and to\n`not_required` for every other write, a person's write included. The\nuser preference `agentsActWithoutApproval` is not consulted during the\ninterim.\n",
+        "description": "Whether an item needs a person's approval before it runs. `required`\nand `not_required` are explicit and win over every higher-level\nsetting. `inherit`, and an absent value, inherit from higher-level\nsettings (platform, workspace, profile), hierarchy defined in\nhttps://github.com/layer5io/meshery-cloud/issues/6365. When no level\nsets a value, approval is required (fail closed); this fallback is\nstill open for confirmation in that issue. The effective result is\nresolved at insert, again at each content edit, and again when the\nstored value changes. AI apps can never set\n`approved`; this value only says whether approval is needed.\nInterim: until the upstream platform, workspace and profile policies\nexist, `inherit` and an absent value resolve to `required`, with\napproval source `fallback`. The user preference\n`agentsActWithoutApproval` is not consulted during the interim.\n",
         "enum": [
           "required",
           "not_required",
@@ -7031,15 +4314,190 @@ const ContentItemSchema: Record<string, unknown> = {
         "properties": {
           "code": {
             "type": "string",
-            "description": "`row_number_taken`: a live item of the organization holds the `rowNumber`.\n",
+            "description": "`row_number_taken`: a live item of the organization holds the `rowNumber`. `thread_index_taken`: a live item of the same thread holds the `threadIndex`.\n",
             "enum": [
-              "row_number_taken"
+              "row_number_taken",
+              "thread_index_taken"
             ]
           },
           "message": {
             "type": "string",
             "minLength": 1,
             "description": "The sentence the caller is shown."
+          }
+        }
+      },
+      "ContentItemRulesOfEngagement": {
+        "type": "object",
+        "x-generate-db-helpers": true,
+        "additionalProperties": false,
+        "description": "A content item's own rules of engagement: a Posture preset and,\noptionally, dials changed for this item only. Every value can only\ntighten. The client that runs the item resolves the effective rules\nas the stricter of these and the rules that apply to its profile and\nplatform without them (the more cautious preset wins, and each dial\napplies only where it is stricter than the resolved preset's own);\nthe warm-up and the pause after a sign-in challenge always apply.\nThe server validates the shape and stores the value as given; it\nnever resolves or loosens it.\n",
+        "required": [
+          "preset"
+        ],
+        "properties": {
+          "preset": {
+            "x-go-type": "posturev1beta3.Posture",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+              "name": "posturev1beta3"
+            },
+            "description": "The preset the item asks for. It applies only when it is at\nleast as cautious as the preset its profile and platform\nresolve to.\n",
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "title": "Posture Schema",
+            "type": "string",
+            "enum": [
+              "cautious",
+              "standard",
+              "brisk"
+            ]
+          },
+          "dials": {
+            "description": "Dials changed for this item only. Omitted when none were\nchanged; present, the item's rules read as adjusted.\n",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "pace": {
+                "type": "string",
+                "description": "Typing and interaction pace.",
+                "enum": [
+                  "slow",
+                  "normal",
+                  "fast"
+                ],
+                "x-enum-varnames": [
+                  "ContentItemPaceSlow",
+                  "ContentItemPaceNormal",
+                  "ContentItemPaceFast"
+                ]
+              },
+              "minDelaySeconds": {
+                "type": "integer",
+                "description": "Least time, in seconds, between two public actions on one platform for one profile.",
+                "minimum": 0,
+                "maximum": 86400
+              },
+              "quietHours": {
+                "description": "Local hours with no public actions.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "start",
+                  "end"
+                ],
+                "properties": {
+                  "start": {
+                    "type": "integer",
+                    "description": "Local hour the window opens.",
+                    "minimum": 0,
+                    "maximum": 23
+                  },
+                  "end": {
+                    "type": "integer",
+                    "description": "Local hour the window closes.",
+                    "minimum": 0,
+                    "maximum": 23
+                  }
+                }
+              },
+              "capFraction": {
+                "type": "number",
+                "format": "double",
+                "description": "Share of each built-in daily cap the item may use, above 0 and at most 1.",
+                "minimum": 0,
+                "exclusiveMinimum": true,
+                "maximum": 1
+              },
+              "noMouseMove": {
+                "type": "boolean",
+                "description": "Whether the item runs without pointer movement."
+              }
+            }
+          }
+        }
+      },
+      "ContentItemRulesOfEngagementDials": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Dials of a content item's rules of engagement. Each is optional and\napplies only where it is stricter than the resolved preset's own\nvalue; a dial that would loosen is ignored by the client that runs\nthe item.\n",
+        "properties": {
+          "pace": {
+            "type": "string",
+            "description": "Typing and interaction pace.",
+            "enum": [
+              "slow",
+              "normal",
+              "fast"
+            ],
+            "x-enum-varnames": [
+              "ContentItemPaceSlow",
+              "ContentItemPaceNormal",
+              "ContentItemPaceFast"
+            ]
+          },
+          "minDelaySeconds": {
+            "type": "integer",
+            "description": "Least time, in seconds, between two public actions on one platform for one profile.",
+            "minimum": 0,
+            "maximum": 86400
+          },
+          "quietHours": {
+            "description": "Local hours with no public actions.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "start",
+              "end"
+            ],
+            "properties": {
+              "start": {
+                "type": "integer",
+                "description": "Local hour the window opens.",
+                "minimum": 0,
+                "maximum": 23
+              },
+              "end": {
+                "type": "integer",
+                "description": "Local hour the window closes.",
+                "minimum": 0,
+                "maximum": 23
+              }
+            }
+          },
+          "capFraction": {
+            "type": "number",
+            "format": "double",
+            "description": "Share of each built-in daily cap the item may use, above 0 and at most 1.",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 1
+          },
+          "noMouseMove": {
+            "type": "boolean",
+            "description": "Whether the item runs without pointer movement."
+          }
+        }
+      },
+      "ContentItemQuietHours": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A window of local hours with no public actions, from `start` up to\n`end`, wrapping past midnight when `end` is earlier than `start`.\n",
+        "required": [
+          "start",
+          "end"
+        ],
+        "properties": {
+          "start": {
+            "type": "integer",
+            "description": "Local hour the window opens.",
+            "minimum": 0,
+            "maximum": 23
+          },
+          "end": {
+            "type": "integer",
+            "description": "Local hour the window closes.",
+            "minimum": 0,
+            "maximum": 23
           }
         }
       },
@@ -7068,7 +4526,7 @@ const ContentItemSchema: Record<string, unknown> = {
               "x-go-type": "ContentItem",
               "$schema": "http://json-schema.org/draft-07/schema#",
               "title": "Content Item Schema",
-              "description": "Server-returned content item as persisted by the owning service.\nContent items carry a row number and a server-computed fingerprint over\ntheir canonical values; updates are conditional on the fingerprint the\nwriter read, so stale writes are refused rather than silently applied.\n`data` is typed by `ContentItemData` (the keys the posting client reads).\nA retracted item keeps its row and records who retracted it. See\ndocs/content-item-contract.md.\n",
+              "description": "Server-returned content item as persisted by the owning service.\nContent items carry a row number and a server-computed fingerprint over\ntheir canonical values; updates are conditional on the fingerprint the\nwriter read, so stale writes are refused rather than silently applied.\nAn item may carry its own rules of engagement, which can only tighten,\nand may belong to a thread through `threadId`, `replyToId` and\n`threadIndex`. See docs/content-item-contract.md.\n",
               "type": "object",
               "additionalProperties": false,
               "required": [
@@ -7082,35 +4540,35 @@ const ContentItemSchema: Record<string, unknown> = {
               ],
               "properties": {
                 "id": {
-                  "description": "Server-generated content item ID.",
-                  "x-oapi-codegen-extra-tags": {
-                    "db": "id"
-                  },
-                  "x-order": 1,
                   "type": "string",
                   "format": "uuid",
+                  "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
                   "x-go-type": "uuid.UUID",
                   "x-go-type-import": {
                     "path": "github.com/gofrs/uuid"
-                  }
+                  },
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "id"
+                  },
+                  "x-order": 1
                 },
                 "organizationId": {
-                  "description": "Owning organization ID. Derived from the authenticated session, never client-settable.",
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                  "x-go-type": "uuid.UUID",
+                  "x-go-type-import": {
+                    "path": "github.com/gofrs/uuid"
+                  },
                   "x-go-name": "OrganizationID",
                   "x-oapi-codegen-extra-tags": {
                     "db": "organization_id"
                   },
-                  "x-order": 2,
-                  "type": "string",
-                  "format": "uuid",
-                  "x-go-type": "uuid.UUID",
-                  "x-go-type-import": {
-                    "path": "github.com/gofrs/uuid"
-                  }
+                  "x-order": 2
                 },
                 "profile": {
                   "type": "string",
-                  "description": "ID of the owning profile, a profile of the organization. Items stored before writes were checked may carry another subject, which the posting client reads as a profile name.\n",
+                  "description": "Subject of the owning profile.",
                   "minLength": 1,
                   "maxLength": 255,
                   "x-oapi-codegen-extra-tags": {
@@ -7129,7 +4587,7 @@ const ContentItemSchema: Record<string, unknown> = {
                 },
                 "fingerprint": {
                   "type": "string",
-                  "description": "Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without `mediaAssetIds` hashes exactly as it did before the field existed. Every write that changes one of them changes it, a result write-back and a retraction included. Server-computed; used for conditional updates.\n",
+                  "description": "Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `rulesOfEngagement` and `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without them hashes exactly as it did before the fields existed. The thread fields are fixed at insert and are not part of it. Server-computed; used for conditional updates.\n",
                   "minLength": 1,
                   "maxLength": 255,
                   "x-oapi-codegen-extra-tags": {
@@ -7138,7 +4596,8 @@ const ContentItemSchema: Record<string, unknown> = {
                   "x-order": 5
                 },
                 "data": {
-                  "description": "The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.\n",
+                  "type": "object",
+                  "description": "Content values, stored as a JSON blob.",
                   "x-go-type": "core.Map",
                   "x-go-type-import": {
                     "path": "github.com/meshery/schemas/models/core",
@@ -7148,179 +4607,7 @@ const ContentItemSchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "data"
                   },
-                  "x-order": 6,
-                  "type": "object",
-                  "additionalProperties": true,
-                  "properties": {
-                    "platform": {
-                      "type": "string",
-                      "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
-                      "enum": [
-                        "linkedin",
-                        "x",
-                        "twitter",
-                        "reddit",
-                        "hn",
-                        "slack",
-                        "bluesky",
-                        "bsky",
-                        "github",
-                        "youtube",
-                        "layer5",
-                        "meshery"
-                      ],
-                      "x-enum-varnames": [
-                        "ContentItemPlatformLinkedin",
-                        "ContentItemPlatformX",
-                        "ContentItemPlatformTwitter",
-                        "ContentItemPlatformReddit",
-                        "ContentItemPlatformHn",
-                        "ContentItemPlatformSlack",
-                        "ContentItemPlatformBluesky",
-                        "ContentItemPlatformBsky",
-                        "ContentItemPlatformGithub",
-                        "ContentItemPlatformYoutube",
-                        "ContentItemPlatformLayer5",
-                        "ContentItemPlatformMeshery"
-                      ]
-                    },
-                    "approved": {
-                      "type": "boolean",
-                      "nullable": true,
-                      "description": "Marked ready: the first posting gate. `true` lets the posting\nclient post the item once no hold is open (the typed `approved`\nof the item is true); absent, `null` or `false` keeps it a draft\nthat never posts. Only a boolean is accepted: a text value such\nas \"no\" would read as ready to an older posting client.\n"
-                    },
-                    "promote_on": {
-                      "type": "string",
-                      "format": "date-time",
-                      "nullable": true,
-                      "description": "The earliest time the item may post, an RFC 3339 time with a\nzone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent\nor `null`, the item posts at the next posting run once both\ngates are open.\n"
-                    },
-                    "message_text": {
-                      "type": "string",
-                      "nullable": true,
-                      "maxLength": 40000,
-                      "description": "The text to post: the post body on LinkedIn, X, Bluesky, Reddit\n(a text post) and Slack, the comment text when `comment_on` is\nset, the description of a YouTube upload, and the text of a\nHacker News text submission.\n"
-                    },
-                    "title": {
-                      "type": "string",
-                      "nullable": true,
-                      "maxLength": 300,
-                      "description": "The title of a Hacker News submission, a Reddit post or a\nYouTube upload. Unused on the other platforms.\n"
-                    },
-                    "destination": {
-                      "type": "string",
-                      "nullable": true,
-                      "maxLength": 2048,
-                      "description": "Where the post goes: `r/<name>` on Reddit; a channel (`#name`),\na person (`@name`) or a Slack link on Slack; the link a Hacker\nNews submission points at; on LinkedIn, the name of one of the\nprofile's configured Group or Page destinations. Absent, the\nitem posts to the profile's own feed.\n"
-                    },
-                    "encoded_post": {
-                      "type": "string",
-                      "nullable": true,
-                      "maxLength": 40000,
-                      "description": "The pre-encoded form of a LinkedIn feed post, when the item\ncarries one; the posting client passes it with `message_text`.\nUnused on the other platforms.\n"
-                    },
-                    "image_url": {
-                      "type": "string",
-                      "nullable": true,
-                      "maxLength": 2048,
-                      "pattern": "^(https?://\\S+)?$",
-                      "description": "An http or https link to the image to attach on X or LinkedIn,\nfetched without credentials when the item posts.\n"
-                    },
-                    "video_url": {
-                      "type": "string",
-                      "nullable": true,
-                      "maxLength": 2048,
-                      "pattern": "^(https?://\\S+)?$",
-                      "description": "An http or https link to the video to attach on X or LinkedIn,\nor to upload to YouTube, fetched without credentials.\n"
-                    },
-                    "gdrive_link": {
-                      "type": "string",
-                      "nullable": true,
-                      "maxLength": 2048,
-                      "pattern": "^(https?://\\S+)?$",
-                      "description": "A shared Google Drive link to the image, used when `image_url`\nis empty; the posting client turns it into a direct download\nlink and fetches it without credentials.\n"
-                    },
-                    "amplify": {
-                      "type": "string",
-                      "nullable": true,
-                      "maxLength": 2048,
-                      "description": "The post to amplify instead of writing a new one: a link to an\nX or LinkedIn post to repost (with `message_text` as the\nrepost's own words when set), or the GitHub issue or pull\nrequest to react to. A profile never amplifies its own post.\n"
-                    },
-                    "comment_on": {
-                      "type": "string",
-                      "nullable": true,
-                      "maxLength": 2048,
-                      "pattern": "^(https?://\\S+)?$",
-                      "description": "A link to the post to comment on with `message_text`, on\nLinkedIn, X, Reddit, Hacker News or YouTube.\n"
-                    },
-                    "date_promoted": {
-                      "type": "string",
-                      "nullable": true,
-                      "maxLength": 65535,
-                      "description": "Result key, written by the posting client: when the item was\nposted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time\nzone, `<profile>: <time>` entries joined by `; ` for an item\naddressed to every profile, or `clicked, outcome not read\n<time>` when a submission's outcome could not be read. Set means\nposted: the item is not posted again. An AI app may send it only\nas stored.\n"
-                    },
-                    "promotion_link": {
-                      "type": "string",
-                      "nullable": true,
-                      "maxLength": 65535,
-                      "description": "Result key, written by the posting client: the link of the\npublished post, or `<profile>: <link>` entries joined by `; ` for\nan item addressed to every profile. An AI app may send it only\nas stored.\n"
-                    },
-                    "extra": {
-                      "type": "object",
-                      "additionalProperties": true,
-                      "nullable": true,
-                      "description": "Values beside the posting columns: the YouTube settings, the record\nof who marked the item ready, and any key a writer keeps for itself\n(kept as given). In a merge (`updateContentItemFields`) it is merged\none level down, and a key sent as `null` is removed.\n",
-                      "properties": {
-                        "Visibility": {
-                          "type": "string",
-                          "nullable": true,
-                          "description": "YouTube only. Who can see the upload.",
-                          "enum": [
-                            "private",
-                            "unlisted",
-                            "public"
-                          ],
-                          "x-enum-varnames": [
-                            "ContentItemVisibilityPrivate",
-                            "ContentItemVisibilityUnlisted",
-                            "ContentItemVisibilityPublic"
-                          ]
-                        },
-                        "Short": {
-                          "type": "string",
-                          "nullable": true,
-                          "description": "YouTube only. Whether the upload is a Short.",
-                          "enum": [
-                            "yes",
-                            "no"
-                          ],
-                          "x-enum-varnames": [
-                            "ContentItemShortYes",
-                            "ContentItemShortNo"
-                          ]
-                        },
-                        "Community": {
-                          "type": "string",
-                          "nullable": true,
-                          "description": "YouTube only. Whether the upload is shared to the channel's community.",
-                          "enum": [
-                            "yes",
-                            "no"
-                          ],
-                          "x-enum-varnames": [
-                            "ContentItemCommunityYes",
-                            "ContentItemCommunityNo"
-                          ]
-                        },
-                        "Approved by": {
-                          "type": "string",
-                          "nullable": true,
-                          "maxLength": 500,
-                          "description": "Record key: who marked the item ready and when, as\n`<who> at <time>`, written when a person marks it ready in the\napp. Display only; it approves nothing. An AI app may send it\nonly as stored.\n"
-                        }
-                      }
-                    }
-                  }
+                  "x-order": 6
                 },
                 "createdAt": {
                   "description": "Timestamp of content item creation.",
@@ -7359,19 +4646,155 @@ const ContentItemSchema: Record<string, unknown> = {
                   "x-order": 9
                 },
                 "createdBy": {
-                  "description": "ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.\n",
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                  "x-go-type": "uuid.UUID",
+                  "x-go-type-import": {
+                    "path": "github.com/gofrs/uuid"
+                  },
                   "x-go-name": "CreatedBy",
                   "x-oapi-codegen-extra-tags": {
                     "db": "created_by",
                     "json": "createdBy,omitempty"
                   },
-                  "x-order": 10,
+                  "x-order": 10
+                },
+                "rulesOfEngagement": {
+                  "description": "The item's own rules of engagement, set by the order that wrote it. They can only tighten: the client that runs the item applies the stricter of these and the rules that apply to the item's profile and platform without them, and the warm-up and the pause after a sign-in challenge always apply. The server validates the shape and stores the value; it does not resolve it. Omitted when the item has none, in which case the item runs under the rules that apply without them.\n",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "rules_of_engagement",
+                    "json": "rulesOfEngagement,omitempty"
+                  },
+                  "x-order": 11,
+                  "type": "object",
+                  "x-generate-db-helpers": true,
+                  "additionalProperties": false,
+                  "required": [
+                    "preset"
+                  ],
+                  "properties": {
+                    "preset": {
+                      "x-go-type": "posturev1beta3.Posture",
+                      "x-go-type-import": {
+                        "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                        "name": "posturev1beta3"
+                      },
+                      "description": "The preset the item asks for. It applies only when it is at\nleast as cautious as the preset its profile and platform\nresolve to.\n",
+                      "$schema": "http://json-schema.org/draft-07/schema#",
+                      "title": "Posture Schema",
+                      "type": "string",
+                      "enum": [
+                        "cautious",
+                        "standard",
+                        "brisk"
+                      ]
+                    },
+                    "dials": {
+                      "description": "Dials changed for this item only. Omitted when none were\nchanged; present, the item's rules read as adjusted.\n",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "pace": {
+                          "type": "string",
+                          "description": "Typing and interaction pace.",
+                          "enum": [
+                            "slow",
+                            "normal",
+                            "fast"
+                          ],
+                          "x-enum-varnames": [
+                            "ContentItemPaceSlow",
+                            "ContentItemPaceNormal",
+                            "ContentItemPaceFast"
+                          ]
+                        },
+                        "minDelaySeconds": {
+                          "type": "integer",
+                          "description": "Least time, in seconds, between two public actions on one platform for one profile.",
+                          "minimum": 0,
+                          "maximum": 86400
+                        },
+                        "quietHours": {
+                          "description": "Local hours with no public actions.",
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "start",
+                            "end"
+                          ],
+                          "properties": {
+                            "start": {
+                              "type": "integer",
+                              "description": "Local hour the window opens.",
+                              "minimum": 0,
+                              "maximum": 23
+                            },
+                            "end": {
+                              "type": "integer",
+                              "description": "Local hour the window closes.",
+                              "minimum": 0,
+                              "maximum": 23
+                            }
+                          }
+                        },
+                        "capFraction": {
+                          "type": "number",
+                          "format": "double",
+                          "description": "Share of each built-in daily cap the item may use, above 0 and at most 1.",
+                          "minimum": 0,
+                          "exclusiveMinimum": true,
+                          "maximum": 1
+                        },
+                        "noMouseMove": {
+                          "type": "boolean",
+                          "description": "Whether the item runs without pointer movement."
+                        }
+                      }
+                    }
+                  }
+                },
+                "threadId": {
                   "type": "string",
                   "format": "uuid",
-                  "x-go-type": "uuid.UUID",
+                  "x-go-type": "core.Uuid",
                   "x-go-type-import": {
-                    "path": "github.com/gofrs/uuid"
-                  }
+                    "path": "github.com/meshery/schemas/models/core",
+                    "name": "core"
+                  },
+                  "description": "ID of the root item of the thread this item belongs to: the first post of a split thread, or the first transmission of a conversation between profiles. Omitted on a standalone item and on a root itself; a root is the item other items name here. Set on insert only.\n",
+                  "x-go-name": "ThreadID",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "thread_id",
+                    "json": "threadId,omitempty"
+                  },
+                  "x-order": 12
+                },
+                "replyToId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "x-go-type": "core.Uuid",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/core",
+                    "name": "core"
+                  },
+                  "description": "ID of the item this item answers directly: the thread root or another item of the same thread. A split thread's part names the part before it; a reply in a conversation between profiles names the transmission above it. Omitted when the item answers nothing. Never set without `threadId`. Set on insert only.\n",
+                  "x-go-name": "ReplyToID",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "reply_to_id",
+                    "json": "replyToId,omitempty"
+                  },
+                  "x-order": 13
+                },
+                "threadIndex": {
+                  "type": "integer",
+                  "description": "Position of the item in its thread, counting the root as 0. Present exactly when `threadId` is, unique among the live items of the thread, and greater than the position of the item named by `replyToId`. Set on insert only.\n",
+                  "minimum": 1,
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "thread_index",
+                    "json": "threadIndex,omitempty"
+                  },
+                  "x-order": 14
                 },
                 "mediaAssetIds": {
                   "type": "array",
@@ -7392,18 +4815,18 @@ const ContentItemSchema: Record<string, unknown> = {
                     "db": "media_asset_ids",
                     "json": "mediaAssetIds,omitempty"
                   },
-                  "x-order": 11
+                  "x-order": 15
                 },
                 "approved": {
                   "type": "boolean",
-                  "description": "Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.\n",
+                  "description": "Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item. The client that runs the queue reads this field. For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.\n",
                   "default": false,
                   "x-go-type-skip-optional-pointer": true,
                   "x-oapi-codegen-extra-tags": {
                     "db": "approved",
                     "json": "approved"
                   },
-                  "x-order": 12
+                  "x-order": 16
                 },
                 "createdByClient": {
                   "type": "string",
@@ -7413,15 +4836,15 @@ const ContentItemSchema: Record<string, unknown> = {
                     "db": "created_by_client",
                     "json": "createdByClient,omitempty"
                   },
-                  "x-order": 13
+                  "x-order": 17
                 },
                 "approvalPolicy": {
-                  "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` for a write by an AI app when the plan has publish approval, and to `not_required` for every other write. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
+                  "description": "The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves to `required`. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent in the interim, which resolves to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.\n",
                   "x-oapi-codegen-extra-tags": {
                     "db": "approval_policy",
                     "json": "approvalPolicy,omitempty"
                   },
-                  "x-order": 14,
+                  "x-order": 18,
                   "type": "string",
                   "enum": [
                     "required",
@@ -7437,17 +4860,17 @@ const ContentItemSchema: Record<string, unknown> = {
                 "approvalRequired": {
                   "type": "boolean",
                   "readOnly": true,
-                  "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` for a write by an AI app when the organization's plan has publish approval and to `false` for every other write. Absent on items inserted before this field shipped.\n",
+                  "description": "Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves to `true` (approval source `fallback`). Absent on items inserted before this field shipped.\n",
                   "x-oapi-codegen-extra-tags": {
                     "db": "approval_required",
                     "json": "approvalRequired,omitempty"
                   },
-                  "x-order": 15
+                  "x-order": 19
                 },
                 "approvalPolicySource": {
                   "type": "string",
                   "readOnly": true,
-                  "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
+                  "description": "Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and approval is required. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.\n",
                   "enum": [
                     "item",
                     "workspace",
@@ -7467,57 +4890,6 @@ const ContentItemSchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "approval_policy_source",
                     "json": "approvalPolicySource,omitempty"
-                  },
-                  "x-order": 16
-                },
-                "retractedAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.\n",
-                  "nullable": true,
-                  "x-go-type": "core.NullTime",
-                  "x-go-type-import": {
-                    "path": "github.com/meshery/schemas/models/core",
-                    "name": "core"
-                  },
-                  "x-oapi-codegen-extra-tags": {
-                    "db": "retracted_at",
-                    "json": "retractedAt,omitempty"
-                  },
-                  "x-order": 17
-                },
-                "retractedBy": {
-                  "description": "ID of the user whose session last retracted the item. Server-set, never in a payload. Omitted on an item never retracted.\n",
-                  "x-go-name": "RetractedBy",
-                  "x-oapi-codegen-extra-tags": {
-                    "db": "retracted_by",
-                    "json": "retractedBy,omitempty"
-                  },
-                  "x-order": 18,
-                  "type": "string",
-                  "format": "uuid",
-                  "x-go-type": "uuid.UUID",
-                  "x-go-type-import": {
-                    "path": "github.com/gofrs/uuid"
-                  }
-                },
-                "retractedByClient": {
-                  "type": "string",
-                  "description": "OAuth client ID of the AI app that last retracted the item, from the access token. Server-set, never in a payload. Empty or omitted when a person retracted it, or when it was never retracted.\n",
-                  "maxLength": 255,
-                  "x-oapi-codegen-extra-tags": {
-                    "db": "retracted_by_client",
-                    "json": "retractedByClient,omitempty"
-                  },
-                  "x-order": 19
-                },
-                "retractionReason": {
-                  "type": "string",
-                  "description": "The `reason` sent with the last retraction, shown to the person who decides the item's request. Server-set from that call, never in a content payload. Omitted when none was sent.\n",
-                  "maxLength": 500,
-                  "x-oapi-codegen-extra-tags": {
-                    "db": "retraction_reason",
-                    "json": "retractionReason,omitempty"
                   },
                   "x-order": 20
                 }

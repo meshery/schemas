@@ -41,12 +41,6 @@ const RequestSchema: Record<string, unknown> = {
         ],
         "summary": "List requests",
         "operationId": "listRequests",
-        "x-mcp": {
-          "expose": true,
-          "title": "List approval requests",
-          "scope": "approvals:read",
-          "description": "Read-only. Returns a page of the approval requests in the organization the call acts in, pending and decided, newest first unless `order` is `createdAt asc`. A request asks a person to decide about one subject: for kind `content_item_approval`, whether the content item `subjectId` names may post. `status` filters by `pending` (waiting for a decision), `approved`, `denied` or `superseded` (closed by a content edit or a delete before a decision); `kind` filters by kind. A decided request names who decided it (`decidedBy`), when (`decidedAt`) and the decider's `note`; `createdByClient` names the AI app whose write opened it. No tool approves or denies a request: deciding is a human act in the app, by a person who holds the request kind's deciding key (for `content_item_approval`, Decide Content Item Approvals). When an item waits, tell the person it needs their decision in the app; never treat a pending request as approved. When the caller named no organization and several qualify, the call answers 409 with `choices`: repeat it with one `choices[].id` as the `organizationId` argument. An `X-Current-Orgid` that is not a UUID answers 400."
-        },
         "description": "Returns a paginated list of the requests in the organization of the authenticated session, pending and decided, optionally filtered by kind and status. Ordered by `createdAt`, newest first, unless `order` is `createdAt asc`. Every member holding View Requests sees every request in the organization.\n",
         "parameters": [
           {
@@ -413,72 +407,6 @@ const RequestSchema: Record<string, unknown> = {
               }
             }
           },
-          "409": {
-            "description": "Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
-                  "required": [
-                    "code",
-                    "message",
-                    "choices"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
-                      "enum": [
-                        "organization_selection_required"
-                      ]
-                    },
-                    "message": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The sentence the caller is shown."
-                    },
-                    "choices": {
-                      "type": "array",
-                      "minItems": 2,
-                      "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
-                      "items": {
-                        "type": "object",
-                        "description": "An organization the call could act in. Same fields as AvailableOrganization.",
-                        "required": [
-                          "id",
-                          "name",
-                          "description"
-                        ],
-                        "additionalProperties": false,
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid",
-                            "x-go-type": "uuid.UUID",
-                            "x-go-type-import": {
-                              "path": "github.com/gofrs/uuid"
-                            },
-                            "description": "Organization ID.",
-                            "x-go-name": "ID"
-                          },
-                          "name": {
-                            "type": "string",
-                            "description": "Name of the organization."
-                          },
-                          "description": {
-                            "type": "string",
-                            "description": "Description of the organization."
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
           "500": {
             "description": "Internal server error",
             "content": {
@@ -502,12 +430,6 @@ const RequestSchema: Record<string, unknown> = {
         ],
         "summary": "Get a request by ID",
         "operationId": "getRequest",
-        "x-mcp": {
-          "expose": true,
-          "title": "Get an approval request",
-          "scope": "approvals:read",
-          "description": "Read-only. Returns the approval request with the given ID in the organization the call acts in: its kind, its subject (`subjectType` and `subjectId`), its `status` (`pending`, `approved`, `denied` or `superseded`) and, once decided, who decided it, when and with what `note`. An id that does not name a request of that organization answers 404. No tool approves or denies a request: deciding is a human act in the app, by a person who holds the request kind's deciding key (for `content_item_approval`, Decide Content Item Approvals). When an item waits, tell the person it needs their decision in the app; never treat a pending request as approved. When the caller named no organization and several qualify, the call answers 409 with `choices`: repeat it with one `choices[].id` as the `organizationId` argument. A `requestId` or `X-Current-Orgid` that is not a UUID answers 400."
-        },
         "description": "Returns the request with the given id. A `requestId` or `X-Current-Orgid` that is not a UUID answers 400.\n",
         "parameters": [
           {
@@ -780,72 +702,6 @@ const RequestSchema: Record<string, unknown> = {
               "text/plain": {
                 "schema": {
                   "type": "string"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
-                  "required": [
-                    "code",
-                    "message",
-                    "choices"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
-                      "enum": [
-                        "organization_selection_required"
-                      ]
-                    },
-                    "message": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The sentence the caller is shown."
-                    },
-                    "choices": {
-                      "type": "array",
-                      "minItems": 2,
-                      "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
-                      "items": {
-                        "type": "object",
-                        "description": "An organization the call could act in. Same fields as AvailableOrganization.",
-                        "required": [
-                          "id",
-                          "name",
-                          "description"
-                        ],
-                        "additionalProperties": false,
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid",
-                            "x-go-type": "uuid.UUID",
-                            "x-go-type-import": {
-                              "path": "github.com/gofrs/uuid"
-                            },
-                            "description": "Organization ID.",
-                            "x-go-name": "ID"
-                          },
-                          "name": {
-                            "type": "string",
-                            "description": "Name of the organization."
-                          },
-                          "description": {
-                            "type": "string",
-                            "description": "Description of the organization."
-                          }
-                        }
-                      }
-                    }
-                  }
                 }
               }
             }
@@ -1587,72 +1443,6 @@ const RequestSchema: Record<string, unknown> = {
           "text/plain": {
             "schema": {
               "type": "string"
-            }
-          }
-        }
-      },
-      "OrganizationSelectionRequired": {
-        "description": "Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`.",
-        "content": {
-          "application/json": {
-            "schema": {
-              "type": "object",
-              "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
-              "required": [
-                "code",
-                "message",
-                "choices"
-              ],
-              "additionalProperties": false,
-              "properties": {
-                "code": {
-                  "type": "string",
-                  "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
-                  "enum": [
-                    "organization_selection_required"
-                  ]
-                },
-                "message": {
-                  "type": "string",
-                  "minLength": 1,
-                  "description": "The sentence the caller is shown."
-                },
-                "choices": {
-                  "type": "array",
-                  "minItems": 2,
-                  "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
-                  "items": {
-                    "type": "object",
-                    "description": "An organization the call could act in. Same fields as AvailableOrganization.",
-                    "required": [
-                      "id",
-                      "name",
-                      "description"
-                    ],
-                    "additionalProperties": false,
-                    "properties": {
-                      "id": {
-                        "type": "string",
-                        "format": "uuid",
-                        "x-go-type": "uuid.UUID",
-                        "x-go-type-import": {
-                          "path": "github.com/gofrs/uuid"
-                        },
-                        "description": "Organization ID.",
-                        "x-go-name": "ID"
-                      },
-                      "name": {
-                        "type": "string",
-                        "description": "Name of the organization."
-                      },
-                      "description": {
-                        "type": "string",
-                        "description": "Description of the organization."
-                      }
-                    }
-                  }
-                }
-              }
             }
           }
         }
