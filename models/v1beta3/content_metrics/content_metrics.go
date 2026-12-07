@@ -4,20 +4,22 @@
 package content_metrics
 
 import (
+	"time"
+
 	"github.com/gofrs/uuid"
+	core "github.com/meshery/schemas/models/core"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
-// ContentMetrics Server-returned daily content figures for one page, as recorded in the
-// `metadata` of an event on the events service (category `blowhorn`,
-// action `content_metrics`); the event construct carries the envelope and
-// this construct names the metadata's own shape, which Event leaves open.
+// ContentMetrics Server-returned daily content figures for one page, as stored as an
+// entry of the organization's `content-metrics` ledger; the ledger entry
+// carries the envelope and this construct names the value's shape.
 // One row is one page on one day, keyed by (organizationId, platform,
 // subject, readingDate): the day's impressions, clicks, reactions,
 // comments and reposts, each split organic / sponsored alongside its
 // total, plus the engagement rates the source export reports. A figure
-// exists only when the export carries its column — an export without a
-// sponsored breakdown records no sponsored figures — and every figure is
+// exists only when the export carries its column (an export without a
+// sponsored breakdown records no sponsored figures), and every figure is
 // nullable: a blank cell is not a zero.
 // Reactions, comments and reposts are net of the ones withdrawn, deleted
 // or undone that day, and LinkedIn counts each such reversal as organic,
@@ -27,6 +29,10 @@ import (
 // can be negative. Impressions, unique impressions and clicks cannot be
 // taken back, and the sponsored figures count engagements only, so those
 // are never negative.
+// The ledger keeps one entry per key, so a later import of the same day
+// replaces that day's row. The entry's `value` carries these fields in the
+// store's snake_case column names (`reading_date`); the typed read answers
+// them in the camelCase below.
 type ContentMetrics struct {
 	// OrganizationID Owning organization ID.
 	OrganizationID uuid.UUID `db:"organization_id" json:"organizationId" yaml:"organizationId"`
@@ -101,11 +107,24 @@ type ContentMetrics struct {
 	SourceFile *string `db:"source_file" json:"sourceFile,omitempty" yaml:"sourceFile,omitempty"`
 }
 
-// ContentMetricsPayload Payload for recording one day's content figures for a page, sent as
-// the `metadata` of a create-event call. Contains only client-settable
-// fields; the row has no server-generated fields, because the events
-// service stores and returns event metadata verbatim, so the payload
-// and the recorded row (ContentMetrics) share one field set.
+// ContentMetricsPage One cursor page of daily content figures for a page.
+type ContentMetricsPage struct {
+	// ContentMetrics The rows on this page, in the order the operation states.
+	ContentMetrics []ContentMetrics `json:"contentMetrics" yaml:"contentMetrics"`
+
+	// LatestReadingAt When the newest row matching `subject` and `platform` was recorded, whatever the days and the cursor; null when there is none. Rows exist only when a computer imported the page's analytics export, so this says how fresh the figures are.
+	LatestReadingAt *time.Time `json:"latestReadingAt" yaml:"latestReadingAt"`
+
+	// NextCursor Send it back as `cursor`, with the same filters, for the next page; null on the last page.
+	NextCursor *string `json:"nextCursor" yaml:"nextCursor"`
+}
+
+// ContentMetricsPayload Payload for recording one day's content figures for a page, the
+// value of a `content-metrics` ledger entry. Contains only
+// client-settable fields; the row has no server-generated fields,
+// because the ledger stores the value as sent (the entry envelope
+// carries the entry's own timestamps), so the payload and the stored
+// row (ContentMetrics) share one field set.
 type ContentMetricsPayload struct {
 	// Clicks All clicks that day; null when the export's cell is blank.
 	Clicks *int `json:"clicks" yaml:"clicks"`
@@ -179,3 +198,30 @@ type ContentMetricsPayload struct {
 	// UniqueImpressions Unique impressions that day (the export reports this figure for organic only); null when the export's cell is blank.
 	UniqueImpressions *int `json:"uniqueImpressions" yaml:"uniqueImpressions"`
 }
+
+// CurrentOrgId defines model for currentOrgId.
+type CurrentOrgId = string
+
+// Cursor defines model for cursor.
+type Cursor = string
+
+// Limit defines model for limit.
+type Limit = int
+
+// Platform defines model for platform.
+type Platform = string
+
+// Since defines model for since.
+type Since = openapi_types.Date
+
+// Subject defines model for subject.
+type Subject = string
+
+// Until defines model for until.
+type Until = openapi_types.Date
+
+// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError429 = core.MeshkitError
+
+// CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
+type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError

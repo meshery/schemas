@@ -995,6 +995,9 @@ type Cumulative = string
 // CurrentOrgId defines model for currentOrgId.
 type CurrentOrgId = string
 
+// Cursor defines model for cursor.
+type Cursor = string
+
 // Filter defines model for filter.
 type Filter = string
 
@@ -1003,6 +1006,9 @@ type IdempotencyKey = string
 
 // IsOAuth defines model for isOAuth.
 type IsOAuth = string
+
+// Limit defines model for limit.
+type Limit = int
 
 // MesheryVersion defines model for mesheryVersion.
 type MesheryVersion = string

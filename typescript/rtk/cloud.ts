@@ -19,17 +19,23 @@ export const addTagTypes = [
   "View_views",
   "Academy_API_Academy",
   "AccountSignup_accountSignups",
+  "Activity_Metrics_analytics",
+  "ActivityResult_analytics",
+  "Analytics_History_analytics",
   "BlowhornHealth_blowhornHealth",
   "Claim_claims",
   "Connection_API_Connections",
   "Connection_API_ConnectionDefinitions",
   "Connection_API_gdrive",
   "ContentItem_contentItems",
+  "Content_Metrics_analytics",
   "Design_designs",
   "Design_github",
   "Environment_environments",
   "Events_events",
   "Filter_filters",
+  "Follower_Demographics_analytics",
+  "Follower_Metrics_analytics",
   "GitHub_github",
   "Invitation_Invitation",
   "Ledger_ledgers",
@@ -45,6 +51,7 @@ export const addTagTypes = [
   "ProviderCapability_capabilities",
   "Recognition_recognition",
   "Request_requests",
+  "Run_Record_runs",
   "Schedule_schedules",
   "Schedule_Stop_schedules",
   "Subscription_Subscriptions",
@@ -972,6 +979,56 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["AccountSignup_accountSignups"],
       }),
+      listActivityMetrics: build.query<ListActivityMetricsApiResponse, ListActivityMetricsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/activity-metrics`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            subject: queryArg?.subject,
+            platform: queryArg?.platform,
+            activityRef: queryArg?.activityRef,
+            contentItemId: queryArg?.contentItemId,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Activity_Metrics_analytics"],
+      }),
+      getActivityResult: build.query<GetActivityResultApiResponse, GetActivityResultApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/activity-results/${queryArg.contentItemId}`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            profile: queryArg?.profile,
+            platform: queryArg?.platform,
+          },
+        }),
+        providesTags: ["ActivityResult_analytics"],
+      }),
+      listFollowerHistory: build.query<ListFollowerHistoryApiResponse, ListFollowerHistoryApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/follower-history`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            subject: queryArg?.subject,
+            kind: queryArg?.kind,
+            platform: queryArg?.platform,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Analytics_History_analytics"],
+      }),
       getBlowhornHealth: build.query<GetBlowhornHealthApiResponse, GetBlowhornHealthApiArg>({
         query: (queryArg) => ({
           url: `/api/blowhorn/health`,
@@ -1339,6 +1396,23 @@ const injectedRtkApi = api
           },
         }),
         invalidatesTags: ["ContentItem_contentItems"],
+      }),
+      listContentMetrics: build.query<ListContentMetricsApiResponse, ListContentMetricsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/content-metrics`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            subject: queryArg?.subject,
+            platform: queryArg?.platform,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Content_Metrics_analytics"],
       }),
       getPatterns: build.query<GetPatternsApiResponse, GetPatternsApiArg>({
         query: (queryArg) => ({
@@ -1736,6 +1810,41 @@ const injectedRtkApi = api
       getFilterFile: build.query<GetFilterFileApiResponse, GetFilterFileApiArg>({
         query: (queryArg) => ({ url: `/api/content/filters/download/${queryArg.filterId}` }),
         providesTags: ["Filter_filters"],
+      }),
+      listFollowerDemographics: build.query<ListFollowerDemographicsApiResponse, ListFollowerDemographicsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/follower-demographics`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            subject: queryArg?.subject,
+            platform: queryArg?.platform,
+            dimension: queryArg?.dimension,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Follower_Demographics_analytics"],
+      }),
+      listFollowerMetrics: build.query<ListFollowerMetricsApiResponse, ListFollowerMetricsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/follower-metrics`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            subject: queryArg?.subject,
+            platform: queryArg?.platform,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Follower_Metrics_analytics"],
       }),
       getGithubAppStatus: build.query<GetGithubAppStatusApiResponse, GetGithubAppStatusApiArg>({
         query: () => ({ url: `/api/integrations/github/status` }),
@@ -2241,6 +2350,15 @@ const injectedRtkApi = api
         }),
         providesTags: ["Plan_Plans"],
       }),
+      getEntitlementSummary: build.query<GetEntitlementSummaryApiResponse, GetEntitlementSummaryApiArg>({
+        query: (queryArg) => ({
+          url: `/api/entitlement/summary`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        providesTags: ["Plan_Plans"],
+      }),
       createProfile: build.mutation<CreateProfileApiResponse, CreateProfileApiArg>({
         query: (queryArg) => ({ url: `/api/profiles`, method: "POST", body: queryArg.body }),
         invalidatesTags: ["Profile_profiles"],
@@ -2410,6 +2528,27 @@ const injectedRtkApi = api
           },
         }),
         invalidatesTags: ["Request_requests"],
+      }),
+      listRuns: build.query<ListRunsApiResponse, ListRunsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/events/runs`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            profile: queryArg?.profile,
+            platform: queryArg?.platform,
+            status: queryArg?.status,
+            kind: queryArg?.kind,
+            command: queryArg?.command,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            scope: queryArg?.scope,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Run_Record_runs"],
       }),
       listSchedules: build.query<ListSchedulesApiResponse, ListSchedulesApiArg>({
         query: (queryArg) => ({
@@ -10218,6 +10357,385 @@ export type ResendAccountSignupCodeApiArg = {
     codeVerifier: string;
   };
 };
+export type ListActivityMetricsApiResponse = /** status 200 A page of per-post reception readings */ {
+  /** The rows on this page, in the order the operation states. */
+  activityMetrics: {
+    /** Owning organization ID. */
+    organizationId: string;
+    /** The platform the activity was posted to (today only `linkedin` produces these exports). */
+    platform: string;
+    /** The activity's platform identifier, normalized to its URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`) so the encoded and plain spellings of one link agree. The URN kind is kept, so one post reached as both an activity URN and a share URN is two activityRefs; the exports name each post by one link, so readings of the same post line up across exports. */
+    activityRef: string;
+    /** The export's date - the day the figures were read as of, as an ISO calendar date. */
+    readingDate: string;
+    /** The page the export belongs to, named as the source export names it. */
+    subject: string;
+    /** The post link as the export spelled it, before normalization to `activityRef`. */
+    link: string;
+    /** The post's title as the export gives it; null when the export names none. */
+    title?: string | null;
+    /** The post's type as the export gives it (for example `Organic`); null when the export names none. */
+    postType?: string | null;
+    /** Who the export says posted the activity; null when the export names none. */
+    postedBy?: string | null;
+    /** The day the activity was created, as an ISO calendar date; null when the export names none. */
+    createdDate?: string | null;
+    /** The audience the export names for the activity; null when it names none. */
+    audience?: string | null;
+    /** The content type the export names for the activity; null when it names none. */
+    contentType?: string | null;
+    /** Impressions the activity had gathered by the reading date; null when the export's cell is blank. */
+    impressions?: number | null;
+    /** Views the activity had gathered by the reading date; null when the export's cell is blank. */
+    views?: number | null;
+    /** Offsite views the activity had gathered by the reading date; null when the export's cell is blank. */
+    offsiteViews?: number | null;
+    /** Clicks the activity had gathered by the reading date; null when the export's cell is blank. */
+    clicks?: number | null;
+    /** Click-through rate as a fraction (0.05 is 5%); null when the export's cell is blank. */
+    clickThroughRate?: number | null;
+    /** Likes the activity had gathered by the reading date; null when the export's cell is blank. */
+    likes?: number | null;
+    /** Comments the activity had gathered by the reading date; null when the export's cell is blank. */
+    comments?: number | null;
+    /** Reposts the activity had gathered by the reading date; null when the export's cell is blank. */
+    reposts?: number | null;
+    /** Follows the activity had produced by the reading date; null when the export's cell is blank. */
+    follows?: number | null;
+    /** Engagement rate as a fraction (0.05 is 5%); null when the export's cell is blank. */
+    engagementRate?: number | null;
+    /** Whether the activity's link resolved to a stored content activity at import. */
+    matched: boolean;
+    /** The content row the activity matched, when it matched; null for an unmatched activity. */
+    contentRow?: number | null;
+    /** The profile whose promotion link matched, for a matched activity shared by several profiles; null when no single profile matched. */
+    contentProfile?: string | null;
+    /** The export file the row was read from; empty when the row did not come from a file export. */
+    sourceFile: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+  /** When the newest reading matching every filter but `since`, `until` and the cursor was recorded; null when there is none. Rows exist only when a computer imported the page's analytics export, so this says how fresh the figures are. */
+  latestReadingAt: string | null;
+};
+export type ListActivityMetricsApiArg = {
+  /** Only rows of this page, by its exact name as the export names it. */
+  subject?: string;
+  /** Only rows on this platform (for example `linkedin`). */
+  platform?: string;
+  /** Only readings of this post, by its URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`) or by its link, which the server normalizes to the URN the same way the import does. */
+  activityRef?: string;
+  /** Only readings of the post this content item's `promotion_link` names. A content item that has not posted (no link) matches no rows; an ID that names no live content item of the organization answers 404. */
+  contentItemId?: string;
+  /** Only rows whose `readingDate` is on or after this day (an ISO calendar date). */
+  since?: string;
+  /** Only rows whose `readingDate` is on or before this day (an ISO calendar date). */
+  until?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type GetActivityResultApiResponse = /** status 200 The result of the content item */ {
+  /** Identifier of the activity the result describes (for a content item, its row number as a string). */
+  activityId: string;
+  /** What the activity does, such as post, repost, comment, like, connect or invite. */
+  kind: string;
+  /** Platform the activity targets (for example linkedin, x, bluesky). */
+  platform: string;
+  /** Short human-readable preview of the activity. */
+  title?: string;
+  /** The activity's queue state when the result was read (for example done, partial, pending, scheduled, draft). */
+  state?: string;
+  /** When this result was assembled. */
+  generatedAt: string;
+  /** The content item the result describes, when the activity is a content item. A client that assembles a result locally may leave it out. */
+  contentItemId?: string;
+  /** One entry per profile and platform the activity is addressed to. */
+  entries: {
+    /** Profile the entry is for. */
+    profile: string;
+    /** Platform the entry is for. */
+    platform: string;
+    /** Whether the activity went out for this profile and platform, from the
+        recorded outcome and the run log. Measured, never derived.
+         */
+    delivery: {
+      /** delivered (it went out), unconfirmed (the action was taken but its
+            outcome could not be read), failed (the last attempt failed and it
+            has not gone out), scheduled (due later), pending (due and not yet
+            run), draft (not approved, so it will not run).
+             */
+      status: "delivered" | "unconfirmed" | "failed" | "scheduled" | "pending" | "draft";
+      /** What the status rests on: recorded (the outcome stored on the
+            activity), run (a run log entry), or none (nothing has happened yet).
+             */
+      evidence: "recorded" | "run" | "none";
+      /** When it went out, as recorded. */
+      deliveredAt?: string | null;
+      /** When it is due, for a scheduled or pending activity. */
+      scheduledFor?: string | null;
+      /** Link to the live item on the platform. */
+      link?: string | null;
+      /** Host name of the computer whose run delivered or attempted it. */
+      computer?: string | null;
+      /** The browser profile a run used on its computer, when one was mapped. Null when unknown. */
+      browserProfile?: {
+        /** Browser profile directory name. */
+        directory: string;
+        /** Name the browser showed for the profile. */
+        displayName?: string;
+      } | null;
+      /** Run log identifier of the run that delivered or attempted it. */
+      runId?: string | null;
+      /** When the matched run ended. */
+      attemptedAt?: string | null;
+      /** How long the matched run took. */
+      durationSeconds?: number | null;
+      /** The error the last failed attempt reported. */
+      error?: string | null;
+      /** What to do about a failed delivery. Null when nothing failed. */
+      fix?: {
+        /** One plain sentence saying what to do next. */
+        summary: string;
+        /** A command line that performs the fix, when there is one. */
+        command?: string | null;
+      } | null;
+      /** Log file of the matched run, on the computer that ran it. */
+      logPath?: string | null;
+    };
+    /** How the activity was received. Measured figures with the date they were
+        read, or collected false with a reason. Never zeros for missing data.
+         */
+    reception: {
+      /** Whether any reception figures exist for this entry. */
+      collected: boolean;
+      /** Always true; reception figures are read from the platform, not computed. */
+      measured: boolean;
+      /** Why reception is not collected: platform (nothing collects reception
+            for this platform yet), notdelivered (it has not gone out),
+            nolink (no live link to match on), notmatched (no collected figures
+            match its link yet), unavailable (the store does not hold reception
+            figures).
+             */
+      reason?: "platform" | "notdelivered" | "nolink" | "notmatched" | "unavailable";
+      /** One plain sentence for a person explaining the reason. */
+      message?: string;
+      /** Account or page the figures belong to. */
+      subject?: string;
+      /** Where the figures came from, for example a platform analytics export. */
+      source?: string;
+      /** Date the figures were read; they do not change after it. */
+      asOf?: string | null;
+      /** Per-activity engagement figures. The known keys are declared and are
+            null when the source did not report them, never zero. A
+            platform-specific figure not listed here is carried under its own key
+            only when it was reported, and its value is a number. The schema
+            leaves the extra keys untyped (`additionalProperties: true`) because
+            a typed index signature cannot hold the declared optional, nullable
+            keys in generated TypeScript; readers check an extra figure is a
+            number before using it.
+             */
+      metrics?: {
+        /** Times the activity was shown. */
+        impressions?: number | null;
+        /** Views, for media activities. */
+        views?: number | null;
+        /** Views outside the platform. */
+        offsiteViews?: number | null;
+        /** Clicks on the activity. */
+        clicks?: number | null;
+        /** Clicks divided by impressions, as a fraction. */
+        clickThroughRate?: number | null;
+        /** Likes or reactions. */
+        likes?: number | null;
+        /** Comments. */
+        comments?: number | null;
+        /** Reposts or shares. */
+        reposts?: number | null;
+        /** Follows attributed to the activity. */
+        follows?: number | null;
+        /** Engagements divided by impressions, as a fraction. */
+        engagementRate?: number | null;
+        [key: string]: any;
+      };
+      /** Derived. How this activity's figures compare with the same subject's
+            other activities: the median of each figure and this activity's ratio
+            to it. Null when there are too few other activities to compare with.
+             */
+      comparison?: {
+        /** How the typical activity is computed. */
+        basis: "median";
+        /** How many other activities the median is taken over. */
+        sampleSize: number;
+        /** Per-activity engagement figures. The known keys are declared and are
+                null when the source did not report them, never zero. A
+                platform-specific figure not listed here is carried under its own key
+                only when it was reported, and its value is a number. The schema
+                leaves the extra keys untyped (`additionalProperties: true`) because
+                a typed index signature cannot hold the declared optional, nullable
+                keys in generated TypeScript; readers check an extra figure is a
+                number before using it.
+                 */
+        median: {
+          /** Times the activity was shown. */
+          impressions?: number | null;
+          /** Views, for media activities. */
+          views?: number | null;
+          /** Views outside the platform. */
+          offsiteViews?: number | null;
+          /** Clicks on the activity. */
+          clicks?: number | null;
+          /** Clicks divided by impressions, as a fraction. */
+          clickThroughRate?: number | null;
+          /** Likes or reactions. */
+          likes?: number | null;
+          /** Comments. */
+          comments?: number | null;
+          /** Reposts or shares. */
+          reposts?: number | null;
+          /** Follows attributed to the activity. */
+          follows?: number | null;
+          /** Engagements divided by impressions, as a fraction. */
+          engagementRate?: number | null;
+          [key: string]: any;
+        };
+        /** Per-activity engagement figures. The known keys are declared and are
+                null when the source did not report them, never zero. A
+                platform-specific figure not listed here is carried under its own key
+                only when it was reported, and its value is a number. The schema
+                leaves the extra keys untyped (`additionalProperties: true`) because
+                a typed index signature cannot hold the declared optional, nullable
+                keys in generated TypeScript; readers check an extra figure is a
+                number before using it.
+                 */
+        ratio: {
+          /** Times the activity was shown. */
+          impressions?: number | null;
+          /** Views, for media activities. */
+          views?: number | null;
+          /** Views outside the platform. */
+          offsiteViews?: number | null;
+          /** Clicks on the activity. */
+          clicks?: number | null;
+          /** Clicks divided by impressions, as a fraction. */
+          clickThroughRate?: number | null;
+          /** Likes or reactions. */
+          likes?: number | null;
+          /** Comments. */
+          comments?: number | null;
+          /** Reposts or shares. */
+          reposts?: number | null;
+          /** Follows attributed to the activity. */
+          follows?: number | null;
+          /** Engagements divided by impressions, as a fraction. */
+          engagementRate?: number | null;
+          [key: string]: any;
+        };
+      } | null;
+    };
+    /** Derived. The subject's follower count at the reading before the activity
+        and the first reading at least the stated number of days after it.
+        Correlation only; it does not claim the activity caused the change.
+         */
+    followerChange: {
+      /** Whether follower readings exist on both sides of the activity. */
+      collected: boolean;
+      /** Always true; the change is computed from two measured readings. */
+      derived: boolean;
+      /** Why there is no change: platform (followers are not collected for
+            this subject's platform), notdelivered, noreadings (no reading on
+            one side of the activity yet).
+             */
+      reason?: "platform" | "notdelivered" | "noreadings";
+      /** One plain sentence for a person explaining the reason. */
+      message?: string;
+      /** Account or page whose followers were read. */
+      subject?: string;
+      /** How the change is computed. */
+      formula?: string;
+      /** Days after the activity the later reading is taken from, at least. */
+      windowDays?: number;
+      /** One measured follower reading. Null when there is none. */
+      before?: {
+        /** Date of the reading. */
+        date: string;
+        /** Followers at that reading. */
+        followers: number;
+      } | null;
+      /** One measured follower reading. Null when there is none. */
+      after?: {
+        /** Date of the reading. */
+        date: string;
+        /** Followers at that reading. */
+        followers: number;
+      } | null;
+      /** after.followers minus before.followers. */
+      change?: number | null;
+    };
+  }[];
+};
+export type GetActivityResultApiArg = {
+  /** The content item ID. */
+  contentItemId: string;
+  /** Only the entry of this profile, by the profile the item names. */
+  profile?: string;
+  /** Only the entry on this platform (for example `linkedin`). */
+  platform?: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type ListFollowerHistoryApiResponse = /** status 200 A page of follower readings */ {
+  /** The readings on this page, oldest day first. */
+  followerHistory: {
+    /** Owning organization ID. */
+    organizationId: string;
+    /** The profile name or the page display name the reading is of. */
+    subject: string;
+    /** Whether the subject is a page (a company or showcase page) or a posting profile's own account. */
+    kind: "page" | "profile";
+    /** The platform the account or page is on (`linkedin`, `x` and `youtube` record readings today). */
+    platform: string;
+    /** The day the reading was taken, as an ISO calendar date. */
+    readingDate: string;
+    /** The account's handle on the platform; empty when the collector did not read one. */
+    username: string;
+    /** Followers at the reading (a running total, not a change); null when the platform did not show it. */
+    followers?: number | null;
+    /** Accounts the subject follows at the reading; null when the platform does not report it. */
+    following?: number | null;
+    /** New followers over the 30 days before the reading, as the platform measures them (LinkedIn pages). Net of unfollows, so it can be negative. Null when the platform does not report it. */
+    new30d?: number | null;
+    /** The subject's impressions total at the reading, where the platform reports one; null otherwise. */
+    impressions?: number | null;
+    /** The subject's reactions total at the reading, where the platform reports one; null otherwise. */
+    reactions?: number | null;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+  /** When the newest reading matching `subject`, `kind` and `platform` was recorded, whatever the days and the cursor; null when there is none. Readings exist only when a computer collected analytics, so this says how fresh the figures are. */
+  latestReadingAt: string | null;
+};
+export type ListFollowerHistoryApiArg = {
+  /** Only readings of this profile or page, by its exact name. */
+  subject?: string;
+  /** Only readings of pages (`page`) or of profiles' own accounts (`profile`). */
+  kind?: "page" | "profile";
+  /** Only readings on this platform (for example `linkedin`). */
+  platform?: string;
+  /** Only readings taken on or after this day (an ISO calendar date). */
+  since?: string;
+  /** Only readings taken on or before this day (an ISO calendar date). */
+  until?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
 export type GetBlowhornHealthApiResponse = /** status 200 Blowhorn health response */ {
   /** Frozen Blowhorn contract version the server speaks. */
   contractVersion: string;
@@ -15181,6 +15699,79 @@ export type RetractContentItemApiArg = {
          */
     reason?: string;
   };
+};
+export type ListContentMetricsApiResponse = /** status 200 A page of daily content figures */ {
+  /** The rows on this page, in the order the operation states. */
+  contentMetrics: {
+    /** Owning organization ID. */
+    organizationId: string;
+    /** The platform the page belongs to (today only `linkedin` produces these exports). */
+    platform: string;
+    /** The page the figures describe, named as the source export names it. */
+    subject: string;
+    /** The day the figures describe, as an ISO calendar date. */
+    readingDate: string;
+    /** Organic impressions that day; null when the export's cell is blank. */
+    impressionsOrganic?: number | null;
+    /** Sponsored impressions that day; null when the export's cell is blank. */
+    impressionsSponsored?: number | null;
+    /** All impressions that day; null when the export's cell is blank. */
+    impressions?: number | null;
+    /** Unique impressions that day (the export reports this figure for organic only); null when the export's cell is blank. */
+    uniqueImpressions?: number | null;
+    /** Organic clicks that day; null when the export's cell is blank. */
+    clicksOrganic?: number | null;
+    /** Sponsored clicks that day; null when the export's cell is blank. */
+    clicksSponsored?: number | null;
+    /** All clicks that day; null when the export's cell is blank. */
+    clicks?: number | null;
+    /** Organic reactions that day, net of reactions withdrawn. LinkedIn counts a withdrawn reaction as organic even when it was given to sponsored content, so the figure is negative on a day more reactions were withdrawn than given. Null when the export's cell is blank. */
+    reactionsOrganic?: number | null;
+    /** Sponsored reactions that day; null when the export's cell is blank. */
+    reactionsSponsored?: number | null;
+    /** All reactions that day, net of the withdrawals the organic figure carries, so it can be negative. Null when the export's cell is blank. */
+    reactions?: number | null;
+    /** Organic comments that day, net of comments deleted. LinkedIn counts a deleted comment as organic even when it was made on sponsored content, so the figure is negative on a day more comments were deleted than made. Null when the export's cell is blank. */
+    commentsOrganic?: number | null;
+    /** Sponsored comments that day; null when the export's cell is blank. */
+    commentsSponsored?: number | null;
+    /** All comments that day, net of the deletions the organic figure carries, so it can be negative. Null when the export's cell is blank. */
+    comments?: number | null;
+    /** Organic reposts that day, net of reposts undone. LinkedIn counts an undone repost as organic even when it was of sponsored content, so the figure is negative on a day more reposts were undone than made. Null when the export's cell is blank. */
+    repostsOrganic?: number | null;
+    /** Sponsored reposts that day; null when the export's cell is blank. */
+    repostsSponsored?: number | null;
+    /** All reposts that day, net of the undone reposts the organic figure carries, so it can be negative. Null when the export's cell is blank. */
+    reposts?: number | null;
+    /** Organic engagement rate that day, as the export reports it: the day's net organic engagements over its impressions, so it is negative when those engagements are. Null when the export's cell is blank. */
+    engagementRateOrganic?: number | null;
+    /** Sponsored engagement rate that day, as the export reports it; null when the export's cell is blank. */
+    engagementRateSponsored?: number | null;
+    /** Overall engagement rate that day, as the export reports it: negative when the day's net engagements are. Null when the export's cell is blank. */
+    engagementRate?: number | null;
+    /** The export file the row was read from; empty when the row did not come from a file export. */
+    sourceFile?: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+  /** When the newest row matching `subject` and `platform` was recorded, whatever the days and the cursor; null when there is none. Rows exist only when a computer imported the page's analytics export, so this says how fresh the figures are. */
+  latestReadingAt: string | null;
+};
+export type ListContentMetricsApiArg = {
+  /** Only rows of this page, by its exact name as the export names it. */
+  subject?: string;
+  /** Only rows on this platform (for example `linkedin`). */
+  platform?: string;
+  /** Only rows whose `readingDate` is on or after this day (an ISO calendar date). */
+  since?: string;
+  /** Only rows whose `readingDate` is on or before this day (an ISO calendar date). */
+  until?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
 };
 export type GetPatternsApiResponse = /** status 200 Designs response */ {
   /** Current page number of the result set. */
@@ -20332,6 +20923,92 @@ export type GetFilterFileApiArg = {
   /** Filter ID */
   filterId: string;
 };
+export type ListFollowerDemographicsApiResponse = /** status 200 A page of follower demographic rows */ {
+  /** The rows on this page, in the order the operation states. */
+  followerDemographics: {
+    /** Owning organization ID. */
+    organizationId: string;
+    /** The platform the page belongs to (today only `linkedin` produces these exports). */
+    platform: string;
+    /** The page the figures describe, named as the source export names it. */
+    subject: string;
+    /** The day the snapshot describes, as an ISO calendar date. */
+    readingDate: string;
+    /** The breakdown the category belongs to; one value per breakdown sheet the source export carries. */
+    dimension: "location" | "job_function" | "seniority" | "industry" | "company_size";
+    /** The breakdown row's label, verbatim from the source export (e.g. a location or an industry name). */
+    category: string;
+    /** The page's cumulative followers in this category on the snapshot day; null when the export's cell is blank. */
+    followers?: number | null;
+    /** The export file the row was read from; empty when the row did not come from a file export. */
+    sourceFile?: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+  /** When the newest row matching `subject`, `platform` and `dimension` was recorded, whatever the days and the cursor; null when there is none. Rows exist only when a computer imported the page's analytics export, so this says how fresh the figures are. */
+  latestReadingAt: string | null;
+};
+export type ListFollowerDemographicsApiArg = {
+  /** Only rows of this page, by its exact name as the export names it. */
+  subject?: string;
+  /** Only rows on this platform (for example `linkedin`). */
+  platform?: string;
+  /** Only rows of this breakdown. */
+  dimension?: "location" | "job_function" | "seniority" | "industry" | "company_size";
+  /** Only rows whose `readingDate` is on or after this day (an ISO calendar date). */
+  since?: string;
+  /** Only rows whose `readingDate` is on or before this day (an ISO calendar date). */
+  until?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type ListFollowerMetricsApiResponse = /** status 200 A page of daily follower figures */ {
+  /** The rows on this page, in the order the operation states. */
+  followerMetrics: {
+    /** Owning organization ID. */
+    organizationId: string;
+    /** The platform the page belongs to (today only `linkedin` produces these exports). */
+    platform: string;
+    /** The page the figures describe, named as the source export names it. */
+    subject: string;
+    /** The day the figures describe, as an ISO calendar date. */
+    readingDate: string;
+    /** New followers that day from sponsored content; null when the export's cell is blank. */
+    newSponsored?: number | null;
+    /** Net new followers that day from organic content: follows minus unfollows. LinkedIn counts every unfollow as organic, including one of a follow that sponsored content produced, so the figure is negative on a day the page lost more followers than it gained this way. Null when the export's cell is blank. */
+    newOrganic?: number | null;
+    /** New followers that day from auto-invites; null when the export's cell is blank. */
+    newAutoInvited?: number | null;
+    /** Net new followers that day from every source: negative on a day the unfollows the organic figure carries outweigh the day's follows. Null when the export's cell is blank. */
+    newTotal?: number | null;
+    /** The export file the row was read from; empty when the row did not come from a file export. */
+    sourceFile?: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+  /** When the newest row matching `subject` and `platform` was recorded, whatever the days and the cursor; null when there is none. Rows exist only when a computer imported the page's analytics export, so this says how fresh the figures are. */
+  latestReadingAt: string | null;
+};
+export type ListFollowerMetricsApiArg = {
+  /** Only rows of this page, by its exact name as the export names it. */
+  subject?: string;
+  /** Only rows on this platform (for example `linkedin`). */
+  platform?: string;
+  /** Only rows whose `readingDate` is on or after this day (an ISO calendar date). */
+  since?: string;
+  /** Only rows whose `readingDate` is on or before this day (an ISO calendar date). */
+  until?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
 export type GetGithubAppStatusApiResponse = unknown;
 export type GetGithubAppStatusApiArg = void;
 export type GetGithubInstallationRepositoriesApiResponse =
@@ -22406,6 +23083,63 @@ export type GetPlansApiArg = {
   /** Get responses by pagesize */
   pagesize?: number;
 };
+export type GetEntitlementSummaryApiResponse = /** status 200 The entitlement summary of the organization */ {
+  /** The organization the summary describes. */
+  organizationId: string;
+  /** The plan that entitles the organization; null when no active or trialing subscription does. */
+  plan: {
+    /** The plan ID. */
+    id: string;
+    /** The plan's display name as the provider names it. Not limited to PlanName, which lists only some plans. */
+    name: string;
+    /** The status of the subscription that entitles the organization. */
+    status: "active" | "trialing";
+  } | null;
+  /** The platforms the plan lets the organization publish to. Empty when no subscription entitles it. */
+  platforms: ("linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog")[];
+  /** Whether the plan lets the organization publish through browser automation. */
+  browserAutomation: boolean;
+  /** Whether the plan lets the organization run scheduled publishes. */
+  scheduler: boolean;
+  /** Whether the plan has publish approval, so a write by an AI app under an inherited approval policy lands held, with a pending request a person decides in the app. False until a plan grants publish approval. */
+  publishApprovalRequired: boolean;
+  /** A cap and how much of it is in use. */
+  profiles: {
+    /** The cap; null when there is no cap, 0 when nothing is granted. */
+    limit: number | null;
+    /** How much is in use now. It can exceed `limit` when the cap was lowered. */
+    used: number;
+  };
+  /** Computers each seat may publish from; null when the plan sets no cap, 0 when it grants none. */
+  devicesPerSeat: number | null;
+  /** A per-UTC-day cap, how much of it is used today, and when the count resets. */
+  aiAppDailyItems: {
+    /** The cap per UTC day; null when there is no cap. */
+    limit: number | null;
+    /** How much was used since 00:00 UTC today. */
+    used: number;
+    /** When the count resets, the next 00:00 UTC. */
+    resetsAt: string;
+  };
+  /** A cap and how much of it is in use. */
+  mediaPendingPerPerson: {
+    /** The cap; null when there is no cap, 0 when nothing is granted. */
+    limit: number | null;
+    /** How much is in use now. It can exceed `limit` when the cap was lowered. */
+    used: number;
+  };
+  /** The cap on unfinished (`pending`) media uploads one AI app may hold in the organization for the caller, and how many it holds. Null when the call does not come from an AI app. */
+  mediaPendingPerClient: {
+    /** The cap; null when there is no cap, 0 when nothing is granted. */
+    limit: number | null;
+    /** How much is in use now. It can exceed `limit` when the cap was lowered. */
+    used: number;
+  } | null;
+};
+export type GetEntitlementSummaryApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
 export type CreateProfileApiResponse = /** status 201 Created profile */ {
   /** Server-generated profile ID. */
   id: string;
@@ -23328,6 +24062,84 @@ export type DenyRequestApiArg = {
     /** Optional note left with the decision, shown to the requester. */
     note?: string;
   };
+};
+export type ListRunsApiResponse = /** status 200 A page of run records */ {
+  /** The records on this page, newest first. */
+  runs: {
+    /** The organization the run belongs to. */
+    organizationId: string;
+    /** Version of the run record shape the posting client wrote (1 today). */
+    version?: number;
+    /** When the record was written, in UTC. For an action run this is when the run ended; for a tick, when the scheduler ticked. */
+    ts: string;
+    /** An action run (`run`), one record per profile and platform it acted for, or a scheduler tick (`tick`). */
+    kind: "run" | "tick";
+    /** Identifier of the run; the records one run wrote for several profiles or platforms share it. */
+    runId: string;
+    /** The action the run performed (for example `post`, `comment`, `analytics`); empty for a tick that ran nothing. */
+    command: string;
+    /** The profile the record is for; empty when the record covers no single profile. */
+    profile: string;
+    /** The platform the record is for; empty when the record covers no single platform. */
+    platform: string;
+    /** What started the run (`cli`, `scheduler` or `desktop`); empty when unknown. */
+    source: string;
+    /** The row number of the schedule that started the run; null when no schedule did. */
+    scheduleRow?: number | null;
+    /** Whether the run was a dry run, which publishes nothing. */
+    dryRun: boolean;
+    /** The outcome: ok, failed (the action did not go through), error (the run itself broke), cancelled, or noop (nothing to do). Null when the record carries none. */
+    status?: ("ok" | "failed" | "error" | "cancelled" | "noop") | null;
+    /** The run's process exit code; null when the record carries none. */
+    exitCode?: number | null;
+    /** How long the run took, in seconds; null when the record carries none. */
+    durationS?: number | null;
+    /** What the run did, by outcome. */
+    counts: {
+      /** Actions the run attempted. */
+      attempted?: number;
+      /** Actions whose outcome the run confirmed on the platform. */
+      confirmed?: number;
+      /** Actions the run skipped (for example already done). */
+      skipped?: number;
+      /** Actions that failed. */
+      failed?: number;
+      /** Actions taken whose outcome the run could not read. */
+      unconfirmed?: number;
+    };
+    /** The error the run reported; null when it reported none. */
+    error?: string | null;
+    /** The run's log file, on the computer that ran it; null when unknown. */
+    logPath?: string | null;
+    /** Host name of the computer that ran it; empty when unknown. */
+    host: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListRunsApiArg = {
+  /** Only records of this profile, by its name as the record carries it. */
+  profile?: string;
+  /** Only records on this platform (for example `linkedin`). */
+  platform?: string;
+  /** Only records with this outcome. */
+  status?: "ok" | "failed" | "error" | "cancelled" | "noop";
+  /** Only action runs (`run`) or only scheduler ticks (`tick`). */
+  kind?: "run" | "tick";
+  /** Only records of this action (for example `post`). */
+  command?: string;
+  /** Only records whose `ts` is at or after this time (RFC 3339). */
+  since?: string;
+  /** Only records whose `ts` is at or before this time (RFC 3339). */
+  until?: string;
+  /** Whose records to list. `user` (the default) lists the records of the caller's own runs; `organization` lists every member's and requires organization administration permission (Edit Organization) in the organization, else 403. */
+  scope?: "user" | "organization";
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
 };
 export type ListSchedulesApiResponse = /** status 200 Schedules page */ {
   /** Current page number of the result set. */
@@ -28169,6 +28981,12 @@ export const {
   useCreateAccountSignupMutation,
   useVerifyAccountSignupMutation,
   useResendAccountSignupCodeMutation,
+  useListActivityMetricsQuery,
+  useLazyListActivityMetricsQuery,
+  useGetActivityResultQuery,
+  useLazyGetActivityResultQuery,
+  useListFollowerHistoryQuery,
+  useLazyListFollowerHistoryQuery,
   useGetBlowhornHealthQuery,
   useLazyGetBlowhornHealthQuery,
   useListClaimsQuery,
@@ -28220,6 +29038,8 @@ export const {
   useDeleteContentItemMutation,
   useUpdateContentItemFieldsMutation,
   useRetractContentItemMutation,
+  useListContentMetricsQuery,
+  useLazyListContentMetricsQuery,
   useGetPatternsQuery,
   useLazyGetPatternsQuery,
   useUpsertPatternMutation,
@@ -28291,6 +29111,10 @@ export const {
   useCloneFilterMutation,
   useGetFilterFileQuery,
   useLazyGetFilterFileQuery,
+  useListFollowerDemographicsQuery,
+  useLazyListFollowerDemographicsQuery,
+  useListFollowerMetricsQuery,
+  useLazyListFollowerMetricsQuery,
   useGetGithubAppStatusQuery,
   useLazyGetGithubAppStatusQuery,
   useGetGithubInstallationRepositoriesQuery,
@@ -28373,6 +29197,8 @@ export const {
   useLazyGetPerformanceResultsQuery,
   useGetPlansQuery,
   useLazyGetPlansQuery,
+  useGetEntitlementSummaryQuery,
+  useLazyGetEntitlementSummaryQuery,
   useCreateProfileMutation,
   useGetProfilesQuery,
   useLazyGetProfilesQuery,
@@ -28396,6 +29222,8 @@ export const {
   useLazyGetRequestQuery,
   useApproveRequestMutation,
   useDenyRequestMutation,
+  useListRunsQuery,
+  useLazyListRunsQuery,
   useListSchedulesQuery,
   useLazyListSchedulesQuery,
   useCreateScheduleMutation,
