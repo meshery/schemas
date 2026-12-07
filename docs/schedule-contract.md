@@ -143,6 +143,13 @@ client) that leaves such a schedule with `dryRun` false is refused with `403`
 and nothing is stored; a person creates it in the app. A person's write, and
 any write when the plan has no publish approval, is stored.
 
+The rule applies only to a write that adds or re-arms engagement: a create, or
+an update that changes `action`, `params`, `dryRun`, `runAt` or `nextRunAt`, or
+sets `status` scheduled or pending, `paused` false or `enabled` true. A write
+that only cancels (`status` cancelled), pauses (`paused` true) or disables
+(`enabled` false) is never refused for approval; it is gated only by its own
+keys (Cancel schedule for a cancel).
+
 This is the interim rule. The intended rule holds the row for a person's
 decision through a `schedule_approval` request kind, as content items do; that
 kind needs its own deciding key in the permissions sheet, which does not exist

@@ -255,7 +255,7 @@ paths:
         scope: schedule:write
         destructive: true
         description: >-
-          Changes the schedule with the given ID. Send `name` and `action` on every call; any other field you omit keeps its stored value. Send `expectedUpdatedAt` with the `updatedAt` of your latest read: a stale value answers 412 and changes nothing. `params`, when sent, replaces the stored params as a whole, so send `profile`, `platform` and `args` together; never send `params.rowNumber`, which the server keeps (sending it answers 400). Pause or resume the schedule with `paused` (and an optional `pauseReason`). Cancel it with `status` `cancelled`: it is never claimed again, a run already in progress finishes, and it stays readable; cancelling needs the Cancel schedule permission. Run a schedule again now with `status` `scheduled`, `nextRunAt` now and `retryCount` 0; a desktop app of the organization usually picks it up within about a minute. Set `dryRun` to rehearse runs without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. When the organization's plan has publish approval, a change that leaves an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 for an AI app. An `X-Current-Orgid` that is not a UUID answers 400.
+          Changes the schedule with the given ID. Send `name` and `action` on every call; any other field you omit keeps its stored value. Send `expectedUpdatedAt` with the `updatedAt` of your latest read: a stale value answers 412 and changes nothing. `params`, when sent, replaces the stored params as a whole, so send `profile`, `platform` and `args` together; never send `params.rowNumber`, which the server keeps (sending it answers 400). Pause or resume the schedule with `paused` (and an optional `pauseReason`). Cancel it with `status` `cancelled`: it is never claimed again, a run already in progress finishes, and it stays readable; cancelling needs the Cancel schedule permission. Run a schedule again now with `status` `scheduled`, `nextRunAt` now and `retryCount` 0; a desktop app of the organization usually picks it up within about a minute. Set `dryRun` to rehearse runs without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. When the organization's plan has publish approval, a change that leaves an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 for an AI app when the write adds or re-arms engagement (it changes `action`, `params`, `dryRun`, `runAt` or `nextRunAt`, or sets `status` scheduled or pending, `paused` false or `enabled` true); a write that only cancels, pauses or disables is never refused for approval. An `X-Current-Orgid` that is not a UUID answers 400.
       description: |
         Updates the client-settable fields present in the payload; an
         omitted optional field keeps its stored value, and `null` clears a
@@ -278,7 +278,13 @@ paths:
         pause unchanged.
         Approval: when the organization's plan has publish approval, a write
         by an AI app that leaves the schedule an ad-hoc engagement schedule
-        with `dryRun` false is refused with 403 and nothing is written.
+        with `dryRun` false is refused with 403 and nothing is written, but
+        only when the write adds or re-arms engagement: it changes `action`,
+        `params`, `dryRun`, `runAt` or `nextRunAt`, or sets `status`
+        scheduled or pending, `paused` false or `enabled` true. A write that
+        only cancels (`status` cancelled, guarded by Cancel schedule), pauses
+        (`paused` true) or disables (`enabled` false) is never refused for
+        approval.
         Two preconditions make the write conditional, and either may be
         sent: the optional `If-Match` header carries the entity tag the
         schedule had when it was read, and the optional `expectedUpdatedAt`
