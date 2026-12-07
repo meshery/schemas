@@ -489,18 +489,31 @@ does not use a separate health endpoint.
 ## Hosted MCP tools, requests and idempotent creates
 
 An operation becomes a tool of the hosted MCP server with the operation-level
-`x-mcp` extension (`expose`, optional `title` and `description`, required OAuth
-`scope`). The tool
-name is the `operationId` and the hints derive from the method, so nothing is
-hand-written. Rule 48 of `make validate-schemas` enforces the contract, and a
+`x-mcp` extension (`expose` and the OAuth `scope`, plus an optional `title`,
+`description`, `outputSchema` projection and the `destructive`, `idempotent`
+and `openWorld` hints where the method's default is wrong). The tool name is
+the `operationId`. Rule 48 of `make validate-schemas` enforces the contract, and a
 scope is a keychain. Full contract:
 [`mcp-operation-contract.md`](mcp-operation-contract.md).
 
 - Every `x-mcp` operation accepts the optional `X-Current-Orgid` header, the
   shared `currentOrgId` parameter in `v1beta2/core/api.yml`.
-- `insertContentItem` and `updateContentItem` are the only `x-mcp` writes
-  (`content:write`). They queue content for a person's approval (barring an item whose stored policy is `not_required`) and never
-  approve; see [`mcp-operation-contract.md`](mcp-operation-contract.md).
+- The content item tools (`insertContentItem`, `updateContentItem`,
+  `updateContentItemFields`, `retractContentItem`) and the media asset uploads
+  (`createMediaAsset`, `completeMediaAsset`) are the `x-mcp` writes
+  (`content:write`). The content writes follow the two-gate rule (an item
+  posts once marked ready and not held; whether an AI app's write is held
+  follows the plan), never approve, and retract instead of deleting; see
+  [`mcp-operation-contract.md`](mcp-operation-contract.md) and
+  [`content-item-contract.md`](content-item-contract.md).
+- A merge that changes some fields of a resource and keeps the rest is a `PUT`
+  on a `fields` sub-resource (`PUT /api/content-items/{contentItemId}/fields`)
+  when the resource's main `PUT` replaces, so no operation means two things
+  and no hosted tool is a `PATCH`.
+- A read whose HTTP response carries fields a model must not see (personal
+  data, an invitation id, owner details) names an `outputSchema`: a component
+  schema of its own `api.yml` that the hosted server projects the result onto.
+  The HTTP response is unchanged.
 - A create that is safe to retry takes the optional `Idempotency-Key` header
   (the shared `idempotencyKey` parameter): within 24 hours the same key and the
   same request hash return the stored response, a different hash answers
@@ -518,7 +531,8 @@ scope is a keychain. Full contract:
 - `v1beta3/request` is the one generic request-for-a-decision construct:
   `listRequests`, `getRequest`, `approveRequest`, `denyRequest`, with
   `approve` and `deny` as POST action sub-resources like the claim routes.
-  Deciding is a human act and never a tool. Full contract:
+  Reading them is a tool (`approvals:read`); deciding is a human act and
+  never a tool. Full contract:
   [`request-contract.md`](request-contract.md).
 
 ## Media assets

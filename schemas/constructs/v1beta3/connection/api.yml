@@ -427,6 +427,12 @@ paths:
       tags:
         - Connections
       operationId: getDesktopConnectionsOfOrganization
+      x-mcp:
+        expose: true
+        title: List the computers that run the organization's work
+        scope: connections:read
+        description: >-
+          Read-only. Returns a page of every live desktop app install (a `desktop` connection) in the organization the call acts in, whoever registered it, so you can tell which computers share the organization's scheduled and posting work and whether each is online. Each install is a summary only: `id`, `name` (the computer's name), `kind`, `owner` (the user who registered it), `status` and `lastSeenAt`; no credential, metadata, URL or description reaches this tool. `status` reads `disconnected` once an install has sent no heartbeat for 3 minutes. `owner` returns only the installs that user registered. `getPlatformSessions` says which social accounts each install is signed in to. When the caller named no organization and several qualify, the call answers 409 with `choices`: repeat it with one `choices[].id` as the `organizationId` argument. An `owner` or `X-Current-Orgid` that is not a UUID answers 400.
       summary: List the organization's desktop connections
       description: >
         Returns every live `desktop` connection in the session organization,
@@ -439,8 +445,10 @@ paths:
         `getConnections`. `status` follows the heartbeat rule of
         `recordConnectionHeartbeat` (a desktop connection silent for 3 minutes
         reads `disconnected`). A caller who is not a live member of the
-        session organization receives `404`.
+        session organization receives `404`. An `owner` or `X-Current-Orgid`
+        that is not a UUID answers 400.
       parameters:
+        - $ref: "#/components/parameters/currentOrgId"
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSize"
         - name: owner
@@ -456,12 +464,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ConnectionSummaryPage"
+        "400":
+          $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
         "403":
           $ref: "../../v1beta2/core/api.yml#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
         "500":
           $ref: "#/components/responses/500"
 

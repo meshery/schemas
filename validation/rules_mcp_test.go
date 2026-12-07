@@ -23,6 +23,9 @@ type mcpOp struct {
 	xmcp        string
 	responses   string
 	parameters  string
+	// components is rendered at the top level as components.schemas, at
+	// four spaces per entry; "" renders none.
+	components string
 }
 
 func passingMcpOp() mcpOp {
@@ -63,6 +66,9 @@ func loadMcpSpec(t *testing.T, op mcpOp) *openapi3.T {
 		lines = append(lines, "        "+op.responses)
 	} else {
 		lines = append(lines, "        \"204\":", "          description: none")
+	}
+	if op.components != "" {
+		lines = append(lines, "components:", "  schemas:", "    "+op.components)
 	}
 	loader := openapi3.NewLoader()
 	doc, err := loader.LoadFromData([]byte(strings.Join(lines, "\n") + "\n"))
@@ -334,8 +340,8 @@ func TestRule48_ValueShape(t *testing.T) {
         scope: content:read`
 		requireMcpViolation(t, lintMcpOp(t, op), "expose must be a boolean")
 	})
-	t.Run("hand-written hint flags are refused", func(t *testing.T) {
-		for _, key := range []string{"readOnly", "destructive", "idempotent"} {
+	t.Run("a hand-written read-only flag or an unknown key is refused", func(t *testing.T) {
+		for _, key := range []string{"readOnly", "annotations", "outputProjection"} {
 			op := passingMcpOp()
 			op.xmcp = "x-mcp:\n        expose: true\n        scope: content:read\n        " + key + ": true"
 			requireMcpViolation(t, lintMcpOp(t, op), `unknown key "`+key+`"`)
@@ -409,6 +415,271 @@ func TestRule48_ValueShape(t *testing.T) {
 	})
 }
 
+// writeMcpOp is the passing operation as a write of the given method, with
+// extra lines appended to its x-mcp value and, for a POST, the
+// Idempotency-Key header when idempotencyKey is set.
+func writeMcpOp(method string, idempotencyKey bool, extra ...string) mcpOp {
+	op := passingMcpOp()
+	op.method = method
+	op.operationID = "operationId: changeThing"
+	op.xmcp = "x-mcp:\n        expose: true\n        scope: content:write"
+	for _, line := range extra {
+		op.xmcp += "\n        " + line
+	}
+	if idempotencyKey {
+		op.parameters += `
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string`
+	}
+	return op
+}
+
+// The tool hints default from the method; a written hint is a boolean, never
+// sits on a GET (except openWorld), and always differs from the default.
+func TestRule48_ToolHints(t *testing.T) {
+	passing := map[string]mcpOp{
+		"a destructive PUT":                     writeMcpOp("put", false, "destructive: true"),
+		"a destructive POST":                    writeMcpOp("post", false, "destructive: true"),
+		"an idempotent POST without the header": writeMcpOp("post", false, "idempotent: true"),
+		"a POST with the header that is not":    writeMcpOp("post", true, "idempotent: false"),
+		"a PUT that is not idempotent":          writeMcpOp("put", false, "idempotent: false"),
+		"an open-world POST":                    writeMcpOp("post", false, "openWorld: true"),
+		"every hint at once":                    writeMcpOp("post", false, "destructive: true", "idempotent: true", "openWorld: true"),
+	}
+	for name, op := range passing {
+		t.Run(name, func(t *testing.T) {
+			if vs := lintMcpOp(t, op); len(vs) != 0 {
+				t.Fatalf("must pass, got %v", vs)
+			}
+		})
+	}
+	requiredKey := writeMcpOp("post", true, "idempotent: true")
+	requiredKey.parameters = strings.Replace(requiredKey.parameters, "name: Idempotency-Key\n          in: header\n          required: false", "name: Idempotency-Key\n          in: header\n          required: true", 1)
+	requireMcpViolation(t, lintMcpOp(t, requiredKey), "idempotent: true only repeats the default of a POST")
+	if vs := lintMcpOp(t, writeMcpOp("patch", false, "idempotent: true")); len(vs) != 0 {
+		t.Errorf("a PATCH is not idempotent by default, so idempotent: true carries information; got %v", vs)
+	}
+	requireMcpViolation(t, lintMcpOp(t, writeMcpOp("patch", false, "idempotent: false")), "idempotent: false only repeats the default of a PATCH")
+
+	openWorldRead := passingMcpOp()
+	openWorldRead.xmcp += "\n        openWorld: true"
+	if vs := lintMcpOp(t, openWorldRead); len(vs) != 0 {
+		t.Errorf("a GET may reach an open world, got %v", vs)
+	}
+
+	failing := []struct {
+		name string
+		op   mcpOp
+		want string
+	}{
+		{"a hint that is not a boolean", writeMcpOp("put", false, `destructive: "yes"`), "destructive must be a boolean"},
+		{"destructive false repeats the default", writeMcpOp("put", false, "destructive: false"), "destructive: false only repeats the default of a PUT"},
+		{"idempotent true on a PUT repeats the default", writeMcpOp("put", false, "idempotent: true"), "idempotent: true only repeats the default of a PUT"},
+		{"idempotent true on a POST with the header repeats the default", writeMcpOp("post", true, "idempotent: true"), "idempotent: true only repeats the default of a POST"},
+		{"idempotent false on a POST without the header repeats the default", writeMcpOp("post", false, "idempotent: false"), "idempotent: false only repeats the default of a POST"},
+		{"openWorld false repeats the default", writeMcpOp("post", false, "openWorld: false"), "openWorld: false only repeats the default"},
+	}
+	for _, tc := range failing {
+		t.Run(tc.name, func(t *testing.T) {
+			requireMcpViolation(t, lintMcpOp(t, tc.op), tc.want)
+		})
+	}
+	for _, hint := range []string{"destructive: true", "idempotent: false", "idempotent: true"} {
+		t.Run("a GET states "+hint, func(t *testing.T) {
+			op := passingMcpOp()
+			op.xmcp += "\n        " + hint
+			requireMcpViolation(t, lintMcpOp(t, op), "a GET must not state")
+		})
+	}
+}
+
+// outputSchema names a local object schema whose properties the 2xx JSON
+// response carries, so the projection only removes fields.
+func TestRule48_OutputSchema(t *testing.T) {
+	withOutput := func(ref, components, responseSchema string) mcpOp {
+		op := passingMcpOp()
+		op.xmcp += "\n        outputSchema: \"" + ref + "\""
+		op.components = components
+		if responseSchema != "" {
+			op.responses = `"200":
+          description: Things
+          content:
+            application/json:
+              schema:
+                ` + responseSchema
+		}
+		return op
+	}
+	const full = `$ref: "#/components/schemas/Thing"`
+	const thing = `Thing:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        inviteId:
+          type: string
+    ThingSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        name:
+          type: string`
+
+	t.Run("a projection of the response passes", func(t *testing.T) {
+		if vs := lintMcpOp(t, withOutput("#/components/schemas/ThingSummary", thing, full)); len(vs) != 0 {
+			t.Fatalf("must pass, got %v", vs)
+		}
+	})
+	t.Run("the response schema itself passes", func(t *testing.T) {
+		if vs := lintMcpOp(t, withOutput("#/components/schemas/Thing", thing, full)); len(vs) != 0 {
+			t.Fatalf("must pass, got %v", vs)
+		}
+	})
+	t.Run("a projection through allOf passes", func(t *testing.T) {
+		composed := `allOf:
+                  - $ref: "#/components/schemas/Thing"`
+		if vs := lintMcpOp(t, withOutput("#/components/schemas/ThingSummary", thing, composed)); len(vs) != 0 {
+			t.Fatalf("must pass, got %v", vs)
+		}
+	})
+
+	failing := []struct {
+		name, ref, components, response, want string
+	}{
+		{"not a local component reference", "./other.yml#/components/schemas/Thing", thing, full, "outputSchema must be a local #/components/schemas/<Name> reference"},
+		{"an empty name", "#/components/schemas/", thing, full, "outputSchema must be a local"},
+		{"a schema the document does not define", "#/components/schemas/Missing", thing, full, "names no schema of this document"},
+		{"a schema that is not an object", "#/components/schemas/Name", thing + "\n    Name:\n      type: string", full, "must be an object schema"},
+		{"a property the response does not carry", "#/components/schemas/Wider", thing + "\n    Wider:\n      type: object\n      properties:\n        id:\n          type: string\n        secret:\n          type: string", full, "secret is not in the response"},
+		{"a response that is not an object", "#/components/schemas/ThingSummary", thing, "type: array\n                items:\n                  " + full, "needs a 2xx application/json response that is an object"},
+		{"a required property the response leaves optional", "#/components/schemas/Stricter", thing + "\n    Stricter:\n      type: object\n      required: [name]\n      properties:\n        name:\n          type: string", full, "name is required in the projection but optional in the response"},
+	}
+	for _, tc := range failing {
+		t.Run(tc.name, func(t *testing.T) {
+			requireMcpViolation(t, lintMcpOp(t, withOutput(tc.ref, tc.components, tc.response)), tc.want)
+		})
+	}
+}
+
+// The projection rule holds at every depth: a nested object or an array of
+// objects in the projection may only drop the fields the response carries at
+// the same path, so an invitation id inside a list item cannot be added back
+// by a projection, and a projection that keeps the list item's safe fields
+// passes.
+func TestRule48_OutputSchemaIsCheckedAtEveryDepth(t *testing.T) {
+	const page = `Page:
+      type: object
+      required: [items]
+      properties:
+        total:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Row"
+        owner:
+          type: object
+          properties:
+            id:
+              type: string
+            email:
+              type: string
+    Row:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        inviteId:
+          type: string`
+	op := func(projection string) mcpOp {
+		o := passingMcpOp()
+		o.xmcp += "\n        outputSchema: \"#/components/schemas/Summary\""
+		o.components = page + "\n    Summary:\n" + projection
+		o.responses = `"200":
+          description: Things
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Page"`
+		return o
+	}
+	const safe = `      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+        owner:
+          type: object
+          properties:
+            id:
+              type: string`
+	t.Run("a nested projection of the response passes", func(t *testing.T) {
+		if vs := lintMcpOp(t, op(safe)); len(vs) != 0 {
+			t.Fatalf("must pass, got %v", vs)
+		}
+	})
+
+	failing := []struct{ name, projection, want string }{
+		{"an array item property the response does not carry", `      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              secret:
+                type: string`, "items[].secret is not in the response"},
+		{"a nested object property the response does not carry", `      type: object
+      properties:
+        owner:
+          type: object
+          properties:
+            phone:
+              type: string`, "owner.phone is not in the response"},
+		{"an array where the response has an object", `      type: object
+      properties:
+        owner:
+          type: array
+          items:
+            type: string`, "owner is an array in the projection but not in the response"},
+		{"a nested required property the response leaves optional", `      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [name]
+            properties:
+              name:
+                type: string`, "items[].name is required in the projection but optional in the response"},
+	}
+	for _, tc := range failing {
+		t.Run(tc.name, func(t *testing.T) {
+			requireMcpViolation(t, lintMcpOp(t, op(tc.projection)), tc.want)
+		})
+	}
+}
+
 // The scopes the rule accepts are read from the extension schema, so adding a
 // scope there is the only way to define one.
 func TestRule48_ScopesComeFromTheExtensionSchema(t *testing.T) {
@@ -416,13 +687,17 @@ func TestRule48_ScopesComeFromTheExtensionSchema(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load scopes: %v", err)
 	}
-	for _, want := range []string{"content:read", "content:write", "schedule:read", "schedule:write", "connections:read", "events:read", "account:read"} {
-		if !scopes[want] {
-			t.Errorf("scope %q is not defined by %s", want, mcpExtensionSchema)
+	want := []string{
+		"content:read", "content:write", "schedule:read", "schedule:write", "connections:read", "events:read", "account:read",
+		"profiles:read", "profiles:write", "approvals:read", "analytics:read", "controls:write",
+	}
+	for _, scope := range want {
+		if !scopes[scope] {
+			t.Errorf("scope %q is not defined by %s", scope, mcpExtensionSchema)
 		}
 	}
-	if len(scopes) != 7 {
-		t.Errorf("expected the 7 generic scopes, got %d: %v", len(scopes), sortedScopeNames(scopes))
+	if len(scopes) != len(want) {
+		t.Errorf("expected the %d generic scopes, got %d: %v", len(want), len(scopes), sortedScopeNames(scopes))
 	}
 }
 

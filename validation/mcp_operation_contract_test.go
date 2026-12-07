@@ -35,18 +35,37 @@ var hostedMcpReads = map[string]string{
 	"listMediaAssets":           "content:read",
 	"getMediaAsset":             "content:read",
 	"getMediaAssetQuota":        "content:read",
+	"getMentionAliases":         "content:read",
+	// Profiles and the workspaces they are assigned to.
+	"getProfiles":                  "profiles:read",
+	"getProfileById":               "profiles:read",
+	"getProfileConnectionMappings": "profiles:read",
+	"getProfileConnections":        "profiles:read",
+	"getWorkspaces":                "profiles:read",
+	"getWorkspaceById":             "profiles:read",
+	"getProfilesOfWorkspace":       "profiles:read",
+	// Approval requests: reading only; approve and deny are never tools.
+	"listRequests": "approvals:read",
+	"getRequest":   "approvals:read",
+	// Identity and fleet.
+	"getOrgs":                             "account:read",
+	"getBlowhornHealth":                   "account:read",
+	"getDesktopConnectionsOfOrganization": "connections:read",
 }
 
-// hostedMcpWrites is every POST or PUT operation that carries x-mcp: the two
-// content item writes that queue content for human approval (U6 of the hosted
-// MCP design) and the media asset writes createMediaAsset and
-// completeMediaAsset. No tool approves, so an AI app's write is never final,
-// and none deletes or shortens a retention (updateMediaAsset is not a tool).
+// hostedMcpWrites is every POST or PUT operation that carries x-mcp: the
+// content item writes (insert, the whole-item update, the field merge and the
+// retract state change) and the media asset writes createMediaAsset and
+// completeMediaAsset. No tool approves or denies, so a hold on an AI app's
+// write is lifted only by a person, and none deletes or shortens a retention
+// (updateMediaAsset is not a tool).
 var hostedMcpWrites = map[string]string{
-	"insertContentItem":  "content:write",
-	"updateContentItem":  "content:write",
-	"createMediaAsset":   "content:write",
-	"completeMediaAsset": "content:write",
+	"insertContentItem":       "content:write",
+	"updateContentItem":       "content:write",
+	"updateContentItemFields": "content:write",
+	"retractContentItem":      "content:write",
+	"createMediaAsset":        "content:write",
+	"completeMediaAsset":      "content:write",
 }
 
 // hostedMcpTools is every x-mcp operation, reads and writes.
@@ -108,12 +127,15 @@ func readPermissionsCSV(t *testing.T, root string) (map[string]permissionRow, ma
 	return keys, keychains
 }
 
+// scopeEntry is one scope of build/oauth-scopes.json.
+type scopeEntry struct {
+	Keychain    string   `json:"keychain"`
+	Description string   `json:"description"`
+	Keys        []string `json:"keys"`
+}
+
 type scopeFile struct {
-	Scopes map[string]struct {
-		Keychain    string   `json:"keychain"`
-		Description string   `json:"description"`
-		Keys        []string `json:"keys"`
-	} `json:"scopes"`
+	Scopes map[string]scopeEntry `json:"scopes"`
 }
 
 func readScopeFile(t *testing.T, root string) scopeFile {
@@ -176,14 +198,34 @@ func TestHostedMcpOperationsAreExactlyTheHostedReads(t *testing.T) {
 	}
 }
 
-// approveRequest, denyRequest, the organization pause, the broad organization
-// updates and every create stay un-annotated in this release.
+// mcpNeverAnnotated are the operations that never carry x-mcp, with the
+// reason. Deciding a request is a human act in the app, so an AI app can never
+// approve or deny its own work (Rule 48 refuses these two as well). The broad
+// organization writes also change branding, links, membership and
+// preferences, and are role gated rather than key gated, so no scope keychain
+// can bound them: the narrow updateOrgSchedulePause carries the organization
+// pause instead. listRequests, getRequest, createSchedule, updateSchedule and
+// updateOrgSchedulePause are not on this list: they may be annotated, under
+// approvals:read, schedule:write and controls:write.
+var mcpNeverAnnotated = map[string]string{
+	"approveRequest":      "approving a request is a human act in the app",
+	"denyRequest":         "denying a request is a human act in the app",
+	"patchOrgPreferences": "it also writes branding and links and is role gated, so no scope can bound it",
+	"updateOrg":           "it rewrites the whole organization and is role gated, so no scope can bound it",
+}
+
+// The operations in mcpNeverAnnotated carry no x-mcp, and Rule 48's own
+// refusal list is part of it.
 func TestNothingElseIsAnnotated(t *testing.T) {
 	root := repoRootDir(t)
-	forbidden := map[string]bool{
-		"approveRequest": true, "denyRequest": true, "listRequests": true, "getRequest": true,
-		"updateOrgSchedulePause": true, "patchOrgPreferences": true, "updateOrg": true,
-		"createSchedule": true, "updateSchedule": true,
+	for id := range mcpForbiddenOperationIDs {
+		if _, listed := mcpNeverAnnotated[id]; !listed {
+			t.Errorf("Rule 48 refuses %s, so it belongs in mcpNeverAnnotated", id)
+		}
+	}
+	forbidden := map[string]bool{}
+	for id := range mcpNeverAnnotated {
+		forbidden[id] = true
 	}
 	seen := map[string]bool{}
 	walkBundledConstructDocs(root, func(relPath string, doc *openapi3.T, loadErr error) {
@@ -199,7 +241,7 @@ func TestNothingElseIsAnnotated(t *testing.T) {
 				}
 				seen[op.OperationID] = true
 				if _, annotated := op.Extensions[mcpExtension]; annotated {
-					t.Errorf("%s must not carry x-mcp yet (%s)", op.OperationID, relPath)
+					t.Errorf("%s must never carry x-mcp (%s): %s", op.OperationID, relPath, mcpNeverAnnotated[op.OperationID])
 				}
 			}
 		}
@@ -332,7 +374,7 @@ func TestIdempotencyKeyInFlightIsDeclared(t *testing.T) {
 		t.Errorf("InsertConflict oneOf refs = %v, want %v", refs, wantRefs)
 	}
 	codes := anyStrings(mustLookup(t, content, "components", "schemas", "ContentItemInsertConflict", "properties", "code", "enum"))
-	want := []string{"row_number_taken", "thread_index_taken"}
+	want := []string{"row_number_taken"}
 	if !reflect.DeepEqual(codes, want) {
 		t.Errorf("ContentItemInsertConflict codes = %v, want %v (the in-flight code lives in IdempotencyKeyInFlightError)", codes, want)
 	}
@@ -538,7 +580,6 @@ func TestScopeKeychainKeyMap(t *testing.T) {
 
 	keys, keychains := readPermissionsCSV(t, root)
 	seenKeychain := map[string]string{}
-	allScopeKeys := map[string]bool{}
 	for scope, entry := range sf.Scopes {
 		if _, ok := keychains[entry.Keychain]; !ok {
 			t.Errorf("scope %s names keychain %q, which build/permissions.csv does not define", scope, entry.Keychain)
@@ -554,19 +595,28 @@ func TestScopeKeychainKeyMap(t *testing.T) {
 			if _, ok := keys[k]; !ok {
 				t.Errorf("scope %s lists key %s, which build/permissions.csv does not define", scope, k)
 			}
-			allScopeKeys[k] = true
 		}
 	}
 
-	// Seeds: the keys each scope's tools need.
+	// Seeds: the keys each scope's tools need. A complete keychain carries
+	// every key its operations check and nothing more: each read scope its
+	// view key, each write scope its create, edit and state-change keys.
 	want := map[string][]string{
 		"content:read":     {"CatalogManagementViewContentItems"},
-		"content:write":    {"CatalogManagementCreateContentItem", "CatalogManagementEditContentItem"},
+		"content:write":    {"CatalogManagementCreateContentItem", "CatalogManagementEditContentItem", "CatalogManagementRetractContentItem"},
 		"schedule:read":    {"WorkflowManagementViewSchedules"},
-		"schedule:write":   {"WorkflowManagementCreateSchedule", "WorkflowManagementEditSchedule", "WorkflowManagementPauseSchedules"},
+		"schedule:write":   {"WorkflowManagementCreateSchedule", "WorkflowManagementEditSchedule", "WorkflowManagementCancelSchedule"},
 		"connections:read": {"WorkspaceManagementViewConnections"},
 		"events:read":      {"EventsManagementViewEvents"},
-		"account:read":     {"AccountManagementViewProfile"},
+		"account:read":     {"AccountManagementViewProfile", "AccountManagementViewPlans"},
+		"profiles:read":    {"WorkspaceManagementViewProfiles", "WorkspaceManagementViewWorkspace"},
+		"profiles:write":   {"WorkspaceManagementCreateProfile", "WorkspaceManagementEditProfile"},
+		"approvals:read":   {"WorkflowManagementViewRequests"},
+		"analytics:read":   {"WorkflowManagementViewLedgerEntries"},
+		"controls:write":   {"WorkflowManagementPauseSchedules", "WorkflowManagementStopSchedules"},
+	}
+	if len(want) != len(sf.Scopes) {
+		t.Errorf("the seed table names %d scopes, build/oauth-scopes.json %d", len(want), len(sf.Scopes))
 	}
 	for scope, wantKeys := range want {
 		if got := sf.Scopes[scope].Keys; !reflect.DeepEqual(got, wantKeys) {
@@ -574,13 +624,17 @@ func TestScopeKeychainKeyMap(t *testing.T) {
 		}
 	}
 
-	// No scope keychain carries a key that decides a request, deletes, or
-	// widens access: an AI app can never approve its own request.
-	for _, k := range []string{"CatalogManagementDecideContentItemApprovals", "CatalogManagementDeleteContentItem", "WorkflowManagementDeleteSchedule"} {
-		if allScopeKeys[k] {
-			t.Errorf("no scope may carry %s", k)
+	// The organization-wide pause and stop are their own scope: a token that
+	// may edit one schedule cannot halt every schedule of the organization.
+	for _, k := range []string{"WorkflowManagementPauseSchedules", "WorkflowManagementStopSchedules"} {
+		for scope, entry := range sf.Scopes {
+			if scope != "controls:write" && containsString(entry.Keys, k) {
+				t.Errorf("%s belongs to controls:write only, and %s carries it", k, scope)
+			}
 		}
 	}
+	// No scope keychain carries a delete, remove or decide key:
+	// TestNoScopeCarriesDeleteOrDecideKey checks every key by its function.
 }
 
 // keychainUsedElsewhere reports whether a keychain name is one of the
@@ -594,8 +648,9 @@ func keychainUsedElsewhere(name string) bool {
 	return false
 }
 
-// The pause key sits in the schedule:write keychain and is seeded to the
-// organization admin role only; the request keys are seeded as documented.
+// The pause and stop keys sit in the controls:write keychain and are seeded
+// to the organization admin role only; the request, retract, cancel and
+// ledger keys are seeded as documented.
 func TestNewPermissionKeys(t *testing.T) {
 	root := repoRootDir(t)
 	keys, _ := readPermissionsCSV(t, root)
@@ -615,9 +670,14 @@ func TestNewPermissionKeys(t *testing.T) {
 			t.Errorf("%s role columns = %v, want %v", name, k.rolesCols, roles)
 		}
 	}
-	check("WorkflowManagementPauseSchedules", "Schedule Edit", colOrgAdmin)
-	check("WorkflowManagementViewRequests", "Organization Management", colUser, colTeamAdmin, colWorkspaceAdmin, colOrgAdmin, colProviderAdmin)
+	members := []int{colUser, colTeamAdmin, colWorkspaceAdmin, colOrgAdmin, colProviderAdmin}
+	check("WorkflowManagementPauseSchedules", "Control Edit", colOrgAdmin)
+	check("WorkflowManagementStopSchedules", "Control Edit", colOrgAdmin)
+	check("WorkflowManagementViewRequests", "Organization Management", members...)
 	check("CatalogManagementDecideContentItemApprovals", "Catalog Management", colOrgAdmin, colProviderAdmin)
+	check("CatalogManagementRetractContentItem", "Content Edit", members...)
+	check("WorkflowManagementCancelSchedule", "Schedule Edit", members...)
+	check("WorkflowManagementViewLedgerEntries", "Analytics View", members...)
 }
 
 // The narrow pause operation sets and clears schedulePause and nothing else.
@@ -630,9 +690,6 @@ func TestOrgSchedulePauseOperation(t *testing.T) {
 	}
 	if got := sequenceStrings(mustValue(op, "x-internal")); !reflect.DeepEqual(got, []string{"cloud"}) {
 		t.Errorf("x-internal = %v, want [cloud]", got)
-	}
-	if _, annotated := mappingValue(op, mcpExtension); annotated {
-		t.Error("updateOrgSchedulePause must not carry x-mcp yet")
 	}
 	body := mustLookup(t, op, "requestBody", "content", "application/json", "schema")
 	if got := mustValue(body, "$ref"); got != "#/components/schemas/SchedulePausePayload" {
@@ -759,6 +816,9 @@ func TestRequestConstruct(t *testing.T) {
 			if got := sequenceStrings(mustValue(op, "x-internal")); !reflect.DeepEqual(got, []string{"cloud"}) {
 				t.Errorf("%s x-internal = %v, want [cloud]", id, got)
 			}
+			if _, never := mcpNeverAnnotated[id]; !never {
+				continue // listRequests and getRequest may be annotated under approvals:read.
+			}
 			if _, annotated := mappingValue(op, mcpExtension); annotated {
 				t.Errorf("%s must not carry x-mcp", id)
 			}
@@ -858,7 +918,7 @@ func anyStrings(v any) []string {
 // Every operation that takes a UUID-constrained parameter declares the 400
 // that a malformed UUID answers (core responses/400: "Invalid request body
 // or request param"). The hosted reads take X-Current-Orgid
-// (listContentItems also takes threadId), and getRequest also takes
+// and the content item writes validate their body, and getRequest also takes
 // requestId; listRequests, approveRequest and denyRequest already declared
 // it. A missing 400 leaves clients without a documented answer for invalid
 // input.
@@ -869,9 +929,15 @@ func TestOperationsWithUuidParametersDeclare400(t *testing.T) {
 		"getEvents": true, "getUser": true, "getFeaturesByOrganization": true,
 		"getRequest": true, "getPlatformSessions": true, "getChromeProfileMappings": true,
 		"insertContentItem": true, "updateContentItem": true,
+		"updateContentItemFields": true, "retractContentItem": true,
 		"listMediaAssets": true, "getMediaAsset": true, "getMediaAssetQuota": true,
 		"createMediaAsset": true, "completeMediaAsset": true, "updateMediaAsset": true,
 		"deleteMediaAsset": true, "getMediaAssetDownload": true,
+		"getMentionAliases": true, "getProfiles": true, "getProfileById": true,
+		"getProfileConnectionMappings": true, "getProfileConnections": true,
+		"getWorkspaces": true, "getWorkspaceById": true, "getProfilesOfWorkspace": true,
+		"listRequests": true, "getOrgs": true, "getBlowhornHealth": true,
+		"getDesktopConnectionsOfOrganization": true,
 	}
 	seen := map[string]bool{}
 	walkBundledConstructDocs(root, func(relPath string, doc *openapi3.T, loadErr error) {
@@ -913,13 +979,33 @@ func TestOrganizationSelectorIsDeclared(t *testing.T) {
 	root := repoRootDir(t)
 	features := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta1/feature/feature_operations.yml"))
 	connections := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta3/connection/api.yml"))
+	profiles := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta3/profile/api.yml"))
+	workspaces := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta3/workspace/api.yml"))
 
 	cases := []struct {
 		operationID, orgRef, currentOrgRef string
 		op                                 any
+		// doc holds the operation's local response aliases (#/components/responses/...).
+		doc any
 	}{
-		{"getFeaturesByOrganization", "./api.yml#/components/parameters/orgId", "./api.yml#/components/parameters/currentOrgId", mustLookup(t, features, "organizationCollection", "get")},
-		{"getConnections", "#/components/parameters/orgIdQuery", "#/components/parameters/currentOrgId", mustLookup(t, connections, "paths", "/api/integrations/connections", "get")},
+		{"getFeaturesByOrganization", "./api.yml#/components/parameters/orgId", "./api.yml#/components/parameters/currentOrgId", mustLookup(t, features, "organizationCollection", "get"), features},
+		{"getConnections", "#/components/parameters/orgIdQuery", "#/components/parameters/currentOrgId", mustLookup(t, connections, "paths", "/api/integrations/connections", "get"), connections},
+		{"getProfiles", "#/components/parameters/orgIdQuery", "#/components/parameters/currentOrgId", mustLookup(t, profiles, "paths", "/api/profiles", "get"), profiles},
+		{"getProfileConnectionMappings", "#/components/parameters/orgIdQuery", "#/components/parameters/currentOrgId", mustLookup(t, profiles, "paths", "/api/profiles/connections", "get"), profiles},
+		{"getWorkspaces", "#/components/parameters/orgIdQuery", "#/components/parameters/currentOrgId", mustLookup(t, workspaces, "paths", "/api/workspaces", "get"), workspaces},
+	}
+	// response resolves a response $ref through the document's own alias, so
+	// "#/components/responses/403" and the core reference it names compare equal.
+	response := func(doc, op any, code string) string {
+		ref := fmt.Sprint(mustLookup(t, op, "responses", code, "$ref"))
+		if name, local := strings.CutPrefix(ref, "#/components/responses/"); local {
+			if alias, ok := mappingValue(mustLookup(t, doc, "components", "responses"), name); ok {
+				if target, ok := mappingValue(alias, "$ref"); ok {
+					return fmt.Sprint(target)
+				}
+			}
+		}
+		return ref
 	}
 	for _, tc := range cases {
 		if got := mustValue(tc.op, "operationId"); got != tc.operationID {
@@ -936,11 +1022,17 @@ func TestOrganizationSelectorIsDeclared(t *testing.T) {
 				t.Errorf("%s must take %s", tc.operationID, ref)
 			}
 		}
-		if ref := mustLookup(t, tc.op, "responses", "403", "$ref"); ref != "../../v1beta2/core/api.yml#/components/responses/403" {
+		if ref := response(tc.doc, tc.op, "403"); ref != "../../v1beta2/core/api.yml#/components/responses/403" {
 			t.Errorf("%s must declare the 403 response, got %v", tc.operationID, ref)
 		}
-		if ref, _ := mustLookup(t, tc.op, "responses", "400", "$ref").(string); !strings.HasSuffix(ref, "components/responses/400") {
+		if ref := response(tc.doc, tc.op, "400"); !strings.HasSuffix(ref, "components/responses/400") {
 			t.Errorf("%s must declare the 400 response for a header and path mismatch, got %q", tc.operationID, ref)
+		}
+		// Both descriptions point at the rule rather than restate it.
+		for _, desc := range []any{mustValue(tc.op, "description"), mustLookup(t, tc.op, "x-mcp", "description")} {
+			if !strings.Contains(fmt.Sprint(desc), "the organization selector in docs/mcp-operation-contract.md") {
+				t.Errorf("%s description must reference the organization selector, got %q", tc.operationID, desc)
+			}
 		}
 	}
 
@@ -1067,19 +1159,21 @@ func stringKeyed(node any) any {
 // hostedMcpDescriptions pins the MCP tool description of the tools the
 // live hosted server offers. These are the texts connecting apps read.
 var hostedMcpDescriptions = map[string]string{
-	"insertContentItem":  "Queues a new content item for human approval. It lands unapproved with a pending approval request; only a person approves it in the app, and no tool can. Send `profile` and the content `data`. Send an `Idempotency-Key` so a retry is safe: the same key with the same request returns the first result and creates nothing again, and the same key with a different request answers 422. An `approvalPolicy` of `required` or `not_required` answers 403 for an AI app, so omit it. A per-organization daily limit on items created by AI apps answers 429. An `X-Current-Orgid` that is not a UUID answers 400.",
-	"updateContentItem":  "Edits the content item with the given ID and sends it back for human approval. Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing. An edit to the content of an approved item makes it unapproved again with a new pending approval request, unless a person set the item's stored approval policy to `not_required`, in which case it stays approved and no request opens. Only a person approves an item in the app, and no tool can. An `approvalPolicy` that differs from the stored one answers 403 for an AI app, so omit it or send the stored value. An `X-Current-Orgid` that is not a UUID answers 400.",
-	"listSchedules":      "Read-only. Returns a paginated list of the schedules in the organization of the authenticated session, optionally filtered by workspace or status. If a worker currently holds a schedule, that entry includes the live claim, which names the connection (typically a desktop app install) that is running it.",
-	"getScheduleById":    "Read-only. Returns the schedule in the organization of the authenticated session. If a worker currently holds it, the result includes the live claim, which names the connection (typically a desktop app install) that is running it.",
-	"getConnections":     "Read-only. Returns a paginated list of connections for the authenticated user with filtering, sorting and pagination support. When `X-Current-Orgid` is also sent, it must name the same organization as the `orgId` query; a mismatch is refused with a 400 (the organization selector in docs/mcp-operation-contract.md). When `X-Current-Orgid` is omitted, a sent `orgId` query names the acting organization (subject to the live-membership rule) and does not have to equal a selected organization.",
-	"getEvents":          "Read-only. Returns a page of events. An `X-Current-Orgid` that is not a UUID answers 400.",
-	"getContentItem":     "Read-only. Returns the content item with the given ID in the organization of the authenticated session. An `X-Current-Orgid` that is not a UUID answers 400.",
-	"listContentItems":   "Read-only. Returns a paginated list of the live content items in the organization of the authenticated session, ordered by `rowNumber` unless `order` names another column (`rowNumber`, `createdAt`, `updatedAt`). `search` matches the profile or the content values, case-insensitively. `threadId` returns one whole thread: the root item it names and every live item whose `threadId` names it, ordered by `threadIndex` (the root first) unless `order` names another column. A `threadId` or `X-Current-Orgid` that is not a UUID answers 400.",
-	"listMediaAssets":    "Read-only. Returns a paginated list of the live media assets (uploaded image and video files) in the organization of the authenticated session, newest first unless `order` names another column (`createdAt`, `expiresAt`, `bytes`). `search` matches `name`, case-insensitively; `status` filters by `pending`, `ready`, `rejected` or `expired`. An `X-Current-Orgid` that is not a UUID answers 400.",
-	"getMediaAsset":      "Read-only. Returns the media asset with the given ID in the organization of the authenticated session, including its status (`pending`, `ready`, `rejected` or `expired`) and, for a rejected asset, its `rejectionReason`. It carries no download or upload URL. An `X-Current-Orgid` that is not a UUID answers 400.",
-	"getMediaAssetQuota": "Read-only. Returns the limits `createMediaAsset` enforces in the organization of the authenticated session, and how much of its storage is in use: the accepted `contentTypes`, the per-kind byte limits, the retention limit, the storage limit, the `backends` the provider serves and the caller's own live Google Drive connections (`driveConnections`, each with an `id` and a `name`). Read it before uploading, pick a backend from `backends`, and refuse an oversized or unsupported file before calling `createMediaAsset`. An `X-Current-Orgid` that is not a UUID answers 400.",
-	"createMediaAsset":   "Starts the upload of an image or video file so a content item can post it. Read `getMediaAssetQuota` first and pick a backend from its `backends`; send `backend`, `contentType`, `bytes` and the file's `sha256`, and send `locationStripped` `false` unless you removed location metadata before hashing. For `gdrive`, omit `connectionId` to use the caller's single live Google Drive connection, or pass one id from the quota's `driveConnections` when there are several; never pass `connectionId` with `r2`. The answer carries an `upload` object. Send the file's bytes in one request, using `upload.method` to `upload.url` with exactly `upload.headers`, before `upload.expiresAt`. `upload.url` is a secret that grants one file transfer: never store, log, show or post it. Then call `completeMediaAsset` with the asset id. When the asset is `ready`, reference its id in the `mediaAssetIds` of `insertContentItem` or `updateContentItem`, which answer 400 for an asset that is not `ready`. A create that is never completed lapses when the upload window ends, and an AI app may hold only a limited number of `pending` assets per organization. A 400 means the type, size, backend, `connectionId` or `retainUntil` is not accepted, or `gdrive` was named with no `connectionId` while several Google Drive connections exist; a 404 means no live Google Drive connection, or a `connectionId` that is not the caller's own; a 409 means the organization is past its storage limit or no organization was named and several qualify (repeat with one of `choices[].id` as the `organizationId` argument); a 429 means the app holds too many `pending` assets or is rate limited; a 502 means the storage provider could not start the upload.",
-	"completeMediaAsset": "Call after the file bytes were sent to `upload.url`. Checks the stored bytes against the declared size, content type and SHA-256. On a match the asset becomes `ready` and its id can go in the `mediaAssetIds` of `insertContentItem` or `updateContentItem`. On a size, type or checksum mismatch the asset becomes `rejected` with a `rejectionReason`, its bytes are removed, and the call answers 409: create a new asset to try again. When the bytes are not stored yet the call answers 409 and the asset stays `pending`: retry after the upload finishes. Completing an asset that is already `ready` answers it unchanged, so a retry is safe. Completing a `rejected` or `expired` asset answers 409. An `X-Current-Orgid` that is not a UUID answers 400.",
+	"updateContentItemFields": "Changes some fields of the content item with the given ID and keeps the rest. Each `data` key you send replaces that key and every other stored key is kept; inside `data.extra` the same holds one level down. A key sent as null is removed (any key but `platform`). `profile`, `rowNumber`, `mediaAssetIds` and `approvalPolicy` are replaced when sent and kept when omitted. Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing. A retry of a call that succeeded also answers 409, because the fingerprint changed, so it never applies twice: read the item again and check whether the change is there. To mark an item ready send `data` with `approved` true; it posts only once no hold is open too (`approved` is true). The result counts as an edit the way `updateContentItem` does: when a person set the item's approval policy to `required`, or it inherits and the organization's plan has publish approval, a content edit holds it, with `approved` false and a pending approval request that only a person decides in the app (no tool can approve or deny). An edit never lifts a hold. `date_promoted`, `promotion_link` and `extra[\"Approved by\"]` are recorded by the posting client and people: an AI app that changes one gets 400. An `approvalPolicy` that differs from the stored one answers 403 for an AI app, so omit it. An unknown field, a value outside its type or an `X-Current-Orgid` that is not a UUID answers 400.",
+	"retractContentItem":      "Takes a queued content item back out of the posting queue without deleting it, for example a post that should not go out. In one step it sets `data.approved` to false (no longer ready), holds the item (`approved` false) with a pending approval request, records who retracted it and when (`retractedBy`, `retractedByClient`, `retractedAt`) and the optional `reason`, and keeps the row. Only a person undoes it: the item is marked ready again and a person then approves its request in the app; no tool can approve. It does not remove a post that was already published, and a posting run that had already started on the item may still finish: read `data.date_promoted` afterwards. An item that is already not ready and held with a pending request (a retracted item, for one) is left as it is and answered, whatever `expectedFingerprint` says, so a retry is safe. Otherwise `expectedFingerprint` is optional, and a stale one answers 409 and changes nothing. A caller without the Retract Content Item permission gets 403. An `X-Current-Orgid` that is not a UUID answers 400.",
+	"insertContentItem":       "Adds one planned post to the organization's queue. Send `profile`, the id of one of the organization's profiles, and `data`: `platform` (linkedin, x, reddit, hn, slack, bluesky, github or youtube), `message_text`, and what the platform needs of `title`, `destination`, `encoded_post`, `image_url`, `video_url`, `gdrive_link`, `amplify` and `comment_on`; `promote_on` (an RFC 3339 time) holds it until then. It posts only when both gates are open: `data.approved` is true (marked ready; leave it out to keep a draft) and no hold is open (`approved` is true). When the organization's plan has publish approval, the item lands held, with `approved` false and a pending approval request that only a person decides in the app (no tool can approve or deny); otherwise it lands with no hold, and a ready item posts at the next posting run. Never send `date_promoted`, `promotion_link` or `extra[\"Approved by\"]`: the posting client and people record them, and a value from an AI app answers 400. Send `idempotencyKey` so a retry is safe: the same key with the same request returns the first result and creates nothing again, and the same key with a different request answers 422. The organization's AI apps may create 100 items per UTC day in all; past that the call answers 429 until midnight UTC. An `approvalPolicy` of `required` or `not_required` answers 403 for an AI app, so omit it. An unknown field, a value outside its type, a `profile` that names no profile of the organization or an `X-Current-Orgid` that is not a UUID answers 400.",
+	"updateContentItem":       "Replaces the fields it sends of the content item with the given ID. A sent `data` replaces the whole blob: read the item first and send every key back, or use `updateContentItemFields` to change only some keys. `data` takes the keys `insertContentItem` lists (`platform`, `message_text`, `title`, `destination`, `encoded_post`, `promote_on`, `approved`, the media links, `amplify`, `comment_on`, `extra`). Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing. A retry of a call that succeeded also answers 409, because the fingerprint changed, so it never applies twice: read the item again and check whether the change is there. The item posts only when both gates are open: `data.approved` is true (marked ready) and no hold is open (`approved` is true). Set `data.approved` to true to mark it ready, or to false to take it back to a draft. A content edit checks the hold again: the item is held, with `approved` false and a new pending approval request that only a person decides in the app (no tool can approve or deny), when a person set its stored approval policy to `required`, or when it inherits and the organization's plan has publish approval. Otherwise an approved item stays approved and no request opens. An edit never lifts a hold: a held item stays held, with a fresh request for the new content. Send `date_promoted`, `promotion_link` and `extra[\"Approved by\"]` back exactly as read: an AI app that changes or drops one gets 400. An `approvalPolicy` that differs from the stored one answers 403 for an AI app, so omit it or send the stored value. An unknown field, a value outside its type or an `X-Current-Orgid` that is not a UUID answers 400.",
+	"listSchedules":           "Read-only. Returns a paginated list of the schedules in the organization of the authenticated session, optionally filtered by workspace or status. If a worker currently holds a schedule, that entry includes the live claim, which names the connection (typically a desktop app install) that is running it.",
+	"getScheduleById":         "Read-only. Returns the schedule in the organization of the authenticated session. If a worker currently holds it, the result includes the live claim, which names the connection (typically a desktop app install) that is running it.",
+	"getConnections":          "Read-only. Returns a paginated list of connections for the authenticated user with filtering, sorting and pagination support. When `X-Current-Orgid` is also sent, it must name the same organization as the `orgId` query; a mismatch is refused with a 400 (the organization selector in docs/mcp-operation-contract.md). When `X-Current-Orgid` is omitted, a sent `orgId` query names the acting organization (subject to the live-membership rule) and does not have to equal a selected organization.",
+	"getEvents":               "Read-only. Returns a page of events. An `X-Current-Orgid` that is not a UUID answers 400.",
+	"getContentItem":          "Read-only. Returns the content item with the given ID in the organization of the authenticated session. An `X-Current-Orgid` that is not a UUID answers 400.",
+	"listContentItems":        "Read-only. Returns a paginated list of the live content items in the organization of the authenticated session, ordered by `rowNumber` unless `order` names another column (`rowNumber`, `createdAt`, `updatedAt`). `search` matches the profile or the content values, case-insensitively. Each item's `data` holds what it posts (`platform`, `message_text` and the other typed keys), whether it is marked ready (`data.approved`) and, once posted, `date_promoted` and `promotion_link`; its `approved` is false while a person's approval is pending. An `X-Current-Orgid` that is not a UUID answers 400.",
+	"listMediaAssets":         "Read-only. Returns a paginated list of the live media assets (uploaded image and video files) in the organization of the authenticated session, newest first unless `order` names another column (`createdAt`, `expiresAt`, `bytes`). `search` matches `name`, case-insensitively; `status` filters by `pending`, `ready`, `rejected` or `expired`. An `X-Current-Orgid` that is not a UUID answers 400.",
+	"getMediaAsset":           "Read-only. Returns the media asset with the given ID in the organization of the authenticated session, including its status (`pending`, `ready`, `rejected` or `expired`) and, for a rejected asset, its `rejectionReason`. It carries no download or upload URL. An `X-Current-Orgid` that is not a UUID answers 400.",
+	"getMediaAssetQuota":      "Read-only. Returns the limits `createMediaAsset` enforces in the organization of the authenticated session, and how much of its storage is in use: the accepted `contentTypes`, the per-kind byte limits, the retention limit, the storage limit, the `backends` the provider serves and the caller's own live Google Drive connections (`driveConnections`, each with an `id` and a `name`). Read it before uploading, pick a backend from `backends`, and refuse an oversized or unsupported file before calling `createMediaAsset`. An `X-Current-Orgid` that is not a UUID answers 400.",
+	"createMediaAsset":        "Starts the upload of an image or video file so a content item can post it. Read `getMediaAssetQuota` first and pick a backend from its `backends`; send `backend`, `contentType`, `bytes` and the file's `sha256`, and send `locationStripped` `false` unless you removed location metadata before hashing. For `gdrive`, omit `connectionId` to use the caller's single live Google Drive connection, or pass one id from the quota's `driveConnections` when there are several; never pass `connectionId` with `r2`. The answer carries an `upload` object. Send the file's bytes in one request, using `upload.method` to `upload.url` with exactly `upload.headers`, before `upload.expiresAt`. `upload.url` is a secret that grants one file transfer: never store, log, show or post it. Then call `completeMediaAsset` with the asset id. When the asset is `ready`, reference its id in the `mediaAssetIds` of `insertContentItem` or `updateContentItem`, which answer 400 for an asset that is not `ready`. A create that is never completed lapses when the upload window ends, and an AI app may hold only a limited number of `pending` assets per organization. A 400 means the type, size, backend, `connectionId` or `retainUntil` is not accepted, or `gdrive` was named with no `connectionId` while several Google Drive connections exist; a 404 means no live Google Drive connection, or a `connectionId` that is not the caller's own; a 409 means the organization is past its storage limit or no organization was named and several qualify (repeat with one of `choices[].id` as the `organizationId` argument); a 429 means the app holds too many `pending` assets or is rate limited; a 502 means the storage provider could not start the upload.",
+	"completeMediaAsset":      "Call after the file bytes were sent to `upload.url`. Checks the stored bytes against the declared size, content type and SHA-256. On a match the asset becomes `ready` and its id can go in the `mediaAssetIds` of `insertContentItem` or `updateContentItem`. On a size, type or checksum mismatch the asset becomes `rejected` with a `rejectionReason`, its bytes are removed, and the call answers 409: create a new asset to try again. When the bytes are not stored yet the call answers 409 and the asset stays `pending`: retry after the upload finishes. Completing an asset that is already `ready` answers it unchanged, so a retry is safe. Completing a `rejected` or `expired` asset answers 409. An `X-Current-Orgid` that is not a UUID answers 400.",
 }
 
 // Every GET x-mcp operation carries a description that starts with
@@ -1125,19 +1219,21 @@ func TestHostedMcpDescriptions(t *testing.T) {
 	}
 }
 
-// The two content item writes queue content for human approval. They carry the
+// The content item writes follow the two-gate rule. They carry the
 // content:write scope, accept X-Current-Orgid, declare the conflict that names
-// the selection body, and a write tool's description says that no tool
-// approves. An AI app can never decide its own request, so neither write may
-// carry a payload field that sets approval, and the scope holds no decide key.
-func TestHostedMcpContentWritesQueueForApproval(t *testing.T) {
+// the selection body, and each write tool's description says that no tool
+// approves. An AI app can never decide its own request, so no write may carry
+// a payload field that sets approval, and the scope holds no decide key.
+func TestHostedMcpContentWritesFollowTheTwoGateRule(t *testing.T) {
 	root := repoRootDir(t)
 	content := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta3/content_item/api.yml"))
 	selection := "../../v1beta2/core/api.yml#/components/schemas/OrganizationSelectionRequiredError"
 
 	insert := mustLookup(t, content, "paths", "/api/content-items", "post")
 	update := mustLookup(t, content, "paths", "/api/content-items/{contentItemId}", "put")
-	for id, op := range map[string]any{"insertContentItem": insert, "updateContentItem": update} {
+	fields := mustLookup(t, content, "paths", "/api/content-items/{contentItemId}/fields", "put")
+	retract := mustLookup(t, content, "paths", "/api/content-items/{contentItemId}/retract", "post")
+	for id, op := range map[string]any{"insertContentItem": insert, "updateContentItem": update, "updateContentItemFields": fields, "retractContentItem": retract} {
 		if got := mustValue(op, "operationId"); got != id {
 			t.Fatalf("operation %v has operationId %v, want %s", op, got, id)
 		}
@@ -1154,11 +1250,17 @@ func TestHostedMcpContentWritesQueueForApproval(t *testing.T) {
 		if !hasOrg {
 			t.Errorf("%s must take the optional X-Current-Orgid header", id)
 		}
+		if desc := fmt.Sprint(mustValue(mcp, "description")); !strings.Contains(desc, "no tool can") {
+			t.Errorf("%s x-mcp.description must say that no tool can approve or undo it", id)
+		}
 	}
 
-	// Update's 409 names the selection body next to the stale-fingerprint text.
-	if ref := mustLookup(t, update, "responses", "409", "$ref"); ref != "#/components/responses/UpdateConflict" {
-		t.Errorf("updateContentItem 409 $ref = %v, want UpdateConflict", ref)
+	// The writes on an existing item answer 409 with the selection body next
+	// to the stale-fingerprint text.
+	for id, op := range map[string]any{"updateContentItem": update, "updateContentItemFields": fields, "retractContentItem": retract} {
+		if ref := mustLookup(t, op, "responses", "409", "$ref"); ref != "#/components/responses/UpdateConflict" {
+			t.Errorf("%s 409 $ref = %v, want UpdateConflict", id, ref)
+		}
 	}
 	if got := mustValue(mustLookup(t, content, "components", "responses", "UpdateConflict", "content", "application/json", "schema"), "$ref"); got != selection {
 		t.Errorf("UpdateConflict JSON body = %v, want the organization selection body", got)
@@ -1173,10 +1275,198 @@ func TestHostedMcpContentWritesQueueForApproval(t *testing.T) {
 
 	// No client-settable field sets approval, and the scope's keychain holds no
 	// decide key (the scope map test pins the keys).
-	props, _ := mappingValue(mustLookup(t, content, "components", "schemas", "ContentItemPayload"), "properties")
-	for _, banned := range []string{"approved", "createdByClient", "approvalRequired", "approvalPolicySource"} {
-		if _, ok := mappingValue(props, banned); ok {
-			t.Errorf("ContentItemPayload must not carry %s: an AI app could set approval or its own client", banned)
+	for _, payload := range []string{"ContentItemPayload", "ContentItemFieldsPayload", "ContentItemRetractPayload"} {
+		props, _ := mappingValue(mustLookup(t, content, "components", "schemas", payload), "properties")
+		for _, banned := range []string{"approved", "createdByClient", "approvalRequired", "approvalPolicySource"} {
+			if _, ok := mappingValue(props, banned); ok {
+				t.Errorf("%s must not carry %s: an AI app could set approval or its own client", payload, banned)
+			}
 		}
 	}
+}
+
+// hostedMcpRouteKeys is the permission key the route behind each tool checks
+// (or, for a route Cloud has not keyed yet, the key it must check: a scoped
+// token is refused on a route that makes no key decision). A token's
+// effective keys are the user's keys intersected with its scopes' keychains,
+// so a tool whose scope keychain lacks its route's key could never succeed.
+var hostedMcpRouteKeys = map[string]string{
+	"listContentItems":        "CatalogManagementViewContentItems",
+	"getContentItem":          "CatalogManagementViewContentItems",
+	"listMediaAssets":         "CatalogManagementViewContentItems",
+	"getMediaAsset":           "CatalogManagementViewContentItems",
+	"getMediaAssetQuota":      "CatalogManagementViewContentItems",
+	"getMentionAliases":       "CatalogManagementViewContentItems",
+	"insertContentItem":       "CatalogManagementCreateContentItem",
+	"createMediaAsset":        "CatalogManagementCreateContentItem",
+	"completeMediaAsset":      "CatalogManagementCreateContentItem",
+	"updateContentItem":       "CatalogManagementEditContentItem",
+	"updateContentItemFields": "CatalogManagementEditContentItem",
+	"retractContentItem":      "CatalogManagementRetractContentItem",
+
+	"listSchedules":   "WorkflowManagementViewSchedules",
+	"getScheduleById": "WorkflowManagementViewSchedules",
+
+	"getConnections":                      "WorkspaceManagementViewConnections",
+	"getPlatformSessions":                 "WorkspaceManagementViewConnections",
+	"getChromeProfileMappings":            "WorkspaceManagementViewConnections",
+	"getDesktopConnectionsOfOrganization": "WorkspaceManagementViewConnections",
+
+	"getEvents": "EventsManagementViewEvents",
+
+	"getUser":                   "AccountManagementViewProfile",
+	"getOrgs":                   "AccountManagementViewProfile",
+	"getBlowhornHealth":         "AccountManagementViewProfile",
+	"getFeaturesByOrganization": "AccountManagementViewPlans",
+
+	"getProfiles":                  "WorkspaceManagementViewProfiles",
+	"getProfileById":               "WorkspaceManagementViewProfiles",
+	"getProfileConnectionMappings": "WorkspaceManagementViewProfiles",
+	"getProfileConnections":        "WorkspaceManagementViewProfiles",
+	"getProfilesOfWorkspace":       "WorkspaceManagementViewProfiles",
+	"getWorkspaces":                "WorkspaceManagementViewWorkspace",
+	"getWorkspaceById":             "WorkspaceManagementViewWorkspace",
+
+	"listRequests": "WorkflowManagementViewRequests",
+	"getRequest":   "WorkflowManagementViewRequests",
+}
+
+// Every tool names the key its route checks, the key exists, and the
+// keychain of the tool's scope carries it.
+func TestHostedMcpScopesCarryTheRouteKey(t *testing.T) {
+	root := repoRootDir(t)
+	sf := readScopeFile(t, root)
+	keys, _ := readPermissionsCSV(t, root)
+	tools := hostedMcpTools()
+	for id, scope := range tools {
+		key, ok := hostedMcpRouteKeys[id]
+		if !ok {
+			t.Errorf("%s names no route key in hostedMcpRouteKeys; add the key its route checks", id)
+			continue
+		}
+		if _, defined := keys[key]; !defined {
+			t.Errorf("%s: route key %s is not defined in build/permissions.csv", id, key)
+		}
+		if !containsString(sf.Scopes[scope].Keys, key) {
+			t.Errorf("%s: scope %s (keychain %q) does not carry %s, the key its route checks, so the tool could never succeed", id, scope, sf.Scopes[scope].Keychain, key)
+		}
+	}
+	for id := range hostedMcpRouteKeys {
+		if _, ok := tools[id]; !ok {
+			t.Errorf("hostedMcpRouteKeys names %s, which carries no x-mcp", id)
+		}
+	}
+}
+
+// hostedMcpProjections pins, for each tool with an outputSchema, every
+// property path the projection keeps ("[]" marks an array item). A model sees
+// only these fields; changing one is a deliberate edit here.
+var hostedMcpProjections = map[string][]string{
+	"getUser": {
+		"firstName", "id", "lastName",
+		"organizations", "organizations.organizationsWithRoles", "organizations.organizationsWithRoles[].description",
+		"organizations.organizationsWithRoles[].id", "organizations.organizationsWithRoles[].name",
+		"organizations.organizationsWithRoles[].roleNames", "organizations.totalCount",
+		"preferences", "preferences.selectedOrganizationId",
+	},
+	"getOrgs": {
+		"organizations", "organizations[].description", "organizations[].id", "organizations[].name",
+		"page", "pageSize", "totalCount",
+	},
+	"getWorkspaces": {
+		"page", "pageSize", "totalCount", "workspaces", "workspaces[].createdAt", "workspaces[].description",
+		"workspaces[].id", "workspaces[].name", "workspaces[].organizationId", "workspaces[].updatedAt",
+	},
+	"getWorkspaceById": {"createdAt", "description", "id", "name", "organizationId", "updatedAt"},
+	"getProfileConnections": {
+		"connections", "connections[].id", "connections[].kind", "connections[].name", "connections[].status",
+		"connections[].subType", "connections[].type", "page", "pageSize", "totalCount",
+	},
+}
+
+// hostedMcpNeverProjected are field names no projection may keep at any
+// depth: personal data, an invitation that lets someone join, internal URLs,
+// credential references and free-form metadata that can carry any of them.
+var hostedMcpNeverProjected = []string{
+	"email", "ownerEmail", "avatarUrl", "ownerAvatar", "socials", "bio", "firstLoginTime", "lastLoginTime",
+	"acceptedTermsAt", "inviteId", "domain", "grafana", "prometheus", "url", "credentialId", "metadata", "owner",
+}
+
+// Each outputSchema keeps exactly its pinned fields, every projection is
+// pinned, and none keeps a field that must never reach a model.
+func TestHostedMcpProjectionsKeepPersonalFieldsOut(t *testing.T) {
+	root := repoRootDir(t)
+	seen := map[string]bool{}
+	walkBundledConstructDocs(root, func(relPath string, doc *openapi3.T, loadErr error) {
+		if loadErr != nil {
+			t.Errorf("%s could not be loaded, so its projections went unchecked: %v", relPath, loadErr)
+			return
+		}
+		for _, item := range doc.Paths.Map() {
+			for _, method := range httpMethods {
+				op := getOperation(item, method)
+				if op == nil {
+					continue
+				}
+				value, _ := op.Extensions[mcpExtension].(map[string]any)
+				ref, ok := value["outputSchema"].(string)
+				if !ok {
+					continue
+				}
+				seen[op.OperationID] = true
+				want, pinned := hostedMcpProjections[op.OperationID]
+				if !pinned {
+					t.Errorf("%s projects onto %s, which hostedMcpProjections does not pin", op.OperationID, ref)
+					continue
+				}
+				schema := doc.Components.Schemas[strings.TrimPrefix(ref, mcpOutputSchemaPrefix)]
+				if schema == nil || schema.Value == nil {
+					t.Errorf("%s: outputSchema %s does not resolve", op.OperationID, ref)
+					continue
+				}
+				got := projectionPaths(schema.Value, "")
+				sort.Strings(got)
+				wantSorted := append([]string(nil), want...)
+				sort.Strings(wantSorted)
+				if !reflect.DeepEqual(got, wantSorted) {
+					t.Errorf("%s projection keeps %v, pinned %v", op.OperationID, got, wantSorted)
+				}
+				for _, path := range got {
+					leaf := path[strings.LastIndex(path, ".")+1:]
+					leaf = strings.TrimSuffix(leaf, "[]")
+					for _, banned := range hostedMcpNeverProjected {
+						if leaf == banned {
+							t.Errorf("%s projection keeps %s, which must never reach a model", op.OperationID, path)
+						}
+					}
+				}
+			}
+		}
+	})
+	for id := range hostedMcpProjections {
+		if !seen[id] {
+			t.Errorf("hostedMcpProjections pins %s, which declares no outputSchema", id)
+		}
+	}
+}
+
+// projectionPaths lists every property path an object schema declares,
+// following allOf and array items ("[]").
+func projectionPaths(s *openapi3.Schema, at string) []string {
+	if s == nil {
+		return nil
+	}
+	if s.Items != nil && s.Items.Value != nil {
+		return projectionPaths(s.Items.Value, at+"[]")
+	}
+	var out []string
+	for name := range schemaPropertyNames(s) {
+		path := name
+		if at != "" {
+			path = at + "." + name
+		}
+		out = append(out, path)
+		out = append(out, projectionPaths(schemaProperty(s, name), path)...)
+	}
+	return out
 }

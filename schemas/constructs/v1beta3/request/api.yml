@@ -56,6 +56,12 @@ paths:
         - requests
       summary: List requests
       operationId: listRequests
+      x-mcp:
+        expose: true
+        title: List approval requests
+        scope: approvals:read
+        description: >-
+          Read-only. Returns a page of the approval requests in the organization the call acts in, pending and decided, newest first unless `order` is `createdAt asc`. A request asks a person to decide about one subject: for kind `content_item_approval`, whether the content item `subjectId` names may post. `status` filters by `pending` (waiting for a decision), `approved`, `denied` or `superseded` (closed by a content edit or a delete before a decision); `kind` filters by kind. A decided request names who decided it (`decidedBy`), when (`decidedAt`) and the decider's `note`; `createdByClient` names the AI app whose write opened it. No tool approves or denies a request: deciding is a human act in the app, by a person who holds the request kind's deciding key (for `content_item_approval`, Decide Content Item Approvals). When an item waits, tell the person it needs their decision in the app; never treat a pending request as approved. When the caller named no organization and several qualify, the call answers 409 with `choices`: repeat it with one `choices[].id` as the `organizationId` argument. An `X-Current-Orgid` that is not a UUID answers 400.
       description: >
         Returns a paginated list of the requests in the organization of the
         authenticated session, pending and decided, optionally filtered by
@@ -84,6 +90,8 @@ paths:
           $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
         "500":
           $ref: "#/components/responses/500"
 
@@ -94,6 +102,12 @@ paths:
         - requests
       summary: Get a request by ID
       operationId: getRequest
+      x-mcp:
+        expose: true
+        title: Get an approval request
+        scope: approvals:read
+        description: >-
+          Read-only. Returns the approval request with the given ID in the organization the call acts in: its kind, its subject (`subjectType` and `subjectId`), its `status` (`pending`, `approved`, `denied` or `superseded`) and, once decided, who decided it, when and with what `note`. An id that does not name a request of that organization answers 404. No tool approves or denies a request: deciding is a human act in the app, by a person who holds the request kind's deciding key (for `content_item_approval`, Decide Content Item Approvals). When an item waits, tell the person it needs their decision in the app; never treat a pending request as approved. When the caller named no organization and several qualify, the call answers 409 with `choices`: repeat it with one `choices[].id` as the `organizationId` argument. A `requestId` or `X-Current-Orgid` that is not a UUID answers 400.
       description: >
         Returns the request with the given id. A `requestId` or
         `X-Current-Orgid` that is not a UUID answers 400.
@@ -115,6 +129,8 @@ paths:
           $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
         "500":
           $ref: "#/components/responses/500"
 
@@ -232,6 +248,8 @@ components:
       $ref: "../../v1beta2/core/api.yml#/components/responses/403"
     404:
       $ref: "../../v1beta2/core/api.yml#/components/responses/404"
+    OrganizationSelectionRequired:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
     DecisionNotFound:
       description: Not found - the request does not exist in the organization, or its subject content item no longer exists (hard-deleted). Nothing changes; the request stays as it was.
       content:
