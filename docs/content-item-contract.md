@@ -2,162 +2,213 @@
 
 `schemas/constructs/v1beta3/content_item` is an organization's queue of
 content: fingerprinted values keyed by organization and row number, with
-conditional updates. The posting client is its consumer. This page records the two
-typed extensions on top of the free-form `data` blob, rules of engagement
-and threads, and why each rule sits where it does.
+conditional updates. The posting client is its consumer. This page records
+what `data` holds and who may write each key, the three ways an item changes
+(replace, merge, retract), what is deliberately not in the contract, and the
+approval rules.
 
-## Why typed fields, not `data`
+## The `data` blob
 
-`data` is the item's content values, stored as given. The server never reads
-inside it. Rules of engagement and thread links are different: the server
-validates the first and has to check the second against other rows. Neither
-fits in an opaque blob, and a key in `data` would be a local contract that no
-generated type carries.
+`data` holds the item's content values under the posting client's own key
+names. They are published snake_case keys of stored items, the wire contract
+of every item already in the queue, so they keep their spelling. The schema
+types them as `ContentItemData`; the Go type of `data` stays `core.Map`, so a
+stored key outside the typed set survives a round trip.
 
-## Rules of engagement
+| Key | Type | Meaning | Written by |
+| --- | --- | --- | --- |
+| `platform` | `ContentItemPlatform` | Where the item posts. | any writer |
+| `approved` | boolean | Marked ready, the first posting gate. Absent or `false` is a draft. | any writer, an AI app included |
+| `promote_on` | RFC 3339 `date-time` with a zone, or `null` | The earliest time the item may post. | any writer |
+| `message_text` | text, at most 40000 | The post body, a comment's text, a YouTube description. | any writer |
+| `title` | text, at most 300 | Hacker News, Reddit and YouTube titles. | any writer |
+| `destination` | text, at most 2048 | `r/<name>`, a Slack channel or person or link, a Hacker News link, a LinkedIn Group or Page destination name. Absent is the profile's own feed. | any writer |
+| `encoded_post` | text, at most 40000 | The pre-encoded form of a LinkedIn feed post. | any writer |
+| `image_url`, `video_url`, `gdrive_link` | empty or an `http(s)` link, at most 2048 | Media, fetched without credentials when the item posts. | any writer |
+| `amplify` | text, at most 2048 | The X or LinkedIn post to repost, or the GitHub issue or pull request to react to. | any writer |
+| `comment_on` | empty or an `http(s)` link, at most 2048 | The post to comment on with `message_text`. | any writer |
+| `date_promoted` | text, at most 65535 | When it was posted: set means posted. | the posting client (result key) |
+| `promotion_link` | text, at most 65535 | The link of the published post. | the posting client (result key) |
+| `extra.Visibility` | `private`, `unlisted`, `public` | YouTube only. | any writer |
+| `extra.Short`, `extra.Community` | `yes`, `no` | YouTube only. | any writer |
+| `extra["Approved by"]` | text, at most 500 | Who marked the item ready, and when. Display only. | a person, through the app (record key) |
+| `Approved?` | boolean | The mirror of the typed `approved`. | the server only |
 
-`rulesOfEngagement` is an order's own limit on how hard one item pushes:
+Every typed key is optional and, except `platform`, may be `null`, which
+reads as absent. `extra.Short` and `extra.Community` stay the text `yes` or
+`no` because that is what the posting client reads and stores; a boolean
+would change the stored shape of every YouTube item. Keys
+outside the typed set are kept as given and the posting client reads them as
+part of `extra`; new writers put such values under `extra`.
 
-| Field | Type | Meaning |
+**Platforms.** `ContentItemPlatform` lists every spelling the posting client
+reads (`SUPPORTED_POST_PLATFORMS` in the Blowhorn engine): `linkedin`, `x`,
+`twitter`, `reddit`, `hn`, `slack`, `bluesky`, `bsky`, `github`, `youtube`,
+`layer5` and `meshery`. `twitter` reads as `x` and `bsky` as `bluesky`; new
+writers use `x` and `bluesky`. `layer5` and `meshery` are blog platforms the
+posting run refuses at posting time. Lower case only: the engine lowercases
+what it reads, but a writer that relies on that hides a typo from validation.
+`validation/content_item_contract_test.go` pins the list.
+
+**Why `approved` is a boolean only.** An older posting client reads any
+non-empty value as ready, so the text "no" would post. A boolean is the only
+value whose meaning every client agrees on.
+
+**Validation.** A write is checked against `ContentItemData` for each key
+whose value it changes (on insert, every key), and a value outside it is
+refused with `400` and nothing is written. A key sent back as stored is never
+refused, so a write-back of an item stored before `data` was typed (a
+`promote_on` that is a date alone, say) keeps working. The hosted MCP server
+validates tool arguments against the whole schema, so an AI app sends valid
+values for every key it sends; `updateContentItemFields` lets it change one
+key without resending the others.
+
+**Stored items match on read.** A read answers `data` against
+`ContentItemData`, so items stored before `data` was typed are normalized once
+by the server, the way the posting client already reads them: `promote_on` to
+an RFC 3339 instant in UTC, `approved` to a boolean (a value the posting
+client reads as true becomes `true`), `platform` lowercased, and a value that
+fits no typed key moved under `extra`. After that, a write-back of a read item
+always validates, through the hosted server too.
+
+### Result and record keys are not an AI app's to write
+
+`date_promoted` and `promotion_link` are results: the posting client writes
+them after it posts, and `date_promoted` set is what keeps an item from
+posting twice. `extra["Approved by"]` records the person who marked an item
+ready. An AI app (a write whose access token carries an OAuth client) may send
+them only as stored:
+
+- **Insert.** A non-empty value for any of them answers `400` and nothing is
+  inserted.
+- **Update and merge.** A write whose result would change any of them,
+  dropping one from a replaced `data` included, answers `400` and nothing
+  changes. Absent, `null` and the empty string are one value here.
+- A person's write and the posting client's write may change them. The
+  posting client signs in with a Cloud user token, not an OAuth client, so
+  its write-back is a first-party write.
+
+They are refused, not ignored. Ignoring them would let an AI app's write look
+successful while part of it was dropped, and the two forgeries it blocks are
+serious: clearing `date_promoted` posts a published item again, and setting it
+silently stops an item from posting. A read-modify-write that sends the keys
+back unchanged, the normal way to edit with `updateContentItem`, is unaffected.
+
+**Not content edits.** A write whose only changes are to these keys is
+bookkeeping: the posting client recording a post, or a person recording who
+approved. It changes the fingerprint (it is still a write a stale reader must
+not overwrite) but does not re-resolve approval, so the posting client's
+write-back never resets a person's approval or opens a request. The one
+exception is a write that empties a `date_promoted` that was set: that puts
+the item back in the queue, so it is a content edit.
+
+## Changing an item
+
+Three operations change an item, all conditional on its fingerprint:
+
+| Operation | Route | What it does |
 | --- | --- | --- |
-| `preset` | `Posture` (`v1beta3/posture`) | Required. `cautious`, `standard` or `brisk`. |
-| `dials.pace` | `slow`, `normal`, `fast` | Typing and interaction pace. |
-| `dials.minDelaySeconds` | integer, 0 to 86400 | Least time between two public actions on one platform for one profile. |
-| `dials.quietHours` | `{start, end}`, hours 0 to 23 | Local hours with no public actions, wrapping past midnight when `end` is earlier than `start`. |
-| `dials.capFraction` | number, above 0, at most 1 | Share of each built-in daily cap. |
-| `dials.noMouseMove` | boolean | Run without pointer movement. |
+| `updateContentItem` | `PUT /api/content-items/{contentItemId}` | Replaces each top-level field it sends. A sent `data` replaces the whole blob; omitted fields are kept. `expectedFingerprint` is optional on REST and required by the hosted tool. |
+| `updateContentItemFields` | `PUT /api/content-items/{contentItemId}/fields` | Merges: each `data` key sent replaces that key, `data.extra` merges one level down, a key sent as `null` is removed, and every key not sent is kept. `expectedFingerprint` is required. |
+| `retractContentItem` | `POST /api/content-items/{contentItemId}/retract` | Takes the item back out of the queue and keeps it. `expectedFingerprint` is optional. |
 
-`dials` is present only when the order changed a dial for this item. Its
-presence is what marks the item's rules "adjusted".
+All write bodies are closed: a field a body does not declare answers `400`
+and nothing is written.
 
-**The rules only tighten.** The client that runs the item applies the more
-cautious of `preset` and the preset its profile and platform resolve to.
-Each dial applies only where it is stricter than that preset's own value.
-The warm-up and the pause after a sign-in challenge apply regardless. The
-schedule's `posture` is a different carrier: there, the preset replaces
-the resolution (see the schedule construct's `posture`).
+**Why a merge sub-resource.** Replacing `data` whole is the hazard the
+hosted writer met first: a partial `data` deletes every key it leaves out,
+and dropping `date_promoted` posts a published item again. A mode flag on the
+existing `PUT` would make one operation mean two things to every client and
+generated type. A separate `PUT` on `/fields` keeps each operation's meaning
+fixed, needs no `PATCH` (no hosted tool is a `PATCH`), and keeps the
+`expectedFingerprint` rule: required, so a merge never lands on a write it did
+not read. Everything else about an update applies to the merged result: the
+validation of changed keys, the result and record keys, the `approvalPolicy`
+key check, approval on a content edit and the open-request invariant. A merge
+whose result equals the stored item changes nothing.
 
-**The server stores and validates; it does not resolve.** The resolution
-needs the profile and platform settings, the warm-up and the challenge
-history together, and only the client that runs the item holds all of them.
-The server refuses a value outside the schema with `400` and otherwise
-stores it as given.
+### Retract
 
-**Writes.** `insertContentItem` sets it. On `updateContentItem`, an omitted
-`rulesOfEngagement` keeps the stored value and `null` clears it. Omission
-must keep the value because clients released before the field existed send
-the whole item without it on every write-back. The generated Go
-`ContentItemPayload` field carries `omitempty`, so a Go client with no value
-omits the key (keeps the stored value) instead of sending `null` (clears it);
-only a TypeScript caller can send `null`. The fingerprint covers
-`rulesOfEngagement` when it is set, so a stale write cannot overwrite it. An
-item without it hashes exactly as it did before, so stored fingerprints stay
-valid.
+`retractContentItem` is a state change, never a delete (no hosted tool
+deletes). It is gated by the Retract Content Item key (Catalog Management /
+Content Items), carried by the `content:write` keychain, and its hosted tool
+states `destructive: true` and `idempotent: true`. In one transaction it:
 
-## Threads
+1. sets `data.approved` to false, so a posting client that reads only that
+   key (an older one) stops too;
+2. sets the typed `approved` to false, so the item is held;
+3. opens a pending `content_item_approval` request for it unless one is
+   already open (requester the session user, `createdByClient` the caller's
+   OAuth client), keeping the [open-request invariant](#the-open-request-invariant);
+4. records `retractedAt`, `retractedBy`, `retractedByClient` and
+   `retractionReason` (the optional `reason`) on the item;
+5. recomputes the fingerprint.
 
-A thread is a root item plus the items that follow it: the parts of a post
-split across several posts (X and Bluesky threads), or the replies of a
-conversation between profiles (the posting client's radio net). Three fields describe
-it:
+Nothing else changes: the row stays, and so do `date_promoted`,
+`promotion_link`, `mediaAssetIds`, the policy and every other `data` key.
+Retracting an item that is already not ready, held and has an open request
+changes nothing, the record included, and answers the item. That check comes
+before the `expectedFingerprint` check, so a retry of a retraction that
+succeeded answers `200`, never `409`. A held draft that was never retracted
+matches too and gets no retraction record.
 
-| Field | Meaning |
-| --- | --- |
-| `threadId` | The root item's ID. Omitted on a standalone item and on the root itself. |
-| `replyToId` | The item this one answers directly: the root, or another item of the same thread. |
-| `threadIndex` | Position in the thread, at least 1; the root counts as 0. |
+The retraction fields are a record of the latest retraction, kept after it is
+undone. Whether the item is held is `approved`; whether it is ready is
+`data.approved`.
 
-### Reconciling the two proposals
+**Undo is a person's act, in this order.** First the item is marked ready
+again (`data.approved` true) by a content write. That is a content edit, so the item stays held and its
+request is replaced by a fresh one for the content as written. Then a person
+holding Decide Content Item Approvals approves that request in the app
+(`approveRequest`, never a tool), which lifts the hold. The other order does
+not work under a required policy: approving first and then marking ready is
+an edit that holds the item again. An AI app may mark the item ready but
+cannot approve, so it cannot undo a retraction, its own or anyone else's.
 
-Blowhorn #1328 (activity threads) proposed `parentId` for the root, plus
-`replyToId` and `threadIndex`. Blowhorn #1323 (radio net) proposed the same
-relation named `threadId`. The construct uses `threadId`. "Parent" usually
-means the direct parent, which here is `replyToId`, so `parentId` for the
-root would have given two fields that both read as "parent".
+**What it does not do.** It tells no platform anything: a post already
+published stays published, and a posting run that read the item before the
+retraction may still publish it and record `date_promoted`. The caller reads
+the item afterwards to see which happened.
 
-Both proposals need the root and the direct parent as separate fields. In a
-split thread each part answers the part before it, while in a radio net
-each reply answers the transmission above it. Both need one query to read a
-whole thread.
+## Not in the contract: per-item rules of engagement and threads
 
-### Rules the server enforces on insert
+Earlier releases declared `rulesOfEngagement` (a per-item Posture preset and
+dials) and the thread fields `threadId`, `replyToId` and `threadIndex` (a
+root item plus replies), with a `threadId` filter on `listContentItems` and a
+`thread_index_taken` insert conflict. No server ever stored them: Cloud
+accepted the fields and dropped them silently, and answered an unfiltered
+list for `threadId`. They are removed from the payloads, the entity, the list
+filter and the conflict codes, and the write bodies are closed, so a write
+that sends one now answers `400` instead of losing it.
 
-In the same transaction as the insert:
+Removed rather than implemented, because the posting client cannot run them:
 
-- `threadId` names a live item of the organization that is not itself part
-  of a thread. Threads do not nest.
-- `replyToId` requires `threadId` and names that root or a live item whose
-  `threadId` is the same.
-- `threadIndex` is present exactly when `threadId` is, and is greater than
-  the position of the item `replyToId` names.
-- An item of another organization, a deleted item and a missing one all get
-  the same `400`, so another organization's items are never disclosed.
-- A `threadIndex` another live item of the thread already holds gets a
-  `409`.
+- **Threads.** The posting run (the Rust engine) never reads an item's
+  thread: it does not wait for a parent's link and cannot post a reply under
+  it, so a stored `replyToId` would have gone out as a standalone post. The
+  engine only shows thread grouping, and its one thread writer (the desktop
+  radio net) stays disabled until a server serves threads. A split thread on
+  X and Bluesky is one item split at post time and never needed the fields.
+- **Rules of engagement.** No posting client reads or sends per-item rules;
+  the rules come from the profile and platform settings and the schedule's
+  `posture`.
 
-`threadId` without `replyToId` is allowed. It covers an item that belongs to
-a thread without answering any one post in it.
+When the posting run can post a reply under its parent, and apply per-item
+rules, they come back as a new design with the server work in the same change
+set: storage, the insert checks against other rows, the list filter and the
+fingerprint.
 
-### Fixed at insert
+## Deleting
 
-On update, the thread fields must be omitted or equal to the stored values.
-Any other value gets a `400`. Moving a posted item to another thread would
-detach it from the post it answered. Ignoring the change silently would hide
-the writer's mistake.
-
-### Reading a thread
-
-`listContentItems?threadId=<root>` returns the root and every live item of
-the thread, ordered by `threadIndex` with the root first. This is the one
-read per pass the Activity screen and the scheduler need.
-
-### Deleting
-
-Deleting an item does not change the references other items hold to it. A
-reply whose parent is deleted still names the parent, and the client treats
-that parent as stood down.
-
-Deleting an item also closes its open `content_item_approval` request, if it
-has one, as `superseded` in the same transaction, the same way a content edit
-does ([request contract](request-contract.md#superseded-requests)): `decidedAt`
-is set to the delete time, and no `decidedBy` and no `note` are set. The
-request is then final. `approveRequest` and `denyRequest` on it answer `409`
-and change nothing, as for any request that is not pending, so a soft-deleted
-item can never be approved through its old request.
-
-## A reply waits for its parent's link: client behaviour, not a claim rule
-
-The radio net needs a reply to be held until the post it answers has a link
-that was read back from the platform, and held for a person when the parent
-was clicked but its outcome was not read. Blowhorn #1323 proposed that Cloud
-enforce this in the claim. This rule is the client's, and neither the claim
-contract nor Cloud enforces it:
-
-1. **The condition lives where the server does not look.** Whether a
-   parent's link was read back, or recorded as "clicked, outcome not read",
-   is recorded in the parent's `data` in the client's own column vocabulary.
-   A server rule would have to parse that blob, which would make Cloud
-   depend on one client's column names. Typing the read-back outcome is a
-   separate change.
-2. **A claim is exclusion, not readiness.** The claim construct is a
-   generic hold that answers "is someone already doing this?". It does not
-   answer "is this ready to do?". A precondition specific to one resource
-   type would make the claim contract know every resource's domain rules
-   ([`claim-contract.md`](claim-contract.md#claims-are-exclusion-not-readiness)).
-3. **The claim would not even gate it.** The posting client's scheduler claims the
-   `schedule` that runs an item, not the `content_item`, so a rule attached
-   to content item claims would never be checked on that path.
-4. **The hold has several outcomes and the client already decides them.**
-   The parent may still be pending (wait), its link may have been read (post
-   the reply under it), it may have been clicked with its outcome unread
-   (hold the rest of the chain for a person), or it may have failed or been
-   stood down (hold the chain). A claim refusal can express only "not now".
-   The client re-reads the parent after any claim, so a server gate would be
-   a second, weaker copy of the same check.
-
-What the schema provides is enough for the client to decide in one read:
-the typed `replyToId` to find the parent, and the `threadId` filter to read
-the whole chain.
+Deleting an item (`deleteContentItem`, a person's act, never a tool) closes
+its open `content_item_approval` request, if it has one, as `superseded` in
+the same transaction, the same way a content edit does
+([request contract](request-contract.md#superseded-requests)): `decidedAt` is
+set to the delete time, and no `decidedBy` and no `note` are set. The request
+is then final. `approveRequest` and `denyRequest` on it answer `409` and
+change nothing, as for any request that is not pending, so a soft-deleted item
+can never be approved through its old request. To take an item out of the
+queue and keep it, retract it instead.
 
 ## Media assets
 
@@ -175,8 +226,8 @@ posts, in posting order. An item refers to an asset by id, never by URL.
   not check content item references, so an item can still name an asset that
   is gone later; the posting client checks readiness when it posts.
 - On update an omitted `mediaAssetIds` keeps the stored list and `[]` clears
-  it, for the same reason as `rulesOfEngagement`: old clients send the whole
-  item without it.
+  it: old clients send the whole item without it, and omission must never
+  clear it.
 - The fingerprint covers it when set; an item without it hashes as before.
 - The generated Go payload omits an empty `mediaAssetIds`, so a Go client cannot clear the list through it, while TypeScript clients can send `[]`.
 
@@ -337,15 +388,18 @@ compared with the stored value. They are the fields the fingerprint covers:
 | --- | --- |
 | `profile` | The profile the item runs as. |
 | `rowNumber` | The item's place in the queue. Counted because the fingerprint covers it, which fails closed: a renumbered item is re-approved. |
-| `data`, without the `Approved?` mirror | The content values the item posts. The server-owned mirror is not content. |
-| `rulesOfEngagement` | How hard the item pushes. |
+| `data`, without the `Approved?` mirror and the result and record keys | The content values the item posts, `data.approved` (marked ready) included. The server-owned mirror is not content, and neither is a post being recorded. |
 | `mediaAssetIds` | The files the item posts. |
 
 **Bookkeeping fields.** These never make a write a content edit: `approvalPolicy`
 (a change to it alone is handled in its own section below), `expectedFingerprint`
-(a precondition, not stored), `id` (ignored on update) and the thread fields
-(`threadId`, `replyToId`, `threadIndex`, fixed at insert). A content field
-omitted from the payload keeps its stored value, so it is not a change.
+(a precondition, not stored), `id` (ignored on update) and the result and
+record keys `date_promoted`, `promotion_link` and `extra["Approved by"]`
+([Result and record keys](#result-and-record-keys-are-not-an-ai-apps-to-write)),
+except a write that empties a `date_promoted` that was set, which puts the
+item back in the queue and is a content edit. A content field omitted from the
+payload keeps its stored value, so it is not a change. The same holds for a
+merge through `updateContentItemFields`, judged on the merged result.
 
 A write-back that sends the stored content unchanged is not an edit. Older
 clients send the whole item on every write, and that must not reset approval.
@@ -445,9 +499,9 @@ approval is required, true with no request when it is not. An update never
 sets `approved` to true; a content edit that resolves to required sets it
 back to false ([Approval on a content edit](#approval-on-a-content-edit)), and a
 policy change whose resolved result is required does the same to an approved
-item ([Approval on an `approvalPolicy` change](#approval-on-an-approvalpolicy-change)). A
-server ignores an `approved` that
-an older client still sends, because the payload is not closed. The generated
+item ([Approval on an `approvalPolicy` change](#approval-on-an-approvalpolicy-change)), and
+`retractContentItem` sets it to false whatever the policy. The payloads are
+closed, so a top-level `approved` in a write body answers `400`. The generated
 Go and TypeScript payloads have no such field.
 
 **A person's approval goes only through the request construct.** Inserting an
@@ -474,8 +528,13 @@ nothing. The in-flight claim of a request that never finished expires 24 hours
 after it was taken, the same TTL as the stored response, and a retry after that
 is processed as new. Which responses are stored, and what a `5xx` does to the
 key, is set out in [`mcp-operation-contract.md`](mcp-operation-contract.md#idempotency-key).
-The permanent `409`s of insert carry `row_number_taken` or `thread_index_taken`,
-so the in-flight case is told apart by its `code`.
+The permanent `409` of insert carries `row_number_taken`, so the in-flight case
+is told apart by its `code`.
+
+**The daily cap.** An organization's AI apps may create 100 items per UTC day
+in all: inserts whose `createdByClient` is set count, deleted items included.
+An insert past the cap answers `429` with a `Retry-After` that reaches the
+next midnight UTC, and inserts nothing.
 
 ### Migrating from the `Approved?` column
 
@@ -499,43 +558,55 @@ backfill is the only time `Approved?` sets `approved`.
 
 ## Consumers
 
-- **layer5io/meshery-cloud** must add the columns (`approved` boolean not null
-  default false, `created_by_client` text, `rules_of_engagement`
-  jsonb, `thread_id` and `reply_to_id` uuid referencing `content_items`,
-  `thread_index` integer, `media_asset_ids` uuid[], `approval_policy` text
-  nullable, with a check constraint that admits only `required`
-  and `not_required`; null means inherit and the server stores a written
-  `inherit` as null, `approval_required`
-  boolean nullable, and `approval_policy_source` text nullable, with a check
-  constraint that admits only `item`, `workspace`, `profile`, `organization`,
-  `platform` and `fallback`; the two approval results are null on rows inserted
-  before this field shipped), `superseded` in the request status check
-  constraint, indexes on `(organization_id, thread_id)` and
-  `(organization_id, reply_to_id)`, and a partial unique index on
-  `(organization_id, thread_id, thread_index)` over live rows. It must also
-  enforce the insert and update rules above: never take `approved` from a
-  request body; open the item's pending `content_item_approval` request on
-  insert only when the effective approval is required, and set `approved`
-  true with no request when it is not; resolve `approvalPolicy` at insert, at
-  each content edit and at each change to the stored policy, and write
-  `approval_required` and `approval_policy_source` at those times; on a content
-  edit, supersede the item's open request, if any, and open a fresh pending one
-  when the item is left unapproved (for not required as well as required); on a
-  content edit that resolves to required, also reset `approved` to false; on a
-  policy change that resolves to required, reset an approved item to false and
-  open a pending request unless one is already pending, and open one for any
-  unapproved item with none open, under either result (the
-  [open-request invariant](#the-open-request-invariant));
-  on a delete, close the item's open request as `superseded` in the delete
-  transaction;
-  never set `approved` on an update; refuse with a 403 an
-  `approvalPolicy` change from a caller without Decide Content Item Approvals
-  (`required` or `not_required` on insert; on update, a value different from the
-  stored one, with absent and `inherit` as one value); and own
-  `data["Approved?"]` while it is mirrored. Also tell an omitted
-  `rulesOfEngagement` from `null` on update, extend the fingerprint, serve the
-  `threadId` filter, and answer `409` with `code` `idempotency_key_in_flight`
-  to an `Idempotency-Key` still in flight.
-- **The posting client** vendors the release, adds the fields to its `ContentItem`
-  reads and `ContentItemPayload` sends, and implements the tightening and
-  the reply hold in the engine.
+- **layer5io/meshery-cloud** must keep the columns it has (`approved` boolean
+  not null default false, `created_by_client` text, `media_asset_ids` uuid[],
+  `approval_policy` text nullable with a check constraint that admits only
+  `required` and `not_required`, null meaning inherit and a written `inherit`
+  stored as null, `approval_required` boolean nullable, and
+  `approval_policy_source` text nullable with a check constraint that admits
+  only `item`, `workspace`, `profile`, `organization`, `platform` and
+  `fallback`, null on rows inserted before those fields shipped), `superseded`
+  in the request status check constraint, and add `retracted_at` timestamptz,
+  `retracted_by` uuid, `retracted_by_client` text and `retraction_reason`
+  text, all nullable. It needs no thread or rules column. It must also enforce
+  the insert and update rules above:
+  - Decode every write body strictly (an undeclared field, the thread fields
+    and `rulesOfEngagement` included, answers `400`), validate each changed
+    `data` key against `ContentItemData` and a changed `profile` against the
+    organization's live profiles.
+  - Normalize stored `data` once, as in
+    [Stored items match on read](#the-data-blob), so every item it serves
+    matches `ContentItemData`.
+  - Refuse an AI app's write that sets or changes `date_promoted`,
+    `promotion_link` or `extra["Approved by"]`, and stop treating a write
+    whose only changes are those keys as a content edit (the posting client's
+    write-back must not reset approval or open a request), except one that
+    empties a set `date_promoted`.
+  - Serve `updateContentItemFields` (merge, required `expectedFingerprint`,
+    Edit Content Item) and `retractContentItem` (Retract Content Item), and
+    regenerate the hosted tool catalog for both.
+  - Never take `approved` from a request body; open the item's pending
+    `content_item_approval` request on insert only when the effective
+    approval is required, and set `approved` true with no request when it is
+    not; resolve `approvalPolicy` at insert, at each content edit and at each
+    change to the stored policy, and write `approval_required` and
+    `approval_policy_source` at those times; on a content edit, supersede the
+    item's open request, if any, and open a fresh pending one when the item is
+    left unapproved (for not required as well as required); on a content edit
+    that resolves to required, also reset `approved` to false; on a policy
+    change that resolves to required, reset an approved item to false and open
+    a pending request unless one is already pending, and open one for any
+    unapproved item with none open, under either result (the
+    [open-request invariant](#the-open-request-invariant)); on a retraction,
+    apply the five steps of [Retract](#retract) in one transaction; on a
+    delete, close the item's open request as `superseded` in the delete
+    transaction; never set `approved` on an update; refuse with a 403 an
+    `approvalPolicy` change from a caller without Decide Content Item
+    Approvals (`required` or `not_required` on insert; on update, a value
+    different from the stored one, with absent and `inherit` as one value);
+    own `data["Approved?"]` while it is mirrored; and answer `409` with `code`
+    `idempotency_key_in_flight` to an `Idempotency-Key` still in flight.
+- **The posting client** vendors the release, reads `data` by
+  `ContentItemData`, stops sending the thread fields (Cloud now answers `400`
+  for them) and drops `rulesOfEngagement` from its `ContentItemPayload`
+  projection, and may use `updateContentItemFields` for its result write-back.

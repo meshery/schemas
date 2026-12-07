@@ -84,6 +84,11 @@ key.
    opens a pending request unless one is pending. Under either result, an
    unapproved item with no open request gets one
    ([the open-request invariant](content-item-contract.md#the-open-request-invariant)).
+   A retraction (`retractContentItem`) holds the item whatever its policy and
+   opens a pending request unless one is open, with the retracting caller as
+   `requesterId` and `createdByClient`
+   ([Retract](content-item-contract.md#retract)); approving that request is
+   how a person undoes the retraction.
 2. A person with the deciding key calls `approveRequest`. In one transaction the
    request becomes `approved` and the item's `approved` becomes true. `denyRequest`
    makes the request `denied` and leaves the item unapproved.
@@ -149,8 +154,9 @@ Neither case approves anything: `approved` is set only on a live subject.
 - **Cloud** creates a request for each inserted content item whose effective
   approval is required, for each content edit that leaves the item unapproved
   (after superseding the open request), for each policy change whose result is
-  required on an approved item, and for each content edit or policy
-  change that leaves an unapproved item with no open request. A write that
+  required on an approved item, for each content edit or policy
+  change that leaves an unapproved item with no open request, and for each
+  retraction of an item with no open request. A write that
   changes nothing opens none. It supersedes the open request on each
   content edit and on each delete, and decides requests in a transaction with the subject,
   answers `404` and `409` as in the table above, checks the kind's deciding key

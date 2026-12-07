@@ -499,7 +499,7 @@ func TestAgentsActWithoutApprovalPreference(t *testing.T) {
 	}
 	// Nullable alone makes the generated Go field serialize as null when unset,
 	// which would clear the stored value. The json tag must be omitempty, as on
-	// ContentItemPayload.rulesOfEngagement.
+	// ContentItemPayload.approvalPolicy.
 	raw := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), userV1beta3Spec))
 	if got := mustLookup(t, raw, "components", "schemas", "PreferencePayload", "properties", "agentsActWithoutApproval", "x-oapi-codegen-extra-tags", "json"); got != "agentsActWithoutApproval,omitempty" {
 		t.Errorf("PreferencePayload.agentsActWithoutApproval json tag = %v, want agentsActWithoutApproval,omitempty", got)
