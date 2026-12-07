@@ -3,14 +3,19 @@ title: McpOperation
 description: |
   The value of an operation's `x-mcp` extension: the operation is offered as a
   tool by the hosted MCP server. The tool name is the operation's
-  `operationId`. Tool hints derive from the HTTP method and are never written
-  by hand: GET is read-only, POST and PUT are not destructive, and a create
-  that declares the `Idempotency-Key` header is idempotent. The value carries
-  no readOnly or destructive flag for that reason.
+  `operationId`. Tool hints default from the HTTP method: GET is read-only
+  and idempotent, POST and PUT are not destructive, PUT is idempotent, a POST
+  is idempotent when it declares the `Idempotency-Key` header, and no tool
+  reaches an open world. An operation whose behavior differs from its
+  method's default states it with `destructive`, `idempotent` or `openWorld`;
+  a hint that only repeats the default is refused, so every written hint
+  carries information. There is no readOnly flag: read-only is the method.
   The optional `description` replaces the OpenAPI description as the tool
-  description. Every operation that carries it must have an `operationId`, a 2xx response
-  whose `application/json` content has a schema, a `scope` defined below, and
-  an optional `X-Current-Orgid` header parameter, and it must not be a DELETE,
+  description, and the optional `outputSchema` names the schema the tool
+  result is projected onto and advertised as. Every operation that carries
+  `x-mcp` must have an `operationId`, a 2xx response whose `application/json`
+  content has a schema, a `scope` defined below, and an optional
+  `X-Current-Orgid` header parameter, and it must not be a DELETE,
   `approveRequest` or `denyRequest`. validate-schemas Rule 48 enforces these
   (validation/rules_mcp.go). See docs/mcp-operation-contract.md.
 type: object
@@ -42,6 +47,48 @@ properties:
     maxLength: 2000
   scope:
     $ref: "#/definitions/McpScope"
+  destructive:
+    type: boolean
+    description: >
+      The MCP `destructiveHint`. Absent, it is false for every method. Set it
+      to true on a POST or PUT whose call can end something a person would
+      want to keep, for example retracting a queued item or cancelling a
+      schedule, so a client can ask before calling. A GET is never
+      destructive, so a GET may not carry it, and `false` only repeats the
+      default and is refused.
+  idempotent:
+    type: boolean
+    description: >
+      The MCP `idempotentHint`. Absent, it is true for GET and PUT, true for a
+      POST that declares the `Idempotency-Key` header, and false for any other
+      POST. Set it only where the default is wrong: `true` on a POST whose
+      repeat with the same arguments changes nothing more (completing an
+      upload, a state change to a fixed state), or `false` on a PUT whose
+      repeat is not safe. A GET may not carry it.
+  openWorld:
+    type: boolean
+    description: >
+      The MCP `openWorldHint`. Absent, it is false: the tool acts only on the
+      organization's data in the provider. Set it to true when the call
+      reaches a system outside the provider, for example storing a file in
+      the person's connected Google Drive. `false` only repeats the default
+      and is refused.
+  outputSchema:
+    type: string
+    pattern: "^#/components/schemas/[A-Za-z0-9_.-]+$"
+    description: >
+      The tool's output intent. Absent, the tool advertises no MCP
+      `outputSchema` and returns the 2xx JSON response body as is (the
+      behavior of every tool before this field). Present, it is a local
+      `#/components/schemas/<Name>` reference in the same `api.yml`: the
+      hosted server advertises that schema as the tool's `outputSchema`,
+      returns the result as `structuredContent` that matches it, and projects
+      the response onto it, so a property the schema does not declare never
+      reaches the model. The schema must be an object whose properties all
+      exist on the operation's 2xx `application/json` response schema, so the
+      projection only removes fields. Use it to keep a field such as an
+      invitation id or a credential reference away from a model without
+      changing the HTTP response.
 definitions:
   McpScope:
     type: string
@@ -51,7 +98,10 @@ definitions:
       one keychain, and build/oauth-scopes.json maps it to that keychain and to
       the permission keys the keychain carries. A token's effective keys are
       the user's keys in the organization intersected with the keys of the
-      keychains its scopes name.
+      keychains its scopes name. No keychain carries a key that deletes,
+      removes or decides a request. Each x-enumDescriptions entry is the
+      consent line a person reads before granting the scope, and equals the
+      scope's description in build/oauth-scopes.json.
     enum:
       - content:read
       - content:write
@@ -60,11 +110,21 @@ definitions:
       - connections:read
       - events:read
       - account:read
+      - profiles:read
+      - profiles:write
+      - approvals:read
+      - analytics:read
+      - controls:write
     x-enumDescriptions:
       content:read: Read the content items and media assets of the organization.
-      content:write: Create and edit content items and media assets of the organization, including uploading files to the person's connected Google Drive. Never approves them.
+      content:write: Create and edit content items and media assets of the organization, including uploading files to the person's connected Google Drive, and take a queued item back out of the queue. Never approves or deletes them.
       schedule:read: Read the schedules of the organization.
-      schedule:write: Create and change schedules of the organization, and set or lift its schedule pause.
+      schedule:write: Create, change and cancel schedules of the organization. Never deletes them, and never pauses or stops all of the organization's scheduled work.
       connections:read: Read the connections of the organization.
       events:read: Read the events of the organization, including run results.
-      account:read: Read the signed-in account and the features of the organization.
+      account:read: Read the signed-in account and the plan features of the organization.
+      profiles:read: Read the publishing profiles of the organization and the accounts linked to them.
+      profiles:write: Create and edit the publishing profiles of the organization. Never deletes them.
+      approvals:read: "Read the approval requests of the organization: which items wait for a person's decision, and who decided each. Never approves or denies."
+      analytics:read: "Read the analytics the organization recorded in its ledgers: follower history, post reception and page metrics."
+      controls:write: Pause or stop all scheduled work of the organization at once, and lift the pause or stop.

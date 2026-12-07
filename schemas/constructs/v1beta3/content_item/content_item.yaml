@@ -241,12 +241,14 @@ properties:
       `inherit` or absent inherits from higher-level settings (platform,
       workspace, profile), hierarchy defined in
       https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until
-      the upstream policies exist, `inherit` or absent resolves to
-      `required`. Only a person with Decide Content Item Approvals may write
+      the upstream policies exist, `inherit` or absent resolves by the
+      organization's plan: to `required` for a write by an AI app when the
+      plan has publish approval, and to `not_required` for every other write.
+      Only a person with Decide Content Item Approvals may write
       a value that changes the stored one; an AI app never can. Changing it
       alone re-resolves the approval. A change whose result is required
-      (`required`, or `inherit` or absent in the interim, which resolves to
-      required) resets an approved item and opens its request. A change whose
+      (`required`, or `inherit` or absent when the interim rule resolves it
+      to required) resets an approved item and opens its request. A change whose
       result is not required never changes `approved`, and any change leaves
       an unapproved item with an open request, whatever the result (see
       updateContentItem).
@@ -269,8 +271,10 @@ properties:
       `approval_required` column. Never in a payload. A change to
       `approvalPolicy` alone re-resolves it; a higher-level setting alone does
       not, and the next content edit resolves it again. Interim: until the upstream
-      policies exist, an absent or `inherit` policy resolves to `true`
-      (approval source `fallback`). Absent on items inserted before this
+      policies exist, an absent or `inherit` policy resolves with approval
+      source `fallback`, to `true` for a write by an AI app when the
+      organization's plan has publish approval and to `false` for every
+      other write. Absent on items inserted before this
       field shipped.
     x-oapi-codegen-extra-tags:
       db: approval_required
@@ -284,7 +288,7 @@ properties:
       `approvalRequired`, resolved at insert, again at each content edit, and
       again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column.
       `item` when the item's own `approvalPolicy` was explicit; `fallback`
-      when no level set a value and approval is required. The other levels
+      when no level set a value and the fallback rule decided. The other levels
       name the higher level that set the value: `workspace`, `profile`,
       `organization` and `platform`, listed in their planned order (the
       hierarchy is defined in

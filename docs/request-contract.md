@@ -36,9 +36,13 @@ no create operation and no create payload. The only payload is
 | `approveRequest` | `POST /api/requests/{requestId}/approve` | Optional note. `409` when the request is not pending, whatever its subject (decided, or superseded by a content edit or a soft delete of the subject); `404` when the request is pending and its subject is hard-deleted, or the request is unknown. |
 | `denyRequest` | `POST /api/requests/{requestId}/deny` | Optional note. `409` when the request is not pending, whatever its subject (decided, or superseded by a content edit or a soft delete of the subject); `404` when the request is pending and its subject is hard-deleted, or the request is unknown. |
 
-All four are `x-internal: ["cloud"]` and carry no `x-mcp`. The schema lint
+All four are `x-internal: ["cloud"]` and carry no `x-mcp` today. The schema lint
 (Rule 48) refuses `x-mcp` on `approveRequest` and `denyRequest`: deciding is a
 human act in the app, so no AI app tool can approve or deny.
+`listRequests` and `getRequest` may carry `x-mcp` under the `approvals:read`
+scope (keychain Request View, which carries View Requests and no deciding
+key), so an AI app can see that its write waits for a person and what the
+person decided.
 
 ## Kinds name the key that decides them
 
@@ -86,7 +90,10 @@ key.
 3. The client that runs the queue reads the item's typed `approved` field, never
    the request.
 
-`approveRequest` is the only way an item's `approved` becomes true. No content
+After insert, `approveRequest` is the only way an item's `approved` becomes
+true (an insert whose effective approval is not required lands `approved` true
+with no request; see
+[`content-item-contract.md`](content-item-contract.md#approval-policy)). No content
 item request body carries it, and the free-form `data["Approved?"]` column never
 sets it (see
 [`content-item-contract.md`](content-item-contract.md#migrating-from-the-approved-column)).

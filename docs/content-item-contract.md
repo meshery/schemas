@@ -208,17 +208,48 @@ settings reuse. The schema declares no default: an absent value means
   approval is needed; `approved` is still set only as described under
   [Approval and the client that created an item](#approval-and-the-client-that-created-an-item).
 
-**Interim behavior.** The upstream platform, workspace and profile policies do
-not exist yet, so the server applies this interim rule until they do, and this
-PR is not blocked on the hierarchy issue:
+**Interim behavior: the plan decides.** The upstream platform, workspace and
+profile policies do not exist yet, so the server applies this interim rule
+until they do, and this PR is not blocked on the hierarchy issue:
 
 - An explicit `required` or `not_required` wins, as above. Its source is `item`.
-- `inherit`, or an absent value, resolves to `required` with source `fallback`.
+- `inherit`, or an absent value, resolves with source `fallback`, by the
+  organization's plan:
+  - **`required`** for a write by an AI app (an OAuth client; the write sets
+    `createdByClient`) when the organization's plan has publish approval.
+  - **`not_required`** for every other write: a person's write, and an AI
+    app's write when the plan has no publish approval.
+- Publish approval is a plan feature (`BlowhornPublishApproval`, to be added
+  to `FeatureName` in `v1beta1/feature` with the plan that grants it). Until
+  that value exists no plan has it, so today an AI app's write under an
+  inherited policy lands with no hold. The server reads the feature from the
+  organization's active subscriptions; a failure to read it fails the write
+  rather than guessing.
 - No higher level is read. `agentsActWithoutApproval` is not consulted during
   the interim, even when a profile sets it.
 - So during the interim `approvalPolicySource` is only `item` or `fallback`.
   The other sources (`workspace`, `profile`, `organization`, `platform`) stay in
   the enum for the target model and appear once those policies exist.
+
+**Two gates.** A held item is one gate, not the whole rule. The client that
+runs the queue posts an item only when both are open:
+
+1. **Marked ready**: the item's `data.approved` is true. It is a content value
+   the writer sets, an AI app included, so an AI app marks its own item ready
+   by sending `data.approved` `true`, and an item without it is a draft that
+   never posts. It is content, so changing it is a content edit.
+2. **No hold**: the typed `approved` is true, that is, no approval request is
+   open on the item. Only the server sets it (at insert, at a content edit, at
+   a policy change) and only `approveRequest` lifts a hold.
+
+So an AI app's write is held for a person only when the organization's plan
+has publish approval (or a person set the item's policy to `required`);
+otherwise it lands without a hold and posts once `data.approved` is true. No
+AI app tool can lift a hold: `approveRequest` carries no `x-mcp` and no scope
+keychain carries the deciding key. `data.approved` is not the server-owned
+`data["Approved?"]` mirror described under
+[Migrating from the `Approved?` column](#migrating-from-the-approved-column),
+which only repeats the typed `approved`.
 
 **Who may write it.** Only a person holding Decide Content Item Approvals in
 the session organization may write a value that changes the stored
@@ -295,7 +326,8 @@ policy change.
 An update that changes what the item will run or publish re-resolves its
 effective approval in the same transaction as the write, with the same rule as
 insert: the `approvalPolicy` the update stores, then the higher-level settings
-(interim: `inherit` or absent resolves to `required`). It records
+(interim: `inherit` or absent resolves by the plan rule in
+[Approval policy](#approval-policy)). It records
 `approvalRequired` and `approvalPolicySource` again.
 
 **Content fields.** An update is a content edit when it changes one of these,
@@ -346,7 +378,9 @@ a person with Decide Content Item Approvals is re-approved the same way, so a
 person cannot edit an approved item into running without a decision.
 
 The table below is the target model. During the interim, the only sources are
-`item` and `fallback`, so the rows that name a higher level do not occur yet.
+`item` and `fallback`, so the rows that name a higher level do not occur yet,
+and the `fallback` row is the plan rule above: `true` only for an AI app's
+write when the plan has publish approval.
 
 | Item `approvalPolicy` | Higher level sets | `approvalRequired` | `approvalPolicySource` | Insert effect |
 | --- | --- | --- | --- | --- |
@@ -354,11 +388,16 @@ The table below is the target model. During the interim, the only sources are
 | `not_required` | `required` | false | `item` | `approved` true, no request |
 | absent or `inherit` | `not_required` | false | the level that set it | `approved` true, no request |
 | absent or `inherit` | nothing, or `inherit` only | true | `fallback` | `approved` false, pending request |
+| absent or `inherit` (interim) | nothing: an AI app's write where the plan has publish approval | true | `fallback` | `approved` false, pending request |
+| absent or `inherit` (interim) | nothing: any other write | false | `fallback` | `approved` true, no request |
 
 The higher level in the examples stands for whichever level the hierarchy
 issue places there; the table does not fix the order. The interim rows are the
 `item` rows and the absent-or-`inherit` `fallback` row: an explicit value
-decides with source `item`, and `inherit` or absent resolves to `required`.
+decides with source `item`, and `inherit` or absent resolves by the plan rule
+(required for an AI app's write when the plan has publish approval, not
+required otherwise, in which case the insert effect is `approved` true with no
+request).
 
 ## Approval on an `approvalPolicy` change
 
@@ -377,8 +416,8 @@ re-resolves nothing.
 
 A change whose result is required resets an approved item, because its
 approval must now be given again. That covers `not_required` to `required`, and
-also `required` to `inherit` or absent during the interim, which resolves to
-required. A change whose result is not required never changes `approved` and
+also `required` to `inherit` or absent when the interim plan rule resolves it
+to required. A change whose result is not required never changes `approved` and
 never closes a request: an unapproved item stays unapproved, and its open
 request stays pending, so a decider can still decide it. An unapproved item
 with no open request, after a denial for example, gets a fresh one under either
