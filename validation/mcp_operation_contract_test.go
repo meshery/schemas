@@ -53,6 +53,16 @@ var hostedMcpReads = map[string]string{
 	"getOrgs":                             "account:read",
 	"getBlowhornHealth":                   "account:read",
 	"getDesktopConnectionsOfOrganization": "connections:read",
+	// Analytics: typed reads over the analytics ledgers and the run records,
+	// and the entitlement summary (docs/analytics-contract.md).
+	"listFollowerHistory":      "analytics:read",
+	"listActivityMetrics":      "analytics:read",
+	"listFollowerMetrics":      "analytics:read",
+	"listContentMetrics":       "analytics:read",
+	"listFollowerDemographics": "analytics:read",
+	"getActivityResult":        "analytics:read",
+	"listRuns":                 "events:read",
+	"getEntitlementSummary":    "account:read",
 }
 
 // hostedMcpWrites is every POST or PUT operation that carries x-mcp: the
@@ -959,6 +969,10 @@ func TestOperationsWithUuidParametersDeclare400(t *testing.T) {
 		"getWorkspaces": true, "getWorkspaceById": true, "getProfilesOfWorkspace": true,
 		"listRequests": true, "getOrgs": true, "getBlowhornHealth": true,
 		"getDesktopConnectionsOfOrganization": true,
+
+		"listFollowerHistory": true, "listActivityMetrics": true, "listFollowerMetrics": true,
+		"listContentMetrics": true, "listFollowerDemographics": true, "getActivityResult": true,
+		"listRuns": true, "getEntitlementSummary": true,
 	}
 	seen := map[string]bool{}
 	walkBundledConstructDocs(root, func(relPath string, doc *openapi3.T, loadErr error) {
@@ -1389,6 +1403,15 @@ var hostedMcpRouteKeys = map[string]string{
 
 	"listRequests": "WorkflowManagementViewRequests",
 	"getRequest":   "WorkflowManagementViewRequests",
+
+	"listFollowerHistory":      "WorkflowManagementViewLedgerEntries",
+	"listActivityMetrics":      "WorkflowManagementViewLedgerEntries",
+	"listFollowerMetrics":      "WorkflowManagementViewLedgerEntries",
+	"listContentMetrics":       "WorkflowManagementViewLedgerEntries",
+	"listFollowerDemographics": "WorkflowManagementViewLedgerEntries",
+	"getActivityResult":        "WorkflowManagementViewLedgerEntries",
+	"listRuns":                 "EventsManagementViewEvents",
+	"getEntitlementSummary":    "AccountManagementViewPlans",
 }
 
 // hostedMcpExtraRouteKeys is a key a route checks besides its own for one

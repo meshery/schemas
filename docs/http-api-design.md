@@ -565,6 +565,25 @@ all or nothing (`POST`, `200`, an upsert by the natural key, so its payload has 
 `deleteMentionAlias` removes one. The organization is the session's. Full contract:
 [mention-alias-contract.md](mention-alias-contract.md).
 
+## Cursor paging
+
+Most lists page by number (`page`, `pageSize`, `totalCount`). A list over an
+append-only series that grows while a client reads it pages by cursor
+instead, so a row recorded meanwhile is never skipped or read twice: the
+analytics reads and `listRuns` ([analytics-contract.md](analytics-contract.md)).
+
+- Parameters: `cursor` and `limit`, defined once in `v1beta2/core` and
+  aliased by `$ref`. `limit` is 1 to 500, 100 by default. A cursor list
+  never takes `page` or `pageSize` too.
+- Response: the rows and `nextCursor`, a nullable string. The client sends
+  `nextCursor` back as `cursor` with the same filters; null ends the list. A
+  page may hold fewer rows than `limit` and still have a `nextCursor`.
+- A cursor is opaque. A server encodes in it what it needs (the last row's
+  sort key and a hash of the filters) and answers `400` for a cursor it did
+  not issue or one sent with other filters. Clients never build or parse one.
+- There is no `totalCount`: counting a growing series is a second full scan
+  and is stale by the time it is read.
+
 ## Ledgers
 
 `v1beta3/ledger` is one generic, organization-scoped construct for "has this
@@ -611,4 +630,11 @@ Ledgers are organization-shared bookkeeping: any member of the session
 organization may record, claim, list, read, update and delete. A claim is
 bound to a connection the caller owns, so one member cannot claim on behalf
 of another member's machine; a delete or an update is not checked against
-who holds the key.
+who holds the key. The two reads are to also check View Ledger Entries
+(Workflow Management / Ledgers), which every member role holds, so an OAuth
+token without `analytics:read` gets `403` (planned with the typed analytics
+reads in Cloud; until then they check membership only). The analytics ledgers have typed,
+cursor-paged reads under `/api/analytics/` that filter by subject and day;
+the ledger reads carry no `x-mcp`, because their free `ledger` argument
+would also reach ledgers holding other people's contact details
+([analytics-contract.md](analytics-contract.md)).

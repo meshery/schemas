@@ -210,6 +210,14 @@ cannot silently hide unchecked operations; only a spec that loads and carries
 | `getOrgs` | v1beta2/organization | `GET /api/identity/orgs` | `account:read` |
 | `getBlowhornHealth` | v1beta3/blowhorn_health | `GET /api/blowhorn/health` | `account:read` |
 | `getDesktopConnectionsOfOrganization` | v1beta3/connection | `GET /api/integrations/connections/desktop` | `connections:read` |
+| `listFollowerHistory` | v1beta3/analytics_history | `GET /api/analytics/follower-history` | `analytics:read` |
+| `listActivityMetrics` | v1beta3/activity_metrics | `GET /api/analytics/activity-metrics` | `analytics:read` |
+| `listFollowerMetrics` | v1beta3/follower_metrics | `GET /api/analytics/follower-metrics` | `analytics:read` |
+| `listContentMetrics` | v1beta3/content_metrics | `GET /api/analytics/content-metrics` | `analytics:read` |
+| `listFollowerDemographics` | v1beta3/follower_demographics | `GET /api/analytics/follower-demographics` | `analytics:read` |
+| `getActivityResult` | v1beta3/activity_result | `GET /api/analytics/activity-results/{contentItemId}` | `analytics:read` |
+| `listRuns` | v1beta3/run_record | `GET /api/events/runs` | `events:read` |
+| `getEntitlementSummary` | v1beta3/plan | `GET /api/entitlement/summary` | `account:read` |
 
 The schedule tools write one schedule: its action is a schedulable command,
 its `params` have a typed layout with a server-assigned `rowNumber`, a one-time
@@ -230,6 +238,18 @@ facto delete.
 contract is [platform-session-contract.md](platform-session-contract.md).
 `getChromeProfileMappings` answers "where are Chrome profiles mapped?"; its
 contract is [chrome-profile-mapping-contract.md](chrome-profile-mapping-contract.md).
+
+The analytics reads (`listFollowerHistory`, `listActivityMetrics`,
+`listFollowerMetrics`, `listContentMetrics`, `listFollowerDemographics`), the
+run history (`listRuns`) and the activity result of one content item
+(`getActivityResult`) answer typed, cursor-paged rows over the analytics
+ledgers and the run records, and `getEntitlementSummary` answers what the
+plan allows and how much of it is in use; their contract is
+[analytics-contract.md](analytics-contract.md). `listRuns` is under
+`events:read` because it reads events; its `organization` scope needs Edit
+Organization, which no scope carries, so an AI app reads its person's own
+runs. `listLedgerEntries` stays un-annotated: its free `ledger` argument would
+also reach contact ledgers.
 
 **The content writes follow the two-gate rule.** `insertContentItem`,
 `updateContentItem` (replace the fields sent), `updateContentItemFields`
@@ -434,7 +454,9 @@ represented user without a key decision. The keys in `hostedMcpRouteKeys` are
 the ones Cloud checks once it keys them: View Connections, View Events, View
 Plans (for `getFeaturesByOrganization`), View Profile (for `getUser`,
 `getOrgs` and `getBlowhornHealth`), View Workspace, View Profiles and View
-Ledger Entries. Until Cloud keys them (decision 12, U9 step S4), a token
+Ledger Entries (for the ledger reads and the analytics reads). The analytics
+reads, `listRuns` and `getEntitlementSummary` are new routes, declared with
+their key (View Ledger Entries, View Events and View Plans) from the start. Until Cloud keys them (decision 12, U9 step S4), a token
 scoped to the matching scope is refused outright with 403 on those routes:
 layer5io/meshery-cloud#6369 installs a default-deny gate, so a scoped token on
 a route that makes no permission-key decision is refused there. The mention
