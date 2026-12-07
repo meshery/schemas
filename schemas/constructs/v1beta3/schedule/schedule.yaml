@@ -10,12 +10,16 @@ description: |
   no schedule-specific claim route. While the claim is live no other worker
   can take the schedule, and a claim past its `expiresAt` is stale so the
   schedule is claimable again. Releasing the claim records the run's
-  outcome on the schedule in the same transaction (see `status`). The
-  `claim` and the status values `assigned`, `claimed` and `running` are
-  server-managed. Pausing is data, not an operation: a client sets `paused`
-  (and optionally `pauseReason`) on create or update, and the server
-  records `pausedAt` and `pausedBy`. Fields marked readOnly are
-  server-managed and ignored on input.
+  outcome on the schedule in the same transaction (see `status`,
+  `lastOutcome` and `lastOutcomeEventId`). The `claim` and the status
+  values `assigned`, `claimed` and `running` are server-managed; taking the
+  claim sets `running`. Pausing is data, not an operation: a client sets
+  `paused` (and optionally `pauseReason`) on create or update, and the
+  server records `pausedAt` and `pausedBy`. Cancelling is data too: a
+  client sets `status` `cancelled`, and the schedule is never claimed
+  again until it is re-armed. Server-managed fields are absent from
+  SchedulePayload, so a write that carries one is refused
+  (docs/schedule-contract.md).
 type: object
 additionalProperties: false
 required:
@@ -74,7 +78,11 @@ properties:
     x-order: 5
   action:
     type: string
-    description: The action the worker runs when it holds the schedule's claim, for example a command name.
+    description: >
+      The command the posting client runs when it holds the schedule's
+      claim, one of `ScheduleAction` (a write refuses any other). A schedule
+      stored before writes were checked may carry another value; the
+      posting client skips such a schedule as invalid.
     minLength: 1
     maxLength: 255
     x-oapi-codegen-extra-tags:
@@ -97,8 +105,13 @@ properties:
       json: "targetId,omitempty"
     x-order: 8
   params:
-    type: object
-    description: Action parameters, stored as a JSON blob. What the schedule acts on belongs in `targetType` and `targetId`, not here.
+    $ref: ./api.yml#/components/schemas/ScheduleParams
+    description: >
+      The action's parameters in the typed layout of `ScheduleParams`: the
+      server-assigned `rowNumber`, the `profile`, `platform`, `driverMode`,
+      and the action's own `args`. Stored as one JSON
+      document, so the Go type stays a map. What the schedule acts on
+      belongs in `targetType` and `targetId`, not here.
     x-go-type: core.Map
     x-go-type-import:
       path: github.com/meshery/schemas/models/core
@@ -293,3 +306,58 @@ properties:
     x-oapi-codegen-extra-tags:
       db: visibility
     x-order: 29
+  dryRun:
+    type: boolean
+    description: >
+      Whether every run is a rehearsal: the posting client walks the action
+      without acting on any platform and records nothing as done, then
+      releases the claim with the rehearsal's outcome and event. A client
+      that runs schedules and cannot rehearse the action never claims a
+      dry-run schedule.
+    default: false
+    x-oapi-codegen-extra-tags:
+      db: dry_run
+    x-order: 30
+  createdByClient:
+    type: string
+    description: >
+      OAuth client ID of the AI app that created the schedule. Server-set
+      from the access token, never client-settable, and never changed by an
+      update. Empty or omitted on a schedule a person created.
+    maxLength: 255
+    x-oapi-codegen-extra-tags:
+      db: created_by_client
+      json: "createdByClient,omitempty"
+    x-order: 31
+  lastOutcome:
+    type: string
+    description: >
+      The `outcome` of the claim release that recorded the most recent
+      attempt: `completed`, `failed` or `cancelled`. Kept across a
+      recurring schedule's return to `scheduled`, so it says how the last
+      run went. Omitted before the first release. Server-managed.
+    enum:
+      - completed
+      - failed
+      - cancelled
+    x-enum-varnames:
+      - ScheduleLastOutcomeCompleted
+      - ScheduleLastOutcomeFailed
+      - ScheduleLastOutcomeCancelled
+    x-oapi-codegen-extra-tags:
+      db: last_outcome
+      json: "lastOutcome,omitempty"
+    x-order: 32
+  lastOutcomeEventId:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: >
+      ID of the event that records the most recent attempt (the
+      `outcomeEventId` its claim release reported; see the event
+      construct), so the run's detail is one read away. Omitted when the
+      release reported none, or when that event was later deleted.
+      Server-managed.
+    x-go-name: LastOutcomeEventID
+    x-oapi-codegen-extra-tags:
+      db: last_outcome_event_id
+      json: "lastOutcomeEventId,omitempty"
+    x-order: 33

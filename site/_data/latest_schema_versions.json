@@ -384,7 +384,7 @@
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/schedule_stop/schedule_stop.yaml",
     "core": false,
-    "extension": false
+    "extension": true
   },
   {
     "construct": "subcategory",

@@ -7,7 +7,7 @@ const ScheduleSchema: Record<string, unknown> = {
   "openapi": "3.0.0",
   "info": {
     "title": "Schedule",
-    "description": "OpenAPI schema for organization schedules. A schedule is a job: an action\nwith a typed target and parameters, a due time, an optional recurrence in\nan IANA timezone, a retry budget and a status. Schedules belong to an\norganization and may be linked to a workspace. Workers take a schedule\nthrough the generic `claim` construct, with `resourceType` `schedule` on\n`POST /api/claims`; there is one claim path and no schedule-specific\nclaim route. The race between workers is decided server-side in a\nsingle statement, only the holder renews, and a claim past its\n`expiresAt` is stale so the schedule is claimable again. Releasing a\nschedule's claim records the run's outcome on the schedule in the same\ntransaction: `lastRunAt` becomes the release time and `lastError` the\nclaim's `outcomeError`; a `failed` outcome with retries left increments\n`retryCount`, sets `status` `retrying` and makes the schedule due again\nafter `retryDelayMinutes`. Any other outcome (`completed`, `cancelled`,\nor `failed` with no retries left) resets `retryCount`; a recurring\nschedule then returns to `status` `scheduled` with `nextRunAt` at its\nnext occurrence, and a run-once schedule takes the outcome as its\n`status` with no `nextRunAt`. Deleting a schedule expires its live\nclaim. Pausing has two server scopes, the organization-wide pause\nand a per-schedule pause; a schedule is claimed only when neither says\npaused. Pause state is data, never a path: a schedule is paused or\nresumed with `paused` on `PUT /api/schedules/{scheduleId}`, and the\norganization-wide pause is the `schedulePause` organization preference\n(v1beta2 organization). Supersedes the per-user `/user/schedules` routes\nof v1beta2, which remain as a deprecated alias.\nOrganization scope: every operation acts only in the organization the\nsession resolved to (X-Current-Orgid, then the user's selected\norganization), and only when the caller is a live member of it. A\ncaller who is not a member receives the same 404 as an unknown id, so\nthe existence of another organization's schedules is never disclosed.\n",
+    "description": "OpenAPI schema for organization schedules. A schedule is a job: an action\nwith a typed target and parameters, a due time, an optional recurrence in\nan IANA timezone, a retry budget and a status. Schedules belong to an\norganization and may be linked to a workspace. The action is one of the\nschedulable commands of the posting client (`ScheduleAction`), and\n`params` has a typed layout (`ScheduleParamsPayload` on writes,\n`ScheduleParams` on reads): the profile, the platform, the driver mode,\nand the action's own arguments (`args`, a per-action whitelist).\n`params.rowNumber`, the schedule's activity number, is\nassigned by the server in the create transaction, unique among the\nlive schedules of the organization, and never written by a client.\nWorkers take a schedule through the generic `claim` construct, with\n`resourceType` `schedule` on `POST /api/claims`; there is one claim\npath and no schedule-specific claim route. The race between workers is\ndecided server-side in a single statement, only the holder renews, and\na claim past its `expiresAt` is stale so the schedule is claimable\nagain. Taking a schedule's claim sets its `status` to `running` in the\nsame statement. A schedule whose `status` is `cancelled` is never\nclaimed (409). Releasing a schedule's claim records the run's outcome\non the schedule in the same transaction: `lastRunAt` becomes the\nrelease time, `lastError` the claim's `outcomeError`, `lastOutcome` the\nclaim's `outcome` and `lastOutcomeEventId` its `outcomeEventId`; a\n`failed` outcome with retries left increments `retryCount`, sets\n`status` `retrying` and makes the schedule due again after\n`retryDelayMinutes`. Any other outcome (`completed`, `cancelled`, or\n`failed` with no retries left) resets `retryCount`; a recurring\nschedule then returns to `status` `scheduled` with `nextRunAt` at its\nnext occurrence, and a run-once schedule takes the outcome as its\n`status` with no `nextRunAt`. A schedule cancelled while its claim was\nheld stays `cancelled` with no `nextRunAt` whatever the outcome.\nCancelling is a state change, never a delete: `status` `cancelled` on\n`PUT /api/schedules/{scheduleId}`. Deleting a schedule expires its live\nclaim. Pausing has two server scopes, the organization-wide pause\nand a per-schedule pause; a schedule is claimed only when neither says\npaused. Pause state is data, never a path: a schedule is paused or\nresumed with `paused` on `PUT /api/schedules/{scheduleId}`, and the\norganization-wide pause is the `schedulePause` organization preference\n(v1beta2 organization), written alone through updateOrgSchedulePause.\nThe organization-wide stop is `v1beta3/schedule_stop`. Supersedes the\nper-user `/user/schedules` routes of v1beta2, which remain as a\ndeprecated alias. The contract is docs/schedule-contract.md.\nOrganization scope: every operation acts only in the organization the\nsession resolved to (X-Current-Orgid, then the user's selected\norganization), and only when the caller is a live member of it. A\ncaller who is not a member receives the same 404 as an unknown id, so\nthe existence of another organization's schedules is never disclosed.\nAuthorization: each operation requires one permission key in that\norganization (Workflow Management / Schedules: View Schedules for the\nreads, Create schedule, Edit schedule and Delete schedule for the\nwrites); a write that moves a schedule into `status` `cancelled` also\nrequires Cancel schedule. A caller without the key receives a 403\nbefore any row is read.\n",
     "version": "v1beta3",
     "contact": {
       "name": "Meshery Maintainers",
@@ -117,7 +117,7 @@ const ScheduleSchema: Record<string, unknown> = {
             "description": "Only schedules in this status.",
             "schema": {
               "type": "string",
-              "description": "Lifecycle status of a schedule. `pending`: created, not yet\ndue-scheduled. `scheduled`: waiting for its due time. `assigned`:\ndesignated for a particular worker but not yet claimed. `claimed`: a\nworker holds the claim and has not started. `running`: the claim\nholder is executing it. `retrying`: the last attempt failed and\nanother is due. `completed`, `failed` and `cancelled` are terminal\nfor a run-once schedule; a recurring schedule returns to `scheduled`\nwhen its claim is released with a `completed` outcome.\n",
+              "description": "Lifecycle status of a schedule. `pending`: created, not yet\ndue-scheduled. `scheduled`: waiting for its due time. `assigned`:\ndesignated for a particular worker but not yet claimed. `claimed`: a\nworker holds the claim and has not started. `running`: a worker\ntook the claim (the claim sets it) and has not released it; once\nthat claim is stale the schedule is claimable again whatever its\nstored `running`. `retrying`: the last attempt failed and\nanother is due. `completed` and `failed` are terminal for a run-once\nschedule; a recurring schedule returns to `scheduled` when its claim\nis released. `cancelled` is set by a client (it needs the Cancel\nschedule key) or by a run-once release with a `cancelled` outcome; a\ncancelled schedule is never claimed until a client re-arms it with\n`scheduled`.\n",
               "enum": [
                 "pending",
                 "scheduled",
@@ -128,6 +128,17 @@ const ScheduleSchema: Record<string, unknown> = {
                 "completed",
                 "failed",
                 "cancelled"
+              ],
+              "x-enum-varnames": [
+                "Pending",
+                "Scheduled",
+                "Assigned",
+                "Claimed",
+                "Running",
+                "Retrying",
+                "Completed",
+                "Failed",
+                "Cancelled"
               ]
             }
           }
@@ -168,7 +179,7 @@ const ScheduleSchema: Record<string, unknown> = {
                         "x-go-type": "Schedule",
                         "$schema": "http://json-schema.org/draft-07/schema#",
                         "title": "Schedule Schema",
-                        "description": "Server-returned schedule. A schedule is a job: an action to run, what it\nacts on (`targetType`, `targetId`) and its parameters, when it is due\n(`runAt`, `nextRunAt`, `recurrence` in `timezone`), its retry budget and\nits outcome. Schedules belong to an organization and may be linked to a\nworkspace. A worker takes a schedule through the generic `claim`\nconstruct (`POST /api/claims` with `resourceType` `schedule`); there is\nno schedule-specific claim route. While the claim is live no other worker\ncan take the schedule, and a claim past its `expiresAt` is stale so the\nschedule is claimable again. Releasing the claim records the run's\noutcome on the schedule in the same transaction (see `status`). The\n`claim` and the status values `assigned`, `claimed` and `running` are\nserver-managed. Pausing is data, not an operation: a client sets `paused`\n(and optionally `pauseReason`) on create or update, and the server\nrecords `pausedAt` and `pausedBy`. Fields marked readOnly are\nserver-managed and ignored on input.\n",
+                        "description": "Server-returned schedule. A schedule is a job: an action to run, what it\nacts on (`targetType`, `targetId`) and its parameters, when it is due\n(`runAt`, `nextRunAt`, `recurrence` in `timezone`), its retry budget and\nits outcome. Schedules belong to an organization and may be linked to a\nworkspace. A worker takes a schedule through the generic `claim`\nconstruct (`POST /api/claims` with `resourceType` `schedule`); there is\nno schedule-specific claim route. While the claim is live no other worker\ncan take the schedule, and a claim past its `expiresAt` is stale so the\nschedule is claimable again. Releasing the claim records the run's\noutcome on the schedule in the same transaction (see `status`,\n`lastOutcome` and `lastOutcomeEventId`). The `claim` and the status\nvalues `assigned`, `claimed` and `running` are server-managed; taking the\nclaim sets `running`. Pausing is data, not an operation: a client sets\n`paused` (and optionally `pauseReason`) on create or update, and the\nserver records `pausedAt` and `pausedBy`. Cancelling is data too: a\nclient sets `status` `cancelled`, and the schedule is never claimed\nagain until it is re-armed. Server-managed fields are absent from\nSchedulePayload, so a write that carries one is refused\n(docs/schedule-contract.md).\n",
                         "type": "object",
                         "additionalProperties": false,
                         "required": [
@@ -253,7 +264,7 @@ const ScheduleSchema: Record<string, unknown> = {
                           },
                           "action": {
                             "type": "string",
-                            "description": "The action the worker runs when it holds the schedule's claim, for example a command name.",
+                            "description": "The command the posting client runs when it holds the schedule's claim, one of `ScheduleAction` (a write refuses any other). A schedule stored before writes were checked may carry another value; the posting client skips such a schedule as invalid.\n",
                             "minLength": 1,
                             "maxLength": 255,
                             "x-oapi-codegen-extra-tags": {
@@ -289,8 +300,7 @@ const ScheduleSchema: Record<string, unknown> = {
                             "x-order": 8
                           },
                           "params": {
-                            "type": "object",
-                            "description": "Action parameters, stored as a JSON blob. What the schedule acts on belongs in `targetType` and `targetId`, not here.",
+                            "description": "The action's parameters in the typed layout of `ScheduleParams`: the server-assigned `rowNumber`, the `profile`, `platform`, `driverMode`, and the action's own `args`. Stored as one JSON document, so the Go type stays a map. What the schedule acts on belongs in `targetType` and `targetId`, not here.\n",
                             "x-go-type": "core.Map",
                             "x-go-type-import": {
                               "path": "github.com/meshery/schemas/models/core",
@@ -300,7 +310,174 @@ const ScheduleSchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "params"
                             },
-                            "x-order": 9
+                            "x-order": 9,
+                            "type": "object",
+                            "required": [
+                              "rowNumber"
+                            ],
+                            "properties": {
+                              "rowNumber": {
+                                "type": "integer",
+                                "format": "int64",
+                                "minimum": 1,
+                                "description": "The schedule's activity number: assigned by the server in the\ncreate transaction (one more than the highest number the\norganization's schedules have used, soft-deleted ones included)\nand unique among the live schedules of the organization. Never\nclient-settable and never changed by an update.\n",
+                                "x-order": 1
+                              },
+                              "profile": {
+                                "type": "string",
+                                "description": "Name of the publishing profile the action runs as.",
+                                "minLength": 1,
+                                "maxLength": 255,
+                                "x-order": 2
+                              },
+                              "platform": {
+                                "x-order": 3,
+                                "type": "string",
+                                "description": "The platform a schedule's action runs on. `all` runs it on every\nplatform the action supports; an omitted `params.platform` reads as\n`all`. `tiktok` is accepted for `post` only. Which platforms each\naction accepts is the `x-platforms` map on `ScheduleAction`.\n",
+                                "enum": [
+                                  "all",
+                                  "bluesky",
+                                  "github",
+                                  "hn",
+                                  "layer5",
+                                  "linkedin",
+                                  "meshery",
+                                  "reddit",
+                                  "slack",
+                                  "x",
+                                  "youtube",
+                                  "tiktok"
+                                ],
+                                "x-enum-varnames": [
+                                  "SchedulePlatformAll",
+                                  "SchedulePlatformBluesky",
+                                  "SchedulePlatformGithub",
+                                  "SchedulePlatformHn",
+                                  "SchedulePlatformLayer5",
+                                  "SchedulePlatformLinkedin",
+                                  "SchedulePlatformMeshery",
+                                  "SchedulePlatformReddit",
+                                  "SchedulePlatformSlack",
+                                  "SchedulePlatformX",
+                                  "SchedulePlatformYoutube",
+                                  "SchedulePlatformTiktok"
+                                ]
+                              },
+                              "driverMode": {
+                                "x-order": 4,
+                                "type": "string",
+                                "description": "How the desktop app drives the browser for the run. `default` (the\nvalue an omitted `params.driverMode` reads as) lets the app choose.\n",
+                                "enum": [
+                                  "default",
+                                  "extension",
+                                  "extension-classic",
+                                  "extension-background",
+                                  "cdp",
+                                  "persistent"
+                                ],
+                                "x-enum-varnames": [
+                                  "ScheduleDriverModeDefault",
+                                  "ScheduleDriverModeExtension",
+                                  "ScheduleDriverModeExtensionClassic",
+                                  "ScheduleDriverModeExtensionBackground",
+                                  "ScheduleDriverModeCdp",
+                                  "ScheduleDriverModePersistent"
+                                ]
+                              },
+                              "args": {
+                                "x-order": 5,
+                                "type": "object",
+                                "additionalProperties": false,
+                                "description": "The action's own options, in camelCase; the posting client maps\neach key to its command's flag (`olderThan` to `--older-than`).\nThis schema is the union of every action's keys; the keys one\naction accepts, and the ones it requires, are the component\n`x-args-schema` names for it on `ScheduleAction`, and a server\nrefuses a key the action does not accept with 400. The run's Posture\nand visibility are not arguments: they are the schedule's `posture`\nand `visibility`.\n",
+                                "properties": {
+                                  "target": {
+                                    "type": "string",
+                                    "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                                    "minLength": 1,
+                                    "maxLength": 2048
+                                  },
+                                  "amplify": {
+                                    "type": "string",
+                                    "description": "A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc.",
+                                    "minLength": 1,
+                                    "maxLength": 2048
+                                  },
+                                  "message": {
+                                    "type": "string",
+                                    "description": "The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc.",
+                                    "minLength": 1,
+                                    "maxLength": 10000
+                                  },
+                                  "page": {
+                                    "type": "string",
+                                    "description": "The page `invite` invites connections to follow.",
+                                    "minLength": 1,
+                                    "maxLength": 2048
+                                  },
+                                  "source": {
+                                    "type": "string",
+                                    "description": "Where `invite` finds the people to invite. The client's default is `scrape`.",
+                                    "minLength": 1,
+                                    "maxLength": 255
+                                  },
+                                  "limit": {
+                                    "type": "integer",
+                                    "description": "The most people or accounts one run acts on. For `follow`, 0 follows the target alone.",
+                                    "minimum": 0
+                                  },
+                                  "olderThan": {
+                                    "type": "integer",
+                                    "description": "For `withdraw`, the age in days an invitation must exceed.",
+                                    "minimum": 0
+                                  },
+                                  "lookback": {
+                                    "type": "integer",
+                                    "description": "For `analytics`, how many days back to collect.",
+                                    "minimum": 0
+                                  },
+                                  "sample": {
+                                    "type": "integer",
+                                    "description": "How many roster entries `connect` or `reconcile` samples.",
+                                    "minimum": 0
+                                  },
+                                  "apply": {
+                                    "type": "boolean",
+                                    "description": "For `withdraw`, `reconcile` and `connect`, act instead of previewing."
+                                  },
+                                  "reconcile": {
+                                    "type": "boolean",
+                                    "description": "For `connect`, reconcile the roster first."
+                                  },
+                                  "connections": {
+                                    "type": "string",
+                                    "description": "File name of a connections export in the desktop app's own data\nfolder, where the app resolves it. A name only: a path (a `/` or\n`\\`, or a leading `.`) is refused, so a write cannot point the app\nat any other file on the computer that runs the schedule.\n",
+                                    "minLength": 1,
+                                    "maxLength": 255,
+                                    "pattern": "^[^/\\\\.][^/\\\\]*$"
+                                  },
+                                  "exclude": {
+                                    "type": "string",
+                                    "description": "Comma-separated accounts or items the run leaves alone.",
+                                    "minLength": 1,
+                                    "maxLength": 2048
+                                  },
+                                  "headless": {
+                                    "type": "boolean",
+                                    "description": "Run the browser without a window (true) or with one (false). Omitted lets the app choose."
+                                  },
+                                  "verbose": {
+                                    "type": "boolean",
+                                    "description": "Write a detailed run log."
+                                  }
+                                }
+                              },
+                              "heldMaxRetries": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Bookkeeping of the posting client while it raised `maxRetries` for one granted retry.",
+                                "x-order": 6
+                              }
+                            }
                           },
                           "enabled": {
                             "type": "boolean",
@@ -366,7 +543,7 @@ const ScheduleSchema: Record<string, unknown> = {
                           },
                           "status": {
                             "type": "string",
-                            "description": "Lifecycle status of a schedule. `pending`: created, not yet\ndue-scheduled. `scheduled`: waiting for its due time. `assigned`:\ndesignated for a particular worker but not yet claimed. `claimed`: a\nworker holds the claim and has not started. `running`: the claim\nholder is executing it. `retrying`: the last attempt failed and\nanother is due. `completed`, `failed` and `cancelled` are terminal\nfor a run-once schedule; a recurring schedule returns to `scheduled`\nwhen its claim is released with a `completed` outcome.\n",
+                            "description": "Lifecycle status of a schedule. `pending`: created, not yet\ndue-scheduled. `scheduled`: waiting for its due time. `assigned`:\ndesignated for a particular worker but not yet claimed. `claimed`: a\nworker holds the claim and has not started. `running`: a worker\ntook the claim (the claim sets it) and has not released it; once\nthat claim is stale the schedule is claimable again whatever its\nstored `running`. `retrying`: the last attempt failed and\nanother is due. `completed` and `failed` are terminal for a run-once\nschedule; a recurring schedule returns to `scheduled` when its claim\nis released. `cancelled` is set by a client (it needs the Cancel\nschedule key) or by a run-once release with a `cancelled` outcome; a\ncancelled schedule is never claimed until a client re-arms it with\n`scheduled`.\n",
                             "enum": [
                               "pending",
                               "scheduled",
@@ -377,6 +554,17 @@ const ScheduleSchema: Record<string, unknown> = {
                               "completed",
                               "failed",
                               "cancelled"
+                            ],
+                            "x-enum-varnames": [
+                              "Pending",
+                              "Scheduled",
+                              "Assigned",
+                              "Claimed",
+                              "Running",
+                              "Retrying",
+                              "Completed",
+                              "Failed",
+                              "Cancelled"
                             ],
                             "x-oapi-codegen-extra-tags": {
                               "db": "status"
@@ -795,7 +983,65 @@ const ScheduleSchema: Record<string, unknown> = {
                               "public",
                               "org",
                               "private"
+                            ],
+                            "x-enum-varnames": [
+                              "ScheduleVisibilityPublic",
+                              "ScheduleVisibilityOrg",
+                              "ScheduleVisibilityPrivate"
                             ]
+                          },
+                          "dryRun": {
+                            "type": "boolean",
+                            "description": "Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.\n",
+                            "default": false,
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "dry_run"
+                            },
+                            "x-order": 30
+                          },
+                          "createdByClient": {
+                            "type": "string",
+                            "description": "OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created.\n",
+                            "maxLength": 255,
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "created_by_client",
+                              "json": "createdByClient,omitempty"
+                            },
+                            "x-order": 31
+                          },
+                          "lastOutcome": {
+                            "type": "string",
+                            "description": "The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.\n",
+                            "enum": [
+                              "completed",
+                              "failed",
+                              "cancelled"
+                            ],
+                            "x-enum-varnames": [
+                              "ScheduleLastOutcomeCompleted",
+                              "ScheduleLastOutcomeFailed",
+                              "ScheduleLastOutcomeCancelled"
+                            ],
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "last_outcome",
+                              "json": "lastOutcome,omitempty"
+                            },
+                            "x-order": 32
+                          },
+                          "lastOutcomeEventId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                            "x-go-type": "uuid.UUID",
+                            "x-go-type-import": {
+                              "path": "github.com/gofrs/uuid"
+                            },
+                            "x-go-name": "LastOutcomeEventID",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "last_outcome_event_id",
+                              "json": "lastOutcomeEventId,omitempty"
+                            },
+                            "x-order": 33
                           }
                         }
                       },
@@ -984,6 +1230,12 @@ const ScheduleSchema: Record<string, unknown> = {
         ],
         "summary": "Create a schedule",
         "operationId": "createSchedule",
+        "x-mcp": {
+          "expose": true,
+          "title": "Create a schedule",
+          "scope": "schedule:write",
+          "description": "Creates a schedule: one action that a signed-in desktop app of the organization runs when it is due. Send `name`, `action` (`post`, `invite`, `connect`, `accept`, `withdraw`, `reconcile`, `follow`, `comment`, `analytics` or `report`) and `params`: `profile` (required unless the action is `report`), `platform` (omit for every platform the action supports) and `args`, the action's own options; a key the action does not accept, a platform it does not run on, or `params.rowNumber` answers 400 (the server assigns the row number). For a one-time run leave `recurrence` empty and set `runAt`; a `runAt` of now runs as soon as a desktop app of the organization picks it up, usually within about a minute, while one is online and the organization is not paused or stopped. For a recurring run set `recurrence` (`hourly`, `daily`, `weekly`, `monthly` or `every:<minutes>`) and `timezone`. Set `dryRun` to true to rehearse the action without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. A `post` schedule posts every approved, due queue item of its profile and platform; `targetType` and `targetId` are stored but not acted on until the desktop app supports a `content_item` target. When the organization's plan has publish approval, an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 for an AI app: a person creates it in the app. Send an `Idempotency-Key` so a retry is safe: the same key with the same request returns the first result, and with a different request answers 422. A per-organization daily limit on schedules created by AI apps answers 429. Follow a run with `getScheduleById`: `status`, `lastOutcome`, `lastError` and `lastOutcomeEventId` (the event with the run's detail). An `X-Current-Orgid` that is not a UUID answers 400."
+        },
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -995,9 +1247,21 @@ const ScheduleSchema: Record<string, unknown> = {
               "minLength": 1,
               "maxLength": 255
             }
+          },
+          {
+            "name": "X-Current-Orgid",
+            "in": "header",
+            "required": false,
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "schema": {
+              "type": "string",
+              "minLength": 36,
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            }
           }
         ],
-        "description": "Creates a schedule in the organization of the authenticated session,\nowned by the session user (`createdBy`). `status` accepts only\n`pending`, `scheduled` and `cancelled`; omitted, the server picks\n`scheduled` when the schedule has a due time and `pending` otherwise.\n`nextRunAt` defaults to `runAt`. A `targetId` must name a live\nresource of `targetType` in the organization, else 400. Send\n`paused: true` to create the schedule already paused. `visibility`\ndefaults to `public`.\nThe optional `Idempotency-Key` header makes the create safe to\nretry: within 24 hours the same key with the same request hash\nreturns the first response without creating another schedule, and\nthe same key with a different request hash answers 422 and creates\nnothing. A retry with the same key that arrives while the first request\nwith that key is still being processed answers 409 and creates nothing.\nOnce the first request has finished without a 5xx, a retry receives the\nstored response; after a 5xx, a retry is processed as new.\n",
+        "description": "Creates a schedule in the organization of the authenticated session,\nowned by the session user (`createdBy`). `status` accepts only\n`pending`, `scheduled` and `cancelled`; omitted, the server picks\n`scheduled` when the schedule has a due time and `pending` otherwise.\n`nextRunAt` defaults to `runAt`. A `targetId` must name a live\nresource of `targetType` in the organization, else 400. Send\n`paused: true` to create the schedule already paused. `visibility`\ndefaults to `public`. `createdByClient` is set from the access\ntoken's OAuth client.\n`params.rowNumber` is assigned by the server in the same transaction\nas the insert: one more than the highest row number the\norganization's schedules have used, counting soft-deleted schedules,\nso concurrent creates never receive the same number. A payload that\ncarries `params.rowNumber` is refused with 400. `action`, `params`\nand the action's `args` are validated against the schedulable\ncommands (`ScheduleAction` and the `x-args-schema` and `x-platforms`\nmaps on it): an unknown action, an argument the action does not\naccept, a missing required argument, a platform the action does not\nrun on, a missing `params.profile` (unless the action is `report`)\nand a profile list or `all` for an action that acts as one profile\nare each refused with 400, so a schedule the posting client would\nskip as invalid is never stored.\nApproval: when the organization's plan has publish approval, a write\nby an AI app (an OAuth client) that stores an ad-hoc engagement\nschedule (`ScheduleAction` `x-ad-hoc`) with `dryRun` false is refused\nwith 403 and nothing is stored; a person's write, and any write when\nthe plan has no publish approval, is stored. A per-organization daily\nlimit on the schedules created by AI apps (counted by\n`createdByClient`) answers 429.\nThe optional `Idempotency-Key` header makes the create safe to\nretry: within 24 hours the same key with the same request hash\nreturns the first response without creating another schedule, and\nthe same key with a different request hash answers 422 and creates\nnothing. A retry with the same key that arrives while the first request\nwith that key is still being processed answers 409 and creates nothing.\nOnce the first request has finished without a 5xx, a retry receives the\nstored response; after a 5xx, a retry is processed as new.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -1005,7 +1269,7 @@ const ScheduleSchema: Record<string, unknown> = {
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
-                "description": "Payload for creating or updating a schedule. Contains only\nclient-settable fields; the owning `organizationId`, `createdBy`, the\nclaim, `pausedAt`, `pausedBy`, `lastRunAt`, `lastError` and the\ntimestamps are server-managed and refused as unknown fields. Pausing\nis a field, not an operation: `paused` pauses or resumes the\nschedule. `status` accepts only `pending`, `scheduled` and\n`cancelled` here (otherwise 400); the other values are set by the\nserver as the schedule is claimed and released.\n",
+                "description": "Payload for creating or updating a schedule. Contains only\nclient-settable fields; the owning `organizationId`, `createdBy`, the\nclaim, `pausedAt`, `pausedBy`, `lastRunAt`, `lastError` and the\ntimestamps are server-managed and refused as unknown fields, as are\n`createdByClient`, `lastOutcome`, `lastOutcomeEventId` and\n`params.rowNumber`. Pausing is a field, not an operation: `paused`\npauses or resumes the schedule. `status` accepts only `pending`,\n`scheduled` and `cancelled` here (otherwise 400); the other values\nare set by the server as the schedule is claimed and released.\n`expectedUpdatedAt` is a precondition, not a stored field.\n",
                 "required": [
                   "name",
                   "action"
@@ -1043,16 +1307,141 @@ const ScheduleSchema: Record<string, unknown> = {
                   },
                   "action": {
                     "type": "string",
-                    "description": "The action the worker runs, for example a command name.",
-                    "minLength": 1,
-                    "maxLength": 255
+                    "description": "The command the posting client runs when it holds the schedule's\nclaim: one of its schedulable commands. Commands that are not here\n(unfollow, find, star, send, session checks, sign-in) cannot be\nscheduled. Three maps keyed by action carry the rest of the\ncontract as data: `x-args-schema` names the component schema of the\naction's `args` (the keys it accepts, their types and the ones it\nrequires), `x-platforms` lists the platforms it may run on (`all`\namong them where it may run on every platform it supports), and\n`x-multi-profile` lists the actions whose `params.profile` may be a\ncomma-separated list or `all`; every other action acts as one\nprofile. `x-ad-hoc` marks the ad-hoc engagement schedules, the ones\nthat act on an audience the person did not queue content for: an\naction mapped to an empty list is always ad-hoc, and an action mapped\nto argument names is ad-hoc when `args` carries any of them. A server\nvalidates a write against these maps, and an AI app's ad-hoc write\nthat is not a dry run follows the approval rule (createSchedule).\n",
+                    "enum": [
+                      "post",
+                      "invite",
+                      "connect",
+                      "accept",
+                      "withdraw",
+                      "reconcile",
+                      "follow",
+                      "comment",
+                      "analytics",
+                      "report"
+                    ],
+                    "x-enum-varnames": [
+                      "ScheduleActionPost",
+                      "ScheduleActionInvite",
+                      "ScheduleActionConnect",
+                      "ScheduleActionAccept",
+                      "ScheduleActionWithdraw",
+                      "ScheduleActionReconcile",
+                      "ScheduleActionFollow",
+                      "ScheduleActionComment",
+                      "ScheduleActionAnalytics",
+                      "ScheduleActionReport"
+                    ],
+                    "x-enumDescriptions": {
+                      "post": "Post the queue - every approved, due content item of the profile and platform - or, with `args.amplify`, amplify one URL.",
+                      "invite": "Invite connections to follow a page (`args.page`).",
+                      "connect": "Connect with suggested people.",
+                      "accept": "Accept pending invitations.",
+                      "withdraw": "Withdraw sent invitations older than `args.olderThan` days; without `args.apply` it only previews.",
+                      "reconcile": "Reconcile the connection roster; without `args.apply` it only reports.",
+                      "follow": "Follow the accounts `args.target` names.",
+                      "comment": "Comment on a post - the queued comment item, or `args.message` on `args.target`.",
+                      "analytics": "Collect analytics for the profile.",
+                      "report": "Build the activity report."
+                    },
+                    "x-args-schema": {
+                      "post": "ScheduleArgsPost",
+                      "invite": "ScheduleArgsInvite",
+                      "connect": "ScheduleArgsConnect",
+                      "accept": "ScheduleArgsAccept",
+                      "withdraw": "ScheduleArgsWithdraw",
+                      "reconcile": "ScheduleArgsReconcile",
+                      "follow": "ScheduleArgsFollow",
+                      "comment": "ScheduleArgsComment",
+                      "analytics": "ScheduleArgsAnalytics",
+                      "report": "ScheduleArgsReport"
+                    },
+                    "x-platforms": {
+                      "post": [
+                        "all",
+                        "bluesky",
+                        "github",
+                        "hn",
+                        "layer5",
+                        "linkedin",
+                        "meshery",
+                        "reddit",
+                        "slack",
+                        "x",
+                        "youtube",
+                        "tiktok"
+                      ],
+                      "invite": [
+                        "all",
+                        "linkedin"
+                      ],
+                      "connect": [
+                        "all",
+                        "linkedin"
+                      ],
+                      "accept": [
+                        "all",
+                        "linkedin"
+                      ],
+                      "withdraw": [
+                        "all",
+                        "linkedin"
+                      ],
+                      "reconcile": [
+                        "all",
+                        "linkedin"
+                      ],
+                      "follow": [
+                        "all",
+                        "bluesky",
+                        "github",
+                        "x"
+                      ],
+                      "comment": [
+                        "all",
+                        "bluesky",
+                        "linkedin",
+                        "reddit"
+                      ],
+                      "analytics": [
+                        "all",
+                        "bluesky",
+                        "linkedin",
+                        "x",
+                        "youtube"
+                      ],
+                      "report": [
+                        "all"
+                      ]
+                    },
+                    "x-multi-profile": [
+                      "post",
+                      "invite",
+                      "accept",
+                      "follow",
+                      "comment",
+                      "analytics",
+                      "report"
+                    ],
+                    "x-ad-hoc": {
+                      "follow": [],
+                      "invite": [],
+                      "connect": [],
+                      "accept": [],
+                      "post": [
+                        "amplify"
+                      ],
+                      "comment": [
+                        "message"
+                      ]
+                    }
                   },
                   "targetType": {
+                    "description": "Type of the resource the schedule acts on (`content_item` or\n`profile` where the server serves them). Stored and checked, but\nthe posting client does not act on it yet: a `post` schedule\nposts every approved, due queue item of its profile and platform\nuntil the client supports a `content_item` target.\n",
                     "x-oapi-codegen-extra-tags": {
                       "json": "targetType,omitempty"
                     },
                     "type": "string",
-                    "description": "Type of the resource the schedule acts on, named the way a claim's\n`resourceType` is (lowercase snake_case construct name, for example\n`content_item` or `profile`). A server verifies the target types it\nserves and refuses others with 400. Set together with `targetId` or\nnot at all.\n",
                     "pattern": "^[a-z][a-z0-9_]*$",
                     "minLength": 1,
                     "maxLength": 64
@@ -1072,13 +1461,179 @@ const ScheduleSchema: Record<string, unknown> = {
                   },
                   "params": {
                     "type": "object",
-                    "description": "Action parameters, stored as a JSON blob.",
-                    "x-go-type": "core.Map",
-                    "x-go-type-import": {
-                      "path": "github.com/meshery/schemas/models/core",
-                      "name": "core"
-                    },
-                    "x-go-type-skip-optional-pointer": true
+                    "additionalProperties": false,
+                    "description": "Client-settable schedule parameters. Sent on a write, it replaces the\nstored parameters as a whole, except `rowNumber`, which the server\nassigns on create and keeps on every update; a payload that carries\n`rowNumber` is refused with 400, as is any other key not listed here.\n`profile` is required unless the action is `report`, and the server\nchecks `platform` and `args` against the action (`ScheduleAction`).\n",
+                    "properties": {
+                      "profile": {
+                        "type": "string",
+                        "description": "Name of the publishing profile the action runs as. A\ncomma-separated list or `all` is accepted only for the actions in\n`x-multi-profile` on `ScheduleAction`. Required unless the action\nis `report`.\n",
+                        "minLength": 1,
+                        "maxLength": 255,
+                        "x-order": 1
+                      },
+                      "platform": {
+                        "x-order": 2,
+                        "type": "string",
+                        "description": "The platform a schedule's action runs on. `all` runs it on every\nplatform the action supports; an omitted `params.platform` reads as\n`all`. `tiktok` is accepted for `post` only. Which platforms each\naction accepts is the `x-platforms` map on `ScheduleAction`.\n",
+                        "enum": [
+                          "all",
+                          "bluesky",
+                          "github",
+                          "hn",
+                          "layer5",
+                          "linkedin",
+                          "meshery",
+                          "reddit",
+                          "slack",
+                          "x",
+                          "youtube",
+                          "tiktok"
+                        ],
+                        "x-enum-varnames": [
+                          "SchedulePlatformAll",
+                          "SchedulePlatformBluesky",
+                          "SchedulePlatformGithub",
+                          "SchedulePlatformHn",
+                          "SchedulePlatformLayer5",
+                          "SchedulePlatformLinkedin",
+                          "SchedulePlatformMeshery",
+                          "SchedulePlatformReddit",
+                          "SchedulePlatformSlack",
+                          "SchedulePlatformX",
+                          "SchedulePlatformYoutube",
+                          "SchedulePlatformTiktok"
+                        ]
+                      },
+                      "driverMode": {
+                        "x-order": 3,
+                        "type": "string",
+                        "description": "How the desktop app drives the browser for the run. `default` (the\nvalue an omitted `params.driverMode` reads as) lets the app choose.\n",
+                        "enum": [
+                          "default",
+                          "extension",
+                          "extension-classic",
+                          "extension-background",
+                          "cdp",
+                          "persistent"
+                        ],
+                        "x-enum-varnames": [
+                          "ScheduleDriverModeDefault",
+                          "ScheduleDriverModeExtension",
+                          "ScheduleDriverModeExtensionClassic",
+                          "ScheduleDriverModeExtensionBackground",
+                          "ScheduleDriverModeCdp",
+                          "ScheduleDriverModePersistent"
+                        ]
+                      },
+                      "args": {
+                        "x-order": 4,
+                        "type": "object",
+                        "additionalProperties": false,
+                        "description": "The action's own options, in camelCase; the posting client maps\neach key to its command's flag (`olderThan` to `--older-than`).\nThis schema is the union of every action's keys; the keys one\naction accepts, and the ones it requires, are the component\n`x-args-schema` names for it on `ScheduleAction`, and a server\nrefuses a key the action does not accept with 400. The run's Posture\nand visibility are not arguments: they are the schedule's `posture`\nand `visibility`.\n",
+                        "properties": {
+                          "target": {
+                            "type": "string",
+                            "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                            "minLength": 1,
+                            "maxLength": 2048
+                          },
+                          "amplify": {
+                            "type": "string",
+                            "description": "A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc.",
+                            "minLength": 1,
+                            "maxLength": 2048
+                          },
+                          "message": {
+                            "type": "string",
+                            "description": "The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc.",
+                            "minLength": 1,
+                            "maxLength": 10000
+                          },
+                          "page": {
+                            "type": "string",
+                            "description": "The page `invite` invites connections to follow.",
+                            "minLength": 1,
+                            "maxLength": 2048
+                          },
+                          "source": {
+                            "type": "string",
+                            "description": "Where `invite` finds the people to invite. The client's default is `scrape`.",
+                            "minLength": 1,
+                            "maxLength": 255
+                          },
+                          "limit": {
+                            "type": "integer",
+                            "description": "The most people or accounts one run acts on. For `follow`, 0 follows the target alone.",
+                            "minimum": 0
+                          },
+                          "olderThan": {
+                            "type": "integer",
+                            "description": "For `withdraw`, the age in days an invitation must exceed.",
+                            "minimum": 0
+                          },
+                          "lookback": {
+                            "type": "integer",
+                            "description": "For `analytics`, how many days back to collect.",
+                            "minimum": 0
+                          },
+                          "sample": {
+                            "type": "integer",
+                            "description": "How many roster entries `connect` or `reconcile` samples.",
+                            "minimum": 0
+                          },
+                          "apply": {
+                            "type": "boolean",
+                            "description": "For `withdraw`, `reconcile` and `connect`, act instead of previewing."
+                          },
+                          "reconcile": {
+                            "type": "boolean",
+                            "description": "For `connect`, reconcile the roster first."
+                          },
+                          "connections": {
+                            "type": "string",
+                            "description": "File name of a connections export in the desktop app's own data\nfolder, where the app resolves it. A name only: a path (a `/` or\n`\\`, or a leading `.`) is refused, so a write cannot point the app\nat any other file on the computer that runs the schedule.\n",
+                            "minLength": 1,
+                            "maxLength": 255,
+                            "pattern": "^[^/\\\\.][^/\\\\]*$"
+                          },
+                          "exclude": {
+                            "type": "string",
+                            "description": "Comma-separated accounts or items the run leaves alone.",
+                            "minLength": 1,
+                            "maxLength": 2048
+                          },
+                          "headless": {
+                            "type": "boolean",
+                            "description": "Run the browser without a window (true) or with one (false). Omitted lets the app choose."
+                          },
+                          "verbose": {
+                            "type": "boolean",
+                            "description": "Write a detailed run log."
+                          }
+                        }
+                      },
+                      "heldMaxRetries": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Bookkeeping of the posting client: the schedule's own\n`maxRetries` while the client raised it for one retry its Posture\ngranted. Written and removed by that client only; other clients\nleave it out.\n",
+                        "x-order": 5
+                      }
+                    }
+                  },
+                  "dryRun": {
+                    "type": "boolean",
+                    "description": "`true` makes every run a rehearsal: the posting client walks the\naction without acting on any platform and records nothing as\ndone, then releases the claim with the rehearsal's outcome and\nevent. Omitted on create it is false; omitted on update it is\nkept. A dry-run schedule is never held by the approval rule.\n",
+                    "x-oapi-codegen-extra-tags": {
+                      "json": "dryRun,omitempty"
+                    }
+                  },
+                  "expectedUpdatedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Precondition for an update: the `updatedAt` the schedule carried\nwhen it was last read. When it no longer equals the stored\n`updatedAt` the update is refused with 412 and nothing is\nwritten. Ignored on create.\n",
+                    "x-oapi-codegen-extra-tags": {
+                      "json": "expectedUpdatedAt,omitempty"
+                    }
                   },
                   "enabled": {
                     "type": "boolean",
@@ -1124,17 +1679,16 @@ const ScheduleSchema: Record<string, unknown> = {
                   },
                   "status": {
                     "type": "string",
-                    "description": "Lifecycle status of a schedule. `pending`: created, not yet\ndue-scheduled. `scheduled`: waiting for its due time. `assigned`:\ndesignated for a particular worker but not yet claimed. `claimed`: a\nworker holds the claim and has not started. `running`: the claim\nholder is executing it. `retrying`: the last attempt failed and\nanother is due. `completed`, `failed` and `cancelled` are terminal\nfor a run-once schedule; a recurring schedule returns to `scheduled`\nwhen its claim is released with a `completed` outcome.\n",
+                    "description": "The statuses a client may write. `pending` and `scheduled` arm the\nschedule; `cancelled` ends it without deleting it (moving a schedule\ninto `cancelled` needs the Cancel schedule key). Every other\n`ScheduleStatus` value is set by the server as the schedule is\nclaimed and released.\n",
                     "enum": [
                       "pending",
                       "scheduled",
-                      "assigned",
-                      "claimed",
-                      "running",
-                      "retrying",
-                      "completed",
-                      "failed",
                       "cancelled"
+                    ],
+                    "x-enum-varnames": [
+                      "ScheduleWritableStatusPending",
+                      "ScheduleWritableStatusScheduled",
+                      "ScheduleWritableStatusCancelled"
                     ]
                   },
                   "retryCount": {
@@ -1192,6 +1746,11 @@ const ScheduleSchema: Record<string, unknown> = {
                       "public",
                       "org",
                       "private"
+                    ],
+                    "x-enum-varnames": [
+                      "ScheduleVisibilityPublic",
+                      "ScheduleVisibilityOrg",
+                      "ScheduleVisibilityPrivate"
                     ]
                   }
                 }
@@ -1215,7 +1774,7 @@ const ScheduleSchema: Record<string, unknown> = {
                 "schema": {
                   "$schema": "http://json-schema.org/draft-07/schema#",
                   "title": "Schedule Schema",
-                  "description": "Server-returned schedule. A schedule is a job: an action to run, what it\nacts on (`targetType`, `targetId`) and its parameters, when it is due\n(`runAt`, `nextRunAt`, `recurrence` in `timezone`), its retry budget and\nits outcome. Schedules belong to an organization and may be linked to a\nworkspace. A worker takes a schedule through the generic `claim`\nconstruct (`POST /api/claims` with `resourceType` `schedule`); there is\nno schedule-specific claim route. While the claim is live no other worker\ncan take the schedule, and a claim past its `expiresAt` is stale so the\nschedule is claimable again. Releasing the claim records the run's\noutcome on the schedule in the same transaction (see `status`). The\n`claim` and the status values `assigned`, `claimed` and `running` are\nserver-managed. Pausing is data, not an operation: a client sets `paused`\n(and optionally `pauseReason`) on create or update, and the server\nrecords `pausedAt` and `pausedBy`. Fields marked readOnly are\nserver-managed and ignored on input.\n",
+                  "description": "Server-returned schedule. A schedule is a job: an action to run, what it\nacts on (`targetType`, `targetId`) and its parameters, when it is due\n(`runAt`, `nextRunAt`, `recurrence` in `timezone`), its retry budget and\nits outcome. Schedules belong to an organization and may be linked to a\nworkspace. A worker takes a schedule through the generic `claim`\nconstruct (`POST /api/claims` with `resourceType` `schedule`); there is\nno schedule-specific claim route. While the claim is live no other worker\ncan take the schedule, and a claim past its `expiresAt` is stale so the\nschedule is claimable again. Releasing the claim records the run's\noutcome on the schedule in the same transaction (see `status`,\n`lastOutcome` and `lastOutcomeEventId`). The `claim` and the status\nvalues `assigned`, `claimed` and `running` are server-managed; taking the\nclaim sets `running`. Pausing is data, not an operation: a client sets\n`paused` (and optionally `pauseReason`) on create or update, and the\nserver records `pausedAt` and `pausedBy`. Cancelling is data too: a\nclient sets `status` `cancelled`, and the schedule is never claimed\nagain until it is re-armed. Server-managed fields are absent from\nSchedulePayload, so a write that carries one is refused\n(docs/schedule-contract.md).\n",
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
@@ -1300,7 +1859,7 @@ const ScheduleSchema: Record<string, unknown> = {
                     },
                     "action": {
                       "type": "string",
-                      "description": "The action the worker runs when it holds the schedule's claim, for example a command name.",
+                      "description": "The command the posting client runs when it holds the schedule's claim, one of `ScheduleAction` (a write refuses any other). A schedule stored before writes were checked may carry another value; the posting client skips such a schedule as invalid.\n",
                       "minLength": 1,
                       "maxLength": 255,
                       "x-oapi-codegen-extra-tags": {
@@ -1336,8 +1895,7 @@ const ScheduleSchema: Record<string, unknown> = {
                       "x-order": 8
                     },
                     "params": {
-                      "type": "object",
-                      "description": "Action parameters, stored as a JSON blob. What the schedule acts on belongs in `targetType` and `targetId`, not here.",
+                      "description": "The action's parameters in the typed layout of `ScheduleParams`: the server-assigned `rowNumber`, the `profile`, `platform`, `driverMode`, and the action's own `args`. Stored as one JSON document, so the Go type stays a map. What the schedule acts on belongs in `targetType` and `targetId`, not here.\n",
                       "x-go-type": "core.Map",
                       "x-go-type-import": {
                         "path": "github.com/meshery/schemas/models/core",
@@ -1347,7 +1905,174 @@ const ScheduleSchema: Record<string, unknown> = {
                       "x-oapi-codegen-extra-tags": {
                         "db": "params"
                       },
-                      "x-order": 9
+                      "x-order": 9,
+                      "type": "object",
+                      "required": [
+                        "rowNumber"
+                      ],
+                      "properties": {
+                        "rowNumber": {
+                          "type": "integer",
+                          "format": "int64",
+                          "minimum": 1,
+                          "description": "The schedule's activity number: assigned by the server in the\ncreate transaction (one more than the highest number the\norganization's schedules have used, soft-deleted ones included)\nand unique among the live schedules of the organization. Never\nclient-settable and never changed by an update.\n",
+                          "x-order": 1
+                        },
+                        "profile": {
+                          "type": "string",
+                          "description": "Name of the publishing profile the action runs as.",
+                          "minLength": 1,
+                          "maxLength": 255,
+                          "x-order": 2
+                        },
+                        "platform": {
+                          "x-order": 3,
+                          "type": "string",
+                          "description": "The platform a schedule's action runs on. `all` runs it on every\nplatform the action supports; an omitted `params.platform` reads as\n`all`. `tiktok` is accepted for `post` only. Which platforms each\naction accepts is the `x-platforms` map on `ScheduleAction`.\n",
+                          "enum": [
+                            "all",
+                            "bluesky",
+                            "github",
+                            "hn",
+                            "layer5",
+                            "linkedin",
+                            "meshery",
+                            "reddit",
+                            "slack",
+                            "x",
+                            "youtube",
+                            "tiktok"
+                          ],
+                          "x-enum-varnames": [
+                            "SchedulePlatformAll",
+                            "SchedulePlatformBluesky",
+                            "SchedulePlatformGithub",
+                            "SchedulePlatformHn",
+                            "SchedulePlatformLayer5",
+                            "SchedulePlatformLinkedin",
+                            "SchedulePlatformMeshery",
+                            "SchedulePlatformReddit",
+                            "SchedulePlatformSlack",
+                            "SchedulePlatformX",
+                            "SchedulePlatformYoutube",
+                            "SchedulePlatformTiktok"
+                          ]
+                        },
+                        "driverMode": {
+                          "x-order": 4,
+                          "type": "string",
+                          "description": "How the desktop app drives the browser for the run. `default` (the\nvalue an omitted `params.driverMode` reads as) lets the app choose.\n",
+                          "enum": [
+                            "default",
+                            "extension",
+                            "extension-classic",
+                            "extension-background",
+                            "cdp",
+                            "persistent"
+                          ],
+                          "x-enum-varnames": [
+                            "ScheduleDriverModeDefault",
+                            "ScheduleDriverModeExtension",
+                            "ScheduleDriverModeExtensionClassic",
+                            "ScheduleDriverModeExtensionBackground",
+                            "ScheduleDriverModeCdp",
+                            "ScheduleDriverModePersistent"
+                          ]
+                        },
+                        "args": {
+                          "x-order": 5,
+                          "type": "object",
+                          "additionalProperties": false,
+                          "description": "The action's own options, in camelCase; the posting client maps\neach key to its command's flag (`olderThan` to `--older-than`).\nThis schema is the union of every action's keys; the keys one\naction accepts, and the ones it requires, are the component\n`x-args-schema` names for it on `ScheduleAction`, and a server\nrefuses a key the action does not accept with 400. The run's Posture\nand visibility are not arguments: they are the schedule's `posture`\nand `visibility`.\n",
+                          "properties": {
+                            "target": {
+                              "type": "string",
+                              "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                              "minLength": 1,
+                              "maxLength": 2048
+                            },
+                            "amplify": {
+                              "type": "string",
+                              "description": "A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc.",
+                              "minLength": 1,
+                              "maxLength": 2048
+                            },
+                            "message": {
+                              "type": "string",
+                              "description": "The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc.",
+                              "minLength": 1,
+                              "maxLength": 10000
+                            },
+                            "page": {
+                              "type": "string",
+                              "description": "The page `invite` invites connections to follow.",
+                              "minLength": 1,
+                              "maxLength": 2048
+                            },
+                            "source": {
+                              "type": "string",
+                              "description": "Where `invite` finds the people to invite. The client's default is `scrape`.",
+                              "minLength": 1,
+                              "maxLength": 255
+                            },
+                            "limit": {
+                              "type": "integer",
+                              "description": "The most people or accounts one run acts on. For `follow`, 0 follows the target alone.",
+                              "minimum": 0
+                            },
+                            "olderThan": {
+                              "type": "integer",
+                              "description": "For `withdraw`, the age in days an invitation must exceed.",
+                              "minimum": 0
+                            },
+                            "lookback": {
+                              "type": "integer",
+                              "description": "For `analytics`, how many days back to collect.",
+                              "minimum": 0
+                            },
+                            "sample": {
+                              "type": "integer",
+                              "description": "How many roster entries `connect` or `reconcile` samples.",
+                              "minimum": 0
+                            },
+                            "apply": {
+                              "type": "boolean",
+                              "description": "For `withdraw`, `reconcile` and `connect`, act instead of previewing."
+                            },
+                            "reconcile": {
+                              "type": "boolean",
+                              "description": "For `connect`, reconcile the roster first."
+                            },
+                            "connections": {
+                              "type": "string",
+                              "description": "File name of a connections export in the desktop app's own data\nfolder, where the app resolves it. A name only: a path (a `/` or\n`\\`, or a leading `.`) is refused, so a write cannot point the app\nat any other file on the computer that runs the schedule.\n",
+                              "minLength": 1,
+                              "maxLength": 255,
+                              "pattern": "^[^/\\\\.][^/\\\\]*$"
+                            },
+                            "exclude": {
+                              "type": "string",
+                              "description": "Comma-separated accounts or items the run leaves alone.",
+                              "minLength": 1,
+                              "maxLength": 2048
+                            },
+                            "headless": {
+                              "type": "boolean",
+                              "description": "Run the browser without a window (true) or with one (false). Omitted lets the app choose."
+                            },
+                            "verbose": {
+                              "type": "boolean",
+                              "description": "Write a detailed run log."
+                            }
+                          }
+                        },
+                        "heldMaxRetries": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Bookkeeping of the posting client while it raised `maxRetries` for one granted retry.",
+                          "x-order": 6
+                        }
+                      }
                     },
                     "enabled": {
                       "type": "boolean",
@@ -1413,7 +2138,7 @@ const ScheduleSchema: Record<string, unknown> = {
                     },
                     "status": {
                       "type": "string",
-                      "description": "Lifecycle status of a schedule. `pending`: created, not yet\ndue-scheduled. `scheduled`: waiting for its due time. `assigned`:\ndesignated for a particular worker but not yet claimed. `claimed`: a\nworker holds the claim and has not started. `running`: the claim\nholder is executing it. `retrying`: the last attempt failed and\nanother is due. `completed`, `failed` and `cancelled` are terminal\nfor a run-once schedule; a recurring schedule returns to `scheduled`\nwhen its claim is released with a `completed` outcome.\n",
+                      "description": "Lifecycle status of a schedule. `pending`: created, not yet\ndue-scheduled. `scheduled`: waiting for its due time. `assigned`:\ndesignated for a particular worker but not yet claimed. `claimed`: a\nworker holds the claim and has not started. `running`: a worker\ntook the claim (the claim sets it) and has not released it; once\nthat claim is stale the schedule is claimable again whatever its\nstored `running`. `retrying`: the last attempt failed and\nanother is due. `completed` and `failed` are terminal for a run-once\nschedule; a recurring schedule returns to `scheduled` when its claim\nis released. `cancelled` is set by a client (it needs the Cancel\nschedule key) or by a run-once release with a `cancelled` outcome; a\ncancelled schedule is never claimed until a client re-arms it with\n`scheduled`.\n",
                       "enum": [
                         "pending",
                         "scheduled",
@@ -1424,6 +2149,17 @@ const ScheduleSchema: Record<string, unknown> = {
                         "completed",
                         "failed",
                         "cancelled"
+                      ],
+                      "x-enum-varnames": [
+                        "Pending",
+                        "Scheduled",
+                        "Assigned",
+                        "Claimed",
+                        "Running",
+                        "Retrying",
+                        "Completed",
+                        "Failed",
+                        "Cancelled"
                       ],
                       "x-oapi-codegen-extra-tags": {
                         "db": "status"
@@ -1842,7 +2578,65 @@ const ScheduleSchema: Record<string, unknown> = {
                         "public",
                         "org",
                         "private"
+                      ],
+                      "x-enum-varnames": [
+                        "ScheduleVisibilityPublic",
+                        "ScheduleVisibilityOrg",
+                        "ScheduleVisibilityPrivate"
                       ]
+                    },
+                    "dryRun": {
+                      "type": "boolean",
+                      "description": "Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.\n",
+                      "default": false,
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "dry_run"
+                      },
+                      "x-order": 30
+                    },
+                    "createdByClient": {
+                      "type": "string",
+                      "description": "OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created.\n",
+                      "maxLength": 255,
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "created_by_client",
+                        "json": "createdByClient,omitempty"
+                      },
+                      "x-order": 31
+                    },
+                    "lastOutcome": {
+                      "type": "string",
+                      "description": "The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.\n",
+                      "enum": [
+                        "completed",
+                        "failed",
+                        "cancelled"
+                      ],
+                      "x-enum-varnames": [
+                        "ScheduleLastOutcomeCompleted",
+                        "ScheduleLastOutcomeFailed",
+                        "ScheduleLastOutcomeCancelled"
+                      ],
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "last_outcome",
+                        "json": "lastOutcome,omitempty"
+                      },
+                      "x-order": 32
+                    },
+                    "lastOutcomeEventId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
+                      "x-go-name": "LastOutcomeEventID",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "last_outcome_event_id",
+                        "json": "lastOutcomeEventId,omitempty"
+                      },
+                      "x-order": 33
                     }
                   }
                 }
@@ -1869,6 +2663,16 @@ const ScheduleSchema: Record<string, unknown> = {
               }
             }
           },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Result not found",
             "content": {
@@ -1880,31 +2684,94 @@ const ScheduleSchema: Record<string, unknown> = {
             }
           },
           "409": {
-            "description": "Conflict - an earlier request with the same Idempotency-Key is still being processed. Nothing is created by this request. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new. The body's `code` is `idempotency_key_in_flight`.",
+            "description": "Conflict on create. The body's `code` says which: `idempotency_key_in_flight` is a retry whose first request with the same Idempotency-Key is still being processed (once it has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new), and `organization_selection_required` means the call needs an organization, none was named, and more than one of the caller's organizations qualifies: repeat the call with one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). Nothing is created in either case.\n",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "description": "A retry whose Idempotency-Key is still in flight. Nothing was created by this request. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new.",
-                  "required": [
-                    "code",
-                    "message"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "description": "Machine-readable reason. Always `idempotency_key_in_flight` for this body.",
-                      "enum": [
-                        "idempotency_key_in_flight"
-                      ]
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "description": "A retry whose Idempotency-Key is still in flight. Nothing was created by this request. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new.",
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "description": "Machine-readable reason. Always `idempotency_key_in_flight` for this body.",
+                          "enum": [
+                            "idempotency_key_in_flight"
+                          ]
+                        },
+                        "message": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The sentence the caller is shown."
+                        }
+                      }
                     },
-                    "message": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The sentence the caller is shown."
+                    {
+                      "type": "object",
+                      "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
+                      "required": [
+                        "code",
+                        "message",
+                        "choices"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
+                          "enum": [
+                            "organization_selection_required"
+                          ]
+                        },
+                        "message": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The sentence the caller is shown."
+                        },
+                        "choices": {
+                          "type": "array",
+                          "minItems": 2,
+                          "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
+                          "items": {
+                            "type": "object",
+                            "description": "An organization the call could act in. Same fields as AvailableOrganization.",
+                            "required": [
+                              "id",
+                              "name",
+                              "description"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "x-go-type": "uuid.UUID",
+                                "x-go-type-import": {
+                                  "path": "github.com/gofrs/uuid"
+                                },
+                                "description": "Organization ID.",
+                                "x-go-name": "ID"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "Name of the organization."
+                              },
+                              "description": {
+                                "type": "string",
+                                "description": "Description of the organization."
+                              }
+                            }
+                          }
+                        }
+                      }
                     }
-                  }
+                  ]
                 }
               }
             }
@@ -2055,7 +2922,7 @@ const ScheduleSchema: Record<string, unknown> = {
                 "schema": {
                   "$schema": "http://json-schema.org/draft-07/schema#",
                   "title": "Schedule Schema",
-                  "description": "Server-returned schedule. A schedule is a job: an action to run, what it\nacts on (`targetType`, `targetId`) and its parameters, when it is due\n(`runAt`, `nextRunAt`, `recurrence` in `timezone`), its retry budget and\nits outcome. Schedules belong to an organization and may be linked to a\nworkspace. A worker takes a schedule through the generic `claim`\nconstruct (`POST /api/claims` with `resourceType` `schedule`); there is\nno schedule-specific claim route. While the claim is live no other worker\ncan take the schedule, and a claim past its `expiresAt` is stale so the\nschedule is claimable again. Releasing the claim records the run's\noutcome on the schedule in the same transaction (see `status`). The\n`claim` and the status values `assigned`, `claimed` and `running` are\nserver-managed. Pausing is data, not an operation: a client sets `paused`\n(and optionally `pauseReason`) on create or update, and the server\nrecords `pausedAt` and `pausedBy`. Fields marked readOnly are\nserver-managed and ignored on input.\n",
+                  "description": "Server-returned schedule. A schedule is a job: an action to run, what it\nacts on (`targetType`, `targetId`) and its parameters, when it is due\n(`runAt`, `nextRunAt`, `recurrence` in `timezone`), its retry budget and\nits outcome. Schedules belong to an organization and may be linked to a\nworkspace. A worker takes a schedule through the generic `claim`\nconstruct (`POST /api/claims` with `resourceType` `schedule`); there is\nno schedule-specific claim route. While the claim is live no other worker\ncan take the schedule, and a claim past its `expiresAt` is stale so the\nschedule is claimable again. Releasing the claim records the run's\noutcome on the schedule in the same transaction (see `status`,\n`lastOutcome` and `lastOutcomeEventId`). The `claim` and the status\nvalues `assigned`, `claimed` and `running` are server-managed; taking the\nclaim sets `running`. Pausing is data, not an operation: a client sets\n`paused` (and optionally `pauseReason`) on create or update, and the\nserver records `pausedAt` and `pausedBy`. Cancelling is data too: a\nclient sets `status` `cancelled`, and the schedule is never claimed\nagain until it is re-armed. Server-managed fields are absent from\nSchedulePayload, so a write that carries one is refused\n(docs/schedule-contract.md).\n",
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
@@ -2140,7 +3007,7 @@ const ScheduleSchema: Record<string, unknown> = {
                     },
                     "action": {
                       "type": "string",
-                      "description": "The action the worker runs when it holds the schedule's claim, for example a command name.",
+                      "description": "The command the posting client runs when it holds the schedule's claim, one of `ScheduleAction` (a write refuses any other). A schedule stored before writes were checked may carry another value; the posting client skips such a schedule as invalid.\n",
                       "minLength": 1,
                       "maxLength": 255,
                       "x-oapi-codegen-extra-tags": {
@@ -2176,8 +3043,7 @@ const ScheduleSchema: Record<string, unknown> = {
                       "x-order": 8
                     },
                     "params": {
-                      "type": "object",
-                      "description": "Action parameters, stored as a JSON blob. What the schedule acts on belongs in `targetType` and `targetId`, not here.",
+                      "description": "The action's parameters in the typed layout of `ScheduleParams`: the server-assigned `rowNumber`, the `profile`, `platform`, `driverMode`, and the action's own `args`. Stored as one JSON document, so the Go type stays a map. What the schedule acts on belongs in `targetType` and `targetId`, not here.\n",
                       "x-go-type": "core.Map",
                       "x-go-type-import": {
                         "path": "github.com/meshery/schemas/models/core",
@@ -2187,7 +3053,174 @@ const ScheduleSchema: Record<string, unknown> = {
                       "x-oapi-codegen-extra-tags": {
                         "db": "params"
                       },
-                      "x-order": 9
+                      "x-order": 9,
+                      "type": "object",
+                      "required": [
+                        "rowNumber"
+                      ],
+                      "properties": {
+                        "rowNumber": {
+                          "type": "integer",
+                          "format": "int64",
+                          "minimum": 1,
+                          "description": "The schedule's activity number: assigned by the server in the\ncreate transaction (one more than the highest number the\norganization's schedules have used, soft-deleted ones included)\nand unique among the live schedules of the organization. Never\nclient-settable and never changed by an update.\n",
+                          "x-order": 1
+                        },
+                        "profile": {
+                          "type": "string",
+                          "description": "Name of the publishing profile the action runs as.",
+                          "minLength": 1,
+                          "maxLength": 255,
+                          "x-order": 2
+                        },
+                        "platform": {
+                          "x-order": 3,
+                          "type": "string",
+                          "description": "The platform a schedule's action runs on. `all` runs it on every\nplatform the action supports; an omitted `params.platform` reads as\n`all`. `tiktok` is accepted for `post` only. Which platforms each\naction accepts is the `x-platforms` map on `ScheduleAction`.\n",
+                          "enum": [
+                            "all",
+                            "bluesky",
+                            "github",
+                            "hn",
+                            "layer5",
+                            "linkedin",
+                            "meshery",
+                            "reddit",
+                            "slack",
+                            "x",
+                            "youtube",
+                            "tiktok"
+                          ],
+                          "x-enum-varnames": [
+                            "SchedulePlatformAll",
+                            "SchedulePlatformBluesky",
+                            "SchedulePlatformGithub",
+                            "SchedulePlatformHn",
+                            "SchedulePlatformLayer5",
+                            "SchedulePlatformLinkedin",
+                            "SchedulePlatformMeshery",
+                            "SchedulePlatformReddit",
+                            "SchedulePlatformSlack",
+                            "SchedulePlatformX",
+                            "SchedulePlatformYoutube",
+                            "SchedulePlatformTiktok"
+                          ]
+                        },
+                        "driverMode": {
+                          "x-order": 4,
+                          "type": "string",
+                          "description": "How the desktop app drives the browser for the run. `default` (the\nvalue an omitted `params.driverMode` reads as) lets the app choose.\n",
+                          "enum": [
+                            "default",
+                            "extension",
+                            "extension-classic",
+                            "extension-background",
+                            "cdp",
+                            "persistent"
+                          ],
+                          "x-enum-varnames": [
+                            "ScheduleDriverModeDefault",
+                            "ScheduleDriverModeExtension",
+                            "ScheduleDriverModeExtensionClassic",
+                            "ScheduleDriverModeExtensionBackground",
+                            "ScheduleDriverModeCdp",
+                            "ScheduleDriverModePersistent"
+                          ]
+                        },
+                        "args": {
+                          "x-order": 5,
+                          "type": "object",
+                          "additionalProperties": false,
+                          "description": "The action's own options, in camelCase; the posting client maps\neach key to its command's flag (`olderThan` to `--older-than`).\nThis schema is the union of every action's keys; the keys one\naction accepts, and the ones it requires, are the component\n`x-args-schema` names for it on `ScheduleAction`, and a server\nrefuses a key the action does not accept with 400. The run's Posture\nand visibility are not arguments: they are the schedule's `posture`\nand `visibility`.\n",
+                          "properties": {
+                            "target": {
+                              "type": "string",
+                              "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                              "minLength": 1,
+                              "maxLength": 2048
+                            },
+                            "amplify": {
+                              "type": "string",
+                              "description": "A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc.",
+                              "minLength": 1,
+                              "maxLength": 2048
+                            },
+                            "message": {
+                              "type": "string",
+                              "description": "The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc.",
+                              "minLength": 1,
+                              "maxLength": 10000
+                            },
+                            "page": {
+                              "type": "string",
+                              "description": "The page `invite` invites connections to follow.",
+                              "minLength": 1,
+                              "maxLength": 2048
+                            },
+                            "source": {
+                              "type": "string",
+                              "description": "Where `invite` finds the people to invite. The client's default is `scrape`.",
+                              "minLength": 1,
+                              "maxLength": 255
+                            },
+                            "limit": {
+                              "type": "integer",
+                              "description": "The most people or accounts one run acts on. For `follow`, 0 follows the target alone.",
+                              "minimum": 0
+                            },
+                            "olderThan": {
+                              "type": "integer",
+                              "description": "For `withdraw`, the age in days an invitation must exceed.",
+                              "minimum": 0
+                            },
+                            "lookback": {
+                              "type": "integer",
+                              "description": "For `analytics`, how many days back to collect.",
+                              "minimum": 0
+                            },
+                            "sample": {
+                              "type": "integer",
+                              "description": "How many roster entries `connect` or `reconcile` samples.",
+                              "minimum": 0
+                            },
+                            "apply": {
+                              "type": "boolean",
+                              "description": "For `withdraw`, `reconcile` and `connect`, act instead of previewing."
+                            },
+                            "reconcile": {
+                              "type": "boolean",
+                              "description": "For `connect`, reconcile the roster first."
+                            },
+                            "connections": {
+                              "type": "string",
+                              "description": "File name of a connections export in the desktop app's own data\nfolder, where the app resolves it. A name only: a path (a `/` or\n`\\`, or a leading `.`) is refused, so a write cannot point the app\nat any other file on the computer that runs the schedule.\n",
+                              "minLength": 1,
+                              "maxLength": 255,
+                              "pattern": "^[^/\\\\.][^/\\\\]*$"
+                            },
+                            "exclude": {
+                              "type": "string",
+                              "description": "Comma-separated accounts or items the run leaves alone.",
+                              "minLength": 1,
+                              "maxLength": 2048
+                            },
+                            "headless": {
+                              "type": "boolean",
+                              "description": "Run the browser without a window (true) or with one (false). Omitted lets the app choose."
+                            },
+                            "verbose": {
+                              "type": "boolean",
+                              "description": "Write a detailed run log."
+                            }
+                          }
+                        },
+                        "heldMaxRetries": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Bookkeeping of the posting client while it raised `maxRetries` for one granted retry.",
+                          "x-order": 6
+                        }
+                      }
                     },
                     "enabled": {
                       "type": "boolean",
@@ -2253,7 +3286,7 @@ const ScheduleSchema: Record<string, unknown> = {
                     },
                     "status": {
                       "type": "string",
-                      "description": "Lifecycle status of a schedule. `pending`: created, not yet\ndue-scheduled. `scheduled`: waiting for its due time. `assigned`:\ndesignated for a particular worker but not yet claimed. `claimed`: a\nworker holds the claim and has not started. `running`: the claim\nholder is executing it. `retrying`: the last attempt failed and\nanother is due. `completed`, `failed` and `cancelled` are terminal\nfor a run-once schedule; a recurring schedule returns to `scheduled`\nwhen its claim is released with a `completed` outcome.\n",
+                      "description": "Lifecycle status of a schedule. `pending`: created, not yet\ndue-scheduled. `scheduled`: waiting for its due time. `assigned`:\ndesignated for a particular worker but not yet claimed. `claimed`: a\nworker holds the claim and has not started. `running`: a worker\ntook the claim (the claim sets it) and has not released it; once\nthat claim is stale the schedule is claimable again whatever its\nstored `running`. `retrying`: the last attempt failed and\nanother is due. `completed` and `failed` are terminal for a run-once\nschedule; a recurring schedule returns to `scheduled` when its claim\nis released. `cancelled` is set by a client (it needs the Cancel\nschedule key) or by a run-once release with a `cancelled` outcome; a\ncancelled schedule is never claimed until a client re-arms it with\n`scheduled`.\n",
                       "enum": [
                         "pending",
                         "scheduled",
@@ -2264,6 +3297,17 @@ const ScheduleSchema: Record<string, unknown> = {
                         "completed",
                         "failed",
                         "cancelled"
+                      ],
+                      "x-enum-varnames": [
+                        "Pending",
+                        "Scheduled",
+                        "Assigned",
+                        "Claimed",
+                        "Running",
+                        "Retrying",
+                        "Completed",
+                        "Failed",
+                        "Cancelled"
                       ],
                       "x-oapi-codegen-extra-tags": {
                         "db": "status"
@@ -2682,7 +3726,65 @@ const ScheduleSchema: Record<string, unknown> = {
                         "public",
                         "org",
                         "private"
+                      ],
+                      "x-enum-varnames": [
+                        "ScheduleVisibilityPublic",
+                        "ScheduleVisibilityOrg",
+                        "ScheduleVisibilityPrivate"
                       ]
+                    },
+                    "dryRun": {
+                      "type": "boolean",
+                      "description": "Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.\n",
+                      "default": false,
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "dry_run"
+                      },
+                      "x-order": 30
+                    },
+                    "createdByClient": {
+                      "type": "string",
+                      "description": "OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created.\n",
+                      "maxLength": 255,
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "created_by_client",
+                        "json": "createdByClient,omitempty"
+                      },
+                      "x-order": 31
+                    },
+                    "lastOutcome": {
+                      "type": "string",
+                      "description": "The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.\n",
+                      "enum": [
+                        "completed",
+                        "failed",
+                        "cancelled"
+                      ],
+                      "x-enum-varnames": [
+                        "ScheduleLastOutcomeCompleted",
+                        "ScheduleLastOutcomeFailed",
+                        "ScheduleLastOutcomeCancelled"
+                      ],
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "last_outcome",
+                        "json": "lastOutcome,omitempty"
+                      },
+                      "x-order": 32
+                    },
+                    "lastOutcomeEventId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
+                      "x-go-name": "LastOutcomeEventID",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "last_outcome_event_id",
+                        "json": "lastOutcomeEventId,omitempty"
+                      },
+                      "x-order": 33
                     }
                   }
                 }
@@ -2867,7 +3969,14 @@ const ScheduleSchema: Record<string, unknown> = {
         ],
         "summary": "Update a schedule",
         "operationId": "updateSchedule",
-        "description": "Updates the client-settable fields present in the payload; an\nomitted optional field keeps its stored value, and `null` clears a\nnullable one (`workspaceId`, `runAt`, `nextRunAt`, and `targetType`\nwith `targetId`). `status` accepts only\n`pending`, `scheduled` and `cancelled`. Pause or resume the schedule\nby setting `paused` (with an optional `pauseReason`); the server then\nrecords `pausedAt` and `pausedBy`. Pausing a paused schedule keeps\nits original `pausedAt`; omitting `paused` leaves the pause\nunchanged. The optional `If-Match` header makes the write\nconditional on the entity tag the schedule carried when it was read:\nwhen it no longer matches, the request is refused with 412 and\nnothing is written. Without `If-Match` the write is unconditional.\n",
+        "x-mcp": {
+          "expose": true,
+          "title": "Change, pause, cancel or re-run a schedule",
+          "scope": "schedule:write",
+          "destructive": true,
+          "description": "Changes the schedule with the given ID. Send `name` and `action` on every call; any other field you omit keeps its stored value. Send `expectedUpdatedAt` with the `updatedAt` of your latest read: a stale value answers 412 and changes nothing. `params`, when sent, replaces the stored params as a whole, so send `profile`, `platform` and `args` together; never send `params.rowNumber`, which the server keeps (sending it answers 400). Pause or resume the schedule with `paused` (and an optional `pauseReason`). Cancel it with `status` `cancelled`: it is never claimed again, a run already in progress finishes, and it stays readable; cancelling needs the Cancel schedule permission. Run a schedule again now with `status` `scheduled`, `nextRunAt` now and `retryCount` 0; a desktop app of the organization usually picks it up within about a minute. Set `dryRun` to rehearse runs without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. When the organization's plan has publish approval, a change that leaves an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 for an AI app when the write adds or re-arms engagement (it changes `action`, `params`, `dryRun`, `runAt` or `nextRunAt`, or sets `status` scheduled or pending, `paused` false or `enabled` true); a write that only cancels, pauses or disables is never refused for approval. An `X-Current-Orgid` that is not a UUID answers 400."
+        },
+        "description": "Updates the client-settable fields present in the payload; an\nomitted optional field keeps its stored value, and `null` clears a\nnullable one (`workspaceId`, `runAt`, `nextRunAt`, and `targetType`\nwith `targetId`). `name` and `action` are sent on every update.\n`params`, when present, replaces the stored params as a whole except\n`params.rowNumber`, which the server keeps; a payload that carries\n`params.rowNumber` is refused with 400. `action`, `params` and the\naction's `args` are validated as on create. `status` accepts only\n`pending`, `scheduled` and `cancelled`. A write that moves a\nschedule into `cancelled` also requires the Cancel schedule key\n(403 otherwise, and nothing is written); it clears `nextRunAt`, the\nschedule is never claimed again while it stays cancelled, and a\nclaim already held runs to its release, which leaves the schedule\n`cancelled`. Re-arm a cancelled or finished schedule with `status`\n`scheduled` and a `nextRunAt` (and `retryCount` 0). Pause or resume\nthe schedule by setting `paused` (with an optional `pauseReason`);\nthe server then records `pausedAt` and `pausedBy`. Pausing a paused\nschedule keeps its original `pausedAt`; omitting `paused` leaves the\npause unchanged.\nApproval: when the organization's plan has publish approval, a write\nby an AI app that leaves the schedule an ad-hoc engagement schedule\nwith `dryRun` false is refused with 403 and nothing is written, but\nonly when the write adds or re-arms engagement: it changes `action`,\n`params`, `dryRun`, `runAt` or `nextRunAt`, or sets `status`\nscheduled or pending, `paused` false or `enabled` true. A write that\nonly cancels (`status` cancelled, guarded by Cancel schedule), pauses\n(`paused` true) or disables (`enabled` false) is never refused for\napproval.\nTwo preconditions make the write conditional, and either may be\nsent: the optional `If-Match` header carries the entity tag the\nschedule had when it was read, and the optional `expectedUpdatedAt`\nbody field carries its `updatedAt`. When the one sent no longer\nmatches, the request is refused with 412 and nothing is written.\nWithout either the write is unconditional. A tool sends\n`expectedUpdatedAt`; `If-Match` is for HTTP clients that read the\n`ETag` header.\n",
         "parameters": [
           {
             "name": "scheduleId",
@@ -2893,6 +4002,18 @@ const ScheduleSchema: Record<string, unknown> = {
               "type": "string",
               "maxLength": 255
             }
+          },
+          {
+            "name": "X-Current-Orgid",
+            "in": "header",
+            "required": false,
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "schema": {
+              "type": "string",
+              "minLength": 36,
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            }
           }
         ],
         "requestBody": {
@@ -2902,7 +4023,7 @@ const ScheduleSchema: Record<string, unknown> = {
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
-                "description": "Payload for creating or updating a schedule. Contains only\nclient-settable fields; the owning `organizationId`, `createdBy`, the\nclaim, `pausedAt`, `pausedBy`, `lastRunAt`, `lastError` and the\ntimestamps are server-managed and refused as unknown fields. Pausing\nis a field, not an operation: `paused` pauses or resumes the\nschedule. `status` accepts only `pending`, `scheduled` and\n`cancelled` here (otherwise 400); the other values are set by the\nserver as the schedule is claimed and released.\n",
+                "description": "Payload for creating or updating a schedule. Contains only\nclient-settable fields; the owning `organizationId`, `createdBy`, the\nclaim, `pausedAt`, `pausedBy`, `lastRunAt`, `lastError` and the\ntimestamps are server-managed and refused as unknown fields, as are\n`createdByClient`, `lastOutcome`, `lastOutcomeEventId` and\n`params.rowNumber`. Pausing is a field, not an operation: `paused`\npauses or resumes the schedule. `status` accepts only `pending`,\n`scheduled` and `cancelled` here (otherwise 400); the other values\nare set by the server as the schedule is claimed and released.\n`expectedUpdatedAt` is a precondition, not a stored field.\n",
                 "required": [
                   "name",
                   "action"
@@ -2940,16 +4061,141 @@ const ScheduleSchema: Record<string, unknown> = {
                   },
                   "action": {
                     "type": "string",
-                    "description": "The action the worker runs, for example a command name.",
-                    "minLength": 1,
-                    "maxLength": 255
+                    "description": "The command the posting client runs when it holds the schedule's\nclaim: one of its schedulable commands. Commands that are not here\n(unfollow, find, star, send, session checks, sign-in) cannot be\nscheduled. Three maps keyed by action carry the rest of the\ncontract as data: `x-args-schema` names the component schema of the\naction's `args` (the keys it accepts, their types and the ones it\nrequires), `x-platforms` lists the platforms it may run on (`all`\namong them where it may run on every platform it supports), and\n`x-multi-profile` lists the actions whose `params.profile` may be a\ncomma-separated list or `all`; every other action acts as one\nprofile. `x-ad-hoc` marks the ad-hoc engagement schedules, the ones\nthat act on an audience the person did not queue content for: an\naction mapped to an empty list is always ad-hoc, and an action mapped\nto argument names is ad-hoc when `args` carries any of them. A server\nvalidates a write against these maps, and an AI app's ad-hoc write\nthat is not a dry run follows the approval rule (createSchedule).\n",
+                    "enum": [
+                      "post",
+                      "invite",
+                      "connect",
+                      "accept",
+                      "withdraw",
+                      "reconcile",
+                      "follow",
+                      "comment",
+                      "analytics",
+                      "report"
+                    ],
+                    "x-enum-varnames": [
+                      "ScheduleActionPost",
+                      "ScheduleActionInvite",
+                      "ScheduleActionConnect",
+                      "ScheduleActionAccept",
+                      "ScheduleActionWithdraw",
+                      "ScheduleActionReconcile",
+                      "ScheduleActionFollow",
+                      "ScheduleActionComment",
+                      "ScheduleActionAnalytics",
+                      "ScheduleActionReport"
+                    ],
+                    "x-enumDescriptions": {
+                      "post": "Post the queue - every approved, due content item of the profile and platform - or, with `args.amplify`, amplify one URL.",
+                      "invite": "Invite connections to follow a page (`args.page`).",
+                      "connect": "Connect with suggested people.",
+                      "accept": "Accept pending invitations.",
+                      "withdraw": "Withdraw sent invitations older than `args.olderThan` days; without `args.apply` it only previews.",
+                      "reconcile": "Reconcile the connection roster; without `args.apply` it only reports.",
+                      "follow": "Follow the accounts `args.target` names.",
+                      "comment": "Comment on a post - the queued comment item, or `args.message` on `args.target`.",
+                      "analytics": "Collect analytics for the profile.",
+                      "report": "Build the activity report."
+                    },
+                    "x-args-schema": {
+                      "post": "ScheduleArgsPost",
+                      "invite": "ScheduleArgsInvite",
+                      "connect": "ScheduleArgsConnect",
+                      "accept": "ScheduleArgsAccept",
+                      "withdraw": "ScheduleArgsWithdraw",
+                      "reconcile": "ScheduleArgsReconcile",
+                      "follow": "ScheduleArgsFollow",
+                      "comment": "ScheduleArgsComment",
+                      "analytics": "ScheduleArgsAnalytics",
+                      "report": "ScheduleArgsReport"
+                    },
+                    "x-platforms": {
+                      "post": [
+                        "all",
+                        "bluesky",
+                        "github",
+                        "hn",
+                        "layer5",
+                        "linkedin",
+                        "meshery",
+                        "reddit",
+                        "slack",
+                        "x",
+                        "youtube",
+                        "tiktok"
+                      ],
+                      "invite": [
+                        "all",
+                        "linkedin"
+                      ],
+                      "connect": [
+                        "all",
+                        "linkedin"
+                      ],
+                      "accept": [
+                        "all",
+                        "linkedin"
+                      ],
+                      "withdraw": [
+                        "all",
+                        "linkedin"
+                      ],
+                      "reconcile": [
+                        "all",
+                        "linkedin"
+                      ],
+                      "follow": [
+                        "all",
+                        "bluesky",
+                        "github",
+                        "x"
+                      ],
+                      "comment": [
+                        "all",
+                        "bluesky",
+                        "linkedin",
+                        "reddit"
+                      ],
+                      "analytics": [
+                        "all",
+                        "bluesky",
+                        "linkedin",
+                        "x",
+                        "youtube"
+                      ],
+                      "report": [
+                        "all"
+                      ]
+                    },
+                    "x-multi-profile": [
+                      "post",
+                      "invite",
+                      "accept",
+                      "follow",
+                      "comment",
+                      "analytics",
+                      "report"
+                    ],
+                    "x-ad-hoc": {
+                      "follow": [],
+                      "invite": [],
+                      "connect": [],
+                      "accept": [],
+                      "post": [
+                        "amplify"
+                      ],
+                      "comment": [
+                        "message"
+                      ]
+                    }
                   },
                   "targetType": {
+                    "description": "Type of the resource the schedule acts on (`content_item` or\n`profile` where the server serves them). Stored and checked, but\nthe posting client does not act on it yet: a `post` schedule\nposts every approved, due queue item of its profile and platform\nuntil the client supports a `content_item` target.\n",
                     "x-oapi-codegen-extra-tags": {
                       "json": "targetType,omitempty"
                     },
                     "type": "string",
-                    "description": "Type of the resource the schedule acts on, named the way a claim's\n`resourceType` is (lowercase snake_case construct name, for example\n`content_item` or `profile`). A server verifies the target types it\nserves and refuses others with 400. Set together with `targetId` or\nnot at all.\n",
                     "pattern": "^[a-z][a-z0-9_]*$",
                     "minLength": 1,
                     "maxLength": 64
@@ -2969,13 +4215,179 @@ const ScheduleSchema: Record<string, unknown> = {
                   },
                   "params": {
                     "type": "object",
-                    "description": "Action parameters, stored as a JSON blob.",
-                    "x-go-type": "core.Map",
-                    "x-go-type-import": {
-                      "path": "github.com/meshery/schemas/models/core",
-                      "name": "core"
-                    },
-                    "x-go-type-skip-optional-pointer": true
+                    "additionalProperties": false,
+                    "description": "Client-settable schedule parameters. Sent on a write, it replaces the\nstored parameters as a whole, except `rowNumber`, which the server\nassigns on create and keeps on every update; a payload that carries\n`rowNumber` is refused with 400, as is any other key not listed here.\n`profile` is required unless the action is `report`, and the server\nchecks `platform` and `args` against the action (`ScheduleAction`).\n",
+                    "properties": {
+                      "profile": {
+                        "type": "string",
+                        "description": "Name of the publishing profile the action runs as. A\ncomma-separated list or `all` is accepted only for the actions in\n`x-multi-profile` on `ScheduleAction`. Required unless the action\nis `report`.\n",
+                        "minLength": 1,
+                        "maxLength": 255,
+                        "x-order": 1
+                      },
+                      "platform": {
+                        "x-order": 2,
+                        "type": "string",
+                        "description": "The platform a schedule's action runs on. `all` runs it on every\nplatform the action supports; an omitted `params.platform` reads as\n`all`. `tiktok` is accepted for `post` only. Which platforms each\naction accepts is the `x-platforms` map on `ScheduleAction`.\n",
+                        "enum": [
+                          "all",
+                          "bluesky",
+                          "github",
+                          "hn",
+                          "layer5",
+                          "linkedin",
+                          "meshery",
+                          "reddit",
+                          "slack",
+                          "x",
+                          "youtube",
+                          "tiktok"
+                        ],
+                        "x-enum-varnames": [
+                          "SchedulePlatformAll",
+                          "SchedulePlatformBluesky",
+                          "SchedulePlatformGithub",
+                          "SchedulePlatformHn",
+                          "SchedulePlatformLayer5",
+                          "SchedulePlatformLinkedin",
+                          "SchedulePlatformMeshery",
+                          "SchedulePlatformReddit",
+                          "SchedulePlatformSlack",
+                          "SchedulePlatformX",
+                          "SchedulePlatformYoutube",
+                          "SchedulePlatformTiktok"
+                        ]
+                      },
+                      "driverMode": {
+                        "x-order": 3,
+                        "type": "string",
+                        "description": "How the desktop app drives the browser for the run. `default` (the\nvalue an omitted `params.driverMode` reads as) lets the app choose.\n",
+                        "enum": [
+                          "default",
+                          "extension",
+                          "extension-classic",
+                          "extension-background",
+                          "cdp",
+                          "persistent"
+                        ],
+                        "x-enum-varnames": [
+                          "ScheduleDriverModeDefault",
+                          "ScheduleDriverModeExtension",
+                          "ScheduleDriverModeExtensionClassic",
+                          "ScheduleDriverModeExtensionBackground",
+                          "ScheduleDriverModeCdp",
+                          "ScheduleDriverModePersistent"
+                        ]
+                      },
+                      "args": {
+                        "x-order": 4,
+                        "type": "object",
+                        "additionalProperties": false,
+                        "description": "The action's own options, in camelCase; the posting client maps\neach key to its command's flag (`olderThan` to `--older-than`).\nThis schema is the union of every action's keys; the keys one\naction accepts, and the ones it requires, are the component\n`x-args-schema` names for it on `ScheduleAction`, and a server\nrefuses a key the action does not accept with 400. The run's Posture\nand visibility are not arguments: they are the schedule's `posture`\nand `visibility`.\n",
+                        "properties": {
+                          "target": {
+                            "type": "string",
+                            "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                            "minLength": 1,
+                            "maxLength": 2048
+                          },
+                          "amplify": {
+                            "type": "string",
+                            "description": "A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc.",
+                            "minLength": 1,
+                            "maxLength": 2048
+                          },
+                          "message": {
+                            "type": "string",
+                            "description": "The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc.",
+                            "minLength": 1,
+                            "maxLength": 10000
+                          },
+                          "page": {
+                            "type": "string",
+                            "description": "The page `invite` invites connections to follow.",
+                            "minLength": 1,
+                            "maxLength": 2048
+                          },
+                          "source": {
+                            "type": "string",
+                            "description": "Where `invite` finds the people to invite. The client's default is `scrape`.",
+                            "minLength": 1,
+                            "maxLength": 255
+                          },
+                          "limit": {
+                            "type": "integer",
+                            "description": "The most people or accounts one run acts on. For `follow`, 0 follows the target alone.",
+                            "minimum": 0
+                          },
+                          "olderThan": {
+                            "type": "integer",
+                            "description": "For `withdraw`, the age in days an invitation must exceed.",
+                            "minimum": 0
+                          },
+                          "lookback": {
+                            "type": "integer",
+                            "description": "For `analytics`, how many days back to collect.",
+                            "minimum": 0
+                          },
+                          "sample": {
+                            "type": "integer",
+                            "description": "How many roster entries `connect` or `reconcile` samples.",
+                            "minimum": 0
+                          },
+                          "apply": {
+                            "type": "boolean",
+                            "description": "For `withdraw`, `reconcile` and `connect`, act instead of previewing."
+                          },
+                          "reconcile": {
+                            "type": "boolean",
+                            "description": "For `connect`, reconcile the roster first."
+                          },
+                          "connections": {
+                            "type": "string",
+                            "description": "File name of a connections export in the desktop app's own data\nfolder, where the app resolves it. A name only: a path (a `/` or\n`\\`, or a leading `.`) is refused, so a write cannot point the app\nat any other file on the computer that runs the schedule.\n",
+                            "minLength": 1,
+                            "maxLength": 255,
+                            "pattern": "^[^/\\\\.][^/\\\\]*$"
+                          },
+                          "exclude": {
+                            "type": "string",
+                            "description": "Comma-separated accounts or items the run leaves alone.",
+                            "minLength": 1,
+                            "maxLength": 2048
+                          },
+                          "headless": {
+                            "type": "boolean",
+                            "description": "Run the browser without a window (true) or with one (false). Omitted lets the app choose."
+                          },
+                          "verbose": {
+                            "type": "boolean",
+                            "description": "Write a detailed run log."
+                          }
+                        }
+                      },
+                      "heldMaxRetries": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Bookkeeping of the posting client: the schedule's own\n`maxRetries` while the client raised it for one retry its Posture\ngranted. Written and removed by that client only; other clients\nleave it out.\n",
+                        "x-order": 5
+                      }
+                    }
+                  },
+                  "dryRun": {
+                    "type": "boolean",
+                    "description": "`true` makes every run a rehearsal: the posting client walks the\naction without acting on any platform and records nothing as\ndone, then releases the claim with the rehearsal's outcome and\nevent. Omitted on create it is false; omitted on update it is\nkept. A dry-run schedule is never held by the approval rule.\n",
+                    "x-oapi-codegen-extra-tags": {
+                      "json": "dryRun,omitempty"
+                    }
+                  },
+                  "expectedUpdatedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Precondition for an update: the `updatedAt` the schedule carried\nwhen it was last read. When it no longer equals the stored\n`updatedAt` the update is refused with 412 and nothing is\nwritten. Ignored on create.\n",
+                    "x-oapi-codegen-extra-tags": {
+                      "json": "expectedUpdatedAt,omitempty"
+                    }
                   },
                   "enabled": {
                     "type": "boolean",
@@ -3021,17 +4433,16 @@ const ScheduleSchema: Record<string, unknown> = {
                   },
                   "status": {
                     "type": "string",
-                    "description": "Lifecycle status of a schedule. `pending`: created, not yet\ndue-scheduled. `scheduled`: waiting for its due time. `assigned`:\ndesignated for a particular worker but not yet claimed. `claimed`: a\nworker holds the claim and has not started. `running`: the claim\nholder is executing it. `retrying`: the last attempt failed and\nanother is due. `completed`, `failed` and `cancelled` are terminal\nfor a run-once schedule; a recurring schedule returns to `scheduled`\nwhen its claim is released with a `completed` outcome.\n",
+                    "description": "The statuses a client may write. `pending` and `scheduled` arm the\nschedule; `cancelled` ends it without deleting it (moving a schedule\ninto `cancelled` needs the Cancel schedule key). Every other\n`ScheduleStatus` value is set by the server as the schedule is\nclaimed and released.\n",
                     "enum": [
                       "pending",
                       "scheduled",
-                      "assigned",
-                      "claimed",
-                      "running",
-                      "retrying",
-                      "completed",
-                      "failed",
                       "cancelled"
+                    ],
+                    "x-enum-varnames": [
+                      "ScheduleWritableStatusPending",
+                      "ScheduleWritableStatusScheduled",
+                      "ScheduleWritableStatusCancelled"
                     ]
                   },
                   "retryCount": {
@@ -3089,6 +4500,11 @@ const ScheduleSchema: Record<string, unknown> = {
                       "public",
                       "org",
                       "private"
+                    ],
+                    "x-enum-varnames": [
+                      "ScheduleVisibilityPublic",
+                      "ScheduleVisibilityOrg",
+                      "ScheduleVisibilityPrivate"
                     ]
                   }
                 }
@@ -3112,7 +4528,7 @@ const ScheduleSchema: Record<string, unknown> = {
                 "schema": {
                   "$schema": "http://json-schema.org/draft-07/schema#",
                   "title": "Schedule Schema",
-                  "description": "Server-returned schedule. A schedule is a job: an action to run, what it\nacts on (`targetType`, `targetId`) and its parameters, when it is due\n(`runAt`, `nextRunAt`, `recurrence` in `timezone`), its retry budget and\nits outcome. Schedules belong to an organization and may be linked to a\nworkspace. A worker takes a schedule through the generic `claim`\nconstruct (`POST /api/claims` with `resourceType` `schedule`); there is\nno schedule-specific claim route. While the claim is live no other worker\ncan take the schedule, and a claim past its `expiresAt` is stale so the\nschedule is claimable again. Releasing the claim records the run's\noutcome on the schedule in the same transaction (see `status`). The\n`claim` and the status values `assigned`, `claimed` and `running` are\nserver-managed. Pausing is data, not an operation: a client sets `paused`\n(and optionally `pauseReason`) on create or update, and the server\nrecords `pausedAt` and `pausedBy`. Fields marked readOnly are\nserver-managed and ignored on input.\n",
+                  "description": "Server-returned schedule. A schedule is a job: an action to run, what it\nacts on (`targetType`, `targetId`) and its parameters, when it is due\n(`runAt`, `nextRunAt`, `recurrence` in `timezone`), its retry budget and\nits outcome. Schedules belong to an organization and may be linked to a\nworkspace. A worker takes a schedule through the generic `claim`\nconstruct (`POST /api/claims` with `resourceType` `schedule`); there is\nno schedule-specific claim route. While the claim is live no other worker\ncan take the schedule, and a claim past its `expiresAt` is stale so the\nschedule is claimable again. Releasing the claim records the run's\noutcome on the schedule in the same transaction (see `status`,\n`lastOutcome` and `lastOutcomeEventId`). The `claim` and the status\nvalues `assigned`, `claimed` and `running` are server-managed; taking the\nclaim sets `running`. Pausing is data, not an operation: a client sets\n`paused` (and optionally `pauseReason`) on create or update, and the\nserver records `pausedAt` and `pausedBy`. Cancelling is data too: a\nclient sets `status` `cancelled`, and the schedule is never claimed\nagain until it is re-armed. Server-managed fields are absent from\nSchedulePayload, so a write that carries one is refused\n(docs/schedule-contract.md).\n",
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
@@ -3197,7 +4613,7 @@ const ScheduleSchema: Record<string, unknown> = {
                     },
                     "action": {
                       "type": "string",
-                      "description": "The action the worker runs when it holds the schedule's claim, for example a command name.",
+                      "description": "The command the posting client runs when it holds the schedule's claim, one of `ScheduleAction` (a write refuses any other). A schedule stored before writes were checked may carry another value; the posting client skips such a schedule as invalid.\n",
                       "minLength": 1,
                       "maxLength": 255,
                       "x-oapi-codegen-extra-tags": {
@@ -3233,8 +4649,7 @@ const ScheduleSchema: Record<string, unknown> = {
                       "x-order": 8
                     },
                     "params": {
-                      "type": "object",
-                      "description": "Action parameters, stored as a JSON blob. What the schedule acts on belongs in `targetType` and `targetId`, not here.",
+                      "description": "The action's parameters in the typed layout of `ScheduleParams`: the server-assigned `rowNumber`, the `profile`, `platform`, `driverMode`, and the action's own `args`. Stored as one JSON document, so the Go type stays a map. What the schedule acts on belongs in `targetType` and `targetId`, not here.\n",
                       "x-go-type": "core.Map",
                       "x-go-type-import": {
                         "path": "github.com/meshery/schemas/models/core",
@@ -3244,7 +4659,174 @@ const ScheduleSchema: Record<string, unknown> = {
                       "x-oapi-codegen-extra-tags": {
                         "db": "params"
                       },
-                      "x-order": 9
+                      "x-order": 9,
+                      "type": "object",
+                      "required": [
+                        "rowNumber"
+                      ],
+                      "properties": {
+                        "rowNumber": {
+                          "type": "integer",
+                          "format": "int64",
+                          "minimum": 1,
+                          "description": "The schedule's activity number: assigned by the server in the\ncreate transaction (one more than the highest number the\norganization's schedules have used, soft-deleted ones included)\nand unique among the live schedules of the organization. Never\nclient-settable and never changed by an update.\n",
+                          "x-order": 1
+                        },
+                        "profile": {
+                          "type": "string",
+                          "description": "Name of the publishing profile the action runs as.",
+                          "minLength": 1,
+                          "maxLength": 255,
+                          "x-order": 2
+                        },
+                        "platform": {
+                          "x-order": 3,
+                          "type": "string",
+                          "description": "The platform a schedule's action runs on. `all` runs it on every\nplatform the action supports; an omitted `params.platform` reads as\n`all`. `tiktok` is accepted for `post` only. Which platforms each\naction accepts is the `x-platforms` map on `ScheduleAction`.\n",
+                          "enum": [
+                            "all",
+                            "bluesky",
+                            "github",
+                            "hn",
+                            "layer5",
+                            "linkedin",
+                            "meshery",
+                            "reddit",
+                            "slack",
+                            "x",
+                            "youtube",
+                            "tiktok"
+                          ],
+                          "x-enum-varnames": [
+                            "SchedulePlatformAll",
+                            "SchedulePlatformBluesky",
+                            "SchedulePlatformGithub",
+                            "SchedulePlatformHn",
+                            "SchedulePlatformLayer5",
+                            "SchedulePlatformLinkedin",
+                            "SchedulePlatformMeshery",
+                            "SchedulePlatformReddit",
+                            "SchedulePlatformSlack",
+                            "SchedulePlatformX",
+                            "SchedulePlatformYoutube",
+                            "SchedulePlatformTiktok"
+                          ]
+                        },
+                        "driverMode": {
+                          "x-order": 4,
+                          "type": "string",
+                          "description": "How the desktop app drives the browser for the run. `default` (the\nvalue an omitted `params.driverMode` reads as) lets the app choose.\n",
+                          "enum": [
+                            "default",
+                            "extension",
+                            "extension-classic",
+                            "extension-background",
+                            "cdp",
+                            "persistent"
+                          ],
+                          "x-enum-varnames": [
+                            "ScheduleDriverModeDefault",
+                            "ScheduleDriverModeExtension",
+                            "ScheduleDriverModeExtensionClassic",
+                            "ScheduleDriverModeExtensionBackground",
+                            "ScheduleDriverModeCdp",
+                            "ScheduleDriverModePersistent"
+                          ]
+                        },
+                        "args": {
+                          "x-order": 5,
+                          "type": "object",
+                          "additionalProperties": false,
+                          "description": "The action's own options, in camelCase; the posting client maps\neach key to its command's flag (`olderThan` to `--older-than`).\nThis schema is the union of every action's keys; the keys one\naction accepts, and the ones it requires, are the component\n`x-args-schema` names for it on `ScheduleAction`, and a server\nrefuses a key the action does not accept with 400. The run's Posture\nand visibility are not arguments: they are the schedule's `posture`\nand `visibility`.\n",
+                          "properties": {
+                            "target": {
+                              "type": "string",
+                              "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                              "minLength": 1,
+                              "maxLength": 2048
+                            },
+                            "amplify": {
+                              "type": "string",
+                              "description": "A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc.",
+                              "minLength": 1,
+                              "maxLength": 2048
+                            },
+                            "message": {
+                              "type": "string",
+                              "description": "The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc.",
+                              "minLength": 1,
+                              "maxLength": 10000
+                            },
+                            "page": {
+                              "type": "string",
+                              "description": "The page `invite` invites connections to follow.",
+                              "minLength": 1,
+                              "maxLength": 2048
+                            },
+                            "source": {
+                              "type": "string",
+                              "description": "Where `invite` finds the people to invite. The client's default is `scrape`.",
+                              "minLength": 1,
+                              "maxLength": 255
+                            },
+                            "limit": {
+                              "type": "integer",
+                              "description": "The most people or accounts one run acts on. For `follow`, 0 follows the target alone.",
+                              "minimum": 0
+                            },
+                            "olderThan": {
+                              "type": "integer",
+                              "description": "For `withdraw`, the age in days an invitation must exceed.",
+                              "minimum": 0
+                            },
+                            "lookback": {
+                              "type": "integer",
+                              "description": "For `analytics`, how many days back to collect.",
+                              "minimum": 0
+                            },
+                            "sample": {
+                              "type": "integer",
+                              "description": "How many roster entries `connect` or `reconcile` samples.",
+                              "minimum": 0
+                            },
+                            "apply": {
+                              "type": "boolean",
+                              "description": "For `withdraw`, `reconcile` and `connect`, act instead of previewing."
+                            },
+                            "reconcile": {
+                              "type": "boolean",
+                              "description": "For `connect`, reconcile the roster first."
+                            },
+                            "connections": {
+                              "type": "string",
+                              "description": "File name of a connections export in the desktop app's own data\nfolder, where the app resolves it. A name only: a path (a `/` or\n`\\`, or a leading `.`) is refused, so a write cannot point the app\nat any other file on the computer that runs the schedule.\n",
+                              "minLength": 1,
+                              "maxLength": 255,
+                              "pattern": "^[^/\\\\.][^/\\\\]*$"
+                            },
+                            "exclude": {
+                              "type": "string",
+                              "description": "Comma-separated accounts or items the run leaves alone.",
+                              "minLength": 1,
+                              "maxLength": 2048
+                            },
+                            "headless": {
+                              "type": "boolean",
+                              "description": "Run the browser without a window (true) or with one (false). Omitted lets the app choose."
+                            },
+                            "verbose": {
+                              "type": "boolean",
+                              "description": "Write a detailed run log."
+                            }
+                          }
+                        },
+                        "heldMaxRetries": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Bookkeeping of the posting client while it raised `maxRetries` for one granted retry.",
+                          "x-order": 6
+                        }
+                      }
                     },
                     "enabled": {
                       "type": "boolean",
@@ -3310,7 +4892,7 @@ const ScheduleSchema: Record<string, unknown> = {
                     },
                     "status": {
                       "type": "string",
-                      "description": "Lifecycle status of a schedule. `pending`: created, not yet\ndue-scheduled. `scheduled`: waiting for its due time. `assigned`:\ndesignated for a particular worker but not yet claimed. `claimed`: a\nworker holds the claim and has not started. `running`: the claim\nholder is executing it. `retrying`: the last attempt failed and\nanother is due. `completed`, `failed` and `cancelled` are terminal\nfor a run-once schedule; a recurring schedule returns to `scheduled`\nwhen its claim is released with a `completed` outcome.\n",
+                      "description": "Lifecycle status of a schedule. `pending`: created, not yet\ndue-scheduled. `scheduled`: waiting for its due time. `assigned`:\ndesignated for a particular worker but not yet claimed. `claimed`: a\nworker holds the claim and has not started. `running`: a worker\ntook the claim (the claim sets it) and has not released it; once\nthat claim is stale the schedule is claimable again whatever its\nstored `running`. `retrying`: the last attempt failed and\nanother is due. `completed` and `failed` are terminal for a run-once\nschedule; a recurring schedule returns to `scheduled` when its claim\nis released. `cancelled` is set by a client (it needs the Cancel\nschedule key) or by a run-once release with a `cancelled` outcome; a\ncancelled schedule is never claimed until a client re-arms it with\n`scheduled`.\n",
                       "enum": [
                         "pending",
                         "scheduled",
@@ -3321,6 +4903,17 @@ const ScheduleSchema: Record<string, unknown> = {
                         "completed",
                         "failed",
                         "cancelled"
+                      ],
+                      "x-enum-varnames": [
+                        "Pending",
+                        "Scheduled",
+                        "Assigned",
+                        "Claimed",
+                        "Running",
+                        "Retrying",
+                        "Completed",
+                        "Failed",
+                        "Cancelled"
                       ],
                       "x-oapi-codegen-extra-tags": {
                         "db": "status"
@@ -3739,7 +5332,65 @@ const ScheduleSchema: Record<string, unknown> = {
                         "public",
                         "org",
                         "private"
+                      ],
+                      "x-enum-varnames": [
+                        "ScheduleVisibilityPublic",
+                        "ScheduleVisibilityOrg",
+                        "ScheduleVisibilityPrivate"
                       ]
+                    },
+                    "dryRun": {
+                      "type": "boolean",
+                      "description": "Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.\n",
+                      "default": false,
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "dry_run"
+                      },
+                      "x-order": 30
+                    },
+                    "createdByClient": {
+                      "type": "string",
+                      "description": "OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created.\n",
+                      "maxLength": 255,
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "created_by_client",
+                        "json": "createdByClient,omitempty"
+                      },
+                      "x-order": 31
+                    },
+                    "lastOutcome": {
+                      "type": "string",
+                      "description": "The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.\n",
+                      "enum": [
+                        "completed",
+                        "failed",
+                        "cancelled"
+                      ],
+                      "x-enum-varnames": [
+                        "ScheduleLastOutcomeCompleted",
+                        "ScheduleLastOutcomeFailed",
+                        "ScheduleLastOutcomeCancelled"
+                      ],
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "last_outcome",
+                        "json": "lastOutcome,omitempty"
+                      },
+                      "x-order": 32
+                    },
+                    "lastOutcomeEventId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
+                      "x-go-name": "LastOutcomeEventID",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "last_outcome_event_id",
+                        "json": "lastOutcomeEventId,omitempty"
+                      },
+                      "x-order": 33
                     }
                   }
                 }
@@ -3766,6 +5417,16 @@ const ScheduleSchema: Record<string, unknown> = {
               }
             }
           },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Result not found",
             "content": {
@@ -3776,8 +5437,74 @@ const ScheduleSchema: Record<string, unknown> = {
               }
             }
           },
+          "409": {
+            "description": "Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
+                  "required": [
+                    "code",
+                    "message",
+                    "choices"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
+                      "enum": [
+                        "organization_selection_required"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "choices": {
+                      "type": "array",
+                      "minItems": 2,
+                      "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
+                      "items": {
+                        "type": "object",
+                        "description": "An organization the call could act in. Same fields as AvailableOrganization.",
+                        "required": [
+                          "id",
+                          "name",
+                          "description"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "x-go-type": "uuid.UUID",
+                            "x-go-type-import": {
+                              "path": "github.com/gofrs/uuid"
+                            },
+                            "description": "Organization ID.",
+                            "x-go-name": "ID"
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "Name of the organization."
+                          },
+                          "description": {
+                            "type": "string",
+                            "description": "Description of the organization."
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
           "412": {
-            "description": "Precondition failed - `If-Match` does not match the schedule's current entity tag, so nothing was written. Read the schedule again and reapply the change."
+            "description": "Precondition failed - `If-Match` does not match the schedule's current entity tag, or `expectedUpdatedAt` does not match its current `updatedAt`, so nothing was written. Read the schedule again and reapply the change."
           },
           "429": {
             "description": "Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying.",
@@ -4045,7 +5772,7 @@ const ScheduleSchema: Record<string, unknown> = {
             "description": "Only schedules in this status.",
             "schema": {
               "type": "string",
-              "description": "Lifecycle status of a schedule. `pending`: created, not yet\ndue-scheduled. `scheduled`: waiting for its due time. `assigned`:\ndesignated for a particular worker but not yet claimed. `claimed`: a\nworker holds the claim and has not started. `running`: the claim\nholder is executing it. `retrying`: the last attempt failed and\nanother is due. `completed`, `failed` and `cancelled` are terminal\nfor a run-once schedule; a recurring schedule returns to `scheduled`\nwhen its claim is released with a `completed` outcome.\n",
+              "description": "Lifecycle status of a schedule. `pending`: created, not yet\ndue-scheduled. `scheduled`: waiting for its due time. `assigned`:\ndesignated for a particular worker but not yet claimed. `claimed`: a\nworker holds the claim and has not started. `running`: a worker\ntook the claim (the claim sets it) and has not released it; once\nthat claim is stale the schedule is claimable again whatever its\nstored `running`. `retrying`: the last attempt failed and\nanother is due. `completed` and `failed` are terminal for a run-once\nschedule; a recurring schedule returns to `scheduled` when its claim\nis released. `cancelled` is set by a client (it needs the Cancel\nschedule key) or by a run-once release with a `cancelled` outcome; a\ncancelled schedule is never claimed until a client re-arms it with\n`scheduled`.\n",
               "enum": [
                 "pending",
                 "scheduled",
@@ -4056,6 +5783,17 @@ const ScheduleSchema: Record<string, unknown> = {
                 "completed",
                 "failed",
                 "cancelled"
+              ],
+              "x-enum-varnames": [
+                "Pending",
+                "Scheduled",
+                "Assigned",
+                "Claimed",
+                "Running",
+                "Retrying",
+                "Completed",
+                "Failed",
+                "Cancelled"
               ]
             }
           }
@@ -4096,7 +5834,7 @@ const ScheduleSchema: Record<string, unknown> = {
                         "x-go-type": "Schedule",
                         "$schema": "http://json-schema.org/draft-07/schema#",
                         "title": "Schedule Schema",
-                        "description": "Server-returned schedule. A schedule is a job: an action to run, what it\nacts on (`targetType`, `targetId`) and its parameters, when it is due\n(`runAt`, `nextRunAt`, `recurrence` in `timezone`), its retry budget and\nits outcome. Schedules belong to an organization and may be linked to a\nworkspace. A worker takes a schedule through the generic `claim`\nconstruct (`POST /api/claims` with `resourceType` `schedule`); there is\nno schedule-specific claim route. While the claim is live no other worker\ncan take the schedule, and a claim past its `expiresAt` is stale so the\nschedule is claimable again. Releasing the claim records the run's\noutcome on the schedule in the same transaction (see `status`). The\n`claim` and the status values `assigned`, `claimed` and `running` are\nserver-managed. Pausing is data, not an operation: a client sets `paused`\n(and optionally `pauseReason`) on create or update, and the server\nrecords `pausedAt` and `pausedBy`. Fields marked readOnly are\nserver-managed and ignored on input.\n",
+                        "description": "Server-returned schedule. A schedule is a job: an action to run, what it\nacts on (`targetType`, `targetId`) and its parameters, when it is due\n(`runAt`, `nextRunAt`, `recurrence` in `timezone`), its retry budget and\nits outcome. Schedules belong to an organization and may be linked to a\nworkspace. A worker takes a schedule through the generic `claim`\nconstruct (`POST /api/claims` with `resourceType` `schedule`); there is\nno schedule-specific claim route. While the claim is live no other worker\ncan take the schedule, and a claim past its `expiresAt` is stale so the\nschedule is claimable again. Releasing the claim records the run's\noutcome on the schedule in the same transaction (see `status`,\n`lastOutcome` and `lastOutcomeEventId`). The `claim` and the status\nvalues `assigned`, `claimed` and `running` are server-managed; taking the\nclaim sets `running`. Pausing is data, not an operation: a client sets\n`paused` (and optionally `pauseReason`) on create or update, and the\nserver records `pausedAt` and `pausedBy`. Cancelling is data too: a\nclient sets `status` `cancelled`, and the schedule is never claimed\nagain until it is re-armed. Server-managed fields are absent from\nSchedulePayload, so a write that carries one is refused\n(docs/schedule-contract.md).\n",
                         "type": "object",
                         "additionalProperties": false,
                         "required": [
@@ -4181,7 +5919,7 @@ const ScheduleSchema: Record<string, unknown> = {
                           },
                           "action": {
                             "type": "string",
-                            "description": "The action the worker runs when it holds the schedule's claim, for example a command name.",
+                            "description": "The command the posting client runs when it holds the schedule's claim, one of `ScheduleAction` (a write refuses any other). A schedule stored before writes were checked may carry another value; the posting client skips such a schedule as invalid.\n",
                             "minLength": 1,
                             "maxLength": 255,
                             "x-oapi-codegen-extra-tags": {
@@ -4217,8 +5955,7 @@ const ScheduleSchema: Record<string, unknown> = {
                             "x-order": 8
                           },
                           "params": {
-                            "type": "object",
-                            "description": "Action parameters, stored as a JSON blob. What the schedule acts on belongs in `targetType` and `targetId`, not here.",
+                            "description": "The action's parameters in the typed layout of `ScheduleParams`: the server-assigned `rowNumber`, the `profile`, `platform`, `driverMode`, and the action's own `args`. Stored as one JSON document, so the Go type stays a map. What the schedule acts on belongs in `targetType` and `targetId`, not here.\n",
                             "x-go-type": "core.Map",
                             "x-go-type-import": {
                               "path": "github.com/meshery/schemas/models/core",
@@ -4228,7 +5965,174 @@ const ScheduleSchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "params"
                             },
-                            "x-order": 9
+                            "x-order": 9,
+                            "type": "object",
+                            "required": [
+                              "rowNumber"
+                            ],
+                            "properties": {
+                              "rowNumber": {
+                                "type": "integer",
+                                "format": "int64",
+                                "minimum": 1,
+                                "description": "The schedule's activity number: assigned by the server in the\ncreate transaction (one more than the highest number the\norganization's schedules have used, soft-deleted ones included)\nand unique among the live schedules of the organization. Never\nclient-settable and never changed by an update.\n",
+                                "x-order": 1
+                              },
+                              "profile": {
+                                "type": "string",
+                                "description": "Name of the publishing profile the action runs as.",
+                                "minLength": 1,
+                                "maxLength": 255,
+                                "x-order": 2
+                              },
+                              "platform": {
+                                "x-order": 3,
+                                "type": "string",
+                                "description": "The platform a schedule's action runs on. `all` runs it on every\nplatform the action supports; an omitted `params.platform` reads as\n`all`. `tiktok` is accepted for `post` only. Which platforms each\naction accepts is the `x-platforms` map on `ScheduleAction`.\n",
+                                "enum": [
+                                  "all",
+                                  "bluesky",
+                                  "github",
+                                  "hn",
+                                  "layer5",
+                                  "linkedin",
+                                  "meshery",
+                                  "reddit",
+                                  "slack",
+                                  "x",
+                                  "youtube",
+                                  "tiktok"
+                                ],
+                                "x-enum-varnames": [
+                                  "SchedulePlatformAll",
+                                  "SchedulePlatformBluesky",
+                                  "SchedulePlatformGithub",
+                                  "SchedulePlatformHn",
+                                  "SchedulePlatformLayer5",
+                                  "SchedulePlatformLinkedin",
+                                  "SchedulePlatformMeshery",
+                                  "SchedulePlatformReddit",
+                                  "SchedulePlatformSlack",
+                                  "SchedulePlatformX",
+                                  "SchedulePlatformYoutube",
+                                  "SchedulePlatformTiktok"
+                                ]
+                              },
+                              "driverMode": {
+                                "x-order": 4,
+                                "type": "string",
+                                "description": "How the desktop app drives the browser for the run. `default` (the\nvalue an omitted `params.driverMode` reads as) lets the app choose.\n",
+                                "enum": [
+                                  "default",
+                                  "extension",
+                                  "extension-classic",
+                                  "extension-background",
+                                  "cdp",
+                                  "persistent"
+                                ],
+                                "x-enum-varnames": [
+                                  "ScheduleDriverModeDefault",
+                                  "ScheduleDriverModeExtension",
+                                  "ScheduleDriverModeExtensionClassic",
+                                  "ScheduleDriverModeExtensionBackground",
+                                  "ScheduleDriverModeCdp",
+                                  "ScheduleDriverModePersistent"
+                                ]
+                              },
+                              "args": {
+                                "x-order": 5,
+                                "type": "object",
+                                "additionalProperties": false,
+                                "description": "The action's own options, in camelCase; the posting client maps\neach key to its command's flag (`olderThan` to `--older-than`).\nThis schema is the union of every action's keys; the keys one\naction accepts, and the ones it requires, are the component\n`x-args-schema` names for it on `ScheduleAction`, and a server\nrefuses a key the action does not accept with 400. The run's Posture\nand visibility are not arguments: they are the schedule's `posture`\nand `visibility`.\n",
+                                "properties": {
+                                  "target": {
+                                    "type": "string",
+                                    "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                                    "minLength": 1,
+                                    "maxLength": 2048
+                                  },
+                                  "amplify": {
+                                    "type": "string",
+                                    "description": "A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc.",
+                                    "minLength": 1,
+                                    "maxLength": 2048
+                                  },
+                                  "message": {
+                                    "type": "string",
+                                    "description": "The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc.",
+                                    "minLength": 1,
+                                    "maxLength": 10000
+                                  },
+                                  "page": {
+                                    "type": "string",
+                                    "description": "The page `invite` invites connections to follow.",
+                                    "minLength": 1,
+                                    "maxLength": 2048
+                                  },
+                                  "source": {
+                                    "type": "string",
+                                    "description": "Where `invite` finds the people to invite. The client's default is `scrape`.",
+                                    "minLength": 1,
+                                    "maxLength": 255
+                                  },
+                                  "limit": {
+                                    "type": "integer",
+                                    "description": "The most people or accounts one run acts on. For `follow`, 0 follows the target alone.",
+                                    "minimum": 0
+                                  },
+                                  "olderThan": {
+                                    "type": "integer",
+                                    "description": "For `withdraw`, the age in days an invitation must exceed.",
+                                    "minimum": 0
+                                  },
+                                  "lookback": {
+                                    "type": "integer",
+                                    "description": "For `analytics`, how many days back to collect.",
+                                    "minimum": 0
+                                  },
+                                  "sample": {
+                                    "type": "integer",
+                                    "description": "How many roster entries `connect` or `reconcile` samples.",
+                                    "minimum": 0
+                                  },
+                                  "apply": {
+                                    "type": "boolean",
+                                    "description": "For `withdraw`, `reconcile` and `connect`, act instead of previewing."
+                                  },
+                                  "reconcile": {
+                                    "type": "boolean",
+                                    "description": "For `connect`, reconcile the roster first."
+                                  },
+                                  "connections": {
+                                    "type": "string",
+                                    "description": "File name of a connections export in the desktop app's own data\nfolder, where the app resolves it. A name only: a path (a `/` or\n`\\`, or a leading `.`) is refused, so a write cannot point the app\nat any other file on the computer that runs the schedule.\n",
+                                    "minLength": 1,
+                                    "maxLength": 255,
+                                    "pattern": "^[^/\\\\.][^/\\\\]*$"
+                                  },
+                                  "exclude": {
+                                    "type": "string",
+                                    "description": "Comma-separated accounts or items the run leaves alone.",
+                                    "minLength": 1,
+                                    "maxLength": 2048
+                                  },
+                                  "headless": {
+                                    "type": "boolean",
+                                    "description": "Run the browser without a window (true) or with one (false). Omitted lets the app choose."
+                                  },
+                                  "verbose": {
+                                    "type": "boolean",
+                                    "description": "Write a detailed run log."
+                                  }
+                                }
+                              },
+                              "heldMaxRetries": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Bookkeeping of the posting client while it raised `maxRetries` for one granted retry.",
+                                "x-order": 6
+                              }
+                            }
                           },
                           "enabled": {
                             "type": "boolean",
@@ -4294,7 +6198,7 @@ const ScheduleSchema: Record<string, unknown> = {
                           },
                           "status": {
                             "type": "string",
-                            "description": "Lifecycle status of a schedule. `pending`: created, not yet\ndue-scheduled. `scheduled`: waiting for its due time. `assigned`:\ndesignated for a particular worker but not yet claimed. `claimed`: a\nworker holds the claim and has not started. `running`: the claim\nholder is executing it. `retrying`: the last attempt failed and\nanother is due. `completed`, `failed` and `cancelled` are terminal\nfor a run-once schedule; a recurring schedule returns to `scheduled`\nwhen its claim is released with a `completed` outcome.\n",
+                            "description": "Lifecycle status of a schedule. `pending`: created, not yet\ndue-scheduled. `scheduled`: waiting for its due time. `assigned`:\ndesignated for a particular worker but not yet claimed. `claimed`: a\nworker holds the claim and has not started. `running`: a worker\ntook the claim (the claim sets it) and has not released it; once\nthat claim is stale the schedule is claimable again whatever its\nstored `running`. `retrying`: the last attempt failed and\nanother is due. `completed` and `failed` are terminal for a run-once\nschedule; a recurring schedule returns to `scheduled` when its claim\nis released. `cancelled` is set by a client (it needs the Cancel\nschedule key) or by a run-once release with a `cancelled` outcome; a\ncancelled schedule is never claimed until a client re-arms it with\n`scheduled`.\n",
                             "enum": [
                               "pending",
                               "scheduled",
@@ -4305,6 +6209,17 @@ const ScheduleSchema: Record<string, unknown> = {
                               "completed",
                               "failed",
                               "cancelled"
+                            ],
+                            "x-enum-varnames": [
+                              "Pending",
+                              "Scheduled",
+                              "Assigned",
+                              "Claimed",
+                              "Running",
+                              "Retrying",
+                              "Completed",
+                              "Failed",
+                              "Cancelled"
                             ],
                             "x-oapi-codegen-extra-tags": {
                               "db": "status"
@@ -4723,7 +6638,65 @@ const ScheduleSchema: Record<string, unknown> = {
                               "public",
                               "org",
                               "private"
+                            ],
+                            "x-enum-varnames": [
+                              "ScheduleVisibilityPublic",
+                              "ScheduleVisibilityOrg",
+                              "ScheduleVisibilityPrivate"
                             ]
+                          },
+                          "dryRun": {
+                            "type": "boolean",
+                            "description": "Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.\n",
+                            "default": false,
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "dry_run"
+                            },
+                            "x-order": 30
+                          },
+                          "createdByClient": {
+                            "type": "string",
+                            "description": "OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created.\n",
+                            "maxLength": 255,
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "created_by_client",
+                              "json": "createdByClient,omitempty"
+                            },
+                            "x-order": 31
+                          },
+                          "lastOutcome": {
+                            "type": "string",
+                            "description": "The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.\n",
+                            "enum": [
+                              "completed",
+                              "failed",
+                              "cancelled"
+                            ],
+                            "x-enum-varnames": [
+                              "ScheduleLastOutcomeCompleted",
+                              "ScheduleLastOutcomeFailed",
+                              "ScheduleLastOutcomeCancelled"
+                            ],
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "last_outcome",
+                              "json": "lastOutcome,omitempty"
+                            },
+                            "x-order": 32
+                          },
+                          "lastOutcomeEventId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                            "x-go-type": "uuid.UUID",
+                            "x-go-type-import": {
+                              "path": "github.com/gofrs/uuid"
+                            },
+                            "x-go-name": "LastOutcomeEventID",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "last_outcome_event_id",
+                              "json": "lastOutcomeEventId,omitempty"
+                            },
+                            "x-order": 33
                           }
                         }
                       },
@@ -4889,7 +6862,7 @@ const ScheduleSchema: Record<string, unknown> = {
                 "schema": {
                   "$schema": "http://json-schema.org/draft-07/schema#",
                   "title": "Schedule Schema",
-                  "description": "Server-returned schedule. A schedule is a job: an action to run, what it\nacts on (`targetType`, `targetId`) and its parameters, when it is due\n(`runAt`, `nextRunAt`, `recurrence` in `timezone`), its retry budget and\nits outcome. Schedules belong to an organization and may be linked to a\nworkspace. A worker takes a schedule through the generic `claim`\nconstruct (`POST /api/claims` with `resourceType` `schedule`); there is\nno schedule-specific claim route. While the claim is live no other worker\ncan take the schedule, and a claim past its `expiresAt` is stale so the\nschedule is claimable again. Releasing the claim records the run's\noutcome on the schedule in the same transaction (see `status`). The\n`claim` and the status values `assigned`, `claimed` and `running` are\nserver-managed. Pausing is data, not an operation: a client sets `paused`\n(and optionally `pauseReason`) on create or update, and the server\nrecords `pausedAt` and `pausedBy`. Fields marked readOnly are\nserver-managed and ignored on input.\n",
+                  "description": "Server-returned schedule. A schedule is a job: an action to run, what it\nacts on (`targetType`, `targetId`) and its parameters, when it is due\n(`runAt`, `nextRunAt`, `recurrence` in `timezone`), its retry budget and\nits outcome. Schedules belong to an organization and may be linked to a\nworkspace. A worker takes a schedule through the generic `claim`\nconstruct (`POST /api/claims` with `resourceType` `schedule`); there is\nno schedule-specific claim route. While the claim is live no other worker\ncan take the schedule, and a claim past its `expiresAt` is stale so the\nschedule is claimable again. Releasing the claim records the run's\noutcome on the schedule in the same transaction (see `status`,\n`lastOutcome` and `lastOutcomeEventId`). The `claim` and the status\nvalues `assigned`, `claimed` and `running` are server-managed; taking the\nclaim sets `running`. Pausing is data, not an operation: a client sets\n`paused` (and optionally `pauseReason`) on create or update, and the\nserver records `pausedAt` and `pausedBy`. Cancelling is data too: a\nclient sets `status` `cancelled`, and the schedule is never claimed\nagain until it is re-armed. Server-managed fields are absent from\nSchedulePayload, so a write that carries one is refused\n(docs/schedule-contract.md).\n",
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
@@ -4974,7 +6947,7 @@ const ScheduleSchema: Record<string, unknown> = {
                     },
                     "action": {
                       "type": "string",
-                      "description": "The action the worker runs when it holds the schedule's claim, for example a command name.",
+                      "description": "The command the posting client runs when it holds the schedule's claim, one of `ScheduleAction` (a write refuses any other). A schedule stored before writes were checked may carry another value; the posting client skips such a schedule as invalid.\n",
                       "minLength": 1,
                       "maxLength": 255,
                       "x-oapi-codegen-extra-tags": {
@@ -5010,8 +6983,7 @@ const ScheduleSchema: Record<string, unknown> = {
                       "x-order": 8
                     },
                     "params": {
-                      "type": "object",
-                      "description": "Action parameters, stored as a JSON blob. What the schedule acts on belongs in `targetType` and `targetId`, not here.",
+                      "description": "The action's parameters in the typed layout of `ScheduleParams`: the server-assigned `rowNumber`, the `profile`, `platform`, `driverMode`, and the action's own `args`. Stored as one JSON document, so the Go type stays a map. What the schedule acts on belongs in `targetType` and `targetId`, not here.\n",
                       "x-go-type": "core.Map",
                       "x-go-type-import": {
                         "path": "github.com/meshery/schemas/models/core",
@@ -5021,7 +6993,174 @@ const ScheduleSchema: Record<string, unknown> = {
                       "x-oapi-codegen-extra-tags": {
                         "db": "params"
                       },
-                      "x-order": 9
+                      "x-order": 9,
+                      "type": "object",
+                      "required": [
+                        "rowNumber"
+                      ],
+                      "properties": {
+                        "rowNumber": {
+                          "type": "integer",
+                          "format": "int64",
+                          "minimum": 1,
+                          "description": "The schedule's activity number: assigned by the server in the\ncreate transaction (one more than the highest number the\norganization's schedules have used, soft-deleted ones included)\nand unique among the live schedules of the organization. Never\nclient-settable and never changed by an update.\n",
+                          "x-order": 1
+                        },
+                        "profile": {
+                          "type": "string",
+                          "description": "Name of the publishing profile the action runs as.",
+                          "minLength": 1,
+                          "maxLength": 255,
+                          "x-order": 2
+                        },
+                        "platform": {
+                          "x-order": 3,
+                          "type": "string",
+                          "description": "The platform a schedule's action runs on. `all` runs it on every\nplatform the action supports; an omitted `params.platform` reads as\n`all`. `tiktok` is accepted for `post` only. Which platforms each\naction accepts is the `x-platforms` map on `ScheduleAction`.\n",
+                          "enum": [
+                            "all",
+                            "bluesky",
+                            "github",
+                            "hn",
+                            "layer5",
+                            "linkedin",
+                            "meshery",
+                            "reddit",
+                            "slack",
+                            "x",
+                            "youtube",
+                            "tiktok"
+                          ],
+                          "x-enum-varnames": [
+                            "SchedulePlatformAll",
+                            "SchedulePlatformBluesky",
+                            "SchedulePlatformGithub",
+                            "SchedulePlatformHn",
+                            "SchedulePlatformLayer5",
+                            "SchedulePlatformLinkedin",
+                            "SchedulePlatformMeshery",
+                            "SchedulePlatformReddit",
+                            "SchedulePlatformSlack",
+                            "SchedulePlatformX",
+                            "SchedulePlatformYoutube",
+                            "SchedulePlatformTiktok"
+                          ]
+                        },
+                        "driverMode": {
+                          "x-order": 4,
+                          "type": "string",
+                          "description": "How the desktop app drives the browser for the run. `default` (the\nvalue an omitted `params.driverMode` reads as) lets the app choose.\n",
+                          "enum": [
+                            "default",
+                            "extension",
+                            "extension-classic",
+                            "extension-background",
+                            "cdp",
+                            "persistent"
+                          ],
+                          "x-enum-varnames": [
+                            "ScheduleDriverModeDefault",
+                            "ScheduleDriverModeExtension",
+                            "ScheduleDriverModeExtensionClassic",
+                            "ScheduleDriverModeExtensionBackground",
+                            "ScheduleDriverModeCdp",
+                            "ScheduleDriverModePersistent"
+                          ]
+                        },
+                        "args": {
+                          "x-order": 5,
+                          "type": "object",
+                          "additionalProperties": false,
+                          "description": "The action's own options, in camelCase; the posting client maps\neach key to its command's flag (`olderThan` to `--older-than`).\nThis schema is the union of every action's keys; the keys one\naction accepts, and the ones it requires, are the component\n`x-args-schema` names for it on `ScheduleAction`, and a server\nrefuses a key the action does not accept with 400. The run's Posture\nand visibility are not arguments: they are the schedule's `posture`\nand `visibility`.\n",
+                          "properties": {
+                            "target": {
+                              "type": "string",
+                              "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                              "minLength": 1,
+                              "maxLength": 2048
+                            },
+                            "amplify": {
+                              "type": "string",
+                              "description": "A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc.",
+                              "minLength": 1,
+                              "maxLength": 2048
+                            },
+                            "message": {
+                              "type": "string",
+                              "description": "The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc.",
+                              "minLength": 1,
+                              "maxLength": 10000
+                            },
+                            "page": {
+                              "type": "string",
+                              "description": "The page `invite` invites connections to follow.",
+                              "minLength": 1,
+                              "maxLength": 2048
+                            },
+                            "source": {
+                              "type": "string",
+                              "description": "Where `invite` finds the people to invite. The client's default is `scrape`.",
+                              "minLength": 1,
+                              "maxLength": 255
+                            },
+                            "limit": {
+                              "type": "integer",
+                              "description": "The most people or accounts one run acts on. For `follow`, 0 follows the target alone.",
+                              "minimum": 0
+                            },
+                            "olderThan": {
+                              "type": "integer",
+                              "description": "For `withdraw`, the age in days an invitation must exceed.",
+                              "minimum": 0
+                            },
+                            "lookback": {
+                              "type": "integer",
+                              "description": "For `analytics`, how many days back to collect.",
+                              "minimum": 0
+                            },
+                            "sample": {
+                              "type": "integer",
+                              "description": "How many roster entries `connect` or `reconcile` samples.",
+                              "minimum": 0
+                            },
+                            "apply": {
+                              "type": "boolean",
+                              "description": "For `withdraw`, `reconcile` and `connect`, act instead of previewing."
+                            },
+                            "reconcile": {
+                              "type": "boolean",
+                              "description": "For `connect`, reconcile the roster first."
+                            },
+                            "connections": {
+                              "type": "string",
+                              "description": "File name of a connections export in the desktop app's own data\nfolder, where the app resolves it. A name only: a path (a `/` or\n`\\`, or a leading `.`) is refused, so a write cannot point the app\nat any other file on the computer that runs the schedule.\n",
+                              "minLength": 1,
+                              "maxLength": 255,
+                              "pattern": "^[^/\\\\.][^/\\\\]*$"
+                            },
+                            "exclude": {
+                              "type": "string",
+                              "description": "Comma-separated accounts or items the run leaves alone.",
+                              "minLength": 1,
+                              "maxLength": 2048
+                            },
+                            "headless": {
+                              "type": "boolean",
+                              "description": "Run the browser without a window (true) or with one (false). Omitted lets the app choose."
+                            },
+                            "verbose": {
+                              "type": "boolean",
+                              "description": "Write a detailed run log."
+                            }
+                          }
+                        },
+                        "heldMaxRetries": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Bookkeeping of the posting client while it raised `maxRetries` for one granted retry.",
+                          "x-order": 6
+                        }
+                      }
                     },
                     "enabled": {
                       "type": "boolean",
@@ -5087,7 +7226,7 @@ const ScheduleSchema: Record<string, unknown> = {
                     },
                     "status": {
                       "type": "string",
-                      "description": "Lifecycle status of a schedule. `pending`: created, not yet\ndue-scheduled. `scheduled`: waiting for its due time. `assigned`:\ndesignated for a particular worker but not yet claimed. `claimed`: a\nworker holds the claim and has not started. `running`: the claim\nholder is executing it. `retrying`: the last attempt failed and\nanother is due. `completed`, `failed` and `cancelled` are terminal\nfor a run-once schedule; a recurring schedule returns to `scheduled`\nwhen its claim is released with a `completed` outcome.\n",
+                      "description": "Lifecycle status of a schedule. `pending`: created, not yet\ndue-scheduled. `scheduled`: waiting for its due time. `assigned`:\ndesignated for a particular worker but not yet claimed. `claimed`: a\nworker holds the claim and has not started. `running`: a worker\ntook the claim (the claim sets it) and has not released it; once\nthat claim is stale the schedule is claimable again whatever its\nstored `running`. `retrying`: the last attempt failed and\nanother is due. `completed` and `failed` are terminal for a run-once\nschedule; a recurring schedule returns to `scheduled` when its claim\nis released. `cancelled` is set by a client (it needs the Cancel\nschedule key) or by a run-once release with a `cancelled` outcome; a\ncancelled schedule is never claimed until a client re-arms it with\n`scheduled`.\n",
                       "enum": [
                         "pending",
                         "scheduled",
@@ -5098,6 +7237,17 @@ const ScheduleSchema: Record<string, unknown> = {
                         "completed",
                         "failed",
                         "cancelled"
+                      ],
+                      "x-enum-varnames": [
+                        "Pending",
+                        "Scheduled",
+                        "Assigned",
+                        "Claimed",
+                        "Running",
+                        "Retrying",
+                        "Completed",
+                        "Failed",
+                        "Cancelled"
                       ],
                       "x-oapi-codegen-extra-tags": {
                         "db": "status"
@@ -5516,7 +7666,65 @@ const ScheduleSchema: Record<string, unknown> = {
                         "public",
                         "org",
                         "private"
+                      ],
+                      "x-enum-varnames": [
+                        "ScheduleVisibilityPublic",
+                        "ScheduleVisibilityOrg",
+                        "ScheduleVisibilityPrivate"
                       ]
+                    },
+                    "dryRun": {
+                      "type": "boolean",
+                      "description": "Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.\n",
+                      "default": false,
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "dry_run"
+                      },
+                      "x-order": 30
+                    },
+                    "createdByClient": {
+                      "type": "string",
+                      "description": "OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created.\n",
+                      "maxLength": 255,
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "created_by_client",
+                        "json": "createdByClient,omitempty"
+                      },
+                      "x-order": 31
+                    },
+                    "lastOutcome": {
+                      "type": "string",
+                      "description": "The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.\n",
+                      "enum": [
+                        "completed",
+                        "failed",
+                        "cancelled"
+                      ],
+                      "x-enum-varnames": [
+                        "ScheduleLastOutcomeCompleted",
+                        "ScheduleLastOutcomeFailed",
+                        "ScheduleLastOutcomeCancelled"
+                      ],
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "last_outcome",
+                        "json": "lastOutcome,omitempty"
+                      },
+                      "x-order": 32
+                    },
+                    "lastOutcomeEventId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
+                      "x-go-name": "LastOutcomeEventID",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "last_outcome_event_id",
+                        "json": "lastOutcomeEventId,omitempty"
+                      },
+                      "x-order": 33
                     }
                   }
                 }
@@ -6069,6 +8277,16 @@ const ScheduleSchema: Record<string, unknown> = {
           }
         }
       },
+      "403": {
+        "description": "Forbidden",
+        "content": {
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "404": {
         "description": "Result not found",
         "content": {
@@ -6191,6 +8409,99 @@ const ScheduleSchema: Record<string, unknown> = {
                   "description": "The sentence the caller is shown."
                 }
               }
+            }
+          }
+        }
+      },
+      "CreateConflict": {
+        "description": "Conflict on create. The body's `code` says which: `idempotency_key_in_flight` is a retry whose first request with the same Idempotency-Key is still being processed (once it has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new), and `organization_selection_required` means the call needs an organization, none was named, and more than one of the caller's organizations qualifies: repeat the call with one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). Nothing is created in either case.\n",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "description": "A retry whose Idempotency-Key is still in flight. Nothing was created by this request. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new.",
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "Machine-readable reason. Always `idempotency_key_in_flight` for this body.",
+                      "enum": [
+                        "idempotency_key_in_flight"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
+                  "required": [
+                    "code",
+                    "message",
+                    "choices"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
+                      "enum": [
+                        "organization_selection_required"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "choices": {
+                      "type": "array",
+                      "minItems": 2,
+                      "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
+                      "items": {
+                        "type": "object",
+                        "description": "An organization the call could act in. Same fields as AvailableOrganization.",
+                        "required": [
+                          "id",
+                          "name",
+                          "description"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "x-go-type": "uuid.UUID",
+                            "x-go-type-import": {
+                              "path": "github.com/gofrs/uuid"
+                            },
+                            "description": "Organization ID.",
+                            "x-go-name": "ID"
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "Name of the organization."
+                          },
+                          "description": {
+                            "type": "string",
+                            "description": "Description of the organization."
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
             }
           }
         }
@@ -6351,7 +8662,7 @@ const ScheduleSchema: Record<string, unknown> = {
         "description": "Only schedules in this status.",
         "schema": {
           "type": "string",
-          "description": "Lifecycle status of a schedule. `pending`: created, not yet\ndue-scheduled. `scheduled`: waiting for its due time. `assigned`:\ndesignated for a particular worker but not yet claimed. `claimed`: a\nworker holds the claim and has not started. `running`: the claim\nholder is executing it. `retrying`: the last attempt failed and\nanother is due. `completed`, `failed` and `cancelled` are terminal\nfor a run-once schedule; a recurring schedule returns to `scheduled`\nwhen its claim is released with a `completed` outcome.\n",
+          "description": "Lifecycle status of a schedule. `pending`: created, not yet\ndue-scheduled. `scheduled`: waiting for its due time. `assigned`:\ndesignated for a particular worker but not yet claimed. `claimed`: a\nworker holds the claim and has not started. `running`: a worker\ntook the claim (the claim sets it) and has not released it; once\nthat claim is stale the schedule is claimable again whatever its\nstored `running`. `retrying`: the last attempt failed and\nanother is due. `completed` and `failed` are terminal for a run-once\nschedule; a recurring schedule returns to `scheduled` when its claim\nis released. `cancelled` is set by a client (it needs the Cancel\nschedule key) or by a run-once release with a `cancelled` outcome; a\ncancelled schedule is never claimed until a client re-arms it with\n`scheduled`.\n",
           "enum": [
             "pending",
             "scheduled",
@@ -6362,6 +8673,17 @@ const ScheduleSchema: Record<string, unknown> = {
             "completed",
             "failed",
             "cancelled"
+          ],
+          "x-enum-varnames": [
+            "Pending",
+            "Scheduled",
+            "Assigned",
+            "Claimed",
+            "Running",
+            "Retrying",
+            "Completed",
+            "Failed",
+            "Cancelled"
           ]
         }
       },
@@ -6404,7 +8726,7 @@ const ScheduleSchema: Record<string, unknown> = {
       "Schedule": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "title": "Schedule Schema",
-        "description": "Server-returned schedule. A schedule is a job: an action to run, what it\nacts on (`targetType`, `targetId`) and its parameters, when it is due\n(`runAt`, `nextRunAt`, `recurrence` in `timezone`), its retry budget and\nits outcome. Schedules belong to an organization and may be linked to a\nworkspace. A worker takes a schedule through the generic `claim`\nconstruct (`POST /api/claims` with `resourceType` `schedule`); there is\nno schedule-specific claim route. While the claim is live no other worker\ncan take the schedule, and a claim past its `expiresAt` is stale so the\nschedule is claimable again. Releasing the claim records the run's\noutcome on the schedule in the same transaction (see `status`). The\n`claim` and the status values `assigned`, `claimed` and `running` are\nserver-managed. Pausing is data, not an operation: a client sets `paused`\n(and optionally `pauseReason`) on create or update, and the server\nrecords `pausedAt` and `pausedBy`. Fields marked readOnly are\nserver-managed and ignored on input.\n",
+        "description": "Server-returned schedule. A schedule is a job: an action to run, what it\nacts on (`targetType`, `targetId`) and its parameters, when it is due\n(`runAt`, `nextRunAt`, `recurrence` in `timezone`), its retry budget and\nits outcome. Schedules belong to an organization and may be linked to a\nworkspace. A worker takes a schedule through the generic `claim`\nconstruct (`POST /api/claims` with `resourceType` `schedule`); there is\nno schedule-specific claim route. While the claim is live no other worker\ncan take the schedule, and a claim past its `expiresAt` is stale so the\nschedule is claimable again. Releasing the claim records the run's\noutcome on the schedule in the same transaction (see `status`,\n`lastOutcome` and `lastOutcomeEventId`). The `claim` and the status\nvalues `assigned`, `claimed` and `running` are server-managed; taking the\nclaim sets `running`. Pausing is data, not an operation: a client sets\n`paused` (and optionally `pauseReason`) on create or update, and the\nserver records `pausedAt` and `pausedBy`. Cancelling is data too: a\nclient sets `status` `cancelled`, and the schedule is never claimed\nagain until it is re-armed. Server-managed fields are absent from\nSchedulePayload, so a write that carries one is refused\n(docs/schedule-contract.md).\n",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -6489,7 +8811,7 @@ const ScheduleSchema: Record<string, unknown> = {
           },
           "action": {
             "type": "string",
-            "description": "The action the worker runs when it holds the schedule's claim, for example a command name.",
+            "description": "The command the posting client runs when it holds the schedule's claim, one of `ScheduleAction` (a write refuses any other). A schedule stored before writes were checked may carry another value; the posting client skips such a schedule as invalid.\n",
             "minLength": 1,
             "maxLength": 255,
             "x-oapi-codegen-extra-tags": {
@@ -6525,8 +8847,7 @@ const ScheduleSchema: Record<string, unknown> = {
             "x-order": 8
           },
           "params": {
-            "type": "object",
-            "description": "Action parameters, stored as a JSON blob. What the schedule acts on belongs in `targetType` and `targetId`, not here.",
+            "description": "The action's parameters in the typed layout of `ScheduleParams`: the server-assigned `rowNumber`, the `profile`, `platform`, `driverMode`, and the action's own `args`. Stored as one JSON document, so the Go type stays a map. What the schedule acts on belongs in `targetType` and `targetId`, not here.\n",
             "x-go-type": "core.Map",
             "x-go-type-import": {
               "path": "github.com/meshery/schemas/models/core",
@@ -6536,7 +8857,174 @@ const ScheduleSchema: Record<string, unknown> = {
             "x-oapi-codegen-extra-tags": {
               "db": "params"
             },
-            "x-order": 9
+            "x-order": 9,
+            "type": "object",
+            "required": [
+              "rowNumber"
+            ],
+            "properties": {
+              "rowNumber": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1,
+                "description": "The schedule's activity number: assigned by the server in the\ncreate transaction (one more than the highest number the\norganization's schedules have used, soft-deleted ones included)\nand unique among the live schedules of the organization. Never\nclient-settable and never changed by an update.\n",
+                "x-order": 1
+              },
+              "profile": {
+                "type": "string",
+                "description": "Name of the publishing profile the action runs as.",
+                "minLength": 1,
+                "maxLength": 255,
+                "x-order": 2
+              },
+              "platform": {
+                "x-order": 3,
+                "type": "string",
+                "description": "The platform a schedule's action runs on. `all` runs it on every\nplatform the action supports; an omitted `params.platform` reads as\n`all`. `tiktok` is accepted for `post` only. Which platforms each\naction accepts is the `x-platforms` map on `ScheduleAction`.\n",
+                "enum": [
+                  "all",
+                  "bluesky",
+                  "github",
+                  "hn",
+                  "layer5",
+                  "linkedin",
+                  "meshery",
+                  "reddit",
+                  "slack",
+                  "x",
+                  "youtube",
+                  "tiktok"
+                ],
+                "x-enum-varnames": [
+                  "SchedulePlatformAll",
+                  "SchedulePlatformBluesky",
+                  "SchedulePlatformGithub",
+                  "SchedulePlatformHn",
+                  "SchedulePlatformLayer5",
+                  "SchedulePlatformLinkedin",
+                  "SchedulePlatformMeshery",
+                  "SchedulePlatformReddit",
+                  "SchedulePlatformSlack",
+                  "SchedulePlatformX",
+                  "SchedulePlatformYoutube",
+                  "SchedulePlatformTiktok"
+                ]
+              },
+              "driverMode": {
+                "x-order": 4,
+                "type": "string",
+                "description": "How the desktop app drives the browser for the run. `default` (the\nvalue an omitted `params.driverMode` reads as) lets the app choose.\n",
+                "enum": [
+                  "default",
+                  "extension",
+                  "extension-classic",
+                  "extension-background",
+                  "cdp",
+                  "persistent"
+                ],
+                "x-enum-varnames": [
+                  "ScheduleDriverModeDefault",
+                  "ScheduleDriverModeExtension",
+                  "ScheduleDriverModeExtensionClassic",
+                  "ScheduleDriverModeExtensionBackground",
+                  "ScheduleDriverModeCdp",
+                  "ScheduleDriverModePersistent"
+                ]
+              },
+              "args": {
+                "x-order": 5,
+                "type": "object",
+                "additionalProperties": false,
+                "description": "The action's own options, in camelCase; the posting client maps\neach key to its command's flag (`olderThan` to `--older-than`).\nThis schema is the union of every action's keys; the keys one\naction accepts, and the ones it requires, are the component\n`x-args-schema` names for it on `ScheduleAction`, and a server\nrefuses a key the action does not accept with 400. The run's Posture\nand visibility are not arguments: they are the schedule's `posture`\nand `visibility`.\n",
+                "properties": {
+                  "target": {
+                    "type": "string",
+                    "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "amplify": {
+                    "type": "string",
+                    "description": "A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc.",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "message": {
+                    "type": "string",
+                    "description": "The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc.",
+                    "minLength": 1,
+                    "maxLength": 10000
+                  },
+                  "page": {
+                    "type": "string",
+                    "description": "The page `invite` invites connections to follow.",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "source": {
+                    "type": "string",
+                    "description": "Where `invite` finds the people to invite. The client's default is `scrape`.",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "description": "The most people or accounts one run acts on. For `follow`, 0 follows the target alone.",
+                    "minimum": 0
+                  },
+                  "olderThan": {
+                    "type": "integer",
+                    "description": "For `withdraw`, the age in days an invitation must exceed.",
+                    "minimum": 0
+                  },
+                  "lookback": {
+                    "type": "integer",
+                    "description": "For `analytics`, how many days back to collect.",
+                    "minimum": 0
+                  },
+                  "sample": {
+                    "type": "integer",
+                    "description": "How many roster entries `connect` or `reconcile` samples.",
+                    "minimum": 0
+                  },
+                  "apply": {
+                    "type": "boolean",
+                    "description": "For `withdraw`, `reconcile` and `connect`, act instead of previewing."
+                  },
+                  "reconcile": {
+                    "type": "boolean",
+                    "description": "For `connect`, reconcile the roster first."
+                  },
+                  "connections": {
+                    "type": "string",
+                    "description": "File name of a connections export in the desktop app's own data\nfolder, where the app resolves it. A name only: a path (a `/` or\n`\\`, or a leading `.`) is refused, so a write cannot point the app\nat any other file on the computer that runs the schedule.\n",
+                    "minLength": 1,
+                    "maxLength": 255,
+                    "pattern": "^[^/\\\\.][^/\\\\]*$"
+                  },
+                  "exclude": {
+                    "type": "string",
+                    "description": "Comma-separated accounts or items the run leaves alone.",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "headless": {
+                    "type": "boolean",
+                    "description": "Run the browser without a window (true) or with one (false). Omitted lets the app choose."
+                  },
+                  "verbose": {
+                    "type": "boolean",
+                    "description": "Write a detailed run log."
+                  }
+                }
+              },
+              "heldMaxRetries": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Bookkeeping of the posting client while it raised `maxRetries` for one granted retry.",
+                "x-order": 6
+              }
+            }
           },
           "enabled": {
             "type": "boolean",
@@ -6602,7 +9090,7 @@ const ScheduleSchema: Record<string, unknown> = {
           },
           "status": {
             "type": "string",
-            "description": "Lifecycle status of a schedule. `pending`: created, not yet\ndue-scheduled. `scheduled`: waiting for its due time. `assigned`:\ndesignated for a particular worker but not yet claimed. `claimed`: a\nworker holds the claim and has not started. `running`: the claim\nholder is executing it. `retrying`: the last attempt failed and\nanother is due. `completed`, `failed` and `cancelled` are terminal\nfor a run-once schedule; a recurring schedule returns to `scheduled`\nwhen its claim is released with a `completed` outcome.\n",
+            "description": "Lifecycle status of a schedule. `pending`: created, not yet\ndue-scheduled. `scheduled`: waiting for its due time. `assigned`:\ndesignated for a particular worker but not yet claimed. `claimed`: a\nworker holds the claim and has not started. `running`: a worker\ntook the claim (the claim sets it) and has not released it; once\nthat claim is stale the schedule is claimable again whatever its\nstored `running`. `retrying`: the last attempt failed and\nanother is due. `completed` and `failed` are terminal for a run-once\nschedule; a recurring schedule returns to `scheduled` when its claim\nis released. `cancelled` is set by a client (it needs the Cancel\nschedule key) or by a run-once release with a `cancelled` outcome; a\ncancelled schedule is never claimed until a client re-arms it with\n`scheduled`.\n",
             "enum": [
               "pending",
               "scheduled",
@@ -6613,6 +9101,17 @@ const ScheduleSchema: Record<string, unknown> = {
               "completed",
               "failed",
               "cancelled"
+            ],
+            "x-enum-varnames": [
+              "Pending",
+              "Scheduled",
+              "Assigned",
+              "Claimed",
+              "Running",
+              "Retrying",
+              "Completed",
+              "Failed",
+              "Cancelled"
             ],
             "x-oapi-codegen-extra-tags": {
               "db": "status"
@@ -7031,13 +9530,71 @@ const ScheduleSchema: Record<string, unknown> = {
               "public",
               "org",
               "private"
+            ],
+            "x-enum-varnames": [
+              "ScheduleVisibilityPublic",
+              "ScheduleVisibilityOrg",
+              "ScheduleVisibilityPrivate"
             ]
+          },
+          "dryRun": {
+            "type": "boolean",
+            "description": "Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.\n",
+            "default": false,
+            "x-oapi-codegen-extra-tags": {
+              "db": "dry_run"
+            },
+            "x-order": 30
+          },
+          "createdByClient": {
+            "type": "string",
+            "description": "OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created.\n",
+            "maxLength": 255,
+            "x-oapi-codegen-extra-tags": {
+              "db": "created_by_client",
+              "json": "createdByClient,omitempty"
+            },
+            "x-order": 31
+          },
+          "lastOutcome": {
+            "type": "string",
+            "description": "The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.\n",
+            "enum": [
+              "completed",
+              "failed",
+              "cancelled"
+            ],
+            "x-enum-varnames": [
+              "ScheduleLastOutcomeCompleted",
+              "ScheduleLastOutcomeFailed",
+              "ScheduleLastOutcomeCancelled"
+            ],
+            "x-oapi-codegen-extra-tags": {
+              "db": "last_outcome",
+              "json": "lastOutcome,omitempty"
+            },
+            "x-order": 32
+          },
+          "lastOutcomeEventId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+            "x-go-type": "uuid.UUID",
+            "x-go-type-import": {
+              "path": "github.com/gofrs/uuid"
+            },
+            "x-go-name": "LastOutcomeEventID",
+            "x-oapi-codegen-extra-tags": {
+              "db": "last_outcome_event_id",
+              "json": "lastOutcomeEventId,omitempty"
+            },
+            "x-order": 33
           }
         }
       },
       "ScheduleStatus": {
         "type": "string",
-        "description": "Lifecycle status of a schedule. `pending`: created, not yet\ndue-scheduled. `scheduled`: waiting for its due time. `assigned`:\ndesignated for a particular worker but not yet claimed. `claimed`: a\nworker holds the claim and has not started. `running`: the claim\nholder is executing it. `retrying`: the last attempt failed and\nanother is due. `completed`, `failed` and `cancelled` are terminal\nfor a run-once schedule; a recurring schedule returns to `scheduled`\nwhen its claim is released with a `completed` outcome.\n",
+        "description": "Lifecycle status of a schedule. `pending`: created, not yet\ndue-scheduled. `scheduled`: waiting for its due time. `assigned`:\ndesignated for a particular worker but not yet claimed. `claimed`: a\nworker holds the claim and has not started. `running`: a worker\ntook the claim (the claim sets it) and has not released it; once\nthat claim is stale the schedule is claimable again whatever its\nstored `running`. `retrying`: the last attempt failed and\nanother is due. `completed` and `failed` are terminal for a run-once\nschedule; a recurring schedule returns to `scheduled` when its claim\nis released. `cancelled` is set by a client (it needs the Cancel\nschedule key) or by a run-once release with a `cancelled` outcome; a\ncancelled schedule is never claimed until a client re-arms it with\n`scheduled`.\n",
         "enum": [
           "pending",
           "scheduled",
@@ -7048,6 +9605,31 @@ const ScheduleSchema: Record<string, unknown> = {
           "completed",
           "failed",
           "cancelled"
+        ],
+        "x-enum-varnames": [
+          "Pending",
+          "Scheduled",
+          "Assigned",
+          "Claimed",
+          "Running",
+          "Retrying",
+          "Completed",
+          "Failed",
+          "Cancelled"
+        ]
+      },
+      "ScheduleWritableStatus": {
+        "type": "string",
+        "description": "The statuses a client may write. `pending` and `scheduled` arm the\nschedule; `cancelled` ends it without deleting it (moving a schedule\ninto `cancelled` needs the Cancel schedule key). Every other\n`ScheduleStatus` value is set by the server as the schedule is\nclaimed and released.\n",
+        "enum": [
+          "pending",
+          "scheduled",
+          "cancelled"
+        ],
+        "x-enum-varnames": [
+          "ScheduleWritableStatusPending",
+          "ScheduleWritableStatusScheduled",
+          "ScheduleWritableStatusCancelled"
         ]
       },
       "ScheduleRecurrence": {
@@ -7079,12 +9661,942 @@ const ScheduleSchema: Record<string, unknown> = {
           "public",
           "org",
           "private"
+        ],
+        "x-enum-varnames": [
+          "ScheduleVisibilityPublic",
+          "ScheduleVisibilityOrg",
+          "ScheduleVisibilityPrivate"
         ]
+      },
+      "ScheduleAction": {
+        "type": "string",
+        "description": "The command the posting client runs when it holds the schedule's\nclaim: one of its schedulable commands. Commands that are not here\n(unfollow, find, star, send, session checks, sign-in) cannot be\nscheduled. Three maps keyed by action carry the rest of the\ncontract as data: `x-args-schema` names the component schema of the\naction's `args` (the keys it accepts, their types and the ones it\nrequires), `x-platforms` lists the platforms it may run on (`all`\namong them where it may run on every platform it supports), and\n`x-multi-profile` lists the actions whose `params.profile` may be a\ncomma-separated list or `all`; every other action acts as one\nprofile. `x-ad-hoc` marks the ad-hoc engagement schedules, the ones\nthat act on an audience the person did not queue content for: an\naction mapped to an empty list is always ad-hoc, and an action mapped\nto argument names is ad-hoc when `args` carries any of them. A server\nvalidates a write against these maps, and an AI app's ad-hoc write\nthat is not a dry run follows the approval rule (createSchedule).\n",
+        "enum": [
+          "post",
+          "invite",
+          "connect",
+          "accept",
+          "withdraw",
+          "reconcile",
+          "follow",
+          "comment",
+          "analytics",
+          "report"
+        ],
+        "x-enum-varnames": [
+          "ScheduleActionPost",
+          "ScheduleActionInvite",
+          "ScheduleActionConnect",
+          "ScheduleActionAccept",
+          "ScheduleActionWithdraw",
+          "ScheduleActionReconcile",
+          "ScheduleActionFollow",
+          "ScheduleActionComment",
+          "ScheduleActionAnalytics",
+          "ScheduleActionReport"
+        ],
+        "x-enumDescriptions": {
+          "post": "Post the queue - every approved, due content item of the profile and platform - or, with `args.amplify`, amplify one URL.",
+          "invite": "Invite connections to follow a page (`args.page`).",
+          "connect": "Connect with suggested people.",
+          "accept": "Accept pending invitations.",
+          "withdraw": "Withdraw sent invitations older than `args.olderThan` days; without `args.apply` it only previews.",
+          "reconcile": "Reconcile the connection roster; without `args.apply` it only reports.",
+          "follow": "Follow the accounts `args.target` names.",
+          "comment": "Comment on a post - the queued comment item, or `args.message` on `args.target`.",
+          "analytics": "Collect analytics for the profile.",
+          "report": "Build the activity report."
+        },
+        "x-args-schema": {
+          "post": "ScheduleArgsPost",
+          "invite": "ScheduleArgsInvite",
+          "connect": "ScheduleArgsConnect",
+          "accept": "ScheduleArgsAccept",
+          "withdraw": "ScheduleArgsWithdraw",
+          "reconcile": "ScheduleArgsReconcile",
+          "follow": "ScheduleArgsFollow",
+          "comment": "ScheduleArgsComment",
+          "analytics": "ScheduleArgsAnalytics",
+          "report": "ScheduleArgsReport"
+        },
+        "x-platforms": {
+          "post": [
+            "all",
+            "bluesky",
+            "github",
+            "hn",
+            "layer5",
+            "linkedin",
+            "meshery",
+            "reddit",
+            "slack",
+            "x",
+            "youtube",
+            "tiktok"
+          ],
+          "invite": [
+            "all",
+            "linkedin"
+          ],
+          "connect": [
+            "all",
+            "linkedin"
+          ],
+          "accept": [
+            "all",
+            "linkedin"
+          ],
+          "withdraw": [
+            "all",
+            "linkedin"
+          ],
+          "reconcile": [
+            "all",
+            "linkedin"
+          ],
+          "follow": [
+            "all",
+            "bluesky",
+            "github",
+            "x"
+          ],
+          "comment": [
+            "all",
+            "bluesky",
+            "linkedin",
+            "reddit"
+          ],
+          "analytics": [
+            "all",
+            "bluesky",
+            "linkedin",
+            "x",
+            "youtube"
+          ],
+          "report": [
+            "all"
+          ]
+        },
+        "x-multi-profile": [
+          "post",
+          "invite",
+          "accept",
+          "follow",
+          "comment",
+          "analytics",
+          "report"
+        ],
+        "x-ad-hoc": {
+          "follow": [],
+          "invite": [],
+          "connect": [],
+          "accept": [],
+          "post": [
+            "amplify"
+          ],
+          "comment": [
+            "message"
+          ]
+        }
+      },
+      "SchedulePlatform": {
+        "type": "string",
+        "description": "The platform a schedule's action runs on. `all` runs it on every\nplatform the action supports; an omitted `params.platform` reads as\n`all`. `tiktok` is accepted for `post` only. Which platforms each\naction accepts is the `x-platforms` map on `ScheduleAction`.\n",
+        "enum": [
+          "all",
+          "bluesky",
+          "github",
+          "hn",
+          "layer5",
+          "linkedin",
+          "meshery",
+          "reddit",
+          "slack",
+          "x",
+          "youtube",
+          "tiktok"
+        ],
+        "x-enum-varnames": [
+          "SchedulePlatformAll",
+          "SchedulePlatformBluesky",
+          "SchedulePlatformGithub",
+          "SchedulePlatformHn",
+          "SchedulePlatformLayer5",
+          "SchedulePlatformLinkedin",
+          "SchedulePlatformMeshery",
+          "SchedulePlatformReddit",
+          "SchedulePlatformSlack",
+          "SchedulePlatformX",
+          "SchedulePlatformYoutube",
+          "SchedulePlatformTiktok"
+        ]
+      },
+      "ScheduleDriverMode": {
+        "type": "string",
+        "description": "How the desktop app drives the browser for the run. `default` (the\nvalue an omitted `params.driverMode` reads as) lets the app choose.\n",
+        "enum": [
+          "default",
+          "extension",
+          "extension-classic",
+          "extension-background",
+          "cdp",
+          "persistent"
+        ],
+        "x-enum-varnames": [
+          "ScheduleDriverModeDefault",
+          "ScheduleDriverModeExtension",
+          "ScheduleDriverModeExtensionClassic",
+          "ScheduleDriverModeExtensionBackground",
+          "ScheduleDriverModeCdp",
+          "ScheduleDriverModePersistent"
+        ]
+      },
+      "ScheduleParamsPayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Client-settable schedule parameters. Sent on a write, it replaces the\nstored parameters as a whole, except `rowNumber`, which the server\nassigns on create and keeps on every update; a payload that carries\n`rowNumber` is refused with 400, as is any other key not listed here.\n`profile` is required unless the action is `report`, and the server\nchecks `platform` and `args` against the action (`ScheduleAction`).\n",
+        "properties": {
+          "profile": {
+            "type": "string",
+            "description": "Name of the publishing profile the action runs as. A\ncomma-separated list or `all` is accepted only for the actions in\n`x-multi-profile` on `ScheduleAction`. Required unless the action\nis `report`.\n",
+            "minLength": 1,
+            "maxLength": 255,
+            "x-order": 1
+          },
+          "platform": {
+            "x-order": 2,
+            "type": "string",
+            "description": "The platform a schedule's action runs on. `all` runs it on every\nplatform the action supports; an omitted `params.platform` reads as\n`all`. `tiktok` is accepted for `post` only. Which platforms each\naction accepts is the `x-platforms` map on `ScheduleAction`.\n",
+            "enum": [
+              "all",
+              "bluesky",
+              "github",
+              "hn",
+              "layer5",
+              "linkedin",
+              "meshery",
+              "reddit",
+              "slack",
+              "x",
+              "youtube",
+              "tiktok"
+            ],
+            "x-enum-varnames": [
+              "SchedulePlatformAll",
+              "SchedulePlatformBluesky",
+              "SchedulePlatformGithub",
+              "SchedulePlatformHn",
+              "SchedulePlatformLayer5",
+              "SchedulePlatformLinkedin",
+              "SchedulePlatformMeshery",
+              "SchedulePlatformReddit",
+              "SchedulePlatformSlack",
+              "SchedulePlatformX",
+              "SchedulePlatformYoutube",
+              "SchedulePlatformTiktok"
+            ]
+          },
+          "driverMode": {
+            "x-order": 3,
+            "type": "string",
+            "description": "How the desktop app drives the browser for the run. `default` (the\nvalue an omitted `params.driverMode` reads as) lets the app choose.\n",
+            "enum": [
+              "default",
+              "extension",
+              "extension-classic",
+              "extension-background",
+              "cdp",
+              "persistent"
+            ],
+            "x-enum-varnames": [
+              "ScheduleDriverModeDefault",
+              "ScheduleDriverModeExtension",
+              "ScheduleDriverModeExtensionClassic",
+              "ScheduleDriverModeExtensionBackground",
+              "ScheduleDriverModeCdp",
+              "ScheduleDriverModePersistent"
+            ]
+          },
+          "args": {
+            "x-order": 4,
+            "type": "object",
+            "additionalProperties": false,
+            "description": "The action's own options, in camelCase; the posting client maps\neach key to its command's flag (`olderThan` to `--older-than`).\nThis schema is the union of every action's keys; the keys one\naction accepts, and the ones it requires, are the component\n`x-args-schema` names for it on `ScheduleAction`, and a server\nrefuses a key the action does not accept with 400. The run's Posture\nand visibility are not arguments: they are the schedule's `posture`\nand `visibility`.\n",
+            "properties": {
+              "target": {
+                "type": "string",
+                "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "amplify": {
+                "type": "string",
+                "description": "A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc.",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "message": {
+                "type": "string",
+                "description": "The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc.",
+                "minLength": 1,
+                "maxLength": 10000
+              },
+              "page": {
+                "type": "string",
+                "description": "The page `invite` invites connections to follow.",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "source": {
+                "type": "string",
+                "description": "Where `invite` finds the people to invite. The client's default is `scrape`.",
+                "minLength": 1,
+                "maxLength": 255
+              },
+              "limit": {
+                "type": "integer",
+                "description": "The most people or accounts one run acts on. For `follow`, 0 follows the target alone.",
+                "minimum": 0
+              },
+              "olderThan": {
+                "type": "integer",
+                "description": "For `withdraw`, the age in days an invitation must exceed.",
+                "minimum": 0
+              },
+              "lookback": {
+                "type": "integer",
+                "description": "For `analytics`, how many days back to collect.",
+                "minimum": 0
+              },
+              "sample": {
+                "type": "integer",
+                "description": "How many roster entries `connect` or `reconcile` samples.",
+                "minimum": 0
+              },
+              "apply": {
+                "type": "boolean",
+                "description": "For `withdraw`, `reconcile` and `connect`, act instead of previewing."
+              },
+              "reconcile": {
+                "type": "boolean",
+                "description": "For `connect`, reconcile the roster first."
+              },
+              "connections": {
+                "type": "string",
+                "description": "File name of a connections export in the desktop app's own data\nfolder, where the app resolves it. A name only: a path (a `/` or\n`\\`, or a leading `.`) is refused, so a write cannot point the app\nat any other file on the computer that runs the schedule.\n",
+                "minLength": 1,
+                "maxLength": 255,
+                "pattern": "^[^/\\\\.][^/\\\\]*$"
+              },
+              "exclude": {
+                "type": "string",
+                "description": "Comma-separated accounts or items the run leaves alone.",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "headless": {
+                "type": "boolean",
+                "description": "Run the browser without a window (true) or with one (false). Omitted lets the app choose."
+              },
+              "verbose": {
+                "type": "boolean",
+                "description": "Write a detailed run log."
+              }
+            }
+          },
+          "heldMaxRetries": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Bookkeeping of the posting client: the schedule's own\n`maxRetries` while the client raised it for one retry its Posture\ngranted. Written and removed by that client only; other clients\nleave it out.\n",
+            "x-order": 5
+          }
+        }
+      },
+      "ScheduleParams": {
+        "type": "object",
+        "description": "A schedule's parameters as stored and returned: the client-settable\nparameters (`ScheduleParamsPayload`) plus `rowNumber`, which the\nserver assigns.\n",
+        "required": [
+          "rowNumber"
+        ],
+        "properties": {
+          "rowNumber": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "The schedule's activity number: assigned by the server in the\ncreate transaction (one more than the highest number the\norganization's schedules have used, soft-deleted ones included)\nand unique among the live schedules of the organization. Never\nclient-settable and never changed by an update.\n",
+            "x-order": 1
+          },
+          "profile": {
+            "type": "string",
+            "description": "Name of the publishing profile the action runs as.",
+            "minLength": 1,
+            "maxLength": 255,
+            "x-order": 2
+          },
+          "platform": {
+            "x-order": 3,
+            "type": "string",
+            "description": "The platform a schedule's action runs on. `all` runs it on every\nplatform the action supports; an omitted `params.platform` reads as\n`all`. `tiktok` is accepted for `post` only. Which platforms each\naction accepts is the `x-platforms` map on `ScheduleAction`.\n",
+            "enum": [
+              "all",
+              "bluesky",
+              "github",
+              "hn",
+              "layer5",
+              "linkedin",
+              "meshery",
+              "reddit",
+              "slack",
+              "x",
+              "youtube",
+              "tiktok"
+            ],
+            "x-enum-varnames": [
+              "SchedulePlatformAll",
+              "SchedulePlatformBluesky",
+              "SchedulePlatformGithub",
+              "SchedulePlatformHn",
+              "SchedulePlatformLayer5",
+              "SchedulePlatformLinkedin",
+              "SchedulePlatformMeshery",
+              "SchedulePlatformReddit",
+              "SchedulePlatformSlack",
+              "SchedulePlatformX",
+              "SchedulePlatformYoutube",
+              "SchedulePlatformTiktok"
+            ]
+          },
+          "driverMode": {
+            "x-order": 4,
+            "type": "string",
+            "description": "How the desktop app drives the browser for the run. `default` (the\nvalue an omitted `params.driverMode` reads as) lets the app choose.\n",
+            "enum": [
+              "default",
+              "extension",
+              "extension-classic",
+              "extension-background",
+              "cdp",
+              "persistent"
+            ],
+            "x-enum-varnames": [
+              "ScheduleDriverModeDefault",
+              "ScheduleDriverModeExtension",
+              "ScheduleDriverModeExtensionClassic",
+              "ScheduleDriverModeExtensionBackground",
+              "ScheduleDriverModeCdp",
+              "ScheduleDriverModePersistent"
+            ]
+          },
+          "args": {
+            "x-order": 5,
+            "type": "object",
+            "additionalProperties": false,
+            "description": "The action's own options, in camelCase; the posting client maps\neach key to its command's flag (`olderThan` to `--older-than`).\nThis schema is the union of every action's keys; the keys one\naction accepts, and the ones it requires, are the component\n`x-args-schema` names for it on `ScheduleAction`, and a server\nrefuses a key the action does not accept with 400. The run's Posture\nand visibility are not arguments: they are the schedule's `posture`\nand `visibility`.\n",
+            "properties": {
+              "target": {
+                "type": "string",
+                "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "amplify": {
+                "type": "string",
+                "description": "A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc.",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "message": {
+                "type": "string",
+                "description": "The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc.",
+                "minLength": 1,
+                "maxLength": 10000
+              },
+              "page": {
+                "type": "string",
+                "description": "The page `invite` invites connections to follow.",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "source": {
+                "type": "string",
+                "description": "Where `invite` finds the people to invite. The client's default is `scrape`.",
+                "minLength": 1,
+                "maxLength": 255
+              },
+              "limit": {
+                "type": "integer",
+                "description": "The most people or accounts one run acts on. For `follow`, 0 follows the target alone.",
+                "minimum": 0
+              },
+              "olderThan": {
+                "type": "integer",
+                "description": "For `withdraw`, the age in days an invitation must exceed.",
+                "minimum": 0
+              },
+              "lookback": {
+                "type": "integer",
+                "description": "For `analytics`, how many days back to collect.",
+                "minimum": 0
+              },
+              "sample": {
+                "type": "integer",
+                "description": "How many roster entries `connect` or `reconcile` samples.",
+                "minimum": 0
+              },
+              "apply": {
+                "type": "boolean",
+                "description": "For `withdraw`, `reconcile` and `connect`, act instead of previewing."
+              },
+              "reconcile": {
+                "type": "boolean",
+                "description": "For `connect`, reconcile the roster first."
+              },
+              "connections": {
+                "type": "string",
+                "description": "File name of a connections export in the desktop app's own data\nfolder, where the app resolves it. A name only: a path (a `/` or\n`\\`, or a leading `.`) is refused, so a write cannot point the app\nat any other file on the computer that runs the schedule.\n",
+                "minLength": 1,
+                "maxLength": 255,
+                "pattern": "^[^/\\\\.][^/\\\\]*$"
+              },
+              "exclude": {
+                "type": "string",
+                "description": "Comma-separated accounts or items the run leaves alone.",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "headless": {
+                "type": "boolean",
+                "description": "Run the browser without a window (true) or with one (false). Omitted lets the app choose."
+              },
+              "verbose": {
+                "type": "boolean",
+                "description": "Write a detailed run log."
+              }
+            }
+          },
+          "heldMaxRetries": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Bookkeeping of the posting client while it raised `maxRetries` for one granted retry.",
+            "x-order": 6
+          }
+        }
+      },
+      "ScheduleArgs": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The action's own options, in camelCase; the posting client maps\neach key to its command's flag (`olderThan` to `--older-than`).\nThis schema is the union of every action's keys; the keys one\naction accepts, and the ones it requires, are the component\n`x-args-schema` names for it on `ScheduleAction`, and a server\nrefuses a key the action does not accept with 400. The run's Posture\nand visibility are not arguments: they are the schedule's `posture`\nand `visibility`.\n",
+        "properties": {
+          "target": {
+            "type": "string",
+            "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "amplify": {
+            "type": "string",
+            "description": "A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc.",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "message": {
+            "type": "string",
+            "description": "The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc.",
+            "minLength": 1,
+            "maxLength": 10000
+          },
+          "page": {
+            "type": "string",
+            "description": "The page `invite` invites connections to follow.",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "source": {
+            "type": "string",
+            "description": "Where `invite` finds the people to invite. The client's default is `scrape`.",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "limit": {
+            "type": "integer",
+            "description": "The most people or accounts one run acts on. For `follow`, 0 follows the target alone.",
+            "minimum": 0
+          },
+          "olderThan": {
+            "type": "integer",
+            "description": "For `withdraw`, the age in days an invitation must exceed.",
+            "minimum": 0
+          },
+          "lookback": {
+            "type": "integer",
+            "description": "For `analytics`, how many days back to collect.",
+            "minimum": 0
+          },
+          "sample": {
+            "type": "integer",
+            "description": "How many roster entries `connect` or `reconcile` samples.",
+            "minimum": 0
+          },
+          "apply": {
+            "type": "boolean",
+            "description": "For `withdraw`, `reconcile` and `connect`, act instead of previewing."
+          },
+          "reconcile": {
+            "type": "boolean",
+            "description": "For `connect`, reconcile the roster first."
+          },
+          "connections": {
+            "type": "string",
+            "description": "File name of a connections export in the desktop app's own data\nfolder, where the app resolves it. A name only: a path (a `/` or\n`\\`, or a leading `.`) is refused, so a write cannot point the app\nat any other file on the computer that runs the schedule.\n",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^/\\\\.][^/\\\\]*$"
+          },
+          "exclude": {
+            "type": "string",
+            "description": "Comma-separated accounts or items the run leaves alone.",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "headless": {
+            "type": "boolean",
+            "description": "Run the browser without a window (true) or with one (false). Omitted lets the app choose."
+          },
+          "verbose": {
+            "type": "boolean",
+            "description": "Write a detailed run log."
+          }
+        }
+      },
+      "ScheduleArgsPost": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The `args` `post` accepts.",
+        "properties": {
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "The channel or thread to post to."
+          },
+          "amplify": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "A URL to amplify instead of posting the queue."
+          },
+          "exclude": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "Items the run leaves alone."
+          },
+          "headless": {
+            "type": "boolean",
+            "description": "Run the browser without a window (true) or with one (false); omitted lets the app choose."
+          },
+          "verbose": {
+            "type": "boolean",
+            "description": "Write a detailed run log."
+          }
+        }
+      },
+      "ScheduleArgsInvite": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The `args` `invite` accepts. `page` is required.",
+        "required": [
+          "page"
+        ],
+        "properties": {
+          "page": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "The page to invite connections to follow."
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "Where to find the people to invite."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The most people one run invites."
+          },
+          "exclude": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "People the run leaves alone."
+          },
+          "headless": {
+            "type": "boolean",
+            "description": "Run the browser without a window (true) or with one (false); omitted lets the app choose."
+          },
+          "verbose": {
+            "type": "boolean",
+            "description": "Write a detailed run log."
+          }
+        }
+      },
+      "ScheduleArgsConnect": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The `args` `connect` accepts.",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The most people one run connects with."
+          },
+          "reconcile": {
+            "type": "boolean",
+            "description": "Reconcile the roster first."
+          },
+          "apply": {
+            "type": "boolean",
+            "description": "Act instead of previewing the reconcile."
+          },
+          "connections": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^/\\\\.][^/\\\\]*$",
+            "description": "File name of a connections export in the desktop app's data folder; a path is refused."
+          },
+          "sample": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many roster entries to sample."
+          },
+          "exclude": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "People the run leaves alone."
+          },
+          "headless": {
+            "type": "boolean",
+            "description": "Run the browser without a window (true) or with one (false); omitted lets the app choose."
+          },
+          "verbose": {
+            "type": "boolean",
+            "description": "Write a detailed run log."
+          }
+        }
+      },
+      "ScheduleArgsAccept": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The `args` `accept` accepts.",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The most invitations one run accepts."
+          },
+          "exclude": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "People the run leaves alone."
+          },
+          "headless": {
+            "type": "boolean",
+            "description": "Run the browser without a window (true) or with one (false); omitted lets the app choose."
+          },
+          "verbose": {
+            "type": "boolean",
+            "description": "Write a detailed run log."
+          }
+        }
+      },
+      "ScheduleArgsWithdraw": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The `args` `withdraw` accepts. It takes no Posture.",
+        "properties": {
+          "olderThan": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The age in days an invitation must exceed."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The most invitations one run withdraws."
+          },
+          "apply": {
+            "type": "boolean",
+            "description": "Withdraw instead of previewing."
+          },
+          "exclude": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "People the run leaves alone."
+          },
+          "headless": {
+            "type": "boolean",
+            "description": "Run the browser without a window (true) or with one (false); omitted lets the app choose."
+          },
+          "verbose": {
+            "type": "boolean",
+            "description": "Write a detailed run log."
+          }
+        }
+      },
+      "ScheduleArgsReconcile": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The `args` `reconcile` accepts. It takes no Posture.",
+        "properties": {
+          "apply": {
+            "type": "boolean",
+            "description": "Act instead of reporting."
+          },
+          "connections": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^/\\\\.][^/\\\\]*$",
+            "description": "File name of a connections export in the desktop app's data folder; a path is refused."
+          },
+          "sample": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many roster entries to sample."
+          },
+          "exclude": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "People the run leaves alone."
+          },
+          "verbose": {
+            "type": "boolean",
+            "description": "Write a detailed run log."
+          }
+        }
+      },
+      "ScheduleArgsFollow": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The `args` `follow` accepts. `target` is required.",
+        "required": [
+          "target"
+        ],
+        "properties": {
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "The accounts to follow."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The most accounts one run follows; 0 follows the target alone."
+          },
+          "exclude": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "Accounts the run leaves alone."
+          },
+          "headless": {
+            "type": "boolean",
+            "description": "Run the browser without a window (true) or with one (false); omitted lets the app choose."
+          },
+          "verbose": {
+            "type": "boolean",
+            "description": "Write a detailed run log."
+          }
+        }
+      },
+      "ScheduleArgsComment": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The `args` `comment` accepts. Without `target` and `message` it posts the queued comment item.",
+        "properties": {
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "The URL of the post to comment on."
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000,
+            "description": "The comment text."
+          },
+          "exclude": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "Items the run leaves alone."
+          },
+          "headless": {
+            "type": "boolean",
+            "description": "Run the browser without a window (true) or with one (false); omitted lets the app choose."
+          },
+          "verbose": {
+            "type": "boolean",
+            "description": "Write a detailed run log."
+          }
+        }
+      },
+      "ScheduleArgsAnalytics": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The `args` `analytics` accepts. It takes no Posture.",
+        "properties": {
+          "lookback": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many days back to collect."
+          },
+          "exclude": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "Items the run leaves alone."
+          },
+          "headless": {
+            "type": "boolean",
+            "description": "Run the browser without a window (true) or with one (false); omitted lets the app choose."
+          },
+          "verbose": {
+            "type": "boolean",
+            "description": "Write a detailed run log."
+          }
+        }
+      },
+      "ScheduleArgsReport": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The `args` `report` accepts. It takes no Posture.",
+        "properties": {
+          "exclude": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "Items the report leaves out."
+          },
+          "verbose": {
+            "type": "boolean",
+            "description": "Write a detailed run log."
+          }
+        }
       },
       "SchedulePayload": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Payload for creating or updating a schedule. Contains only\nclient-settable fields; the owning `organizationId`, `createdBy`, the\nclaim, `pausedAt`, `pausedBy`, `lastRunAt`, `lastError` and the\ntimestamps are server-managed and refused as unknown fields. Pausing\nis a field, not an operation: `paused` pauses or resumes the\nschedule. `status` accepts only `pending`, `scheduled` and\n`cancelled` here (otherwise 400); the other values are set by the\nserver as the schedule is claimed and released.\n",
+        "description": "Payload for creating or updating a schedule. Contains only\nclient-settable fields; the owning `organizationId`, `createdBy`, the\nclaim, `pausedAt`, `pausedBy`, `lastRunAt`, `lastError` and the\ntimestamps are server-managed and refused as unknown fields, as are\n`createdByClient`, `lastOutcome`, `lastOutcomeEventId` and\n`params.rowNumber`. Pausing is a field, not an operation: `paused`\npauses or resumes the schedule. `status` accepts only `pending`,\n`scheduled` and `cancelled` here (otherwise 400); the other values\nare set by the server as the schedule is claimed and released.\n`expectedUpdatedAt` is a precondition, not a stored field.\n",
         "required": [
           "name",
           "action"
@@ -7122,16 +10634,141 @@ const ScheduleSchema: Record<string, unknown> = {
           },
           "action": {
             "type": "string",
-            "description": "The action the worker runs, for example a command name.",
-            "minLength": 1,
-            "maxLength": 255
+            "description": "The command the posting client runs when it holds the schedule's\nclaim: one of its schedulable commands. Commands that are not here\n(unfollow, find, star, send, session checks, sign-in) cannot be\nscheduled. Three maps keyed by action carry the rest of the\ncontract as data: `x-args-schema` names the component schema of the\naction's `args` (the keys it accepts, their types and the ones it\nrequires), `x-platforms` lists the platforms it may run on (`all`\namong them where it may run on every platform it supports), and\n`x-multi-profile` lists the actions whose `params.profile` may be a\ncomma-separated list or `all`; every other action acts as one\nprofile. `x-ad-hoc` marks the ad-hoc engagement schedules, the ones\nthat act on an audience the person did not queue content for: an\naction mapped to an empty list is always ad-hoc, and an action mapped\nto argument names is ad-hoc when `args` carries any of them. A server\nvalidates a write against these maps, and an AI app's ad-hoc write\nthat is not a dry run follows the approval rule (createSchedule).\n",
+            "enum": [
+              "post",
+              "invite",
+              "connect",
+              "accept",
+              "withdraw",
+              "reconcile",
+              "follow",
+              "comment",
+              "analytics",
+              "report"
+            ],
+            "x-enum-varnames": [
+              "ScheduleActionPost",
+              "ScheduleActionInvite",
+              "ScheduleActionConnect",
+              "ScheduleActionAccept",
+              "ScheduleActionWithdraw",
+              "ScheduleActionReconcile",
+              "ScheduleActionFollow",
+              "ScheduleActionComment",
+              "ScheduleActionAnalytics",
+              "ScheduleActionReport"
+            ],
+            "x-enumDescriptions": {
+              "post": "Post the queue - every approved, due content item of the profile and platform - or, with `args.amplify`, amplify one URL.",
+              "invite": "Invite connections to follow a page (`args.page`).",
+              "connect": "Connect with suggested people.",
+              "accept": "Accept pending invitations.",
+              "withdraw": "Withdraw sent invitations older than `args.olderThan` days; without `args.apply` it only previews.",
+              "reconcile": "Reconcile the connection roster; without `args.apply` it only reports.",
+              "follow": "Follow the accounts `args.target` names.",
+              "comment": "Comment on a post - the queued comment item, or `args.message` on `args.target`.",
+              "analytics": "Collect analytics for the profile.",
+              "report": "Build the activity report."
+            },
+            "x-args-schema": {
+              "post": "ScheduleArgsPost",
+              "invite": "ScheduleArgsInvite",
+              "connect": "ScheduleArgsConnect",
+              "accept": "ScheduleArgsAccept",
+              "withdraw": "ScheduleArgsWithdraw",
+              "reconcile": "ScheduleArgsReconcile",
+              "follow": "ScheduleArgsFollow",
+              "comment": "ScheduleArgsComment",
+              "analytics": "ScheduleArgsAnalytics",
+              "report": "ScheduleArgsReport"
+            },
+            "x-platforms": {
+              "post": [
+                "all",
+                "bluesky",
+                "github",
+                "hn",
+                "layer5",
+                "linkedin",
+                "meshery",
+                "reddit",
+                "slack",
+                "x",
+                "youtube",
+                "tiktok"
+              ],
+              "invite": [
+                "all",
+                "linkedin"
+              ],
+              "connect": [
+                "all",
+                "linkedin"
+              ],
+              "accept": [
+                "all",
+                "linkedin"
+              ],
+              "withdraw": [
+                "all",
+                "linkedin"
+              ],
+              "reconcile": [
+                "all",
+                "linkedin"
+              ],
+              "follow": [
+                "all",
+                "bluesky",
+                "github",
+                "x"
+              ],
+              "comment": [
+                "all",
+                "bluesky",
+                "linkedin",
+                "reddit"
+              ],
+              "analytics": [
+                "all",
+                "bluesky",
+                "linkedin",
+                "x",
+                "youtube"
+              ],
+              "report": [
+                "all"
+              ]
+            },
+            "x-multi-profile": [
+              "post",
+              "invite",
+              "accept",
+              "follow",
+              "comment",
+              "analytics",
+              "report"
+            ],
+            "x-ad-hoc": {
+              "follow": [],
+              "invite": [],
+              "connect": [],
+              "accept": [],
+              "post": [
+                "amplify"
+              ],
+              "comment": [
+                "message"
+              ]
+            }
           },
           "targetType": {
+            "description": "Type of the resource the schedule acts on (`content_item` or\n`profile` where the server serves them). Stored and checked, but\nthe posting client does not act on it yet: a `post` schedule\nposts every approved, due queue item of its profile and platform\nuntil the client supports a `content_item` target.\n",
             "x-oapi-codegen-extra-tags": {
               "json": "targetType,omitempty"
             },
             "type": "string",
-            "description": "Type of the resource the schedule acts on, named the way a claim's\n`resourceType` is (lowercase snake_case construct name, for example\n`content_item` or `profile`). A server verifies the target types it\nserves and refuses others with 400. Set together with `targetId` or\nnot at all.\n",
             "pattern": "^[a-z][a-z0-9_]*$",
             "minLength": 1,
             "maxLength": 64
@@ -7151,13 +10788,179 @@ const ScheduleSchema: Record<string, unknown> = {
           },
           "params": {
             "type": "object",
-            "description": "Action parameters, stored as a JSON blob.",
-            "x-go-type": "core.Map",
-            "x-go-type-import": {
-              "path": "github.com/meshery/schemas/models/core",
-              "name": "core"
-            },
-            "x-go-type-skip-optional-pointer": true
+            "additionalProperties": false,
+            "description": "Client-settable schedule parameters. Sent on a write, it replaces the\nstored parameters as a whole, except `rowNumber`, which the server\nassigns on create and keeps on every update; a payload that carries\n`rowNumber` is refused with 400, as is any other key not listed here.\n`profile` is required unless the action is `report`, and the server\nchecks `platform` and `args` against the action (`ScheduleAction`).\n",
+            "properties": {
+              "profile": {
+                "type": "string",
+                "description": "Name of the publishing profile the action runs as. A\ncomma-separated list or `all` is accepted only for the actions in\n`x-multi-profile` on `ScheduleAction`. Required unless the action\nis `report`.\n",
+                "minLength": 1,
+                "maxLength": 255,
+                "x-order": 1
+              },
+              "platform": {
+                "x-order": 2,
+                "type": "string",
+                "description": "The platform a schedule's action runs on. `all` runs it on every\nplatform the action supports; an omitted `params.platform` reads as\n`all`. `tiktok` is accepted for `post` only. Which platforms each\naction accepts is the `x-platforms` map on `ScheduleAction`.\n",
+                "enum": [
+                  "all",
+                  "bluesky",
+                  "github",
+                  "hn",
+                  "layer5",
+                  "linkedin",
+                  "meshery",
+                  "reddit",
+                  "slack",
+                  "x",
+                  "youtube",
+                  "tiktok"
+                ],
+                "x-enum-varnames": [
+                  "SchedulePlatformAll",
+                  "SchedulePlatformBluesky",
+                  "SchedulePlatformGithub",
+                  "SchedulePlatformHn",
+                  "SchedulePlatformLayer5",
+                  "SchedulePlatformLinkedin",
+                  "SchedulePlatformMeshery",
+                  "SchedulePlatformReddit",
+                  "SchedulePlatformSlack",
+                  "SchedulePlatformX",
+                  "SchedulePlatformYoutube",
+                  "SchedulePlatformTiktok"
+                ]
+              },
+              "driverMode": {
+                "x-order": 3,
+                "type": "string",
+                "description": "How the desktop app drives the browser for the run. `default` (the\nvalue an omitted `params.driverMode` reads as) lets the app choose.\n",
+                "enum": [
+                  "default",
+                  "extension",
+                  "extension-classic",
+                  "extension-background",
+                  "cdp",
+                  "persistent"
+                ],
+                "x-enum-varnames": [
+                  "ScheduleDriverModeDefault",
+                  "ScheduleDriverModeExtension",
+                  "ScheduleDriverModeExtensionClassic",
+                  "ScheduleDriverModeExtensionBackground",
+                  "ScheduleDriverModeCdp",
+                  "ScheduleDriverModePersistent"
+                ]
+              },
+              "args": {
+                "x-order": 4,
+                "type": "object",
+                "additionalProperties": false,
+                "description": "The action's own options, in camelCase; the posting client maps\neach key to its command's flag (`olderThan` to `--older-than`).\nThis schema is the union of every action's keys; the keys one\naction accepts, and the ones it requires, are the component\n`x-args-schema` names for it on `ScheduleAction`, and a server\nrefuses a key the action does not accept with 400. The run's Posture\nand visibility are not arguments: they are the schedule's `posture`\nand `visibility`.\n",
+                "properties": {
+                  "target": {
+                    "type": "string",
+                    "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "amplify": {
+                    "type": "string",
+                    "description": "A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc.",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "message": {
+                    "type": "string",
+                    "description": "The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc.",
+                    "minLength": 1,
+                    "maxLength": 10000
+                  },
+                  "page": {
+                    "type": "string",
+                    "description": "The page `invite` invites connections to follow.",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "source": {
+                    "type": "string",
+                    "description": "Where `invite` finds the people to invite. The client's default is `scrape`.",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "description": "The most people or accounts one run acts on. For `follow`, 0 follows the target alone.",
+                    "minimum": 0
+                  },
+                  "olderThan": {
+                    "type": "integer",
+                    "description": "For `withdraw`, the age in days an invitation must exceed.",
+                    "minimum": 0
+                  },
+                  "lookback": {
+                    "type": "integer",
+                    "description": "For `analytics`, how many days back to collect.",
+                    "minimum": 0
+                  },
+                  "sample": {
+                    "type": "integer",
+                    "description": "How many roster entries `connect` or `reconcile` samples.",
+                    "minimum": 0
+                  },
+                  "apply": {
+                    "type": "boolean",
+                    "description": "For `withdraw`, `reconcile` and `connect`, act instead of previewing."
+                  },
+                  "reconcile": {
+                    "type": "boolean",
+                    "description": "For `connect`, reconcile the roster first."
+                  },
+                  "connections": {
+                    "type": "string",
+                    "description": "File name of a connections export in the desktop app's own data\nfolder, where the app resolves it. A name only: a path (a `/` or\n`\\`, or a leading `.`) is refused, so a write cannot point the app\nat any other file on the computer that runs the schedule.\n",
+                    "minLength": 1,
+                    "maxLength": 255,
+                    "pattern": "^[^/\\\\.][^/\\\\]*$"
+                  },
+                  "exclude": {
+                    "type": "string",
+                    "description": "Comma-separated accounts or items the run leaves alone.",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "headless": {
+                    "type": "boolean",
+                    "description": "Run the browser without a window (true) or with one (false). Omitted lets the app choose."
+                  },
+                  "verbose": {
+                    "type": "boolean",
+                    "description": "Write a detailed run log."
+                  }
+                }
+              },
+              "heldMaxRetries": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Bookkeeping of the posting client: the schedule's own\n`maxRetries` while the client raised it for one retry its Posture\ngranted. Written and removed by that client only; other clients\nleave it out.\n",
+                "x-order": 5
+              }
+            }
+          },
+          "dryRun": {
+            "type": "boolean",
+            "description": "`true` makes every run a rehearsal: the posting client walks the\naction without acting on any platform and records nothing as\ndone, then releases the claim with the rehearsal's outcome and\nevent. Omitted on create it is false; omitted on update it is\nkept. A dry-run schedule is never held by the approval rule.\n",
+            "x-oapi-codegen-extra-tags": {
+              "json": "dryRun,omitempty"
+            }
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Precondition for an update: the `updatedAt` the schedule carried\nwhen it was last read. When it no longer equals the stored\n`updatedAt` the update is refused with 412 and nothing is\nwritten. Ignored on create.\n",
+            "x-oapi-codegen-extra-tags": {
+              "json": "expectedUpdatedAt,omitempty"
+            }
           },
           "enabled": {
             "type": "boolean",
@@ -7203,17 +11006,16 @@ const ScheduleSchema: Record<string, unknown> = {
           },
           "status": {
             "type": "string",
-            "description": "Lifecycle status of a schedule. `pending`: created, not yet\ndue-scheduled. `scheduled`: waiting for its due time. `assigned`:\ndesignated for a particular worker but not yet claimed. `claimed`: a\nworker holds the claim and has not started. `running`: the claim\nholder is executing it. `retrying`: the last attempt failed and\nanother is due. `completed`, `failed` and `cancelled` are terminal\nfor a run-once schedule; a recurring schedule returns to `scheduled`\nwhen its claim is released with a `completed` outcome.\n",
+            "description": "The statuses a client may write. `pending` and `scheduled` arm the\nschedule; `cancelled` ends it without deleting it (moving a schedule\ninto `cancelled` needs the Cancel schedule key). Every other\n`ScheduleStatus` value is set by the server as the schedule is\nclaimed and released.\n",
             "enum": [
               "pending",
               "scheduled",
-              "assigned",
-              "claimed",
-              "running",
-              "retrying",
-              "completed",
-              "failed",
               "cancelled"
+            ],
+            "x-enum-varnames": [
+              "ScheduleWritableStatusPending",
+              "ScheduleWritableStatusScheduled",
+              "ScheduleWritableStatusCancelled"
             ]
           },
           "retryCount": {
@@ -7271,6 +11073,11 @@ const ScheduleSchema: Record<string, unknown> = {
               "public",
               "org",
               "private"
+            ],
+            "x-enum-varnames": [
+              "ScheduleVisibilityPublic",
+              "ScheduleVisibilityOrg",
+              "ScheduleVisibilityPrivate"
             ]
           }
         }
@@ -7306,7 +11113,7 @@ const ScheduleSchema: Record<string, unknown> = {
               "x-go-type": "Schedule",
               "$schema": "http://json-schema.org/draft-07/schema#",
               "title": "Schedule Schema",
-              "description": "Server-returned schedule. A schedule is a job: an action to run, what it\nacts on (`targetType`, `targetId`) and its parameters, when it is due\n(`runAt`, `nextRunAt`, `recurrence` in `timezone`), its retry budget and\nits outcome. Schedules belong to an organization and may be linked to a\nworkspace. A worker takes a schedule through the generic `claim`\nconstruct (`POST /api/claims` with `resourceType` `schedule`); there is\nno schedule-specific claim route. While the claim is live no other worker\ncan take the schedule, and a claim past its `expiresAt` is stale so the\nschedule is claimable again. Releasing the claim records the run's\noutcome on the schedule in the same transaction (see `status`). The\n`claim` and the status values `assigned`, `claimed` and `running` are\nserver-managed. Pausing is data, not an operation: a client sets `paused`\n(and optionally `pauseReason`) on create or update, and the server\nrecords `pausedAt` and `pausedBy`. Fields marked readOnly are\nserver-managed and ignored on input.\n",
+              "description": "Server-returned schedule. A schedule is a job: an action to run, what it\nacts on (`targetType`, `targetId`) and its parameters, when it is due\n(`runAt`, `nextRunAt`, `recurrence` in `timezone`), its retry budget and\nits outcome. Schedules belong to an organization and may be linked to a\nworkspace. A worker takes a schedule through the generic `claim`\nconstruct (`POST /api/claims` with `resourceType` `schedule`); there is\nno schedule-specific claim route. While the claim is live no other worker\ncan take the schedule, and a claim past its `expiresAt` is stale so the\nschedule is claimable again. Releasing the claim records the run's\noutcome on the schedule in the same transaction (see `status`,\n`lastOutcome` and `lastOutcomeEventId`). The `claim` and the status\nvalues `assigned`, `claimed` and `running` are server-managed; taking the\nclaim sets `running`. Pausing is data, not an operation: a client sets\n`paused` (and optionally `pauseReason`) on create or update, and the\nserver records `pausedAt` and `pausedBy`. Cancelling is data too: a\nclient sets `status` `cancelled`, and the schedule is never claimed\nagain until it is re-armed. Server-managed fields are absent from\nSchedulePayload, so a write that carries one is refused\n(docs/schedule-contract.md).\n",
               "type": "object",
               "additionalProperties": false,
               "required": [
@@ -7391,7 +11198,7 @@ const ScheduleSchema: Record<string, unknown> = {
                 },
                 "action": {
                   "type": "string",
-                  "description": "The action the worker runs when it holds the schedule's claim, for example a command name.",
+                  "description": "The command the posting client runs when it holds the schedule's claim, one of `ScheduleAction` (a write refuses any other). A schedule stored before writes were checked may carry another value; the posting client skips such a schedule as invalid.\n",
                   "minLength": 1,
                   "maxLength": 255,
                   "x-oapi-codegen-extra-tags": {
@@ -7427,8 +11234,7 @@ const ScheduleSchema: Record<string, unknown> = {
                   "x-order": 8
                 },
                 "params": {
-                  "type": "object",
-                  "description": "Action parameters, stored as a JSON blob. What the schedule acts on belongs in `targetType` and `targetId`, not here.",
+                  "description": "The action's parameters in the typed layout of `ScheduleParams`: the server-assigned `rowNumber`, the `profile`, `platform`, `driverMode`, and the action's own `args`. Stored as one JSON document, so the Go type stays a map. What the schedule acts on belongs in `targetType` and `targetId`, not here.\n",
                   "x-go-type": "core.Map",
                   "x-go-type-import": {
                     "path": "github.com/meshery/schemas/models/core",
@@ -7438,7 +11244,174 @@ const ScheduleSchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "params"
                   },
-                  "x-order": 9
+                  "x-order": 9,
+                  "type": "object",
+                  "required": [
+                    "rowNumber"
+                  ],
+                  "properties": {
+                    "rowNumber": {
+                      "type": "integer",
+                      "format": "int64",
+                      "minimum": 1,
+                      "description": "The schedule's activity number: assigned by the server in the\ncreate transaction (one more than the highest number the\norganization's schedules have used, soft-deleted ones included)\nand unique among the live schedules of the organization. Never\nclient-settable and never changed by an update.\n",
+                      "x-order": 1
+                    },
+                    "profile": {
+                      "type": "string",
+                      "description": "Name of the publishing profile the action runs as.",
+                      "minLength": 1,
+                      "maxLength": 255,
+                      "x-order": 2
+                    },
+                    "platform": {
+                      "x-order": 3,
+                      "type": "string",
+                      "description": "The platform a schedule's action runs on. `all` runs it on every\nplatform the action supports; an omitted `params.platform` reads as\n`all`. `tiktok` is accepted for `post` only. Which platforms each\naction accepts is the `x-platforms` map on `ScheduleAction`.\n",
+                      "enum": [
+                        "all",
+                        "bluesky",
+                        "github",
+                        "hn",
+                        "layer5",
+                        "linkedin",
+                        "meshery",
+                        "reddit",
+                        "slack",
+                        "x",
+                        "youtube",
+                        "tiktok"
+                      ],
+                      "x-enum-varnames": [
+                        "SchedulePlatformAll",
+                        "SchedulePlatformBluesky",
+                        "SchedulePlatformGithub",
+                        "SchedulePlatformHn",
+                        "SchedulePlatformLayer5",
+                        "SchedulePlatformLinkedin",
+                        "SchedulePlatformMeshery",
+                        "SchedulePlatformReddit",
+                        "SchedulePlatformSlack",
+                        "SchedulePlatformX",
+                        "SchedulePlatformYoutube",
+                        "SchedulePlatformTiktok"
+                      ]
+                    },
+                    "driverMode": {
+                      "x-order": 4,
+                      "type": "string",
+                      "description": "How the desktop app drives the browser for the run. `default` (the\nvalue an omitted `params.driverMode` reads as) lets the app choose.\n",
+                      "enum": [
+                        "default",
+                        "extension",
+                        "extension-classic",
+                        "extension-background",
+                        "cdp",
+                        "persistent"
+                      ],
+                      "x-enum-varnames": [
+                        "ScheduleDriverModeDefault",
+                        "ScheduleDriverModeExtension",
+                        "ScheduleDriverModeExtensionClassic",
+                        "ScheduleDriverModeExtensionBackground",
+                        "ScheduleDriverModeCdp",
+                        "ScheduleDriverModePersistent"
+                      ]
+                    },
+                    "args": {
+                      "x-order": 5,
+                      "type": "object",
+                      "additionalProperties": false,
+                      "description": "The action's own options, in camelCase; the posting client maps\neach key to its command's flag (`olderThan` to `--older-than`).\nThis schema is the union of every action's keys; the keys one\naction accepts, and the ones it requires, are the component\n`x-args-schema` names for it on `ScheduleAction`, and a server\nrefuses a key the action does not accept with 400. The run's Posture\nand visibility are not arguments: they are the schedule's `posture`\nand `visibility`.\n",
+                      "properties": {
+                        "target": {
+                          "type": "string",
+                          "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                          "minLength": 1,
+                          "maxLength": 2048
+                        },
+                        "amplify": {
+                          "type": "string",
+                          "description": "A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc.",
+                          "minLength": 1,
+                          "maxLength": 2048
+                        },
+                        "message": {
+                          "type": "string",
+                          "description": "The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc.",
+                          "minLength": 1,
+                          "maxLength": 10000
+                        },
+                        "page": {
+                          "type": "string",
+                          "description": "The page `invite` invites connections to follow.",
+                          "minLength": 1,
+                          "maxLength": 2048
+                        },
+                        "source": {
+                          "type": "string",
+                          "description": "Where `invite` finds the people to invite. The client's default is `scrape`.",
+                          "minLength": 1,
+                          "maxLength": 255
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "description": "The most people or accounts one run acts on. For `follow`, 0 follows the target alone.",
+                          "minimum": 0
+                        },
+                        "olderThan": {
+                          "type": "integer",
+                          "description": "For `withdraw`, the age in days an invitation must exceed.",
+                          "minimum": 0
+                        },
+                        "lookback": {
+                          "type": "integer",
+                          "description": "For `analytics`, how many days back to collect.",
+                          "minimum": 0
+                        },
+                        "sample": {
+                          "type": "integer",
+                          "description": "How many roster entries `connect` or `reconcile` samples.",
+                          "minimum": 0
+                        },
+                        "apply": {
+                          "type": "boolean",
+                          "description": "For `withdraw`, `reconcile` and `connect`, act instead of previewing."
+                        },
+                        "reconcile": {
+                          "type": "boolean",
+                          "description": "For `connect`, reconcile the roster first."
+                        },
+                        "connections": {
+                          "type": "string",
+                          "description": "File name of a connections export in the desktop app's own data\nfolder, where the app resolves it. A name only: a path (a `/` or\n`\\`, or a leading `.`) is refused, so a write cannot point the app\nat any other file on the computer that runs the schedule.\n",
+                          "minLength": 1,
+                          "maxLength": 255,
+                          "pattern": "^[^/\\\\.][^/\\\\]*$"
+                        },
+                        "exclude": {
+                          "type": "string",
+                          "description": "Comma-separated accounts or items the run leaves alone.",
+                          "minLength": 1,
+                          "maxLength": 2048
+                        },
+                        "headless": {
+                          "type": "boolean",
+                          "description": "Run the browser without a window (true) or with one (false). Omitted lets the app choose."
+                        },
+                        "verbose": {
+                          "type": "boolean",
+                          "description": "Write a detailed run log."
+                        }
+                      }
+                    },
+                    "heldMaxRetries": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Bookkeeping of the posting client while it raised `maxRetries` for one granted retry.",
+                      "x-order": 6
+                    }
+                  }
                 },
                 "enabled": {
                   "type": "boolean",
@@ -7504,7 +11477,7 @@ const ScheduleSchema: Record<string, unknown> = {
                 },
                 "status": {
                   "type": "string",
-                  "description": "Lifecycle status of a schedule. `pending`: created, not yet\ndue-scheduled. `scheduled`: waiting for its due time. `assigned`:\ndesignated for a particular worker but not yet claimed. `claimed`: a\nworker holds the claim and has not started. `running`: the claim\nholder is executing it. `retrying`: the last attempt failed and\nanother is due. `completed`, `failed` and `cancelled` are terminal\nfor a run-once schedule; a recurring schedule returns to `scheduled`\nwhen its claim is released with a `completed` outcome.\n",
+                  "description": "Lifecycle status of a schedule. `pending`: created, not yet\ndue-scheduled. `scheduled`: waiting for its due time. `assigned`:\ndesignated for a particular worker but not yet claimed. `claimed`: a\nworker holds the claim and has not started. `running`: a worker\ntook the claim (the claim sets it) and has not released it; once\nthat claim is stale the schedule is claimable again whatever its\nstored `running`. `retrying`: the last attempt failed and\nanother is due. `completed` and `failed` are terminal for a run-once\nschedule; a recurring schedule returns to `scheduled` when its claim\nis released. `cancelled` is set by a client (it needs the Cancel\nschedule key) or by a run-once release with a `cancelled` outcome; a\ncancelled schedule is never claimed until a client re-arms it with\n`scheduled`.\n",
                   "enum": [
                     "pending",
                     "scheduled",
@@ -7515,6 +11488,17 @@ const ScheduleSchema: Record<string, unknown> = {
                     "completed",
                     "failed",
                     "cancelled"
+                  ],
+                  "x-enum-varnames": [
+                    "Pending",
+                    "Scheduled",
+                    "Assigned",
+                    "Claimed",
+                    "Running",
+                    "Retrying",
+                    "Completed",
+                    "Failed",
+                    "Cancelled"
                   ],
                   "x-oapi-codegen-extra-tags": {
                     "db": "status"
@@ -7933,7 +11917,65 @@ const ScheduleSchema: Record<string, unknown> = {
                     "public",
                     "org",
                     "private"
+                  ],
+                  "x-enum-varnames": [
+                    "ScheduleVisibilityPublic",
+                    "ScheduleVisibilityOrg",
+                    "ScheduleVisibilityPrivate"
                   ]
+                },
+                "dryRun": {
+                  "type": "boolean",
+                  "description": "Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.\n",
+                  "default": false,
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "dry_run"
+                  },
+                  "x-order": 30
+                },
+                "createdByClient": {
+                  "type": "string",
+                  "description": "OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created.\n",
+                  "maxLength": 255,
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "created_by_client",
+                    "json": "createdByClient,omitempty"
+                  },
+                  "x-order": 31
+                },
+                "lastOutcome": {
+                  "type": "string",
+                  "description": "The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.\n",
+                  "enum": [
+                    "completed",
+                    "failed",
+                    "cancelled"
+                  ],
+                  "x-enum-varnames": [
+                    "ScheduleLastOutcomeCompleted",
+                    "ScheduleLastOutcomeFailed",
+                    "ScheduleLastOutcomeCancelled"
+                  ],
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "last_outcome",
+                    "json": "lastOutcome,omitempty"
+                  },
+                  "x-order": 32
+                },
+                "lastOutcomeEventId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                  "x-go-type": "uuid.UUID",
+                  "x-go-type-import": {
+                    "path": "github.com/gofrs/uuid"
+                  },
+                  "x-go-name": "LastOutcomeEventID",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "last_outcome_event_id",
+                    "json": "lastOutcomeEventId,omitempty"
+                  },
+                  "x-order": 33
                 }
               }
             },

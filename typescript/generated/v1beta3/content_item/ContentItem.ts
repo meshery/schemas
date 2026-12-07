@@ -17,11 +17,9 @@ export interface paths {
          *     organization of the authenticated session, ordered by `rowNumber`
          *     unless `order` names another column (`rowNumber`, `createdAt`,
          *     `updatedAt`). `search` matches the profile or the content values,
-         *     case-insensitively. `threadId` returns one whole thread: the root
-         *     item it names and every live item whose `threadId` names it,
-         *     ordered by `threadIndex` (the root first) unless `order` names
-         *     another column. A `threadId` or `X-Current-Orgid` that is not a
-         *     UUID answers 400.
+         *     case-insensitively. An `X-Current-Orgid` that is not a UUID answers
+         *     400. A `threadId` query parameter is not part of this operation; a
+         *     server ignores it like any unknown query parameter.
          */
         get: operations["listContentItems"];
         put?: never;
@@ -43,9 +41,20 @@ export interface paths {
          *     `rowNumber` that another live content item of the organization
          *     already holds refuses the insert with a 409 (`code`
          *     `row_number_taken`).
-         *     A `rulesOfEngagement` outside its schema (an unknown preset or
-         *     dial, or a value out of range) is refused with a 400, on insert
-         *     and on update alike.
+         *     The body is closed: a field it does not declare is refused with a
+         *     400 and nothing is inserted. That includes `rulesOfEngagement`,
+         *     `threadId`, `replyToId` and `threadIndex`, which the posting client
+         *     cannot run (docs/content-item-contract.md, "Not in the contract").
+         *     `data` is checked against `ContentItemData` (types, the platform
+         *     spellings, the `promote_on` time, lengths), and a value outside it
+         *     is refused with a 400; keys outside the typed set are stored as
+         *     given. `profile` must name a live profile of the session
+         *     organization, else 400.
+         *     Result and record keys: a write by an AI app (the access token
+         *     carries an OAuth client) that sends a non-empty `date_promoted`,
+         *     `promotion_link` or `extra["Approved by"]` is refused with a 400
+         *     and nothing is inserted. A person's write and the posting client's
+         *     may set them.
          *     Each `mediaAssetIds` entry must name a media asset of the session
          *     organization, else 400 (the same 400 for a missing, another
          *     organization's and a deleted asset), on insert and on update alike.
@@ -55,17 +64,10 @@ export interface paths {
          *     Deleting an asset afterwards does not check content item
          *     references, so the posting client still checks readiness when the
          *     item posts.
-         *     Thread fields are checked against the organization's live content
-         *     items in the same transaction as the insert, and a violation is
-         *     refused with a 400: `threadId` must name a live item of the
-         *     organization that is not itself part of a thread; `replyToId`
-         *     requires `threadId` and must name that root or a live item of the
-         *     same thread; `threadIndex` is required exactly when `threadId` is
-         *     given and must exceed the position of the item `replyToId` names
-         *     (the root counts as 0). An item of another organization, a deleted
-         *     item and a missing one receive the same 400. A `threadIndex` that
-         *     another live item of the same thread already holds refuses the
-         *     insert with a 409 (`code` `thread_index_taken`).
+         *     An AI app's inserts count against a cap of 100 items per
+         *     organization per UTC day (items whose `createdByClient` is set,
+         *     deleted ones included); an insert past it answers 429 with a
+         *     `Retry-After` that reaches the next midnight UTC.
          *     The optional `Idempotency-Key` header makes the insert safe to
          *     retry: within 24 hours the same key with the same request hash
          *     returns the first response without inserting again, and the same
@@ -80,9 +82,9 @@ export interface paths {
          *     does a retry with a different body answer 422. An in-flight claim on a
          *     request that never finished expires 24 hours after it was taken, the
          *     same TTL as the stored response (no shorter in-flight lease applies),
-         *     and a retry after that is processed as new. The permanent 409s of
-         *     this operation carry `row_number_taken` and `thread_index_taken`, so
-         *     a client tells the in-flight case by its `code`.
+         *     and a retry after that is processed as new. The permanent 409 of
+         *     this operation carries `row_number_taken`, so a client tells the
+         *     in-flight case by its `code`.
          *     A caller whose effective keys lack Decide Content Item Approvals in
          *     the session organization who sends `approvalPolicy` `required` or
          *     `not_required` gets a 403 and nothing is inserted; a caller holding
@@ -91,7 +93,9 @@ export interface paths {
          *     here: when it is required the item lands `approved` false with a
          *     pending `content_item_approval` request; when it is not required the
          *     server sets `approved` true and opens no request. Interim: until the
-         *     upstream policies exist, inherit resolves to required.
+         *     upstream policies exist, inherit resolves by the organization's plan:
+         *     to required for a write by an AI app when the plan has publish
+         *     approval, and to not required for every other write.
          *     `approved` is never in the payload (docs/content-item-contract.md,
          *     Approval policy).
          */
@@ -118,11 +122,24 @@ export interface paths {
          *     refused with a 409, as is an update that would move the item
          *     onto a `rowNumber` another live content item of the organization
          *     holds. An omitted `rowNumber` keeps the stored one.
-         *     An omitted `rulesOfEngagement` keeps the stored rules and `null`
-         *     clears them, so a writer that does not know the field never erases
-         *     it. An omitted `mediaAssetIds` keeps the stored list and `[]`
-         *     clears it. The thread fields are fixed at insert: omitted, or equal to the
-         *     stored values, they are kept; any other value is refused with a 400.
+         *     An omitted `mediaAssetIds` keeps the stored list and `[]`
+         *     clears it. A sent `data` replaces the stored blob whole; an omitted
+         *     `data` keeps it (`updateContentItemFields` merges keys instead).
+         *     The body is closed, as on insert: an undeclared field, including
+         *     `rulesOfEngagement`, `threadId`, `replyToId` and `threadIndex`, is
+         *     refused with a 400 and nothing changes.
+         *     Validation: each `data` key whose value the write changes is checked
+         *     against `ContentItemData`, and a `profile` the write changes must
+         *     name a live profile of the session organization; a value outside
+         *     them is refused with a 400 and nothing changes. A key the write
+         *     sends back as stored is never refused, so a write-back of an item
+         *     stored before `data` was typed keeps working.
+         *     Result and record keys: a write by an AI app (the access token
+         *     carries an OAuth client) whose `data` would change the stored
+         *     `date_promoted`, `promotion_link` or `extra["Approved by"]`
+         *     (including dropping one from a replaced blob) is refused with a 400
+         *     and nothing changes; sending them back unchanged is accepted. A
+         *     person's write and the posting client's may change them.
          *     `approved` is not in the payload, and no update sets it to true;
          *     only `approveRequest` does. A content edit, or an `approvalPolicy`
          *     change whose resolved result is required, can reset it, as described
@@ -137,15 +154,19 @@ export interface paths {
          *     content re-resolves its effective approval in the same transaction,
          *     with the same rule as insert: the `approvalPolicy` the update stores,
          *     then the higher-level settings (interim: `inherit` or absent resolves
-         *     to `required`). It records `approvalRequired` and
+         *     by the organization's plan, to `required` for a write by an AI app
+         *     when the plan has publish approval and to `not_required` otherwise). It records `approvalRequired` and
          *     `approvalPolicySource` again. Content is `profile`, `rowNumber`,
-         *     `data` (without the server-owned `Approved?` mirror),
-         *     `rulesOfEngagement` and `mediaAssetIds`, the fields the fingerprint
-         *     covers, compared with the stored values, so a write-back that sends
-         *     them unchanged is not an edit. These never trigger it: the
-         *     `approvalPolicy` (a change to it alone is handled below),
-         *     `expectedFingerprint`, `id` and the thread fields (`threadId`,
-         *     `replyToId`, `threadIndex`, fixed at insert).
+         *     `data` (without the server-owned `Approved?` mirror and the result
+         *     and record keys) and `mediaAssetIds`, compared with the stored
+         *     values, so a write-back that sends them unchanged is not an edit.
+         *     These never trigger it: the `approvalPolicy` (a change to it alone
+         *     is handled below), `expectedFingerprint`, `id`, and a change to
+         *     the result and record keys `date_promoted`, `promotion_link` and
+         *     `extra["Approved by"]` (the posting client recording a post, a
+         *     person recording an approval). The one exception: a write that
+         *     empties a `date_promoted` that was set puts the item back in the
+         *     queue, so it is a content edit.
          *     Whatever the resolved approval, the item's open
          *     `content_item_approval` request, if it has one, is superseded: it is
          *     closed with `status` `superseded`, `decidedAt` set to the edit time,
@@ -183,8 +204,8 @@ export interface paths {
          * @description Soft-deletes the content item. When `expectedFingerprint` is
          *     supplied, the delete applies only when the stored fingerprint
          *     still matches and is refused with a 409 otherwise; without it the
-         *     delete is unconditional. Deleting an item that other items name in
-         *     `threadId` or `replyToId` leaves their references as they are.
+         *     delete is unconditional. Deleting is not a tool; to take a queued
+         *     item out of the queue and keep it, use `retractContentItem`.
          *     Deleting an item that has an open `content_item_approval` request
          *     closes that request as `superseded` in the same transaction:
          *     `decidedAt` is set to the delete time, and no `decidedBy` and no
@@ -192,6 +213,101 @@ export interface paths {
          *     `409`, as for any request that is not pending, and change nothing.
          */
         delete: operations["deleteContentItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/content-items/{contentItemId}/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update some fields of a content item
+         * @description Conditionally merges the sent fields into the content item. It is
+         *     `updateContentItem` with merge semantics, and every rule of that
+         *     operation applies to the merged result: the closed body, the
+         *     validation of changed `data` keys and of a changed `profile`, the
+         *     result and record keys an AI app may not change, the
+         *     `approvalPolicy` key check, the re-resolution of approval on a
+         *     content edit and the open-request invariant.
+         *     Merge: a top-level field sent replaces the stored one and an
+         *     omitted one is kept. `data` is merged key by key: each key sent
+         *     replaces the stored key, a key not sent is kept, and a key sent as
+         *     `null` is removed (every key may be `null` except `platform`). `data.extra` is
+         *     merged the same way one level down. A merge never touches the
+         *     server-owned `Approved?` mirror. `mediaAssetIds` sent replaces the
+         *     stored list and `[]` clears it.
+         *     Concurrency: `expectedFingerprint` is required. A value that no
+         *     longer matches the stored fingerprint refuses the write with a 409
+         *     and nothing changes, so two merges never interleave. A body that
+         *     merges to the stored item changes nothing, opens no request and
+         *     closes none, and answers the item.
+         *     Authorization is the Edit Content Item key, as for
+         *     `updateContentItem`.
+         */
+        put: operations["updateContentItemFields"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/content-items/{contentItemId}/retract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retract a content item
+         * @description Retracts the content item: a state change that takes it back out of
+         *     the posting queue and keeps the row. In one transaction the server
+         *     sets `data.approved` to false (the item is no longer marked ready,
+         *     so a posting client that reads only that key stops too), sets
+         *     `approved` to false (the item is held), opens a pending
+         *     `content_item_approval` request for it unless one is already open
+         *     (requester the session user, `createdByClient` the caller's OAuth
+         *     client), records `retractedAt`, `retractedBy`, `retractedByClient`
+         *     and `retractionReason`, and recomputes the fingerprint. Nothing else
+         *     changes: `date_promoted`, `promotion_link`, `mediaAssetIds`, the
+         *     policy and every other `data` key are kept, and the row is not
+         *     deleted.
+         *     Idempotent: when the item is already not marked ready, held and has
+         *     an open request, the call changes nothing (the retraction record
+         *     included) and answers the item. This check comes before the
+         *     `expectedFingerprint` check, so a retry of a retraction that
+         *     succeeded answers 200, never 409. Such an item that was never
+         *     retracted (a held draft) gets no retraction record.
+         *     Undo is a person's act, in this order. First the item is marked
+         *     ready again (`data.approved` true) by a content write; that is a
+         *     content edit, so the item stays held and its request is replaced
+         *     by a fresh one for the content as written. Then a person holding
+         *     Decide Content Item Approvals approves that request
+         *     (`approveRequest`, never a tool), which lifts the hold. Approving
+         *     first and marking ready afterwards does not work under a required
+         *     policy: the edit holds the item again. An AI app may mark the item
+         *     ready but cannot approve, so it cannot undo its own or another's
+         *     retraction.
+         *     A retraction tells no platform anything: a post already published
+         *     stays published, and a posting run that read the item before the
+         *     retraction may still publish it and record `date_promoted`.
+         *     `expectedFingerprint`, when sent and stale, refuses a call that
+         *     would change the item with a 409 and nothing changes; omitted, the retraction applies to the
+         *     item as it is. Authorization is the Retract Content Item key
+         *     (Catalog Management / Content Items), carried by the
+         *     `content:write` scope.
+         */
+        post: operations["retractContentItem"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -207,29 +323,160 @@ export interface components {
          *     Content items carry a row number and a server-computed fingerprint over
          *     their canonical values; updates are conditional on the fingerprint the
          *     writer read, so stale writes are refused rather than silently applied.
-         *     An item may carry its own rules of engagement, which can only tighten,
-         *     and may belong to a thread through `threadId`, `replyToId` and
-         *     `threadIndex`. See docs/content-item-contract.md.
+         *     `data` is typed by `ContentItemData` (the keys the posting client reads).
+         *     A retracted item keeps its row and records who retracted it. See
+         *     docs/content-item-contract.md.
          */
         ContentItem: {
             /**
              * Format: uuid
-             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+             * @description Server-generated content item ID.
              */
             id: string;
             /**
              * Format: uuid
-             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+             * @description Owning organization ID. Derived from the authenticated session, never client-settable.
              */
             organizationId: string;
-            /** @description Subject of the owning profile. */
+            /** @description ID of the owning profile, a profile of the organization. Items stored before writes were checked may carry another subject, which the posting client reads as a profile name. */
             profile: string;
             /** @description Row number of the content item, unique across the live content items of the organization. */
             rowNumber: number;
-            /** @description Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `rulesOfEngagement` and `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without them hashes exactly as it did before the fields existed. The thread fields are fixed at insert and are not part of it. Server-computed; used for conditional updates. */
+            /** @description Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without `mediaAssetIds` hashes exactly as it did before the field existed. Every write that changes one of them changes it, a result write-back and a retraction included. Server-computed; used for conditional updates. */
             fingerprint: string;
-            /** @description Content values, stored as a JSON blob. */
-            data?: Record<string, never>;
+            /** @description The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set. */
+            data?: {
+                /**
+                 * @description The platform an item posts to, in every spelling the posting client
+                 *     reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
+                 *     use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
+                 *     the posting run does not publish to: such an item stays queued and
+                 *     is refused at posting time. Lower case only.
+                 * @enum {string}
+                 */
+                platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "bsky" | "github" | "youtube" | "layer5" | "meshery";
+                /**
+                 * @description Marked ready: the first posting gate. `true` lets the posting
+                 *     client post the item once no hold is open (the typed `approved`
+                 *     of the item is true); absent, `null` or `false` keeps it a draft
+                 *     that never posts. Only a boolean is accepted: a text value such
+                 *     as "no" would read as ready to an older posting client.
+                 */
+                approved?: boolean | null;
+                /**
+                 * Format: date-time
+                 * @description The earliest time the item may post, an RFC 3339 time with a
+                 *     zone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent
+                 *     or `null`, the item posts at the next posting run once both
+                 *     gates are open.
+                 */
+                promote_on?: string | null;
+                /**
+                 * @description The text to post: the post body on LinkedIn, X, Bluesky, Reddit
+                 *     (a text post) and Slack, the comment text when `comment_on` is
+                 *     set, the description of a YouTube upload, and the text of a
+                 *     Hacker News text submission.
+                 */
+                message_text?: string | null;
+                /**
+                 * @description The title of a Hacker News submission, a Reddit post or a
+                 *     YouTube upload. Unused on the other platforms.
+                 */
+                title?: string | null;
+                /**
+                 * @description Where the post goes: `r/<name>` on Reddit; a channel (`#name`),
+                 *     a person (`@name`) or a Slack link on Slack; the link a Hacker
+                 *     News submission points at; on LinkedIn, the name of one of the
+                 *     profile's configured Group or Page destinations. Absent, the
+                 *     item posts to the profile's own feed.
+                 */
+                destination?: string | null;
+                /**
+                 * @description The pre-encoded form of a LinkedIn feed post, when the item
+                 *     carries one; the posting client passes it with `message_text`.
+                 *     Unused on the other platforms.
+                 */
+                encoded_post?: string | null;
+                /**
+                 * @description An http or https link to the image to attach on X or LinkedIn,
+                 *     fetched without credentials when the item posts.
+                 */
+                image_url?: string | null;
+                /**
+                 * @description An http or https link to the video to attach on X or LinkedIn,
+                 *     or to upload to YouTube, fetched without credentials.
+                 */
+                video_url?: string | null;
+                /**
+                 * @description A shared Google Drive link to the image, used when `image_url`
+                 *     is empty; the posting client turns it into a direct download
+                 *     link and fetches it without credentials.
+                 */
+                gdrive_link?: string | null;
+                /**
+                 * @description The post to amplify instead of writing a new one: a link to an
+                 *     X or LinkedIn post to repost (with `message_text` as the
+                 *     repost's own words when set), or the GitHub issue or pull
+                 *     request to react to. A profile never amplifies its own post.
+                 */
+                amplify?: string | null;
+                /**
+                 * @description A link to the post to comment on with `message_text`, on
+                 *     LinkedIn, X, Reddit, Hacker News or YouTube.
+                 */
+                comment_on?: string | null;
+                /**
+                 * @description Result key, written by the posting client: when the item was
+                 *     posted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time
+                 *     zone, `<profile>: <time>` entries joined by `; ` for an item
+                 *     addressed to every profile, or `clicked, outcome not read
+                 *     <time>` when a submission's outcome could not be read. Set means
+                 *     posted: the item is not posted again. An AI app may send it only
+                 *     as stored.
+                 */
+                date_promoted?: string | null;
+                /**
+                 * @description Result key, written by the posting client: the link of the
+                 *     published post, or `<profile>: <link>` entries joined by `; ` for
+                 *     an item addressed to every profile. An AI app may send it only
+                 *     as stored.
+                 */
+                promotion_link?: string | null;
+                /**
+                 * @description Values beside the posting columns: the YouTube settings, the record
+                 *     of who marked the item ready, and any key a writer keeps for itself
+                 *     (kept as given). In a merge (`updateContentItemFields`) it is merged
+                 *     one level down, and a key sent as `null` is removed.
+                 */
+                extra?: ({
+                    /**
+                     * @description YouTube only. Who can see the upload.
+                     * @enum {string|null}
+                     */
+                    Visibility?: "private" | "unlisted" | "public" | null;
+                    /**
+                     * @description YouTube only. Whether the upload is a Short.
+                     * @enum {string|null}
+                     */
+                    Short?: "yes" | "no" | null;
+                    /**
+                     * @description YouTube only. Whether the upload is shared to the channel's community.
+                     * @enum {string|null}
+                     */
+                    Community?: "yes" | "no" | null;
+                    /**
+                     * @description Record key: who marked the item ready and when, as
+                     *     `<who> at <time>`, written when a person marks it ready in the
+                     *     app. Display only; it approves nothing. An AI app may send it
+                     *     only as stored.
+                     */
+                    "Approved by"?: string | null;
+                } & {
+                    [key: string]: unknown;
+                }) | null;
+            } & {
+                [key: string]: unknown;
+            };
             /**
              * Format: date-time
              * @description Timestamp of content item creation.
@@ -247,101 +494,72 @@ export interface components {
             deletedAt?: string | null;
             /**
              * Format: uuid
-             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+             * @description ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
              */
             createdBy?: string;
-            /** @description The item's own rules of engagement, set by the order that wrote it. They can only tighten: the client that runs the item applies the stricter of these and the rules that apply to the item's profile and platform without them, and the warm-up and the pause after a sign-in challenge always apply. The server validates the shape and stores the value; it does not resolve it. Omitted when the item has none, in which case the item runs under the rules that apply without them. */
-            rulesOfEngagement?: {
-                /**
-                 * Posture Schema
-                 * @description The preset the item asks for. It applies only when it is at
-                 *     least as cautious as the preset its profile and platform
-                 *     resolve to.
-                 * @enum {string}
-                 */
-                preset: "cautious" | "standard" | "brisk";
-                /**
-                 * @description Dials changed for this item only. Omitted when none were
-                 *     changed; present, the item's rules read as adjusted.
-                 */
-                dials?: {
-                    /**
-                     * @description Typing and interaction pace.
-                     * @enum {string}
-                     */
-                    pace?: "slow" | "normal" | "fast";
-                    /** @description Least time, in seconds, between two public actions on one platform for one profile. */
-                    minDelaySeconds?: number;
-                    /** @description Local hours with no public actions. */
-                    quietHours?: {
-                        /** @description Local hour the window opens. */
-                        start: number;
-                        /** @description Local hour the window closes. */
-                        end: number;
-                    };
-                    /**
-                     * Format: double
-                     * @description Share of each built-in daily cap the item may use, above 0 and at most 1.
-                     */
-                    capFraction?: number;
-                    /** @description Whether the item runs without pointer movement. */
-                    noMouseMove?: boolean;
-                };
-            };
-            /**
-             * Format: uuid
-             * @description ID of the root item of the thread this item belongs to: the first post of a split thread, or the first transmission of a conversation between profiles. Omitted on a standalone item and on a root itself; a root is the item other items name here. Set on insert only.
-             */
-            threadId?: string;
-            /**
-             * Format: uuid
-             * @description ID of the item this item answers directly: the thread root or another item of the same thread. A split thread's part names the part before it; a reply in a conversation between profiles names the transmission above it. Omitted when the item answers nothing. Never set without `threadId`. Set on insert only.
-             */
-            replyToId?: string;
-            /** @description Position of the item in its thread, counting the root as 0. Present exactly when `threadId` is, unique among the live items of the thread, and greater than the position of the item named by `replyToId`. Set on insert only. */
-            threadIndex?: number;
             /** @description The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change. */
             mediaAssetIds?: string[];
             /**
-             * @description Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item. The client that runs the queue reads this field. For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
+             * @description Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
              * @default false
              */
             approved: boolean;
             /** @description OAuth client ID of the AI app that created the item. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created. */
             createdByClient?: string;
             /**
-             * @description The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves to `required`. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent in the interim, which resolves to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
+             * @description The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` for a write by an AI app when the plan has publish approval, and to `not_required` for every other write. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
              * @enum {string}
              */
             approvalPolicy?: "required" | "not_required" | "inherit";
-            /** @description Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves to `true` (approval source `fallback`). Absent on items inserted before this field shipped. */
+            /** @description Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` for a write by an AI app when the organization's plan has publish approval and to `false` for every other write. Absent on items inserted before this field shipped. */
             readonly approvalRequired?: boolean;
             /**
-             * @description Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and approval is required. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
+             * @description Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
              * @enum {string}
              */
             readonly approvalPolicySource?: "item" | "workspace" | "profile" | "organization" | "platform" | "fallback";
+            /**
+             * Format: date-time
+             * @description When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.
+             */
+            retractedAt?: string | null;
+            /**
+             * Format: uuid
+             * @description ID of the user whose session last retracted the item. Server-set, never in a payload. Omitted on an item never retracted.
+             */
+            retractedBy?: string;
+            /** @description OAuth client ID of the AI app that last retracted the item, from the access token. Server-set, never in a payload. Empty or omitted when a person retracted it, or when it was never retracted. */
+            retractedByClient?: string;
+            /** @description The `reason` sent with the last retraction, shown to the person who decides the item's request. Server-set from that call, never in a content payload. Omitted when none was sent. */
+            retractionReason?: string;
         };
         /**
-         * @description Payload for inserting or updating a content item.
-         *     Contains only client-settable fields; the owning
-         *     `organizationId` (derived from the authenticated session), the
-         *     server-computed `fingerprint`, the server-set `createdByClient`,
-         *     `approved` (set only by `approveRequest` in the request construct),
-         *     the server-computed `approvalRequired` and `approvalPolicySource`
-         *     and the server-generated `createdAt` / `updatedAt` timestamps are
-         *     intentionally excluded. `approvalPolicy` is the one approval field a
-         *     write carries; a caller without Decide Content Item Approvals may send
-         *     only the stored value, or omit it (docs/content-item-contract.md,
-         *     Approval policy).
+         * @description Payload for inserting or updating a content item (`insertContentItem`
+         *     and `updateContentItem`). Contains only client-settable fields, and it
+         *     is closed: a server refuses a field it does not declare with a 400 and
+         *     writes nothing. The owning `organizationId` (derived from the
+         *     authenticated session), the server-computed `fingerprint`, the
+         *     server-set `createdByClient`, `approved` (set only by
+         *     `approveRequest` in the request construct), the server-computed
+         *     `approvalRequired` and `approvalPolicySource`, the retraction record
+         *     (set only by `retractContentItem`) and the server-generated
+         *     `createdAt` / `updatedAt` timestamps are intentionally excluded.
+         *     `approvalPolicy` is the one approval field a write carries; a caller
+         *     without Decide Content Item Approvals may send only the stored value,
+         *     or omit it (docs/content-item-contract.md, Approval policy).
          */
         ContentItemPayload: {
             /**
              * Format: uuid
-             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+             * @description Existing content item ID for updates; ignored on insert.
              */
             id?: string;
-            /** @description Subject of the owning profile. */
+            /**
+             * @description ID of the owning profile: a live profile of the session
+             *     organization. A write that sets it, or changes it, to a value
+             *     that names no such profile is refused with a 400; a write that
+             *     sends back the stored value is never refused for it.
+             */
             profile: string;
             /**
              * @description Row number of the content item, unique across the live content
@@ -350,8 +568,143 @@ export interface components {
              *     on update, the stored row number is kept.
              */
             rowNumber?: number;
-            /** @description Content values, stored as a JSON blob. */
-            data?: Record<string, never>;
+            /**
+             * @description The content values (`ContentItemData`). On insert, the item's
+             *     values; on update, a sent `data` replaces the stored blob whole
+             *     and an omitted one keeps it.
+             */
+            data?: {
+                /**
+                 * @description The platform an item posts to, in every spelling the posting client
+                 *     reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
+                 *     use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
+                 *     the posting run does not publish to: such an item stays queued and
+                 *     is refused at posting time. Lower case only.
+                 * @enum {string}
+                 */
+                platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "bsky" | "github" | "youtube" | "layer5" | "meshery";
+                /**
+                 * @description Marked ready: the first posting gate. `true` lets the posting
+                 *     client post the item once no hold is open (the typed `approved`
+                 *     of the item is true); absent, `null` or `false` keeps it a draft
+                 *     that never posts. Only a boolean is accepted: a text value such
+                 *     as "no" would read as ready to an older posting client.
+                 */
+                approved?: boolean | null;
+                /**
+                 * Format: date-time
+                 * @description The earliest time the item may post, an RFC 3339 time with a
+                 *     zone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent
+                 *     or `null`, the item posts at the next posting run once both
+                 *     gates are open.
+                 */
+                promote_on?: string | null;
+                /**
+                 * @description The text to post: the post body on LinkedIn, X, Bluesky, Reddit
+                 *     (a text post) and Slack, the comment text when `comment_on` is
+                 *     set, the description of a YouTube upload, and the text of a
+                 *     Hacker News text submission.
+                 */
+                message_text?: string | null;
+                /**
+                 * @description The title of a Hacker News submission, a Reddit post or a
+                 *     YouTube upload. Unused on the other platforms.
+                 */
+                title?: string | null;
+                /**
+                 * @description Where the post goes: `r/<name>` on Reddit; a channel (`#name`),
+                 *     a person (`@name`) or a Slack link on Slack; the link a Hacker
+                 *     News submission points at; on LinkedIn, the name of one of the
+                 *     profile's configured Group or Page destinations. Absent, the
+                 *     item posts to the profile's own feed.
+                 */
+                destination?: string | null;
+                /**
+                 * @description The pre-encoded form of a LinkedIn feed post, when the item
+                 *     carries one; the posting client passes it with `message_text`.
+                 *     Unused on the other platforms.
+                 */
+                encoded_post?: string | null;
+                /**
+                 * @description An http or https link to the image to attach on X or LinkedIn,
+                 *     fetched without credentials when the item posts.
+                 */
+                image_url?: string | null;
+                /**
+                 * @description An http or https link to the video to attach on X or LinkedIn,
+                 *     or to upload to YouTube, fetched without credentials.
+                 */
+                video_url?: string | null;
+                /**
+                 * @description A shared Google Drive link to the image, used when `image_url`
+                 *     is empty; the posting client turns it into a direct download
+                 *     link and fetches it without credentials.
+                 */
+                gdrive_link?: string | null;
+                /**
+                 * @description The post to amplify instead of writing a new one: a link to an
+                 *     X or LinkedIn post to repost (with `message_text` as the
+                 *     repost's own words when set), or the GitHub issue or pull
+                 *     request to react to. A profile never amplifies its own post.
+                 */
+                amplify?: string | null;
+                /**
+                 * @description A link to the post to comment on with `message_text`, on
+                 *     LinkedIn, X, Reddit, Hacker News or YouTube.
+                 */
+                comment_on?: string | null;
+                /**
+                 * @description Result key, written by the posting client: when the item was
+                 *     posted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time
+                 *     zone, `<profile>: <time>` entries joined by `; ` for an item
+                 *     addressed to every profile, or `clicked, outcome not read
+                 *     <time>` when a submission's outcome could not be read. Set means
+                 *     posted: the item is not posted again. An AI app may send it only
+                 *     as stored.
+                 */
+                date_promoted?: string | null;
+                /**
+                 * @description Result key, written by the posting client: the link of the
+                 *     published post, or `<profile>: <link>` entries joined by `; ` for
+                 *     an item addressed to every profile. An AI app may send it only
+                 *     as stored.
+                 */
+                promotion_link?: string | null;
+                /**
+                 * @description Values beside the posting columns: the YouTube settings, the record
+                 *     of who marked the item ready, and any key a writer keeps for itself
+                 *     (kept as given). In a merge (`updateContentItemFields`) it is merged
+                 *     one level down, and a key sent as `null` is removed.
+                 */
+                extra?: ({
+                    /**
+                     * @description YouTube only. Who can see the upload.
+                     * @enum {string|null}
+                     */
+                    Visibility?: "private" | "unlisted" | "public" | null;
+                    /**
+                     * @description YouTube only. Whether the upload is a Short.
+                     * @enum {string|null}
+                     */
+                    Short?: "yes" | "no" | null;
+                    /**
+                     * @description YouTube only. Whether the upload is shared to the channel's community.
+                     * @enum {string|null}
+                     */
+                    Community?: "yes" | "no" | null;
+                    /**
+                     * @description Record key: who marked the item ready and when, as
+                     *     `<who> at <time>`, written when a person marks it ready in the
+                     *     app. Display only; it approves nothing. An AI app may send it
+                     *     only as stored.
+                     */
+                    "Approved by"?: string | null;
+                } & {
+                    [key: string]: unknown;
+                }) | null;
+            } & {
+                [key: string]: unknown;
+            };
             /**
              * @description Optimistic-concurrency precondition for update: when supplied,
              *     the update applies only when the stored fingerprint still
@@ -359,69 +712,6 @@ export interface components {
              *     insert.
              */
             expectedFingerprint?: string;
-            /**
-             * @description The item's own rules of engagement, which can only tighten the
-             *     rules its profile and platform run under. Omitted on insert, the
-             *     item has none; omitted on update, the stored rules are kept;
-             *     `null` on update clears them.
-             */
-            rulesOfEngagement?: {
-                /**
-                 * Posture Schema
-                 * @description The preset the item asks for. It applies only when it is at
-                 *     least as cautious as the preset its profile and platform
-                 *     resolve to.
-                 * @enum {string}
-                 */
-                preset: "cautious" | "standard" | "brisk";
-                /**
-                 * @description Dials changed for this item only. Omitted when none were
-                 *     changed; present, the item's rules read as adjusted.
-                 */
-                dials?: {
-                    /**
-                     * @description Typing and interaction pace.
-                     * @enum {string}
-                     */
-                    pace?: "slow" | "normal" | "fast";
-                    /** @description Least time, in seconds, between two public actions on one platform for one profile. */
-                    minDelaySeconds?: number;
-                    /** @description Local hours with no public actions. */
-                    quietHours?: {
-                        /** @description Local hour the window opens. */
-                        start: number;
-                        /** @description Local hour the window closes. */
-                        end: number;
-                    };
-                    /**
-                     * Format: double
-                     * @description Share of each built-in daily cap the item may use, above 0 and at most 1.
-                     */
-                    capFraction?: number;
-                    /** @description Whether the item runs without pointer movement. */
-                    noMouseMove?: boolean;
-                };
-            } | null;
-            /**
-             * Format: uuid
-             * @description ID of the thread's root item. Read on insert; on update it must
-             *     be omitted or equal the stored value.
-             */
-            threadId?: string;
-            /**
-             * Format: uuid
-             * @description ID of the item this item answers directly: the root named by
-             *     `threadId` or an item of the same thread. Requires `threadId`.
-             *     Read on insert; on update it must be omitted or equal the stored
-             *     value.
-             */
-            replyToId?: string;
-            /**
-             * @description Position of the item in its thread, the root counting as 0.
-             *     Required exactly when `threadId` is given. Read on insert; on
-             *     update it must be omitted or equal the stored value.
-             */
-            threadIndex?: number;
             /**
              * @description The media assets the item posts, in posting order. Omitted on
              *     insert means none; omitted on update keeps the stored list (old
@@ -443,13 +733,410 @@ export interface components {
              *     server stores `inherit` as null). Sending back the unchanged stored value
              *     is accepted, and an omitted value on update keeps the stored one and is
              *     never refused. An AI app token never carries that key. Interim: until
-             *     the upstream policies exist, `inherit` or absent resolves to
-             *     `required`, and the item's approval source is `item` for an
-             *     explicit value or `fallback` for `inherit` or absent.
+             *     the upstream policies exist, `inherit` or absent resolves by the
+             *     organization's plan (to `required` for a write by an AI app when
+             *     the plan has publish approval, to `not_required` otherwise), and
+             *     the item's approval source is `item` for an explicit value or
+             *     `fallback` for `inherit` or absent.
              * @enum {string}
              */
             approvalPolicy?: "required" | "not_required" | "inherit";
         };
+        /**
+         * @description Body of `updateContentItemFields`: the fields to merge into a
+         *     content item. Closed like `ContentItemPayload`. A top-level field
+         *     sent replaces the stored one and an omitted one is kept. `data` is
+         *     merged key by key, and `data.extra` one level down: a key sent
+         *     replaces the stored key, a key not sent is kept, and a key sent as
+         *     `null` is removed. `expectedFingerprint` is required, so a merge
+         *     never applies over a write it did not read.
+         */
+        ContentItemFieldsPayload: {
+            /**
+             * @description ID of the owning profile, as in `ContentItemPayload.profile`.
+             *     Omitted keeps the stored one.
+             */
+            profile?: string;
+            /**
+             * @description Row number of the content item, unique across the live content
+             *     items of the organization. Omitted keeps the stored one.
+             */
+            rowNumber?: number;
+            /**
+             * @description The `data` keys to change (`ContentItemData`). Each key sent
+             *     replaces the stored key, each key not sent is kept, and a key
+             *     sent as `null` is removed. `extra` is merged the same way one
+             *     level down.
+             */
+            data?: {
+                /**
+                 * @description The platform an item posts to, in every spelling the posting client
+                 *     reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
+                 *     use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
+                 *     the posting run does not publish to: such an item stays queued and
+                 *     is refused at posting time. Lower case only.
+                 * @enum {string}
+                 */
+                platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "bsky" | "github" | "youtube" | "layer5" | "meshery";
+                /**
+                 * @description Marked ready: the first posting gate. `true` lets the posting
+                 *     client post the item once no hold is open (the typed `approved`
+                 *     of the item is true); absent, `null` or `false` keeps it a draft
+                 *     that never posts. Only a boolean is accepted: a text value such
+                 *     as "no" would read as ready to an older posting client.
+                 */
+                approved?: boolean | null;
+                /**
+                 * Format: date-time
+                 * @description The earliest time the item may post, an RFC 3339 time with a
+                 *     zone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent
+                 *     or `null`, the item posts at the next posting run once both
+                 *     gates are open.
+                 */
+                promote_on?: string | null;
+                /**
+                 * @description The text to post: the post body on LinkedIn, X, Bluesky, Reddit
+                 *     (a text post) and Slack, the comment text when `comment_on` is
+                 *     set, the description of a YouTube upload, and the text of a
+                 *     Hacker News text submission.
+                 */
+                message_text?: string | null;
+                /**
+                 * @description The title of a Hacker News submission, a Reddit post or a
+                 *     YouTube upload. Unused on the other platforms.
+                 */
+                title?: string | null;
+                /**
+                 * @description Where the post goes: `r/<name>` on Reddit; a channel (`#name`),
+                 *     a person (`@name`) or a Slack link on Slack; the link a Hacker
+                 *     News submission points at; on LinkedIn, the name of one of the
+                 *     profile's configured Group or Page destinations. Absent, the
+                 *     item posts to the profile's own feed.
+                 */
+                destination?: string | null;
+                /**
+                 * @description The pre-encoded form of a LinkedIn feed post, when the item
+                 *     carries one; the posting client passes it with `message_text`.
+                 *     Unused on the other platforms.
+                 */
+                encoded_post?: string | null;
+                /**
+                 * @description An http or https link to the image to attach on X or LinkedIn,
+                 *     fetched without credentials when the item posts.
+                 */
+                image_url?: string | null;
+                /**
+                 * @description An http or https link to the video to attach on X or LinkedIn,
+                 *     or to upload to YouTube, fetched without credentials.
+                 */
+                video_url?: string | null;
+                /**
+                 * @description A shared Google Drive link to the image, used when `image_url`
+                 *     is empty; the posting client turns it into a direct download
+                 *     link and fetches it without credentials.
+                 */
+                gdrive_link?: string | null;
+                /**
+                 * @description The post to amplify instead of writing a new one: a link to an
+                 *     X or LinkedIn post to repost (with `message_text` as the
+                 *     repost's own words when set), or the GitHub issue or pull
+                 *     request to react to. A profile never amplifies its own post.
+                 */
+                amplify?: string | null;
+                /**
+                 * @description A link to the post to comment on with `message_text`, on
+                 *     LinkedIn, X, Reddit, Hacker News or YouTube.
+                 */
+                comment_on?: string | null;
+                /**
+                 * @description Result key, written by the posting client: when the item was
+                 *     posted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time
+                 *     zone, `<profile>: <time>` entries joined by `; ` for an item
+                 *     addressed to every profile, or `clicked, outcome not read
+                 *     <time>` when a submission's outcome could not be read. Set means
+                 *     posted: the item is not posted again. An AI app may send it only
+                 *     as stored.
+                 */
+                date_promoted?: string | null;
+                /**
+                 * @description Result key, written by the posting client: the link of the
+                 *     published post, or `<profile>: <link>` entries joined by `; ` for
+                 *     an item addressed to every profile. An AI app may send it only
+                 *     as stored.
+                 */
+                promotion_link?: string | null;
+                /**
+                 * @description Values beside the posting columns: the YouTube settings, the record
+                 *     of who marked the item ready, and any key a writer keeps for itself
+                 *     (kept as given). In a merge (`updateContentItemFields`) it is merged
+                 *     one level down, and a key sent as `null` is removed.
+                 */
+                extra?: ({
+                    /**
+                     * @description YouTube only. Who can see the upload.
+                     * @enum {string|null}
+                     */
+                    Visibility?: "private" | "unlisted" | "public" | null;
+                    /**
+                     * @description YouTube only. Whether the upload is a Short.
+                     * @enum {string|null}
+                     */
+                    Short?: "yes" | "no" | null;
+                    /**
+                     * @description YouTube only. Whether the upload is shared to the channel's community.
+                     * @enum {string|null}
+                     */
+                    Community?: "yes" | "no" | null;
+                    /**
+                     * @description Record key: who marked the item ready and when, as
+                     *     `<who> at <time>`, written when a person marks it ready in the
+                     *     app. Display only; it approves nothing. An AI app may send it
+                     *     only as stored.
+                     */
+                    "Approved by"?: string | null;
+                } & {
+                    [key: string]: unknown;
+                }) | null;
+            } & {
+                [key: string]: unknown;
+            };
+            /**
+             * @description The fingerprint of the item as last read. Required: a value that
+             *     no longer matches the stored fingerprint refuses the write with a
+             *     409 and nothing changes.
+             */
+            expectedFingerprint: string;
+            /**
+             * @description Replaces the stored list when sent, in posting order; an empty
+             *     array clears it; omitted keeps it. Every id must name a live
+             *     `ready` media asset of the session organization, else 400.
+             */
+            mediaAssetIds?: string[];
+            /**
+             * @description As in `ContentItemPayload.approvalPolicy`: omitted keeps the
+             *     stored value, and a caller without Decide Content Item Approvals
+             *     that sends a value different from the stored one is refused with
+             *     a 403.
+             * @enum {string}
+             */
+            approvalPolicy?: "required" | "not_required" | "inherit";
+        };
+        /**
+         * @description Body of `retractContentItem`. Both fields are optional, so `{}`
+         *     retracts the item as it is.
+         */
+        ContentItemRetractPayload: {
+            /**
+             * @description When sent, the retraction applies only while the stored
+             *     fingerprint still matches, and is refused with a 409 otherwise
+             *     (an item already out of the queue is answered without the
+             *     check).
+             */
+            expectedFingerprint?: string;
+            /**
+             * @description Why the item was taken out of the queue, shown to the person who
+             *     decides its request. Stored as `retractionReason`.
+             */
+            reason?: string;
+        };
+        /**
+         * @description The content values of one item: the keys the posting client reads to
+         *     decide whether and how to post it. Key names are the posting
+         *     client's own published spellings (snake_case), the wire contract of
+         *     stored items, so they are kept as they are. No key is required: an
+         *     item without a supported `platform` is never posted, and one without
+         *     `approved` true is a draft.
+         *     Who writes which key:
+         *     - Writer keys, any writer, an AI app included: `platform`,
+         *       `message_text`, `title`, `destination`, `encoded_post`,
+         *       `image_url`, `video_url`, `gdrive_link`, `amplify`, `comment_on`,
+         *       `promote_on`, `approved` (marked ready, the first of the two
+         *       posting gates) and the YouTube settings in `extra`.
+         *     - Result keys, written by the posting client when it posts:
+         *       `date_promoted` and `promotion_link`. An AI app may send them only
+         *       as stored.
+         *     - Record key, written when a person marks an item ready in the app:
+         *       `extra["Approved by"]`. An AI app may send it only as stored.
+         *     - Server-owned: `Approved?`, the mirror of the typed `approved`; the
+         *       server replaces whatever a client sends under it on every write.
+         *     Keys outside the typed set are kept as given and the posting client
+         *     reads them as part of `extra`; new writers put such values under
+         *     `extra`. A typed key sent as `null` is the same as absent; in a
+         *     merge (`updateContentItemFields`) it removes the key.
+         */
+        ContentItemData: {
+            /**
+             * @description The platform an item posts to, in every spelling the posting client
+             *     reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
+             *     use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
+             *     the posting run does not publish to: such an item stays queued and
+             *     is refused at posting time. Lower case only.
+             * @enum {string}
+             */
+            platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "bsky" | "github" | "youtube" | "layer5" | "meshery";
+            /**
+             * @description Marked ready: the first posting gate. `true` lets the posting
+             *     client post the item once no hold is open (the typed `approved`
+             *     of the item is true); absent, `null` or `false` keeps it a draft
+             *     that never posts. Only a boolean is accepted: a text value such
+             *     as "no" would read as ready to an older posting client.
+             */
+            approved?: boolean | null;
+            /**
+             * Format: date-time
+             * @description The earliest time the item may post, an RFC 3339 time with a
+             *     zone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent
+             *     or `null`, the item posts at the next posting run once both
+             *     gates are open.
+             */
+            promote_on?: string | null;
+            /**
+             * @description The text to post: the post body on LinkedIn, X, Bluesky, Reddit
+             *     (a text post) and Slack, the comment text when `comment_on` is
+             *     set, the description of a YouTube upload, and the text of a
+             *     Hacker News text submission.
+             */
+            message_text?: string | null;
+            /**
+             * @description The title of a Hacker News submission, a Reddit post or a
+             *     YouTube upload. Unused on the other platforms.
+             */
+            title?: string | null;
+            /**
+             * @description Where the post goes: `r/<name>` on Reddit; a channel (`#name`),
+             *     a person (`@name`) or a Slack link on Slack; the link a Hacker
+             *     News submission points at; on LinkedIn, the name of one of the
+             *     profile's configured Group or Page destinations. Absent, the
+             *     item posts to the profile's own feed.
+             */
+            destination?: string | null;
+            /**
+             * @description The pre-encoded form of a LinkedIn feed post, when the item
+             *     carries one; the posting client passes it with `message_text`.
+             *     Unused on the other platforms.
+             */
+            encoded_post?: string | null;
+            /**
+             * @description An http or https link to the image to attach on X or LinkedIn,
+             *     fetched without credentials when the item posts.
+             */
+            image_url?: string | null;
+            /**
+             * @description An http or https link to the video to attach on X or LinkedIn,
+             *     or to upload to YouTube, fetched without credentials.
+             */
+            video_url?: string | null;
+            /**
+             * @description A shared Google Drive link to the image, used when `image_url`
+             *     is empty; the posting client turns it into a direct download
+             *     link and fetches it without credentials.
+             */
+            gdrive_link?: string | null;
+            /**
+             * @description The post to amplify instead of writing a new one: a link to an
+             *     X or LinkedIn post to repost (with `message_text` as the
+             *     repost's own words when set), or the GitHub issue or pull
+             *     request to react to. A profile never amplifies its own post.
+             */
+            amplify?: string | null;
+            /**
+             * @description A link to the post to comment on with `message_text`, on
+             *     LinkedIn, X, Reddit, Hacker News or YouTube.
+             */
+            comment_on?: string | null;
+            /**
+             * @description Result key, written by the posting client: when the item was
+             *     posted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time
+             *     zone, `<profile>: <time>` entries joined by `; ` for an item
+             *     addressed to every profile, or `clicked, outcome not read
+             *     <time>` when a submission's outcome could not be read. Set means
+             *     posted: the item is not posted again. An AI app may send it only
+             *     as stored.
+             */
+            date_promoted?: string | null;
+            /**
+             * @description Result key, written by the posting client: the link of the
+             *     published post, or `<profile>: <link>` entries joined by `; ` for
+             *     an item addressed to every profile. An AI app may send it only
+             *     as stored.
+             */
+            promotion_link?: string | null;
+            /**
+             * @description Values beside the posting columns: the YouTube settings, the record
+             *     of who marked the item ready, and any key a writer keeps for itself
+             *     (kept as given). In a merge (`updateContentItemFields`) it is merged
+             *     one level down, and a key sent as `null` is removed.
+             */
+            extra?: ({
+                /**
+                 * @description YouTube only. Who can see the upload.
+                 * @enum {string|null}
+                 */
+                Visibility?: "private" | "unlisted" | "public" | null;
+                /**
+                 * @description YouTube only. Whether the upload is a Short.
+                 * @enum {string|null}
+                 */
+                Short?: "yes" | "no" | null;
+                /**
+                 * @description YouTube only. Whether the upload is shared to the channel's community.
+                 * @enum {string|null}
+                 */
+                Community?: "yes" | "no" | null;
+                /**
+                 * @description Record key: who marked the item ready and when, as
+                 *     `<who> at <time>`, written when a person marks it ready in the
+                 *     app. Display only; it approves nothing. An AI app may send it
+                 *     only as stored.
+                 */
+                "Approved by"?: string | null;
+            } & {
+                [key: string]: unknown;
+            }) | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * @description Values beside the posting columns: the YouTube settings, the record
+         *     of who marked the item ready, and any key a writer keeps for itself
+         *     (kept as given). In a merge (`updateContentItemFields`) it is merged
+         *     one level down, and a key sent as `null` is removed.
+         */
+        ContentItemDataExtra: ({
+            /**
+             * @description YouTube only. Who can see the upload.
+             * @enum {string|null}
+             */
+            Visibility?: "private" | "unlisted" | "public" | null;
+            /**
+             * @description YouTube only. Whether the upload is a Short.
+             * @enum {string|null}
+             */
+            Short?: "yes" | "no" | null;
+            /**
+             * @description YouTube only. Whether the upload is shared to the channel's community.
+             * @enum {string|null}
+             */
+            Community?: "yes" | "no" | null;
+            /**
+             * @description Record key: who marked the item ready and when, as
+             *     `<who> at <time>`, written when a person marks it ready in the
+             *     app. Display only; it approves nothing. An AI app may send it
+             *     only as stored.
+             */
+            "Approved by"?: string | null;
+        } & {
+            [key: string]: unknown;
+        }) | null;
+        /**
+         * @description The platform an item posts to, in every spelling the posting client
+         *     reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
+         *     use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
+         *     the posting run does not publish to: such an item stays queued and
+         *     is refused at posting time. Lower case only.
+         * @enum {string}
+         */
+        ContentItemPlatform: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "bsky" | "github" | "youtube" | "layer5" | "meshery";
         /**
          * @description Whether an item needs a person's approval before it runs. `required`
          *     and `not_required` are explicit and win over every higher-level
@@ -462,108 +1149,24 @@ export interface components {
          *     stored value changes. AI apps can never set
          *     `approved`; this value only says whether approval is needed.
          *     Interim: until the upstream platform, workspace and profile policies
-         *     exist, `inherit` and an absent value resolve to `required`, with
-         *     approval source `fallback`. The user preference
-         *     `agentsActWithoutApproval` is not consulted during the interim.
+         *     exist, `inherit` and an absent value resolve with approval source
+         *     `fallback`, by the organization's plan: to `required` for a write by
+         *     an AI app (an OAuth client) when the plan has publish approval, and to
+         *     `not_required` for every other write, a person's write included. The
+         *     user preference `agentsActWithoutApproval` is not consulted during the
+         *     interim.
          * @enum {string}
          */
         ApprovalPolicy: "required" | "not_required" | "inherit";
         /** @description Body of an insert refused for a permanent conflict with the content. `code` is the machine-readable reason and `message` the sentence the caller is shown. The in-flight retry body is `IdempotencyKeyInFlightError` in v1beta2 core. */
         ContentItemInsertConflict: {
             /**
-             * @description `row_number_taken`: a live item of the organization holds the `rowNumber`. `thread_index_taken`: a live item of the same thread holds the `threadIndex`.
+             * @description `row_number_taken`: a live item of the organization holds the `rowNumber`.
              * @enum {string}
              */
-            code: "row_number_taken" | "thread_index_taken";
+            code: "row_number_taken";
             /** @description The sentence the caller is shown. */
             message: string;
-        };
-        /**
-         * @description A content item's own rules of engagement: a Posture preset and,
-         *     optionally, dials changed for this item only. Every value can only
-         *     tighten. The client that runs the item resolves the effective rules
-         *     as the stricter of these and the rules that apply to its profile and
-         *     platform without them (the more cautious preset wins, and each dial
-         *     applies only where it is stricter than the resolved preset's own);
-         *     the warm-up and the pause after a sign-in challenge always apply.
-         *     The server validates the shape and stores the value as given; it
-         *     never resolves or loosens it.
-         */
-        ContentItemRulesOfEngagement: {
-            /**
-             * Posture Schema
-             * @description The preset the item asks for. It applies only when it is at
-             *     least as cautious as the preset its profile and platform
-             *     resolve to.
-             * @enum {string}
-             */
-            preset: "cautious" | "standard" | "brisk";
-            /**
-             * @description Dials changed for this item only. Omitted when none were
-             *     changed; present, the item's rules read as adjusted.
-             */
-            dials?: {
-                /**
-                 * @description Typing and interaction pace.
-                 * @enum {string}
-                 */
-                pace?: "slow" | "normal" | "fast";
-                /** @description Least time, in seconds, between two public actions on one platform for one profile. */
-                minDelaySeconds?: number;
-                /** @description Local hours with no public actions. */
-                quietHours?: {
-                    /** @description Local hour the window opens. */
-                    start: number;
-                    /** @description Local hour the window closes. */
-                    end: number;
-                };
-                /**
-                 * Format: double
-                 * @description Share of each built-in daily cap the item may use, above 0 and at most 1.
-                 */
-                capFraction?: number;
-                /** @description Whether the item runs without pointer movement. */
-                noMouseMove?: boolean;
-            };
-        };
-        /**
-         * @description Dials of a content item's rules of engagement. Each is optional and
-         *     applies only where it is stricter than the resolved preset's own
-         *     value; a dial that would loosen is ignored by the client that runs
-         *     the item.
-         */
-        ContentItemRulesOfEngagementDials: {
-            /**
-             * @description Typing and interaction pace.
-             * @enum {string}
-             */
-            pace?: "slow" | "normal" | "fast";
-            /** @description Least time, in seconds, between two public actions on one platform for one profile. */
-            minDelaySeconds?: number;
-            /** @description Local hours with no public actions. */
-            quietHours?: {
-                /** @description Local hour the window opens. */
-                start: number;
-                /** @description Local hour the window closes. */
-                end: number;
-            };
-            /**
-             * Format: double
-             * @description Share of each built-in daily cap the item may use, above 0 and at most 1.
-             */
-            capFraction?: number;
-            /** @description Whether the item runs without pointer movement. */
-            noMouseMove?: boolean;
-        };
-        /**
-         * @description A window of local hours with no public actions, from `start` up to
-         *     `end`, wrapping past midnight when `end` is earlier than `start`.
-         */
-        ContentItemQuietHours: {
-            /** @description Local hour the window opens. */
-            start: number;
-            /** @description Local hour the window closes. */
-            end: number;
         };
         /** @description Paginated collection of content items. */
         ContentItemPage: {
@@ -577,22 +1180,153 @@ export interface components {
             contentItems?: {
                 /**
                  * Format: uuid
-                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 * @description Server-generated content item ID.
                  */
                 id: string;
                 /**
                  * Format: uuid
-                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 * @description Owning organization ID. Derived from the authenticated session, never client-settable.
                  */
                 organizationId: string;
-                /** @description Subject of the owning profile. */
+                /** @description ID of the owning profile, a profile of the organization. Items stored before writes were checked may carry another subject, which the posting client reads as a profile name. */
                 profile: string;
                 /** @description Row number of the content item, unique across the live content items of the organization. */
                 rowNumber: number;
-                /** @description Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `rulesOfEngagement` and `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without them hashes exactly as it did before the fields existed. The thread fields are fixed at insert and are not part of it. Server-computed; used for conditional updates. */
+                /** @description Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without `mediaAssetIds` hashes exactly as it did before the field existed. Every write that changes one of them changes it, a result write-back and a retraction included. Server-computed; used for conditional updates. */
                 fingerprint: string;
-                /** @description Content values, stored as a JSON blob. */
-                data?: Record<string, never>;
+                /** @description The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set. */
+                data?: {
+                    /**
+                     * @description The platform an item posts to, in every spelling the posting client
+                     *     reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
+                     *     use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
+                     *     the posting run does not publish to: such an item stays queued and
+                     *     is refused at posting time. Lower case only.
+                     * @enum {string}
+                     */
+                    platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "bsky" | "github" | "youtube" | "layer5" | "meshery";
+                    /**
+                     * @description Marked ready: the first posting gate. `true` lets the posting
+                     *     client post the item once no hold is open (the typed `approved`
+                     *     of the item is true); absent, `null` or `false` keeps it a draft
+                     *     that never posts. Only a boolean is accepted: a text value such
+                     *     as "no" would read as ready to an older posting client.
+                     */
+                    approved?: boolean | null;
+                    /**
+                     * Format: date-time
+                     * @description The earliest time the item may post, an RFC 3339 time with a
+                     *     zone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent
+                     *     or `null`, the item posts at the next posting run once both
+                     *     gates are open.
+                     */
+                    promote_on?: string | null;
+                    /**
+                     * @description The text to post: the post body on LinkedIn, X, Bluesky, Reddit
+                     *     (a text post) and Slack, the comment text when `comment_on` is
+                     *     set, the description of a YouTube upload, and the text of a
+                     *     Hacker News text submission.
+                     */
+                    message_text?: string | null;
+                    /**
+                     * @description The title of a Hacker News submission, a Reddit post or a
+                     *     YouTube upload. Unused on the other platforms.
+                     */
+                    title?: string | null;
+                    /**
+                     * @description Where the post goes: `r/<name>` on Reddit; a channel (`#name`),
+                     *     a person (`@name`) or a Slack link on Slack; the link a Hacker
+                     *     News submission points at; on LinkedIn, the name of one of the
+                     *     profile's configured Group or Page destinations. Absent, the
+                     *     item posts to the profile's own feed.
+                     */
+                    destination?: string | null;
+                    /**
+                     * @description The pre-encoded form of a LinkedIn feed post, when the item
+                     *     carries one; the posting client passes it with `message_text`.
+                     *     Unused on the other platforms.
+                     */
+                    encoded_post?: string | null;
+                    /**
+                     * @description An http or https link to the image to attach on X or LinkedIn,
+                     *     fetched without credentials when the item posts.
+                     */
+                    image_url?: string | null;
+                    /**
+                     * @description An http or https link to the video to attach on X or LinkedIn,
+                     *     or to upload to YouTube, fetched without credentials.
+                     */
+                    video_url?: string | null;
+                    /**
+                     * @description A shared Google Drive link to the image, used when `image_url`
+                     *     is empty; the posting client turns it into a direct download
+                     *     link and fetches it without credentials.
+                     */
+                    gdrive_link?: string | null;
+                    /**
+                     * @description The post to amplify instead of writing a new one: a link to an
+                     *     X or LinkedIn post to repost (with `message_text` as the
+                     *     repost's own words when set), or the GitHub issue or pull
+                     *     request to react to. A profile never amplifies its own post.
+                     */
+                    amplify?: string | null;
+                    /**
+                     * @description A link to the post to comment on with `message_text`, on
+                     *     LinkedIn, X, Reddit, Hacker News or YouTube.
+                     */
+                    comment_on?: string | null;
+                    /**
+                     * @description Result key, written by the posting client: when the item was
+                     *     posted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time
+                     *     zone, `<profile>: <time>` entries joined by `; ` for an item
+                     *     addressed to every profile, or `clicked, outcome not read
+                     *     <time>` when a submission's outcome could not be read. Set means
+                     *     posted: the item is not posted again. An AI app may send it only
+                     *     as stored.
+                     */
+                    date_promoted?: string | null;
+                    /**
+                     * @description Result key, written by the posting client: the link of the
+                     *     published post, or `<profile>: <link>` entries joined by `; ` for
+                     *     an item addressed to every profile. An AI app may send it only
+                     *     as stored.
+                     */
+                    promotion_link?: string | null;
+                    /**
+                     * @description Values beside the posting columns: the YouTube settings, the record
+                     *     of who marked the item ready, and any key a writer keeps for itself
+                     *     (kept as given). In a merge (`updateContentItemFields`) it is merged
+                     *     one level down, and a key sent as `null` is removed.
+                     */
+                    extra?: ({
+                        /**
+                         * @description YouTube only. Who can see the upload.
+                         * @enum {string|null}
+                         */
+                        Visibility?: "private" | "unlisted" | "public" | null;
+                        /**
+                         * @description YouTube only. Whether the upload is a Short.
+                         * @enum {string|null}
+                         */
+                        Short?: "yes" | "no" | null;
+                        /**
+                         * @description YouTube only. Whether the upload is shared to the channel's community.
+                         * @enum {string|null}
+                         */
+                        Community?: "yes" | "no" | null;
+                        /**
+                         * @description Record key: who marked the item ready and when, as
+                         *     `<who> at <time>`, written when a person marks it ready in the
+                         *     app. Display only; it approves nothing. An AI app may send it
+                         *     only as stored.
+                         */
+                        "Approved by"?: string | null;
+                    } & {
+                        [key: string]: unknown;
+                    }) | null;
+                } & {
+                    [key: string]: unknown;
+                };
                 /**
                  * Format: date-time
                  * @description Timestamp of content item creation.
@@ -610,80 +1344,44 @@ export interface components {
                 deletedAt?: string | null;
                 /**
                  * Format: uuid
-                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 * @description ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
                  */
                 createdBy?: string;
-                /** @description The item's own rules of engagement, set by the order that wrote it. They can only tighten: the client that runs the item applies the stricter of these and the rules that apply to the item's profile and platform without them, and the warm-up and the pause after a sign-in challenge always apply. The server validates the shape and stores the value; it does not resolve it. Omitted when the item has none, in which case the item runs under the rules that apply without them. */
-                rulesOfEngagement?: {
-                    /**
-                     * Posture Schema
-                     * @description The preset the item asks for. It applies only when it is at
-                     *     least as cautious as the preset its profile and platform
-                     *     resolve to.
-                     * @enum {string}
-                     */
-                    preset: "cautious" | "standard" | "brisk";
-                    /**
-                     * @description Dials changed for this item only. Omitted when none were
-                     *     changed; present, the item's rules read as adjusted.
-                     */
-                    dials?: {
-                        /**
-                         * @description Typing and interaction pace.
-                         * @enum {string}
-                         */
-                        pace?: "slow" | "normal" | "fast";
-                        /** @description Least time, in seconds, between two public actions on one platform for one profile. */
-                        minDelaySeconds?: number;
-                        /** @description Local hours with no public actions. */
-                        quietHours?: {
-                            /** @description Local hour the window opens. */
-                            start: number;
-                            /** @description Local hour the window closes. */
-                            end: number;
-                        };
-                        /**
-                         * Format: double
-                         * @description Share of each built-in daily cap the item may use, above 0 and at most 1.
-                         */
-                        capFraction?: number;
-                        /** @description Whether the item runs without pointer movement. */
-                        noMouseMove?: boolean;
-                    };
-                };
-                /**
-                 * Format: uuid
-                 * @description ID of the root item of the thread this item belongs to: the first post of a split thread, or the first transmission of a conversation between profiles. Omitted on a standalone item and on a root itself; a root is the item other items name here. Set on insert only.
-                 */
-                threadId?: string;
-                /**
-                 * Format: uuid
-                 * @description ID of the item this item answers directly: the thread root or another item of the same thread. A split thread's part names the part before it; a reply in a conversation between profiles names the transmission above it. Omitted when the item answers nothing. Never set without `threadId`. Set on insert only.
-                 */
-                replyToId?: string;
-                /** @description Position of the item in its thread, counting the root as 0. Present exactly when `threadId` is, unique among the live items of the thread, and greater than the position of the item named by `replyToId`. Set on insert only. */
-                threadIndex?: number;
                 /** @description The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change. */
                 mediaAssetIds?: string[];
                 /**
-                 * @description Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item. The client that runs the queue reads this field. For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
+                 * @description Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
                  * @default false
                  */
                 approved: boolean;
                 /** @description OAuth client ID of the AI app that created the item. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created. */
                 createdByClient?: string;
                 /**
-                 * @description The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves to `required`. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent in the interim, which resolves to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
+                 * @description The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` for a write by an AI app when the plan has publish approval, and to `not_required` for every other write. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
                  * @enum {string}
                  */
                 approvalPolicy?: "required" | "not_required" | "inherit";
-                /** @description Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves to `true` (approval source `fallback`). Absent on items inserted before this field shipped. */
+                /** @description Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` for a write by an AI app when the organization's plan has publish approval and to `false` for every other write. Absent on items inserted before this field shipped. */
                 readonly approvalRequired?: boolean;
                 /**
-                 * @description Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and approval is required. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
+                 * @description Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
                  * @enum {string}
                  */
                 readonly approvalPolicySource?: "item" | "workspace" | "profile" | "organization" | "platform" | "fallback";
+                /**
+                 * Format: date-time
+                 * @description When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.
+                 */
+                retractedAt?: string | null;
+                /**
+                 * Format: uuid
+                 * @description ID of the user whose session last retracted the item. Server-set, never in a payload. Omitted on an item never retracted.
+                 */
+                retractedBy?: string;
+                /** @description OAuth client ID of the AI app that last retracted the item, from the access token. Server-set, never in a payload. Empty or omitted when a person retracted it, or when it was never retracted. */
+                retractedByClient?: string;
+                /** @description The `reason` sent with the last retraction, shown to the person who decides the item's request. Server-set from that call, never in a content payload. Omitted when none was sent. */
+                retractionReason?: string;
             }[];
         };
     };
@@ -810,7 +1508,7 @@ export interface components {
                 };
             };
         };
-        /** @description Conflict on insert. The body's `code` says which: `row_number_taken` or `thread_index_taken` is permanent for this payload, and `idempotency_key_in_flight` is a retry whose first request with the same Idempotency-Key is still being processed. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new. A body whose `code` is `organization_selection_required` means the call needs an organization, none was named, and more than one of the caller's organizations qualifies: repeat the call with one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). Nothing is inserted in any case. */
+        /** @description Conflict on insert. The body's `code` says which: `row_number_taken` is permanent for this payload, and `idempotency_key_in_flight` is a retry whose first request with the same Idempotency-Key is still being processed. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new. A body whose `code` is `organization_selection_required` means the call needs an organization, none was named, and more than one of the caller's organizations qualifies: repeat the call with one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). Nothing is inserted in any case. */
         InsertConflict: {
             headers: {
                 [name: string]: unknown;
@@ -818,10 +1516,10 @@ export interface components {
             content: {
                 "application/json": {
                     /**
-                     * @description `row_number_taken`: a live item of the organization holds the `rowNumber`. `thread_index_taken`: a live item of the same thread holds the `threadIndex`.
+                     * @description `row_number_taken`: a live item of the organization holds the `rowNumber`.
                      * @enum {string}
                      */
-                    code: "row_number_taken" | "thread_index_taken";
+                    code: "row_number_taken";
                     /** @description The sentence the caller is shown. */
                     message: string;
                 } | {
@@ -887,11 +1585,6 @@ export interface components {
          *     delete applies only when the stored fingerprint still matches.
          */
         expectedFingerprint: string;
-        /**
-         * @description Return one thread: the root item this ID names and every live item
-         *     whose `threadId` names it.
-         */
-        threadId: string;
         /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
         currentOrgId: string;
         /** @description Client-chosen key that makes a create safe to retry. The server keeps the organization, the user, the key, a hash of the request and the final response for 24 hours. Only a final response that is not a 5xx is stored. The server answers a 5xx only after it has rolled back the write; a 5xx it answers is not stored and releases the key's claim, so a retry with the same key is processed as new. A response the server has committed is final and is stored, even if a gateway in front of the server later fails the client's connection. A retry with the same key and the same request hash returns the stored response without creating anything again. A retry with the same key and a different request hash answers 422 and creates nothing. A retry with the same key that arrives while the earlier request with that key is still being processed answers 409 with the body `code` `idempotency_key_in_flight` and creates nothing. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new. Precedence: while the first request with a key is in flight, every retry with that key answers 409 whatever its body; only once the first request has finished does a retry with a different body answer 422. The in-flight claim of a request that never finished expires 24 hours after it was taken, the same TTL as the stored response; no shorter in-flight lease applies. A retry after that expiry is processed as new. Omitted, the create is not deduplicated. Use a fresh random value (a UUID) per intended create. */
@@ -938,11 +1631,6 @@ export interface operations {
                 order?: string;
                 /** @description Filter by owning profile subject (exact match). */
                 profile?: string;
-                /**
-                 * @description Return one thread: the root item this ID names and every live item
-                 *     whose `threadId` names it.
-                 */
-                threadId?: string;
             };
             header?: {
                 /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
@@ -970,22 +1658,153 @@ export interface operations {
                         contentItems?: {
                             /**
                              * Format: uuid
-                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             * @description Server-generated content item ID.
                              */
                             id: string;
                             /**
                              * Format: uuid
-                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             * @description Owning organization ID. Derived from the authenticated session, never client-settable.
                              */
                             organizationId: string;
-                            /** @description Subject of the owning profile. */
+                            /** @description ID of the owning profile, a profile of the organization. Items stored before writes were checked may carry another subject, which the posting client reads as a profile name. */
                             profile: string;
                             /** @description Row number of the content item, unique across the live content items of the organization. */
                             rowNumber: number;
-                            /** @description Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `rulesOfEngagement` and `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without them hashes exactly as it did before the fields existed. The thread fields are fixed at insert and are not part of it. Server-computed; used for conditional updates. */
+                            /** @description Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without `mediaAssetIds` hashes exactly as it did before the field existed. Every write that changes one of them changes it, a result write-back and a retraction included. Server-computed; used for conditional updates. */
                             fingerprint: string;
-                            /** @description Content values, stored as a JSON blob. */
-                            data?: Record<string, never>;
+                            /** @description The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set. */
+                            data?: {
+                                /**
+                                 * @description The platform an item posts to, in every spelling the posting client
+                                 *     reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
+                                 *     use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
+                                 *     the posting run does not publish to: such an item stays queued and
+                                 *     is refused at posting time. Lower case only.
+                                 * @enum {string}
+                                 */
+                                platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "bsky" | "github" | "youtube" | "layer5" | "meshery";
+                                /**
+                                 * @description Marked ready: the first posting gate. `true` lets the posting
+                                 *     client post the item once no hold is open (the typed `approved`
+                                 *     of the item is true); absent, `null` or `false` keeps it a draft
+                                 *     that never posts. Only a boolean is accepted: a text value such
+                                 *     as "no" would read as ready to an older posting client.
+                                 */
+                                approved?: boolean | null;
+                                /**
+                                 * Format: date-time
+                                 * @description The earliest time the item may post, an RFC 3339 time with a
+                                 *     zone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent
+                                 *     or `null`, the item posts at the next posting run once both
+                                 *     gates are open.
+                                 */
+                                promote_on?: string | null;
+                                /**
+                                 * @description The text to post: the post body on LinkedIn, X, Bluesky, Reddit
+                                 *     (a text post) and Slack, the comment text when `comment_on` is
+                                 *     set, the description of a YouTube upload, and the text of a
+                                 *     Hacker News text submission.
+                                 */
+                                message_text?: string | null;
+                                /**
+                                 * @description The title of a Hacker News submission, a Reddit post or a
+                                 *     YouTube upload. Unused on the other platforms.
+                                 */
+                                title?: string | null;
+                                /**
+                                 * @description Where the post goes: `r/<name>` on Reddit; a channel (`#name`),
+                                 *     a person (`@name`) or a Slack link on Slack; the link a Hacker
+                                 *     News submission points at; on LinkedIn, the name of one of the
+                                 *     profile's configured Group or Page destinations. Absent, the
+                                 *     item posts to the profile's own feed.
+                                 */
+                                destination?: string | null;
+                                /**
+                                 * @description The pre-encoded form of a LinkedIn feed post, when the item
+                                 *     carries one; the posting client passes it with `message_text`.
+                                 *     Unused on the other platforms.
+                                 */
+                                encoded_post?: string | null;
+                                /**
+                                 * @description An http or https link to the image to attach on X or LinkedIn,
+                                 *     fetched without credentials when the item posts.
+                                 */
+                                image_url?: string | null;
+                                /**
+                                 * @description An http or https link to the video to attach on X or LinkedIn,
+                                 *     or to upload to YouTube, fetched without credentials.
+                                 */
+                                video_url?: string | null;
+                                /**
+                                 * @description A shared Google Drive link to the image, used when `image_url`
+                                 *     is empty; the posting client turns it into a direct download
+                                 *     link and fetches it without credentials.
+                                 */
+                                gdrive_link?: string | null;
+                                /**
+                                 * @description The post to amplify instead of writing a new one: a link to an
+                                 *     X or LinkedIn post to repost (with `message_text` as the
+                                 *     repost's own words when set), or the GitHub issue or pull
+                                 *     request to react to. A profile never amplifies its own post.
+                                 */
+                                amplify?: string | null;
+                                /**
+                                 * @description A link to the post to comment on with `message_text`, on
+                                 *     LinkedIn, X, Reddit, Hacker News or YouTube.
+                                 */
+                                comment_on?: string | null;
+                                /**
+                                 * @description Result key, written by the posting client: when the item was
+                                 *     posted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time
+                                 *     zone, `<profile>: <time>` entries joined by `; ` for an item
+                                 *     addressed to every profile, or `clicked, outcome not read
+                                 *     <time>` when a submission's outcome could not be read. Set means
+                                 *     posted: the item is not posted again. An AI app may send it only
+                                 *     as stored.
+                                 */
+                                date_promoted?: string | null;
+                                /**
+                                 * @description Result key, written by the posting client: the link of the
+                                 *     published post, or `<profile>: <link>` entries joined by `; ` for
+                                 *     an item addressed to every profile. An AI app may send it only
+                                 *     as stored.
+                                 */
+                                promotion_link?: string | null;
+                                /**
+                                 * @description Values beside the posting columns: the YouTube settings, the record
+                                 *     of who marked the item ready, and any key a writer keeps for itself
+                                 *     (kept as given). In a merge (`updateContentItemFields`) it is merged
+                                 *     one level down, and a key sent as `null` is removed.
+                                 */
+                                extra?: ({
+                                    /**
+                                     * @description YouTube only. Who can see the upload.
+                                     * @enum {string|null}
+                                     */
+                                    Visibility?: "private" | "unlisted" | "public" | null;
+                                    /**
+                                     * @description YouTube only. Whether the upload is a Short.
+                                     * @enum {string|null}
+                                     */
+                                    Short?: "yes" | "no" | null;
+                                    /**
+                                     * @description YouTube only. Whether the upload is shared to the channel's community.
+                                     * @enum {string|null}
+                                     */
+                                    Community?: "yes" | "no" | null;
+                                    /**
+                                     * @description Record key: who marked the item ready and when, as
+                                     *     `<who> at <time>`, written when a person marks it ready in the
+                                     *     app. Display only; it approves nothing. An AI app may send it
+                                     *     only as stored.
+                                     */
+                                    "Approved by"?: string | null;
+                                } & {
+                                    [key: string]: unknown;
+                                }) | null;
+                            } & {
+                                [key: string]: unknown;
+                            };
                             /**
                              * Format: date-time
                              * @description Timestamp of content item creation.
@@ -1003,80 +1822,44 @@ export interface operations {
                             deletedAt?: string | null;
                             /**
                              * Format: uuid
-                             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                             * @description ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
                              */
                             createdBy?: string;
-                            /** @description The item's own rules of engagement, set by the order that wrote it. They can only tighten: the client that runs the item applies the stricter of these and the rules that apply to the item's profile and platform without them, and the warm-up and the pause after a sign-in challenge always apply. The server validates the shape and stores the value; it does not resolve it. Omitted when the item has none, in which case the item runs under the rules that apply without them. */
-                            rulesOfEngagement?: {
-                                /**
-                                 * Posture Schema
-                                 * @description The preset the item asks for. It applies only when it is at
-                                 *     least as cautious as the preset its profile and platform
-                                 *     resolve to.
-                                 * @enum {string}
-                                 */
-                                preset: "cautious" | "standard" | "brisk";
-                                /**
-                                 * @description Dials changed for this item only. Omitted when none were
-                                 *     changed; present, the item's rules read as adjusted.
-                                 */
-                                dials?: {
-                                    /**
-                                     * @description Typing and interaction pace.
-                                     * @enum {string}
-                                     */
-                                    pace?: "slow" | "normal" | "fast";
-                                    /** @description Least time, in seconds, between two public actions on one platform for one profile. */
-                                    minDelaySeconds?: number;
-                                    /** @description Local hours with no public actions. */
-                                    quietHours?: {
-                                        /** @description Local hour the window opens. */
-                                        start: number;
-                                        /** @description Local hour the window closes. */
-                                        end: number;
-                                    };
-                                    /**
-                                     * Format: double
-                                     * @description Share of each built-in daily cap the item may use, above 0 and at most 1.
-                                     */
-                                    capFraction?: number;
-                                    /** @description Whether the item runs without pointer movement. */
-                                    noMouseMove?: boolean;
-                                };
-                            };
-                            /**
-                             * Format: uuid
-                             * @description ID of the root item of the thread this item belongs to: the first post of a split thread, or the first transmission of a conversation between profiles. Omitted on a standalone item and on a root itself; a root is the item other items name here. Set on insert only.
-                             */
-                            threadId?: string;
-                            /**
-                             * Format: uuid
-                             * @description ID of the item this item answers directly: the thread root or another item of the same thread. A split thread's part names the part before it; a reply in a conversation between profiles names the transmission above it. Omitted when the item answers nothing. Never set without `threadId`. Set on insert only.
-                             */
-                            replyToId?: string;
-                            /** @description Position of the item in its thread, counting the root as 0. Present exactly when `threadId` is, unique among the live items of the thread, and greater than the position of the item named by `replyToId`. Set on insert only. */
-                            threadIndex?: number;
                             /** @description The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change. */
                             mediaAssetIds?: string[];
                             /**
-                             * @description Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item. The client that runs the queue reads this field. For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
+                             * @description Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
                              * @default false
                              */
                             approved: boolean;
                             /** @description OAuth client ID of the AI app that created the item. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created. */
                             createdByClient?: string;
                             /**
-                             * @description The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves to `required`. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent in the interim, which resolves to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
+                             * @description The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` for a write by an AI app when the plan has publish approval, and to `not_required` for every other write. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
                              * @enum {string}
                              */
                             approvalPolicy?: "required" | "not_required" | "inherit";
-                            /** @description Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves to `true` (approval source `fallback`). Absent on items inserted before this field shipped. */
+                            /** @description Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` for a write by an AI app when the organization's plan has publish approval and to `false` for every other write. Absent on items inserted before this field shipped. */
                             readonly approvalRequired?: boolean;
                             /**
-                             * @description Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and approval is required. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
+                             * @description Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
                              * @enum {string}
                              */
                             readonly approvalPolicySource?: "item" | "workspace" | "profile" | "organization" | "platform" | "fallback";
+                            /**
+                             * Format: date-time
+                             * @description When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.
+                             */
+                            retractedAt?: string | null;
+                            /**
+                             * Format: uuid
+                             * @description ID of the user whose session last retracted the item. Server-set, never in a payload. Omitted on an item never retracted.
+                             */
+                            retractedBy?: string;
+                            /** @description OAuth client ID of the AI app that last retracted the item, from the access token. Server-set, never in a payload. Empty or omitted when a person retracted it, or when it was never retracted. */
+                            retractedByClient?: string;
+                            /** @description The `reason` sent with the last retraction, shown to the person who decides the item's request. Server-set from that call, never in a content payload. Omitted when none was sent. */
+                            retractionReason?: string;
                         }[];
                     };
                 };
@@ -1199,10 +1982,15 @@ export interface operations {
                 "application/json": {
                     /**
                      * Format: uuid
-                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                     * @description Existing content item ID for updates; ignored on insert.
                      */
                     id?: string;
-                    /** @description Subject of the owning profile. */
+                    /**
+                     * @description ID of the owning profile: a live profile of the session
+                     *     organization. A write that sets it, or changes it, to a value
+                     *     that names no such profile is refused with a 400; a write that
+                     *     sends back the stored value is never refused for it.
+                     */
                     profile: string;
                     /**
                      * @description Row number of the content item, unique across the live content
@@ -1211,8 +1999,143 @@ export interface operations {
                      *     on update, the stored row number is kept.
                      */
                     rowNumber?: number;
-                    /** @description Content values, stored as a JSON blob. */
-                    data?: Record<string, never>;
+                    /**
+                     * @description The content values (`ContentItemData`). On insert, the item's
+                     *     values; on update, a sent `data` replaces the stored blob whole
+                     *     and an omitted one keeps it.
+                     */
+                    data?: {
+                        /**
+                         * @description The platform an item posts to, in every spelling the posting client
+                         *     reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
+                         *     use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
+                         *     the posting run does not publish to: such an item stays queued and
+                         *     is refused at posting time. Lower case only.
+                         * @enum {string}
+                         */
+                        platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "bsky" | "github" | "youtube" | "layer5" | "meshery";
+                        /**
+                         * @description Marked ready: the first posting gate. `true` lets the posting
+                         *     client post the item once no hold is open (the typed `approved`
+                         *     of the item is true); absent, `null` or `false` keeps it a draft
+                         *     that never posts. Only a boolean is accepted: a text value such
+                         *     as "no" would read as ready to an older posting client.
+                         */
+                        approved?: boolean | null;
+                        /**
+                         * Format: date-time
+                         * @description The earliest time the item may post, an RFC 3339 time with a
+                         *     zone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent
+                         *     or `null`, the item posts at the next posting run once both
+                         *     gates are open.
+                         */
+                        promote_on?: string | null;
+                        /**
+                         * @description The text to post: the post body on LinkedIn, X, Bluesky, Reddit
+                         *     (a text post) and Slack, the comment text when `comment_on` is
+                         *     set, the description of a YouTube upload, and the text of a
+                         *     Hacker News text submission.
+                         */
+                        message_text?: string | null;
+                        /**
+                         * @description The title of a Hacker News submission, a Reddit post or a
+                         *     YouTube upload. Unused on the other platforms.
+                         */
+                        title?: string | null;
+                        /**
+                         * @description Where the post goes: `r/<name>` on Reddit; a channel (`#name`),
+                         *     a person (`@name`) or a Slack link on Slack; the link a Hacker
+                         *     News submission points at; on LinkedIn, the name of one of the
+                         *     profile's configured Group or Page destinations. Absent, the
+                         *     item posts to the profile's own feed.
+                         */
+                        destination?: string | null;
+                        /**
+                         * @description The pre-encoded form of a LinkedIn feed post, when the item
+                         *     carries one; the posting client passes it with `message_text`.
+                         *     Unused on the other platforms.
+                         */
+                        encoded_post?: string | null;
+                        /**
+                         * @description An http or https link to the image to attach on X or LinkedIn,
+                         *     fetched without credentials when the item posts.
+                         */
+                        image_url?: string | null;
+                        /**
+                         * @description An http or https link to the video to attach on X or LinkedIn,
+                         *     or to upload to YouTube, fetched without credentials.
+                         */
+                        video_url?: string | null;
+                        /**
+                         * @description A shared Google Drive link to the image, used when `image_url`
+                         *     is empty; the posting client turns it into a direct download
+                         *     link and fetches it without credentials.
+                         */
+                        gdrive_link?: string | null;
+                        /**
+                         * @description The post to amplify instead of writing a new one: a link to an
+                         *     X or LinkedIn post to repost (with `message_text` as the
+                         *     repost's own words when set), or the GitHub issue or pull
+                         *     request to react to. A profile never amplifies its own post.
+                         */
+                        amplify?: string | null;
+                        /**
+                         * @description A link to the post to comment on with `message_text`, on
+                         *     LinkedIn, X, Reddit, Hacker News or YouTube.
+                         */
+                        comment_on?: string | null;
+                        /**
+                         * @description Result key, written by the posting client: when the item was
+                         *     posted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time
+                         *     zone, `<profile>: <time>` entries joined by `; ` for an item
+                         *     addressed to every profile, or `clicked, outcome not read
+                         *     <time>` when a submission's outcome could not be read. Set means
+                         *     posted: the item is not posted again. An AI app may send it only
+                         *     as stored.
+                         */
+                        date_promoted?: string | null;
+                        /**
+                         * @description Result key, written by the posting client: the link of the
+                         *     published post, or `<profile>: <link>` entries joined by `; ` for
+                         *     an item addressed to every profile. An AI app may send it only
+                         *     as stored.
+                         */
+                        promotion_link?: string | null;
+                        /**
+                         * @description Values beside the posting columns: the YouTube settings, the record
+                         *     of who marked the item ready, and any key a writer keeps for itself
+                         *     (kept as given). In a merge (`updateContentItemFields`) it is merged
+                         *     one level down, and a key sent as `null` is removed.
+                         */
+                        extra?: ({
+                            /**
+                             * @description YouTube only. Who can see the upload.
+                             * @enum {string|null}
+                             */
+                            Visibility?: "private" | "unlisted" | "public" | null;
+                            /**
+                             * @description YouTube only. Whether the upload is a Short.
+                             * @enum {string|null}
+                             */
+                            Short?: "yes" | "no" | null;
+                            /**
+                             * @description YouTube only. Whether the upload is shared to the channel's community.
+                             * @enum {string|null}
+                             */
+                            Community?: "yes" | "no" | null;
+                            /**
+                             * @description Record key: who marked the item ready and when, as
+                             *     `<who> at <time>`, written when a person marks it ready in the
+                             *     app. Display only; it approves nothing. An AI app may send it
+                             *     only as stored.
+                             */
+                            "Approved by"?: string | null;
+                        } & {
+                            [key: string]: unknown;
+                        }) | null;
+                    } & {
+                        [key: string]: unknown;
+                    };
                     /**
                      * @description Optimistic-concurrency precondition for update: when supplied,
                      *     the update applies only when the stored fingerprint still
@@ -1220,69 +2143,6 @@ export interface operations {
                      *     insert.
                      */
                     expectedFingerprint?: string;
-                    /**
-                     * @description The item's own rules of engagement, which can only tighten the
-                     *     rules its profile and platform run under. Omitted on insert, the
-                     *     item has none; omitted on update, the stored rules are kept;
-                     *     `null` on update clears them.
-                     */
-                    rulesOfEngagement?: {
-                        /**
-                         * Posture Schema
-                         * @description The preset the item asks for. It applies only when it is at
-                         *     least as cautious as the preset its profile and platform
-                         *     resolve to.
-                         * @enum {string}
-                         */
-                        preset: "cautious" | "standard" | "brisk";
-                        /**
-                         * @description Dials changed for this item only. Omitted when none were
-                         *     changed; present, the item's rules read as adjusted.
-                         */
-                        dials?: {
-                            /**
-                             * @description Typing and interaction pace.
-                             * @enum {string}
-                             */
-                            pace?: "slow" | "normal" | "fast";
-                            /** @description Least time, in seconds, between two public actions on one platform for one profile. */
-                            minDelaySeconds?: number;
-                            /** @description Local hours with no public actions. */
-                            quietHours?: {
-                                /** @description Local hour the window opens. */
-                                start: number;
-                                /** @description Local hour the window closes. */
-                                end: number;
-                            };
-                            /**
-                             * Format: double
-                             * @description Share of each built-in daily cap the item may use, above 0 and at most 1.
-                             */
-                            capFraction?: number;
-                            /** @description Whether the item runs without pointer movement. */
-                            noMouseMove?: boolean;
-                        };
-                    } | null;
-                    /**
-                     * Format: uuid
-                     * @description ID of the thread's root item. Read on insert; on update it must
-                     *     be omitted or equal the stored value.
-                     */
-                    threadId?: string;
-                    /**
-                     * Format: uuid
-                     * @description ID of the item this item answers directly: the root named by
-                     *     `threadId` or an item of the same thread. Requires `threadId`.
-                     *     Read on insert; on update it must be omitted or equal the stored
-                     *     value.
-                     */
-                    replyToId?: string;
-                    /**
-                     * @description Position of the item in its thread, the root counting as 0.
-                     *     Required exactly when `threadId` is given. Read on insert; on
-                     *     update it must be omitted or equal the stored value.
-                     */
-                    threadIndex?: number;
                     /**
                      * @description The media assets the item posts, in posting order. Omitted on
                      *     insert means none; omitted on update keeps the stored list (old
@@ -1304,9 +2164,11 @@ export interface operations {
                      *     server stores `inherit` as null). Sending back the unchanged stored value
                      *     is accepted, and an omitted value on update keeps the stored one and is
                      *     never refused. An AI app token never carries that key. Interim: until
-                     *     the upstream policies exist, `inherit` or absent resolves to
-                     *     `required`, and the item's approval source is `item` for an
-                     *     explicit value or `fallback` for `inherit` or absent.
+                     *     the upstream policies exist, `inherit` or absent resolves by the
+                     *     organization's plan (to `required` for a write by an AI app when
+                     *     the plan has publish approval, to `not_required` otherwise), and
+                     *     the item's approval source is `item` for an explicit value or
+                     *     `fallback` for `inherit` or absent.
                      * @enum {string}
                      */
                     approvalPolicy?: "required" | "not_required" | "inherit";
@@ -1323,22 +2185,153 @@ export interface operations {
                     "application/json": {
                         /**
                          * Format: uuid
-                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         * @description Server-generated content item ID.
                          */
                         id: string;
                         /**
                          * Format: uuid
-                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         * @description Owning organization ID. Derived from the authenticated session, never client-settable.
                          */
                         organizationId: string;
-                        /** @description Subject of the owning profile. */
+                        /** @description ID of the owning profile, a profile of the organization. Items stored before writes were checked may carry another subject, which the posting client reads as a profile name. */
                         profile: string;
                         /** @description Row number of the content item, unique across the live content items of the organization. */
                         rowNumber: number;
-                        /** @description Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `rulesOfEngagement` and `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without them hashes exactly as it did before the fields existed. The thread fields are fixed at insert and are not part of it. Server-computed; used for conditional updates. */
+                        /** @description Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without `mediaAssetIds` hashes exactly as it did before the field existed. Every write that changes one of them changes it, a result write-back and a retraction included. Server-computed; used for conditional updates. */
                         fingerprint: string;
-                        /** @description Content values, stored as a JSON blob. */
-                        data?: Record<string, never>;
+                        /** @description The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set. */
+                        data?: {
+                            /**
+                             * @description The platform an item posts to, in every spelling the posting client
+                             *     reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
+                             *     use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
+                             *     the posting run does not publish to: such an item stays queued and
+                             *     is refused at posting time. Lower case only.
+                             * @enum {string}
+                             */
+                            platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "bsky" | "github" | "youtube" | "layer5" | "meshery";
+                            /**
+                             * @description Marked ready: the first posting gate. `true` lets the posting
+                             *     client post the item once no hold is open (the typed `approved`
+                             *     of the item is true); absent, `null` or `false` keeps it a draft
+                             *     that never posts. Only a boolean is accepted: a text value such
+                             *     as "no" would read as ready to an older posting client.
+                             */
+                            approved?: boolean | null;
+                            /**
+                             * Format: date-time
+                             * @description The earliest time the item may post, an RFC 3339 time with a
+                             *     zone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent
+                             *     or `null`, the item posts at the next posting run once both
+                             *     gates are open.
+                             */
+                            promote_on?: string | null;
+                            /**
+                             * @description The text to post: the post body on LinkedIn, X, Bluesky, Reddit
+                             *     (a text post) and Slack, the comment text when `comment_on` is
+                             *     set, the description of a YouTube upload, and the text of a
+                             *     Hacker News text submission.
+                             */
+                            message_text?: string | null;
+                            /**
+                             * @description The title of a Hacker News submission, a Reddit post or a
+                             *     YouTube upload. Unused on the other platforms.
+                             */
+                            title?: string | null;
+                            /**
+                             * @description Where the post goes: `r/<name>` on Reddit; a channel (`#name`),
+                             *     a person (`@name`) or a Slack link on Slack; the link a Hacker
+                             *     News submission points at; on LinkedIn, the name of one of the
+                             *     profile's configured Group or Page destinations. Absent, the
+                             *     item posts to the profile's own feed.
+                             */
+                            destination?: string | null;
+                            /**
+                             * @description The pre-encoded form of a LinkedIn feed post, when the item
+                             *     carries one; the posting client passes it with `message_text`.
+                             *     Unused on the other platforms.
+                             */
+                            encoded_post?: string | null;
+                            /**
+                             * @description An http or https link to the image to attach on X or LinkedIn,
+                             *     fetched without credentials when the item posts.
+                             */
+                            image_url?: string | null;
+                            /**
+                             * @description An http or https link to the video to attach on X or LinkedIn,
+                             *     or to upload to YouTube, fetched without credentials.
+                             */
+                            video_url?: string | null;
+                            /**
+                             * @description A shared Google Drive link to the image, used when `image_url`
+                             *     is empty; the posting client turns it into a direct download
+                             *     link and fetches it without credentials.
+                             */
+                            gdrive_link?: string | null;
+                            /**
+                             * @description The post to amplify instead of writing a new one: a link to an
+                             *     X or LinkedIn post to repost (with `message_text` as the
+                             *     repost's own words when set), or the GitHub issue or pull
+                             *     request to react to. A profile never amplifies its own post.
+                             */
+                            amplify?: string | null;
+                            /**
+                             * @description A link to the post to comment on with `message_text`, on
+                             *     LinkedIn, X, Reddit, Hacker News or YouTube.
+                             */
+                            comment_on?: string | null;
+                            /**
+                             * @description Result key, written by the posting client: when the item was
+                             *     posted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time
+                             *     zone, `<profile>: <time>` entries joined by `; ` for an item
+                             *     addressed to every profile, or `clicked, outcome not read
+                             *     <time>` when a submission's outcome could not be read. Set means
+                             *     posted: the item is not posted again. An AI app may send it only
+                             *     as stored.
+                             */
+                            date_promoted?: string | null;
+                            /**
+                             * @description Result key, written by the posting client: the link of the
+                             *     published post, or `<profile>: <link>` entries joined by `; ` for
+                             *     an item addressed to every profile. An AI app may send it only
+                             *     as stored.
+                             */
+                            promotion_link?: string | null;
+                            /**
+                             * @description Values beside the posting columns: the YouTube settings, the record
+                             *     of who marked the item ready, and any key a writer keeps for itself
+                             *     (kept as given). In a merge (`updateContentItemFields`) it is merged
+                             *     one level down, and a key sent as `null` is removed.
+                             */
+                            extra?: ({
+                                /**
+                                 * @description YouTube only. Who can see the upload.
+                                 * @enum {string|null}
+                                 */
+                                Visibility?: "private" | "unlisted" | "public" | null;
+                                /**
+                                 * @description YouTube only. Whether the upload is a Short.
+                                 * @enum {string|null}
+                                 */
+                                Short?: "yes" | "no" | null;
+                                /**
+                                 * @description YouTube only. Whether the upload is shared to the channel's community.
+                                 * @enum {string|null}
+                                 */
+                                Community?: "yes" | "no" | null;
+                                /**
+                                 * @description Record key: who marked the item ready and when, as
+                                 *     `<who> at <time>`, written when a person marks it ready in the
+                                 *     app. Display only; it approves nothing. An AI app may send it
+                                 *     only as stored.
+                                 */
+                                "Approved by"?: string | null;
+                            } & {
+                                [key: string]: unknown;
+                            }) | null;
+                        } & {
+                            [key: string]: unknown;
+                        };
                         /**
                          * Format: date-time
                          * @description Timestamp of content item creation.
@@ -1356,80 +2349,44 @@ export interface operations {
                         deletedAt?: string | null;
                         /**
                          * Format: uuid
-                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         * @description ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
                          */
                         createdBy?: string;
-                        /** @description The item's own rules of engagement, set by the order that wrote it. They can only tighten: the client that runs the item applies the stricter of these and the rules that apply to the item's profile and platform without them, and the warm-up and the pause after a sign-in challenge always apply. The server validates the shape and stores the value; it does not resolve it. Omitted when the item has none, in which case the item runs under the rules that apply without them. */
-                        rulesOfEngagement?: {
-                            /**
-                             * Posture Schema
-                             * @description The preset the item asks for. It applies only when it is at
-                             *     least as cautious as the preset its profile and platform
-                             *     resolve to.
-                             * @enum {string}
-                             */
-                            preset: "cautious" | "standard" | "brisk";
-                            /**
-                             * @description Dials changed for this item only. Omitted when none were
-                             *     changed; present, the item's rules read as adjusted.
-                             */
-                            dials?: {
-                                /**
-                                 * @description Typing and interaction pace.
-                                 * @enum {string}
-                                 */
-                                pace?: "slow" | "normal" | "fast";
-                                /** @description Least time, in seconds, between two public actions on one platform for one profile. */
-                                minDelaySeconds?: number;
-                                /** @description Local hours with no public actions. */
-                                quietHours?: {
-                                    /** @description Local hour the window opens. */
-                                    start: number;
-                                    /** @description Local hour the window closes. */
-                                    end: number;
-                                };
-                                /**
-                                 * Format: double
-                                 * @description Share of each built-in daily cap the item may use, above 0 and at most 1.
-                                 */
-                                capFraction?: number;
-                                /** @description Whether the item runs without pointer movement. */
-                                noMouseMove?: boolean;
-                            };
-                        };
-                        /**
-                         * Format: uuid
-                         * @description ID of the root item of the thread this item belongs to: the first post of a split thread, or the first transmission of a conversation between profiles. Omitted on a standalone item and on a root itself; a root is the item other items name here. Set on insert only.
-                         */
-                        threadId?: string;
-                        /**
-                         * Format: uuid
-                         * @description ID of the item this item answers directly: the thread root or another item of the same thread. A split thread's part names the part before it; a reply in a conversation between profiles names the transmission above it. Omitted when the item answers nothing. Never set without `threadId`. Set on insert only.
-                         */
-                        replyToId?: string;
-                        /** @description Position of the item in its thread, counting the root as 0. Present exactly when `threadId` is, unique among the live items of the thread, and greater than the position of the item named by `replyToId`. Set on insert only. */
-                        threadIndex?: number;
                         /** @description The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change. */
                         mediaAssetIds?: string[];
                         /**
-                         * @description Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item. The client that runs the queue reads this field. For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
+                         * @description Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
                          * @default false
                          */
                         approved: boolean;
                         /** @description OAuth client ID of the AI app that created the item. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created. */
                         createdByClient?: string;
                         /**
-                         * @description The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves to `required`. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent in the interim, which resolves to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
+                         * @description The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` for a write by an AI app when the plan has publish approval, and to `not_required` for every other write. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
                          * @enum {string}
                          */
                         approvalPolicy?: "required" | "not_required" | "inherit";
-                        /** @description Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves to `true` (approval source `fallback`). Absent on items inserted before this field shipped. */
+                        /** @description Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` for a write by an AI app when the organization's plan has publish approval and to `false` for every other write. Absent on items inserted before this field shipped. */
                         readonly approvalRequired?: boolean;
                         /**
-                         * @description Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and approval is required. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
+                         * @description Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
                          * @enum {string}
                          */
                         readonly approvalPolicySource?: "item" | "workspace" | "profile" | "organization" | "platform" | "fallback";
+                        /**
+                         * Format: date-time
+                         * @description When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.
+                         */
+                        retractedAt?: string | null;
+                        /**
+                         * Format: uuid
+                         * @description ID of the user whose session last retracted the item. Server-set, never in a payload. Omitted on an item never retracted.
+                         */
+                        retractedBy?: string;
+                        /** @description OAuth client ID of the AI app that last retracted the item, from the access token. Server-set, never in a payload. Empty or omitted when a person retracted it, or when it was never retracted. */
+                        retractedByClient?: string;
+                        /** @description The `reason` sent with the last retraction, shown to the person who decides the item's request. Server-set from that call, never in a content payload. Omitted when none was sent. */
+                        retractionReason?: string;
                     };
                 };
             };
@@ -1469,7 +2426,7 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description Conflict on insert. The body's `code` says which: `row_number_taken` or `thread_index_taken` is permanent for this payload, and `idempotency_key_in_flight` is a retry whose first request with the same Idempotency-Key is still being processed. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new. A body whose `code` is `organization_selection_required` means the call needs an organization, none was named, and more than one of the caller's organizations qualifies: repeat the call with one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). Nothing is inserted in any case. */
+            /** @description Conflict on insert. The body's `code` says which: `row_number_taken` is permanent for this payload, and `idempotency_key_in_flight` is a retry whose first request with the same Idempotency-Key is still being processed. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new. A body whose `code` is `organization_selection_required` means the call needs an organization, none was named, and more than one of the caller's organizations qualifies: repeat the call with one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). Nothing is inserted in any case. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1477,10 +2434,10 @@ export interface operations {
                 content: {
                     "application/json": {
                         /**
-                         * @description `row_number_taken`: a live item of the organization holds the `rowNumber`. `thread_index_taken`: a live item of the same thread holds the `threadIndex`.
+                         * @description `row_number_taken`: a live item of the organization holds the `rowNumber`.
                          * @enum {string}
                          */
-                        code: "row_number_taken" | "thread_index_taken";
+                        code: "row_number_taken";
                         /** @description The sentence the caller is shown. */
                         message: string;
                     } | {
@@ -1583,22 +2540,153 @@ export interface operations {
                     "application/json": {
                         /**
                          * Format: uuid
-                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         * @description Server-generated content item ID.
                          */
                         id: string;
                         /**
                          * Format: uuid
-                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         * @description Owning organization ID. Derived from the authenticated session, never client-settable.
                          */
                         organizationId: string;
-                        /** @description Subject of the owning profile. */
+                        /** @description ID of the owning profile, a profile of the organization. Items stored before writes were checked may carry another subject, which the posting client reads as a profile name. */
                         profile: string;
                         /** @description Row number of the content item, unique across the live content items of the organization. */
                         rowNumber: number;
-                        /** @description Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `rulesOfEngagement` and `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without them hashes exactly as it did before the fields existed. The thread fields are fixed at insert and are not part of it. Server-computed; used for conditional updates. */
+                        /** @description Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without `mediaAssetIds` hashes exactly as it did before the field existed. Every write that changes one of them changes it, a result write-back and a retraction included. Server-computed; used for conditional updates. */
                         fingerprint: string;
-                        /** @description Content values, stored as a JSON blob. */
-                        data?: Record<string, never>;
+                        /** @description The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set. */
+                        data?: {
+                            /**
+                             * @description The platform an item posts to, in every spelling the posting client
+                             *     reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
+                             *     use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
+                             *     the posting run does not publish to: such an item stays queued and
+                             *     is refused at posting time. Lower case only.
+                             * @enum {string}
+                             */
+                            platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "bsky" | "github" | "youtube" | "layer5" | "meshery";
+                            /**
+                             * @description Marked ready: the first posting gate. `true` lets the posting
+                             *     client post the item once no hold is open (the typed `approved`
+                             *     of the item is true); absent, `null` or `false` keeps it a draft
+                             *     that never posts. Only a boolean is accepted: a text value such
+                             *     as "no" would read as ready to an older posting client.
+                             */
+                            approved?: boolean | null;
+                            /**
+                             * Format: date-time
+                             * @description The earliest time the item may post, an RFC 3339 time with a
+                             *     zone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent
+                             *     or `null`, the item posts at the next posting run once both
+                             *     gates are open.
+                             */
+                            promote_on?: string | null;
+                            /**
+                             * @description The text to post: the post body on LinkedIn, X, Bluesky, Reddit
+                             *     (a text post) and Slack, the comment text when `comment_on` is
+                             *     set, the description of a YouTube upload, and the text of a
+                             *     Hacker News text submission.
+                             */
+                            message_text?: string | null;
+                            /**
+                             * @description The title of a Hacker News submission, a Reddit post or a
+                             *     YouTube upload. Unused on the other platforms.
+                             */
+                            title?: string | null;
+                            /**
+                             * @description Where the post goes: `r/<name>` on Reddit; a channel (`#name`),
+                             *     a person (`@name`) or a Slack link on Slack; the link a Hacker
+                             *     News submission points at; on LinkedIn, the name of one of the
+                             *     profile's configured Group or Page destinations. Absent, the
+                             *     item posts to the profile's own feed.
+                             */
+                            destination?: string | null;
+                            /**
+                             * @description The pre-encoded form of a LinkedIn feed post, when the item
+                             *     carries one; the posting client passes it with `message_text`.
+                             *     Unused on the other platforms.
+                             */
+                            encoded_post?: string | null;
+                            /**
+                             * @description An http or https link to the image to attach on X or LinkedIn,
+                             *     fetched without credentials when the item posts.
+                             */
+                            image_url?: string | null;
+                            /**
+                             * @description An http or https link to the video to attach on X or LinkedIn,
+                             *     or to upload to YouTube, fetched without credentials.
+                             */
+                            video_url?: string | null;
+                            /**
+                             * @description A shared Google Drive link to the image, used when `image_url`
+                             *     is empty; the posting client turns it into a direct download
+                             *     link and fetches it without credentials.
+                             */
+                            gdrive_link?: string | null;
+                            /**
+                             * @description The post to amplify instead of writing a new one: a link to an
+                             *     X or LinkedIn post to repost (with `message_text` as the
+                             *     repost's own words when set), or the GitHub issue or pull
+                             *     request to react to. A profile never amplifies its own post.
+                             */
+                            amplify?: string | null;
+                            /**
+                             * @description A link to the post to comment on with `message_text`, on
+                             *     LinkedIn, X, Reddit, Hacker News or YouTube.
+                             */
+                            comment_on?: string | null;
+                            /**
+                             * @description Result key, written by the posting client: when the item was
+                             *     posted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time
+                             *     zone, `<profile>: <time>` entries joined by `; ` for an item
+                             *     addressed to every profile, or `clicked, outcome not read
+                             *     <time>` when a submission's outcome could not be read. Set means
+                             *     posted: the item is not posted again. An AI app may send it only
+                             *     as stored.
+                             */
+                            date_promoted?: string | null;
+                            /**
+                             * @description Result key, written by the posting client: the link of the
+                             *     published post, or `<profile>: <link>` entries joined by `; ` for
+                             *     an item addressed to every profile. An AI app may send it only
+                             *     as stored.
+                             */
+                            promotion_link?: string | null;
+                            /**
+                             * @description Values beside the posting columns: the YouTube settings, the record
+                             *     of who marked the item ready, and any key a writer keeps for itself
+                             *     (kept as given). In a merge (`updateContentItemFields`) it is merged
+                             *     one level down, and a key sent as `null` is removed.
+                             */
+                            extra?: ({
+                                /**
+                                 * @description YouTube only. Who can see the upload.
+                                 * @enum {string|null}
+                                 */
+                                Visibility?: "private" | "unlisted" | "public" | null;
+                                /**
+                                 * @description YouTube only. Whether the upload is a Short.
+                                 * @enum {string|null}
+                                 */
+                                Short?: "yes" | "no" | null;
+                                /**
+                                 * @description YouTube only. Whether the upload is shared to the channel's community.
+                                 * @enum {string|null}
+                                 */
+                                Community?: "yes" | "no" | null;
+                                /**
+                                 * @description Record key: who marked the item ready and when, as
+                                 *     `<who> at <time>`, written when a person marks it ready in the
+                                 *     app. Display only; it approves nothing. An AI app may send it
+                                 *     only as stored.
+                                 */
+                                "Approved by"?: string | null;
+                            } & {
+                                [key: string]: unknown;
+                            }) | null;
+                        } & {
+                            [key: string]: unknown;
+                        };
                         /**
                          * Format: date-time
                          * @description Timestamp of content item creation.
@@ -1616,80 +2704,44 @@ export interface operations {
                         deletedAt?: string | null;
                         /**
                          * Format: uuid
-                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         * @description ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
                          */
                         createdBy?: string;
-                        /** @description The item's own rules of engagement, set by the order that wrote it. They can only tighten: the client that runs the item applies the stricter of these and the rules that apply to the item's profile and platform without them, and the warm-up and the pause after a sign-in challenge always apply. The server validates the shape and stores the value; it does not resolve it. Omitted when the item has none, in which case the item runs under the rules that apply without them. */
-                        rulesOfEngagement?: {
-                            /**
-                             * Posture Schema
-                             * @description The preset the item asks for. It applies only when it is at
-                             *     least as cautious as the preset its profile and platform
-                             *     resolve to.
-                             * @enum {string}
-                             */
-                            preset: "cautious" | "standard" | "brisk";
-                            /**
-                             * @description Dials changed for this item only. Omitted when none were
-                             *     changed; present, the item's rules read as adjusted.
-                             */
-                            dials?: {
-                                /**
-                                 * @description Typing and interaction pace.
-                                 * @enum {string}
-                                 */
-                                pace?: "slow" | "normal" | "fast";
-                                /** @description Least time, in seconds, between two public actions on one platform for one profile. */
-                                minDelaySeconds?: number;
-                                /** @description Local hours with no public actions. */
-                                quietHours?: {
-                                    /** @description Local hour the window opens. */
-                                    start: number;
-                                    /** @description Local hour the window closes. */
-                                    end: number;
-                                };
-                                /**
-                                 * Format: double
-                                 * @description Share of each built-in daily cap the item may use, above 0 and at most 1.
-                                 */
-                                capFraction?: number;
-                                /** @description Whether the item runs without pointer movement. */
-                                noMouseMove?: boolean;
-                            };
-                        };
-                        /**
-                         * Format: uuid
-                         * @description ID of the root item of the thread this item belongs to: the first post of a split thread, or the first transmission of a conversation between profiles. Omitted on a standalone item and on a root itself; a root is the item other items name here. Set on insert only.
-                         */
-                        threadId?: string;
-                        /**
-                         * Format: uuid
-                         * @description ID of the item this item answers directly: the thread root or another item of the same thread. A split thread's part names the part before it; a reply in a conversation between profiles names the transmission above it. Omitted when the item answers nothing. Never set without `threadId`. Set on insert only.
-                         */
-                        replyToId?: string;
-                        /** @description Position of the item in its thread, counting the root as 0. Present exactly when `threadId` is, unique among the live items of the thread, and greater than the position of the item named by `replyToId`. Set on insert only. */
-                        threadIndex?: number;
                         /** @description The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change. */
                         mediaAssetIds?: string[];
                         /**
-                         * @description Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item. The client that runs the queue reads this field. For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
+                         * @description Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
                          * @default false
                          */
                         approved: boolean;
                         /** @description OAuth client ID of the AI app that created the item. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created. */
                         createdByClient?: string;
                         /**
-                         * @description The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves to `required`. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent in the interim, which resolves to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
+                         * @description The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` for a write by an AI app when the plan has publish approval, and to `not_required` for every other write. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
                          * @enum {string}
                          */
                         approvalPolicy?: "required" | "not_required" | "inherit";
-                        /** @description Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves to `true` (approval source `fallback`). Absent on items inserted before this field shipped. */
+                        /** @description Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` for a write by an AI app when the organization's plan has publish approval and to `false` for every other write. Absent on items inserted before this field shipped. */
                         readonly approvalRequired?: boolean;
                         /**
-                         * @description Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and approval is required. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
+                         * @description Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
                          * @enum {string}
                          */
                         readonly approvalPolicySource?: "item" | "workspace" | "profile" | "organization" | "platform" | "fallback";
+                        /**
+                         * Format: date-time
+                         * @description When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.
+                         */
+                        retractedAt?: string | null;
+                        /**
+                         * Format: uuid
+                         * @description ID of the user whose session last retracted the item. Server-set, never in a payload. Omitted on an item never retracted.
+                         */
+                        retractedBy?: string;
+                        /** @description OAuth client ID of the AI app that last retracted the item, from the access token. Server-set, never in a payload. Empty or omitted when a person retracted it, or when it was never retracted. */
+                        retractedByClient?: string;
+                        /** @description The `reason` sent with the last retraction, shown to the person who decides the item's request. Server-set from that call, never in a content payload. Omitted when none was sent. */
+                        retractionReason?: string;
                     };
                 };
             };
@@ -1812,10 +2864,15 @@ export interface operations {
                 "application/json": {
                     /**
                      * Format: uuid
-                     * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                     * @description Existing content item ID for updates; ignored on insert.
                      */
                     id?: string;
-                    /** @description Subject of the owning profile. */
+                    /**
+                     * @description ID of the owning profile: a live profile of the session
+                     *     organization. A write that sets it, or changes it, to a value
+                     *     that names no such profile is refused with a 400; a write that
+                     *     sends back the stored value is never refused for it.
+                     */
                     profile: string;
                     /**
                      * @description Row number of the content item, unique across the live content
@@ -1824,8 +2881,143 @@ export interface operations {
                      *     on update, the stored row number is kept.
                      */
                     rowNumber?: number;
-                    /** @description Content values, stored as a JSON blob. */
-                    data?: Record<string, never>;
+                    /**
+                     * @description The content values (`ContentItemData`). On insert, the item's
+                     *     values; on update, a sent `data` replaces the stored blob whole
+                     *     and an omitted one keeps it.
+                     */
+                    data?: {
+                        /**
+                         * @description The platform an item posts to, in every spelling the posting client
+                         *     reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
+                         *     use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
+                         *     the posting run does not publish to: such an item stays queued and
+                         *     is refused at posting time. Lower case only.
+                         * @enum {string}
+                         */
+                        platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "bsky" | "github" | "youtube" | "layer5" | "meshery";
+                        /**
+                         * @description Marked ready: the first posting gate. `true` lets the posting
+                         *     client post the item once no hold is open (the typed `approved`
+                         *     of the item is true); absent, `null` or `false` keeps it a draft
+                         *     that never posts. Only a boolean is accepted: a text value such
+                         *     as "no" would read as ready to an older posting client.
+                         */
+                        approved?: boolean | null;
+                        /**
+                         * Format: date-time
+                         * @description The earliest time the item may post, an RFC 3339 time with a
+                         *     zone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent
+                         *     or `null`, the item posts at the next posting run once both
+                         *     gates are open.
+                         */
+                        promote_on?: string | null;
+                        /**
+                         * @description The text to post: the post body on LinkedIn, X, Bluesky, Reddit
+                         *     (a text post) and Slack, the comment text when `comment_on` is
+                         *     set, the description of a YouTube upload, and the text of a
+                         *     Hacker News text submission.
+                         */
+                        message_text?: string | null;
+                        /**
+                         * @description The title of a Hacker News submission, a Reddit post or a
+                         *     YouTube upload. Unused on the other platforms.
+                         */
+                        title?: string | null;
+                        /**
+                         * @description Where the post goes: `r/<name>` on Reddit; a channel (`#name`),
+                         *     a person (`@name`) or a Slack link on Slack; the link a Hacker
+                         *     News submission points at; on LinkedIn, the name of one of the
+                         *     profile's configured Group or Page destinations. Absent, the
+                         *     item posts to the profile's own feed.
+                         */
+                        destination?: string | null;
+                        /**
+                         * @description The pre-encoded form of a LinkedIn feed post, when the item
+                         *     carries one; the posting client passes it with `message_text`.
+                         *     Unused on the other platforms.
+                         */
+                        encoded_post?: string | null;
+                        /**
+                         * @description An http or https link to the image to attach on X or LinkedIn,
+                         *     fetched without credentials when the item posts.
+                         */
+                        image_url?: string | null;
+                        /**
+                         * @description An http or https link to the video to attach on X or LinkedIn,
+                         *     or to upload to YouTube, fetched without credentials.
+                         */
+                        video_url?: string | null;
+                        /**
+                         * @description A shared Google Drive link to the image, used when `image_url`
+                         *     is empty; the posting client turns it into a direct download
+                         *     link and fetches it without credentials.
+                         */
+                        gdrive_link?: string | null;
+                        /**
+                         * @description The post to amplify instead of writing a new one: a link to an
+                         *     X or LinkedIn post to repost (with `message_text` as the
+                         *     repost's own words when set), or the GitHub issue or pull
+                         *     request to react to. A profile never amplifies its own post.
+                         */
+                        amplify?: string | null;
+                        /**
+                         * @description A link to the post to comment on with `message_text`, on
+                         *     LinkedIn, X, Reddit, Hacker News or YouTube.
+                         */
+                        comment_on?: string | null;
+                        /**
+                         * @description Result key, written by the posting client: when the item was
+                         *     posted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time
+                         *     zone, `<profile>: <time>` entries joined by `; ` for an item
+                         *     addressed to every profile, or `clicked, outcome not read
+                         *     <time>` when a submission's outcome could not be read. Set means
+                         *     posted: the item is not posted again. An AI app may send it only
+                         *     as stored.
+                         */
+                        date_promoted?: string | null;
+                        /**
+                         * @description Result key, written by the posting client: the link of the
+                         *     published post, or `<profile>: <link>` entries joined by `; ` for
+                         *     an item addressed to every profile. An AI app may send it only
+                         *     as stored.
+                         */
+                        promotion_link?: string | null;
+                        /**
+                         * @description Values beside the posting columns: the YouTube settings, the record
+                         *     of who marked the item ready, and any key a writer keeps for itself
+                         *     (kept as given). In a merge (`updateContentItemFields`) it is merged
+                         *     one level down, and a key sent as `null` is removed.
+                         */
+                        extra?: ({
+                            /**
+                             * @description YouTube only. Who can see the upload.
+                             * @enum {string|null}
+                             */
+                            Visibility?: "private" | "unlisted" | "public" | null;
+                            /**
+                             * @description YouTube only. Whether the upload is a Short.
+                             * @enum {string|null}
+                             */
+                            Short?: "yes" | "no" | null;
+                            /**
+                             * @description YouTube only. Whether the upload is shared to the channel's community.
+                             * @enum {string|null}
+                             */
+                            Community?: "yes" | "no" | null;
+                            /**
+                             * @description Record key: who marked the item ready and when, as
+                             *     `<who> at <time>`, written when a person marks it ready in the
+                             *     app. Display only; it approves nothing. An AI app may send it
+                             *     only as stored.
+                             */
+                            "Approved by"?: string | null;
+                        } & {
+                            [key: string]: unknown;
+                        }) | null;
+                    } & {
+                        [key: string]: unknown;
+                    };
                     /**
                      * @description Optimistic-concurrency precondition for update: when supplied,
                      *     the update applies only when the stored fingerprint still
@@ -1833,69 +3025,6 @@ export interface operations {
                      *     insert.
                      */
                     expectedFingerprint?: string;
-                    /**
-                     * @description The item's own rules of engagement, which can only tighten the
-                     *     rules its profile and platform run under. Omitted on insert, the
-                     *     item has none; omitted on update, the stored rules are kept;
-                     *     `null` on update clears them.
-                     */
-                    rulesOfEngagement?: {
-                        /**
-                         * Posture Schema
-                         * @description The preset the item asks for. It applies only when it is at
-                         *     least as cautious as the preset its profile and platform
-                         *     resolve to.
-                         * @enum {string}
-                         */
-                        preset: "cautious" | "standard" | "brisk";
-                        /**
-                         * @description Dials changed for this item only. Omitted when none were
-                         *     changed; present, the item's rules read as adjusted.
-                         */
-                        dials?: {
-                            /**
-                             * @description Typing and interaction pace.
-                             * @enum {string}
-                             */
-                            pace?: "slow" | "normal" | "fast";
-                            /** @description Least time, in seconds, between two public actions on one platform for one profile. */
-                            minDelaySeconds?: number;
-                            /** @description Local hours with no public actions. */
-                            quietHours?: {
-                                /** @description Local hour the window opens. */
-                                start: number;
-                                /** @description Local hour the window closes. */
-                                end: number;
-                            };
-                            /**
-                             * Format: double
-                             * @description Share of each built-in daily cap the item may use, above 0 and at most 1.
-                             */
-                            capFraction?: number;
-                            /** @description Whether the item runs without pointer movement. */
-                            noMouseMove?: boolean;
-                        };
-                    } | null;
-                    /**
-                     * Format: uuid
-                     * @description ID of the thread's root item. Read on insert; on update it must
-                     *     be omitted or equal the stored value.
-                     */
-                    threadId?: string;
-                    /**
-                     * Format: uuid
-                     * @description ID of the item this item answers directly: the root named by
-                     *     `threadId` or an item of the same thread. Requires `threadId`.
-                     *     Read on insert; on update it must be omitted or equal the stored
-                     *     value.
-                     */
-                    replyToId?: string;
-                    /**
-                     * @description Position of the item in its thread, the root counting as 0.
-                     *     Required exactly when `threadId` is given. Read on insert; on
-                     *     update it must be omitted or equal the stored value.
-                     */
-                    threadIndex?: number;
                     /**
                      * @description The media assets the item posts, in posting order. Omitted on
                      *     insert means none; omitted on update keeps the stored list (old
@@ -1917,9 +3046,11 @@ export interface operations {
                      *     server stores `inherit` as null). Sending back the unchanged stored value
                      *     is accepted, and an omitted value on update keeps the stored one and is
                      *     never refused. An AI app token never carries that key. Interim: until
-                     *     the upstream policies exist, `inherit` or absent resolves to
-                     *     `required`, and the item's approval source is `item` for an
-                     *     explicit value or `fallback` for `inherit` or absent.
+                     *     the upstream policies exist, `inherit` or absent resolves by the
+                     *     organization's plan (to `required` for a write by an AI app when
+                     *     the plan has publish approval, to `not_required` otherwise), and
+                     *     the item's approval source is `item` for an explicit value or
+                     *     `fallback` for `inherit` or absent.
                      * @enum {string}
                      */
                     approvalPolicy?: "required" | "not_required" | "inherit";
@@ -1936,22 +3067,153 @@ export interface operations {
                     "application/json": {
                         /**
                          * Format: uuid
-                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         * @description Server-generated content item ID.
                          */
                         id: string;
                         /**
                          * Format: uuid
-                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         * @description Owning organization ID. Derived from the authenticated session, never client-settable.
                          */
                         organizationId: string;
-                        /** @description Subject of the owning profile. */
+                        /** @description ID of the owning profile, a profile of the organization. Items stored before writes were checked may carry another subject, which the posting client reads as a profile name. */
                         profile: string;
                         /** @description Row number of the content item, unique across the live content items of the organization. */
                         rowNumber: number;
-                        /** @description Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `rulesOfEngagement` and `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without them hashes exactly as it did before the fields existed. The thread fields are fixed at insert and are not part of it. Server-computed; used for conditional updates. */
+                        /** @description Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without `mediaAssetIds` hashes exactly as it did before the field existed. Every write that changes one of them changes it, a result write-back and a retraction included. Server-computed; used for conditional updates. */
                         fingerprint: string;
-                        /** @description Content values, stored as a JSON blob. */
-                        data?: Record<string, never>;
+                        /** @description The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set. */
+                        data?: {
+                            /**
+                             * @description The platform an item posts to, in every spelling the posting client
+                             *     reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
+                             *     use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
+                             *     the posting run does not publish to: such an item stays queued and
+                             *     is refused at posting time. Lower case only.
+                             * @enum {string}
+                             */
+                            platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "bsky" | "github" | "youtube" | "layer5" | "meshery";
+                            /**
+                             * @description Marked ready: the first posting gate. `true` lets the posting
+                             *     client post the item once no hold is open (the typed `approved`
+                             *     of the item is true); absent, `null` or `false` keeps it a draft
+                             *     that never posts. Only a boolean is accepted: a text value such
+                             *     as "no" would read as ready to an older posting client.
+                             */
+                            approved?: boolean | null;
+                            /**
+                             * Format: date-time
+                             * @description The earliest time the item may post, an RFC 3339 time with a
+                             *     zone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent
+                             *     or `null`, the item posts at the next posting run once both
+                             *     gates are open.
+                             */
+                            promote_on?: string | null;
+                            /**
+                             * @description The text to post: the post body on LinkedIn, X, Bluesky, Reddit
+                             *     (a text post) and Slack, the comment text when `comment_on` is
+                             *     set, the description of a YouTube upload, and the text of a
+                             *     Hacker News text submission.
+                             */
+                            message_text?: string | null;
+                            /**
+                             * @description The title of a Hacker News submission, a Reddit post or a
+                             *     YouTube upload. Unused on the other platforms.
+                             */
+                            title?: string | null;
+                            /**
+                             * @description Where the post goes: `r/<name>` on Reddit; a channel (`#name`),
+                             *     a person (`@name`) or a Slack link on Slack; the link a Hacker
+                             *     News submission points at; on LinkedIn, the name of one of the
+                             *     profile's configured Group or Page destinations. Absent, the
+                             *     item posts to the profile's own feed.
+                             */
+                            destination?: string | null;
+                            /**
+                             * @description The pre-encoded form of a LinkedIn feed post, when the item
+                             *     carries one; the posting client passes it with `message_text`.
+                             *     Unused on the other platforms.
+                             */
+                            encoded_post?: string | null;
+                            /**
+                             * @description An http or https link to the image to attach on X or LinkedIn,
+                             *     fetched without credentials when the item posts.
+                             */
+                            image_url?: string | null;
+                            /**
+                             * @description An http or https link to the video to attach on X or LinkedIn,
+                             *     or to upload to YouTube, fetched without credentials.
+                             */
+                            video_url?: string | null;
+                            /**
+                             * @description A shared Google Drive link to the image, used when `image_url`
+                             *     is empty; the posting client turns it into a direct download
+                             *     link and fetches it without credentials.
+                             */
+                            gdrive_link?: string | null;
+                            /**
+                             * @description The post to amplify instead of writing a new one: a link to an
+                             *     X or LinkedIn post to repost (with `message_text` as the
+                             *     repost's own words when set), or the GitHub issue or pull
+                             *     request to react to. A profile never amplifies its own post.
+                             */
+                            amplify?: string | null;
+                            /**
+                             * @description A link to the post to comment on with `message_text`, on
+                             *     LinkedIn, X, Reddit, Hacker News or YouTube.
+                             */
+                            comment_on?: string | null;
+                            /**
+                             * @description Result key, written by the posting client: when the item was
+                             *     posted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time
+                             *     zone, `<profile>: <time>` entries joined by `; ` for an item
+                             *     addressed to every profile, or `clicked, outcome not read
+                             *     <time>` when a submission's outcome could not be read. Set means
+                             *     posted: the item is not posted again. An AI app may send it only
+                             *     as stored.
+                             */
+                            date_promoted?: string | null;
+                            /**
+                             * @description Result key, written by the posting client: the link of the
+                             *     published post, or `<profile>: <link>` entries joined by `; ` for
+                             *     an item addressed to every profile. An AI app may send it only
+                             *     as stored.
+                             */
+                            promotion_link?: string | null;
+                            /**
+                             * @description Values beside the posting columns: the YouTube settings, the record
+                             *     of who marked the item ready, and any key a writer keeps for itself
+                             *     (kept as given). In a merge (`updateContentItemFields`) it is merged
+                             *     one level down, and a key sent as `null` is removed.
+                             */
+                            extra?: ({
+                                /**
+                                 * @description YouTube only. Who can see the upload.
+                                 * @enum {string|null}
+                                 */
+                                Visibility?: "private" | "unlisted" | "public" | null;
+                                /**
+                                 * @description YouTube only. Whether the upload is a Short.
+                                 * @enum {string|null}
+                                 */
+                                Short?: "yes" | "no" | null;
+                                /**
+                                 * @description YouTube only. Whether the upload is shared to the channel's community.
+                                 * @enum {string|null}
+                                 */
+                                Community?: "yes" | "no" | null;
+                                /**
+                                 * @description Record key: who marked the item ready and when, as
+                                 *     `<who> at <time>`, written when a person marks it ready in the
+                                 *     app. Display only; it approves nothing. An AI app may send it
+                                 *     only as stored.
+                                 */
+                                "Approved by"?: string | null;
+                            } & {
+                                [key: string]: unknown;
+                            }) | null;
+                        } & {
+                            [key: string]: unknown;
+                        };
                         /**
                          * Format: date-time
                          * @description Timestamp of content item creation.
@@ -1969,80 +3231,44 @@ export interface operations {
                         deletedAt?: string | null;
                         /**
                          * Format: uuid
-                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         * @description ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
                          */
                         createdBy?: string;
-                        /** @description The item's own rules of engagement, set by the order that wrote it. They can only tighten: the client that runs the item applies the stricter of these and the rules that apply to the item's profile and platform without them, and the warm-up and the pause after a sign-in challenge always apply. The server validates the shape and stores the value; it does not resolve it. Omitted when the item has none, in which case the item runs under the rules that apply without them. */
-                        rulesOfEngagement?: {
-                            /**
-                             * Posture Schema
-                             * @description The preset the item asks for. It applies only when it is at
-                             *     least as cautious as the preset its profile and platform
-                             *     resolve to.
-                             * @enum {string}
-                             */
-                            preset: "cautious" | "standard" | "brisk";
-                            /**
-                             * @description Dials changed for this item only. Omitted when none were
-                             *     changed; present, the item's rules read as adjusted.
-                             */
-                            dials?: {
-                                /**
-                                 * @description Typing and interaction pace.
-                                 * @enum {string}
-                                 */
-                                pace?: "slow" | "normal" | "fast";
-                                /** @description Least time, in seconds, between two public actions on one platform for one profile. */
-                                minDelaySeconds?: number;
-                                /** @description Local hours with no public actions. */
-                                quietHours?: {
-                                    /** @description Local hour the window opens. */
-                                    start: number;
-                                    /** @description Local hour the window closes. */
-                                    end: number;
-                                };
-                                /**
-                                 * Format: double
-                                 * @description Share of each built-in daily cap the item may use, above 0 and at most 1.
-                                 */
-                                capFraction?: number;
-                                /** @description Whether the item runs without pointer movement. */
-                                noMouseMove?: boolean;
-                            };
-                        };
-                        /**
-                         * Format: uuid
-                         * @description ID of the root item of the thread this item belongs to: the first post of a split thread, or the first transmission of a conversation between profiles. Omitted on a standalone item and on a root itself; a root is the item other items name here. Set on insert only.
-                         */
-                        threadId?: string;
-                        /**
-                         * Format: uuid
-                         * @description ID of the item this item answers directly: the thread root or another item of the same thread. A split thread's part names the part before it; a reply in a conversation between profiles names the transmission above it. Omitted when the item answers nothing. Never set without `threadId`. Set on insert only.
-                         */
-                        replyToId?: string;
-                        /** @description Position of the item in its thread, counting the root as 0. Present exactly when `threadId` is, unique among the live items of the thread, and greater than the position of the item named by `replyToId`. Set on insert only. */
-                        threadIndex?: number;
                         /** @description The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change. */
                         mediaAssetIds?: string[];
                         /**
-                         * @description Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item. The client that runs the queue reads this field. For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
+                         * @description Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
                          * @default false
                          */
                         approved: boolean;
                         /** @description OAuth client ID of the AI app that created the item. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created. */
                         createdByClient?: string;
                         /**
-                         * @description The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves to `required`. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent in the interim, which resolves to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
+                         * @description The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` for a write by an AI app when the plan has publish approval, and to `not_required` for every other write. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
                          * @enum {string}
                          */
                         approvalPolicy?: "required" | "not_required" | "inherit";
-                        /** @description Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves to `true` (approval source `fallback`). Absent on items inserted before this field shipped. */
+                        /** @description Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` for a write by an AI app when the organization's plan has publish approval and to `false` for every other write. Absent on items inserted before this field shipped. */
                         readonly approvalRequired?: boolean;
                         /**
-                         * @description Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and approval is required. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
+                         * @description Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
                          * @enum {string}
                          */
                         readonly approvalPolicySource?: "item" | "workspace" | "profile" | "organization" | "platform" | "fallback";
+                        /**
+                         * Format: date-time
+                         * @description When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.
+                         */
+                        retractedAt?: string | null;
+                        /**
+                         * Format: uuid
+                         * @description ID of the user whose session last retracted the item. Server-set, never in a payload. Omitted on an item never retracted.
+                         */
+                        retractedBy?: string;
+                        /** @description OAuth client ID of the AI app that last retracted the item, from the access token. Server-set, never in a payload. Empty or omitted when a person retracted it, or when it was never retracted. */
+                        retractedByClient?: string;
+                        /** @description The `reason` sent with the last retraction, shown to the person who decides the item's request. Server-set from that call, never in a content payload. Omitted when none was sent. */
+                        retractionReason?: string;
                     };
                 };
             };
@@ -2216,6 +3442,858 @@ export interface operations {
                 };
                 content: {
                     "text/plain": string;
+                };
+            };
+            /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
+            429: {
+                headers: {
+                    /** @description Number of seconds the caller must wait before retrying. */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                    };
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    updateContentItemFields: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                "X-Current-Orgid"?: string;
+            };
+            path: {
+                /** @description Content item ID */
+                contentItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description ID of the owning profile, as in `ContentItemPayload.profile`.
+                     *     Omitted keeps the stored one.
+                     */
+                    profile?: string;
+                    /**
+                     * @description Row number of the content item, unique across the live content
+                     *     items of the organization. Omitted keeps the stored one.
+                     */
+                    rowNumber?: number;
+                    /**
+                     * @description The `data` keys to change (`ContentItemData`). Each key sent
+                     *     replaces the stored key, each key not sent is kept, and a key
+                     *     sent as `null` is removed. `extra` is merged the same way one
+                     *     level down.
+                     */
+                    data?: {
+                        /**
+                         * @description The platform an item posts to, in every spelling the posting client
+                         *     reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
+                         *     use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
+                         *     the posting run does not publish to: such an item stays queued and
+                         *     is refused at posting time. Lower case only.
+                         * @enum {string}
+                         */
+                        platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "bsky" | "github" | "youtube" | "layer5" | "meshery";
+                        /**
+                         * @description Marked ready: the first posting gate. `true` lets the posting
+                         *     client post the item once no hold is open (the typed `approved`
+                         *     of the item is true); absent, `null` or `false` keeps it a draft
+                         *     that never posts. Only a boolean is accepted: a text value such
+                         *     as "no" would read as ready to an older posting client.
+                         */
+                        approved?: boolean | null;
+                        /**
+                         * Format: date-time
+                         * @description The earliest time the item may post, an RFC 3339 time with a
+                         *     zone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent
+                         *     or `null`, the item posts at the next posting run once both
+                         *     gates are open.
+                         */
+                        promote_on?: string | null;
+                        /**
+                         * @description The text to post: the post body on LinkedIn, X, Bluesky, Reddit
+                         *     (a text post) and Slack, the comment text when `comment_on` is
+                         *     set, the description of a YouTube upload, and the text of a
+                         *     Hacker News text submission.
+                         */
+                        message_text?: string | null;
+                        /**
+                         * @description The title of a Hacker News submission, a Reddit post or a
+                         *     YouTube upload. Unused on the other platforms.
+                         */
+                        title?: string | null;
+                        /**
+                         * @description Where the post goes: `r/<name>` on Reddit; a channel (`#name`),
+                         *     a person (`@name`) or a Slack link on Slack; the link a Hacker
+                         *     News submission points at; on LinkedIn, the name of one of the
+                         *     profile's configured Group or Page destinations. Absent, the
+                         *     item posts to the profile's own feed.
+                         */
+                        destination?: string | null;
+                        /**
+                         * @description The pre-encoded form of a LinkedIn feed post, when the item
+                         *     carries one; the posting client passes it with `message_text`.
+                         *     Unused on the other platforms.
+                         */
+                        encoded_post?: string | null;
+                        /**
+                         * @description An http or https link to the image to attach on X or LinkedIn,
+                         *     fetched without credentials when the item posts.
+                         */
+                        image_url?: string | null;
+                        /**
+                         * @description An http or https link to the video to attach on X or LinkedIn,
+                         *     or to upload to YouTube, fetched without credentials.
+                         */
+                        video_url?: string | null;
+                        /**
+                         * @description A shared Google Drive link to the image, used when `image_url`
+                         *     is empty; the posting client turns it into a direct download
+                         *     link and fetches it without credentials.
+                         */
+                        gdrive_link?: string | null;
+                        /**
+                         * @description The post to amplify instead of writing a new one: a link to an
+                         *     X or LinkedIn post to repost (with `message_text` as the
+                         *     repost's own words when set), or the GitHub issue or pull
+                         *     request to react to. A profile never amplifies its own post.
+                         */
+                        amplify?: string | null;
+                        /**
+                         * @description A link to the post to comment on with `message_text`, on
+                         *     LinkedIn, X, Reddit, Hacker News or YouTube.
+                         */
+                        comment_on?: string | null;
+                        /**
+                         * @description Result key, written by the posting client: when the item was
+                         *     posted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time
+                         *     zone, `<profile>: <time>` entries joined by `; ` for an item
+                         *     addressed to every profile, or `clicked, outcome not read
+                         *     <time>` when a submission's outcome could not be read. Set means
+                         *     posted: the item is not posted again. An AI app may send it only
+                         *     as stored.
+                         */
+                        date_promoted?: string | null;
+                        /**
+                         * @description Result key, written by the posting client: the link of the
+                         *     published post, or `<profile>: <link>` entries joined by `; ` for
+                         *     an item addressed to every profile. An AI app may send it only
+                         *     as stored.
+                         */
+                        promotion_link?: string | null;
+                        /**
+                         * @description Values beside the posting columns: the YouTube settings, the record
+                         *     of who marked the item ready, and any key a writer keeps for itself
+                         *     (kept as given). In a merge (`updateContentItemFields`) it is merged
+                         *     one level down, and a key sent as `null` is removed.
+                         */
+                        extra?: ({
+                            /**
+                             * @description YouTube only. Who can see the upload.
+                             * @enum {string|null}
+                             */
+                            Visibility?: "private" | "unlisted" | "public" | null;
+                            /**
+                             * @description YouTube only. Whether the upload is a Short.
+                             * @enum {string|null}
+                             */
+                            Short?: "yes" | "no" | null;
+                            /**
+                             * @description YouTube only. Whether the upload is shared to the channel's community.
+                             * @enum {string|null}
+                             */
+                            Community?: "yes" | "no" | null;
+                            /**
+                             * @description Record key: who marked the item ready and when, as
+                             *     `<who> at <time>`, written when a person marks it ready in the
+                             *     app. Display only; it approves nothing. An AI app may send it
+                             *     only as stored.
+                             */
+                            "Approved by"?: string | null;
+                        } & {
+                            [key: string]: unknown;
+                        }) | null;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                    /**
+                     * @description The fingerprint of the item as last read. Required: a value that
+                     *     no longer matches the stored fingerprint refuses the write with a
+                     *     409 and nothing changes.
+                     */
+                    expectedFingerprint: string;
+                    /**
+                     * @description Replaces the stored list when sent, in posting order; an empty
+                     *     array clears it; omitted keeps it. Every id must name a live
+                     *     `ready` media asset of the session organization, else 400.
+                     */
+                    mediaAssetIds?: string[];
+                    /**
+                     * @description As in `ContentItemPayload.approvalPolicy`: omitted keeps the
+                     *     stored value, and a caller without Decide Content Item Approvals
+                     *     that sends a value different from the stored one is refused with
+                     *     a 403.
+                     * @enum {string}
+                     */
+                    approvalPolicy?: "required" | "not_required" | "inherit";
+                };
+            };
+        };
+        responses: {
+            /** @description Content item updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description Server-generated content item ID.
+                         */
+                        id: string;
+                        /**
+                         * Format: uuid
+                         * @description Owning organization ID. Derived from the authenticated session, never client-settable.
+                         */
+                        organizationId: string;
+                        /** @description ID of the owning profile, a profile of the organization. Items stored before writes were checked may carry another subject, which the posting client reads as a profile name. */
+                        profile: string;
+                        /** @description Row number of the content item, unique across the live content items of the organization. */
+                        rowNumber: number;
+                        /** @description Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without `mediaAssetIds` hashes exactly as it did before the field existed. Every write that changes one of them changes it, a result write-back and a retraction included. Server-computed; used for conditional updates. */
+                        fingerprint: string;
+                        /** @description The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set. */
+                        data?: {
+                            /**
+                             * @description The platform an item posts to, in every spelling the posting client
+                             *     reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
+                             *     use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
+                             *     the posting run does not publish to: such an item stays queued and
+                             *     is refused at posting time. Lower case only.
+                             * @enum {string}
+                             */
+                            platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "bsky" | "github" | "youtube" | "layer5" | "meshery";
+                            /**
+                             * @description Marked ready: the first posting gate. `true` lets the posting
+                             *     client post the item once no hold is open (the typed `approved`
+                             *     of the item is true); absent, `null` or `false` keeps it a draft
+                             *     that never posts. Only a boolean is accepted: a text value such
+                             *     as "no" would read as ready to an older posting client.
+                             */
+                            approved?: boolean | null;
+                            /**
+                             * Format: date-time
+                             * @description The earliest time the item may post, an RFC 3339 time with a
+                             *     zone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent
+                             *     or `null`, the item posts at the next posting run once both
+                             *     gates are open.
+                             */
+                            promote_on?: string | null;
+                            /**
+                             * @description The text to post: the post body on LinkedIn, X, Bluesky, Reddit
+                             *     (a text post) and Slack, the comment text when `comment_on` is
+                             *     set, the description of a YouTube upload, and the text of a
+                             *     Hacker News text submission.
+                             */
+                            message_text?: string | null;
+                            /**
+                             * @description The title of a Hacker News submission, a Reddit post or a
+                             *     YouTube upload. Unused on the other platforms.
+                             */
+                            title?: string | null;
+                            /**
+                             * @description Where the post goes: `r/<name>` on Reddit; a channel (`#name`),
+                             *     a person (`@name`) or a Slack link on Slack; the link a Hacker
+                             *     News submission points at; on LinkedIn, the name of one of the
+                             *     profile's configured Group or Page destinations. Absent, the
+                             *     item posts to the profile's own feed.
+                             */
+                            destination?: string | null;
+                            /**
+                             * @description The pre-encoded form of a LinkedIn feed post, when the item
+                             *     carries one; the posting client passes it with `message_text`.
+                             *     Unused on the other platforms.
+                             */
+                            encoded_post?: string | null;
+                            /**
+                             * @description An http or https link to the image to attach on X or LinkedIn,
+                             *     fetched without credentials when the item posts.
+                             */
+                            image_url?: string | null;
+                            /**
+                             * @description An http or https link to the video to attach on X or LinkedIn,
+                             *     or to upload to YouTube, fetched without credentials.
+                             */
+                            video_url?: string | null;
+                            /**
+                             * @description A shared Google Drive link to the image, used when `image_url`
+                             *     is empty; the posting client turns it into a direct download
+                             *     link and fetches it without credentials.
+                             */
+                            gdrive_link?: string | null;
+                            /**
+                             * @description The post to amplify instead of writing a new one: a link to an
+                             *     X or LinkedIn post to repost (with `message_text` as the
+                             *     repost's own words when set), or the GitHub issue or pull
+                             *     request to react to. A profile never amplifies its own post.
+                             */
+                            amplify?: string | null;
+                            /**
+                             * @description A link to the post to comment on with `message_text`, on
+                             *     LinkedIn, X, Reddit, Hacker News or YouTube.
+                             */
+                            comment_on?: string | null;
+                            /**
+                             * @description Result key, written by the posting client: when the item was
+                             *     posted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time
+                             *     zone, `<profile>: <time>` entries joined by `; ` for an item
+                             *     addressed to every profile, or `clicked, outcome not read
+                             *     <time>` when a submission's outcome could not be read. Set means
+                             *     posted: the item is not posted again. An AI app may send it only
+                             *     as stored.
+                             */
+                            date_promoted?: string | null;
+                            /**
+                             * @description Result key, written by the posting client: the link of the
+                             *     published post, or `<profile>: <link>` entries joined by `; ` for
+                             *     an item addressed to every profile. An AI app may send it only
+                             *     as stored.
+                             */
+                            promotion_link?: string | null;
+                            /**
+                             * @description Values beside the posting columns: the YouTube settings, the record
+                             *     of who marked the item ready, and any key a writer keeps for itself
+                             *     (kept as given). In a merge (`updateContentItemFields`) it is merged
+                             *     one level down, and a key sent as `null` is removed.
+                             */
+                            extra?: ({
+                                /**
+                                 * @description YouTube only. Who can see the upload.
+                                 * @enum {string|null}
+                                 */
+                                Visibility?: "private" | "unlisted" | "public" | null;
+                                /**
+                                 * @description YouTube only. Whether the upload is a Short.
+                                 * @enum {string|null}
+                                 */
+                                Short?: "yes" | "no" | null;
+                                /**
+                                 * @description YouTube only. Whether the upload is shared to the channel's community.
+                                 * @enum {string|null}
+                                 */
+                                Community?: "yes" | "no" | null;
+                                /**
+                                 * @description Record key: who marked the item ready and when, as
+                                 *     `<who> at <time>`, written when a person marks it ready in the
+                                 *     app. Display only; it approves nothing. An AI app may send it
+                                 *     only as stored.
+                                 */
+                                "Approved by"?: string | null;
+                            } & {
+                                [key: string]: unknown;
+                            }) | null;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        /**
+                         * Format: date-time
+                         * @description Timestamp of content item creation.
+                         */
+                        createdAt: string;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp of last content item modification.
+                         */
+                        updatedAt: string;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp when the content item was soft-deleted.
+                         */
+                        deletedAt?: string | null;
+                        /**
+                         * Format: uuid
+                         * @description ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
+                         */
+                        createdBy?: string;
+                        /** @description The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change. */
+                        mediaAssetIds?: string[];
+                        /**
+                         * @description Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
+                         * @default false
+                         */
+                        approved: boolean;
+                        /** @description OAuth client ID of the AI app that created the item. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created. */
+                        createdByClient?: string;
+                        /**
+                         * @description The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` for a write by an AI app when the plan has publish approval, and to `not_required` for every other write. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
+                         * @enum {string}
+                         */
+                        approvalPolicy?: "required" | "not_required" | "inherit";
+                        /** @description Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` for a write by an AI app when the organization's plan has publish approval and to `false` for every other write. Absent on items inserted before this field shipped. */
+                        readonly approvalRequired?: boolean;
+                        /**
+                         * @description Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
+                         * @enum {string}
+                         */
+                        readonly approvalPolicySource?: "item" | "workspace" | "profile" | "organization" | "platform" | "fallback";
+                        /**
+                         * Format: date-time
+                         * @description When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.
+                         */
+                        retractedAt?: string | null;
+                        /**
+                         * Format: uuid
+                         * @description ID of the user whose session last retracted the item. Server-set, never in a payload. Omitted on an item never retracted.
+                         */
+                        retractedBy?: string;
+                        /** @description OAuth client ID of the AI app that last retracted the item, from the access token. Server-set, never in a payload. Empty or omitted when a person retracted it, or when it was never retracted. */
+                        retractedByClient?: string;
+                        /** @description The `reason` sent with the last retraction, shown to the person who decides the item's request. Server-set from that call, never in a content payload. Omitted when none was sent. */
+                        retractionReason?: string;
+                    };
+                };
+            };
+            /** @description Invalid request body or request param */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expired JWT token used or insufficient privilege */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Conflict on update. A text body means the stale expectedFingerprint precondition no longer matches the stored content fingerprint, or another live content item of the organization already holds the same rowNumber; nothing changes. A JSON body whose `code` is `organization_selection_required` means the call needs an organization, none was named, and more than one of the caller's organizations qualifies: repeat the call with one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). Nothing changes in either case. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                    "application/json": {
+                        /**
+                         * @description Machine-readable reason. Always `organization_selection_required` for this body.
+                         * @enum {string}
+                         */
+                        code: "organization_selection_required";
+                        /** @description The sentence the caller is shown. */
+                        message: string;
+                        /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
+                        choices: {
+                            /**
+                             * Format: uuid
+                             * @description Organization ID.
+                             */
+                            id: string;
+                            /** @description Name of the organization. */
+                            name: string;
+                            /** @description Description of the organization. */
+                            description: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
+            429: {
+                headers: {
+                    /** @description Number of seconds the caller must wait before retrying. */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                    };
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    retractContentItem: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                "X-Current-Orgid"?: string;
+            };
+            path: {
+                /** @description Content item ID */
+                contentItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description When sent, the retraction applies only while the stored
+                     *     fingerprint still matches, and is refused with a 409 otherwise
+                     *     (an item already out of the queue is answered without the
+                     *     check).
+                     */
+                    expectedFingerprint?: string;
+                    /**
+                     * @description Why the item was taken out of the queue, shown to the person who
+                     *     decides its request. Stored as `retractionReason`.
+                     */
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Content item retracted, or already out of the queue and left as it was */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description Server-generated content item ID.
+                         */
+                        id: string;
+                        /**
+                         * Format: uuid
+                         * @description Owning organization ID. Derived from the authenticated session, never client-settable.
+                         */
+                        organizationId: string;
+                        /** @description ID of the owning profile, a profile of the organization. Items stored before writes were checked may carry another subject, which the posting client reads as a profile name. */
+                        profile: string;
+                        /** @description Row number of the content item, unique across the live content items of the organization. */
+                        rowNumber: number;
+                        /** @description Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without `mediaAssetIds` hashes exactly as it did before the field existed. Every write that changes one of them changes it, a result write-back and a retraction included. Server-computed; used for conditional updates. */
+                        fingerprint: string;
+                        /** @description The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set. */
+                        data?: {
+                            /**
+                             * @description The platform an item posts to, in every spelling the posting client
+                             *     reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
+                             *     use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
+                             *     the posting run does not publish to: such an item stays queued and
+                             *     is refused at posting time. Lower case only.
+                             * @enum {string}
+                             */
+                            platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "bsky" | "github" | "youtube" | "layer5" | "meshery";
+                            /**
+                             * @description Marked ready: the first posting gate. `true` lets the posting
+                             *     client post the item once no hold is open (the typed `approved`
+                             *     of the item is true); absent, `null` or `false` keeps it a draft
+                             *     that never posts. Only a boolean is accepted: a text value such
+                             *     as "no" would read as ready to an older posting client.
+                             */
+                            approved?: boolean | null;
+                            /**
+                             * Format: date-time
+                             * @description The earliest time the item may post, an RFC 3339 time with a
+                             *     zone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent
+                             *     or `null`, the item posts at the next posting run once both
+                             *     gates are open.
+                             */
+                            promote_on?: string | null;
+                            /**
+                             * @description The text to post: the post body on LinkedIn, X, Bluesky, Reddit
+                             *     (a text post) and Slack, the comment text when `comment_on` is
+                             *     set, the description of a YouTube upload, and the text of a
+                             *     Hacker News text submission.
+                             */
+                            message_text?: string | null;
+                            /**
+                             * @description The title of a Hacker News submission, a Reddit post or a
+                             *     YouTube upload. Unused on the other platforms.
+                             */
+                            title?: string | null;
+                            /**
+                             * @description Where the post goes: `r/<name>` on Reddit; a channel (`#name`),
+                             *     a person (`@name`) or a Slack link on Slack; the link a Hacker
+                             *     News submission points at; on LinkedIn, the name of one of the
+                             *     profile's configured Group or Page destinations. Absent, the
+                             *     item posts to the profile's own feed.
+                             */
+                            destination?: string | null;
+                            /**
+                             * @description The pre-encoded form of a LinkedIn feed post, when the item
+                             *     carries one; the posting client passes it with `message_text`.
+                             *     Unused on the other platforms.
+                             */
+                            encoded_post?: string | null;
+                            /**
+                             * @description An http or https link to the image to attach on X or LinkedIn,
+                             *     fetched without credentials when the item posts.
+                             */
+                            image_url?: string | null;
+                            /**
+                             * @description An http or https link to the video to attach on X or LinkedIn,
+                             *     or to upload to YouTube, fetched without credentials.
+                             */
+                            video_url?: string | null;
+                            /**
+                             * @description A shared Google Drive link to the image, used when `image_url`
+                             *     is empty; the posting client turns it into a direct download
+                             *     link and fetches it without credentials.
+                             */
+                            gdrive_link?: string | null;
+                            /**
+                             * @description The post to amplify instead of writing a new one: a link to an
+                             *     X or LinkedIn post to repost (with `message_text` as the
+                             *     repost's own words when set), or the GitHub issue or pull
+                             *     request to react to. A profile never amplifies its own post.
+                             */
+                            amplify?: string | null;
+                            /**
+                             * @description A link to the post to comment on with `message_text`, on
+                             *     LinkedIn, X, Reddit, Hacker News or YouTube.
+                             */
+                            comment_on?: string | null;
+                            /**
+                             * @description Result key, written by the posting client: when the item was
+                             *     posted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time
+                             *     zone, `<profile>: <time>` entries joined by `; ` for an item
+                             *     addressed to every profile, or `clicked, outcome not read
+                             *     <time>` when a submission's outcome could not be read. Set means
+                             *     posted: the item is not posted again. An AI app may send it only
+                             *     as stored.
+                             */
+                            date_promoted?: string | null;
+                            /**
+                             * @description Result key, written by the posting client: the link of the
+                             *     published post, or `<profile>: <link>` entries joined by `; ` for
+                             *     an item addressed to every profile. An AI app may send it only
+                             *     as stored.
+                             */
+                            promotion_link?: string | null;
+                            /**
+                             * @description Values beside the posting columns: the YouTube settings, the record
+                             *     of who marked the item ready, and any key a writer keeps for itself
+                             *     (kept as given). In a merge (`updateContentItemFields`) it is merged
+                             *     one level down, and a key sent as `null` is removed.
+                             */
+                            extra?: ({
+                                /**
+                                 * @description YouTube only. Who can see the upload.
+                                 * @enum {string|null}
+                                 */
+                                Visibility?: "private" | "unlisted" | "public" | null;
+                                /**
+                                 * @description YouTube only. Whether the upload is a Short.
+                                 * @enum {string|null}
+                                 */
+                                Short?: "yes" | "no" | null;
+                                /**
+                                 * @description YouTube only. Whether the upload is shared to the channel's community.
+                                 * @enum {string|null}
+                                 */
+                                Community?: "yes" | "no" | null;
+                                /**
+                                 * @description Record key: who marked the item ready and when, as
+                                 *     `<who> at <time>`, written when a person marks it ready in the
+                                 *     app. Display only; it approves nothing. An AI app may send it
+                                 *     only as stored.
+                                 */
+                                "Approved by"?: string | null;
+                            } & {
+                                [key: string]: unknown;
+                            }) | null;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        /**
+                         * Format: date-time
+                         * @description Timestamp of content item creation.
+                         */
+                        createdAt: string;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp of last content item modification.
+                         */
+                        updatedAt: string;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp when the content item was soft-deleted.
+                         */
+                        deletedAt?: string | null;
+                        /**
+                         * Format: uuid
+                         * @description ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
+                         */
+                        createdBy?: string;
+                        /** @description The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change. */
+                        mediaAssetIds?: string[];
+                        /**
+                         * @description Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
+                         * @default false
+                         */
+                        approved: boolean;
+                        /** @description OAuth client ID of the AI app that created the item. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created. */
+                        createdByClient?: string;
+                        /**
+                         * @description The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` for a write by an AI app when the plan has publish approval, and to `not_required` for every other write. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
+                         * @enum {string}
+                         */
+                        approvalPolicy?: "required" | "not_required" | "inherit";
+                        /** @description Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` for a write by an AI app when the organization's plan has publish approval and to `false` for every other write. Absent on items inserted before this field shipped. */
+                        readonly approvalRequired?: boolean;
+                        /**
+                         * @description Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
+                         * @enum {string}
+                         */
+                        readonly approvalPolicySource?: "item" | "workspace" | "profile" | "organization" | "platform" | "fallback";
+                        /**
+                         * Format: date-time
+                         * @description When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.
+                         */
+                        retractedAt?: string | null;
+                        /**
+                         * Format: uuid
+                         * @description ID of the user whose session last retracted the item. Server-set, never in a payload. Omitted on an item never retracted.
+                         */
+                        retractedBy?: string;
+                        /** @description OAuth client ID of the AI app that last retracted the item, from the access token. Server-set, never in a payload. Empty or omitted when a person retracted it, or when it was never retracted. */
+                        retractedByClient?: string;
+                        /** @description The `reason` sent with the last retraction, shown to the person who decides the item's request. Server-set from that call, never in a content payload. Omitted when none was sent. */
+                        retractionReason?: string;
+                    };
+                };
+            };
+            /** @description Invalid request body or request param */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expired JWT token used or insufficient privilege */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Conflict on update. A text body means the stale expectedFingerprint precondition no longer matches the stored content fingerprint, or another live content item of the organization already holds the same rowNumber; nothing changes. A JSON body whose `code` is `organization_selection_required` means the call needs an organization, none was named, and more than one of the caller's organizations qualifies: repeat the call with one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). Nothing changes in either case. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                    "application/json": {
+                        /**
+                         * @description Machine-readable reason. Always `organization_selection_required` for this body.
+                         * @enum {string}
+                         */
+                        code: "organization_selection_required";
+                        /** @description The sentence the caller is shown. */
+                        message: string;
+                        /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
+                        choices: {
+                            /**
+                             * Format: uuid
+                             * @description Organization ID.
+                             */
+                            id: string;
+                            /** @description Name of the organization. */
+                            name: string;
+                            /** @description Description of the organization. */
+                            description: string;
+                        }[];
+                    };
                 };
             };
             /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
