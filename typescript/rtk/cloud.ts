@@ -22,7 +22,6 @@ export const addTagTypes = [
   "Activity_Metrics_analytics",
   "ActivityResult_analytics",
   "Analytics_History_analytics",
-  "BlowhornHealth_blowhornHealth",
   "Claim_claims",
   "Connection_API_Connections",
   "Connection_API_ConnectionDefinitions",
@@ -1028,15 +1027,6 @@ const injectedRtkApi = api
           },
         }),
         providesTags: ["Analytics_History_analytics"],
-      }),
-      getBlowhornHealth: build.query<GetBlowhornHealthApiResponse, GetBlowhornHealthApiArg>({
-        query: (queryArg) => ({
-          url: `/api/blowhorn/health`,
-          headers: {
-            "X-Current-Orgid": queryArg["X-Current-Orgid"],
-          },
-        }),
-        providesTags: ["BlowhornHealth_blowhornHealth"],
       }),
       listClaims: build.query<ListClaimsApiResponse, ListClaimsApiArg>({
         query: (queryArg) => ({
@@ -10733,20 +10723,6 @@ export type ListFollowerHistoryApiArg = {
   cursor?: string;
   /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
   limit?: number;
-  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
-  "X-Current-Orgid"?: string;
-};
-export type GetBlowhornHealthApiResponse = /** status 200 Blowhorn health response */ {
-  /** Frozen Blowhorn contract version the server speaks. */
-  contractVersion: string;
-  /** Whether the organization is bound for Blowhorn operations. */
-  bound: boolean;
-  /** Organization whose binding was checked. */
-  organizationId?: string;
-  /** Time the binding was checked. */
-  checkedAt?: string;
-};
-export type GetBlowhornHealthApiArg = {
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
 };
@@ -28987,8 +28963,6 @@ export const {
   useLazyGetActivityResultQuery,
   useListFollowerHistoryQuery,
   useLazyListFollowerHistoryQuery,
-  useGetBlowhornHealthQuery,
-  useLazyGetBlowhornHealthQuery,
   useListClaimsQuery,
   useLazyListClaimsQuery,
   useCreateClaimMutation,
