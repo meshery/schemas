@@ -24,9 +24,23 @@ paths:
       security:
         - jwt: []
       summary: Read organizations
-      description: Returns organizations for the current user.
+      description: >-
+        Returns organizations for the current user. `all` widens the list to
+        every organization of the deployment and needs View All
+        Organizations; without it the call answers 403. The list does not
+        depend on an acting organization: `X-Current-Orgid` is accepted and
+        does not narrow it. An `X-Current-Orgid` that is not a UUID answers
+        400.
       operationId: getOrgs
+      x-mcp:
+        expose: true
+        title: List my organizations
+        scope: account:read
+        outputSchema: "#/components/schemas/OrganizationSummaryPage"
+        description: >-
+          Read-only. Returns a page of the organizations the caller is a live member of, each with its `id`, `name` and `description` only. Use an `id` as the `organizationId` argument of another tool to act in that organization, and ask the person which one they mean when more than one could fit. The list does not depend on the organization a call acts in. `search` matches the name. Never send `all`: it lists organizations the caller is not a member of, needs a key no scope carries, and answers 403. An `X-Current-Orgid` that is not a UUID answers 400.
       parameters:
+        - $ref: "#/components/parameters/currentOrgId"
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSize"
         - $ref: "#/components/parameters/search"
@@ -41,8 +55,14 @@ paths:
                 $ref: "#/components/schemas/OrganizationsPage"
         "204":
           description: No content
+        "400":
+          $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
         "500":
           $ref: "#/components/responses/500"
     post:
@@ -550,6 +570,8 @@ components:
       bearerFormat: JWT
 
   responses:
+    OrganizationSelectionRequired:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
     400:
       $ref: "../../v1alpha1/core/api.yml#/components/responses/400"
     401:
@@ -562,6 +584,9 @@ components:
       $ref: "../../v1alpha1/core/api.yml#/components/responses/500"
 
   parameters:
+    currentOrgId:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/currentOrgId"
+
     orgId:
       name: orgId
       in: path
@@ -1097,6 +1122,54 @@ components:
           description: Organizations in this page.
           items:
             $ref: "#/components/schemas/AvailableOrganization"
+
+    OrganizationSummary:
+      type: object
+      description: >-
+        An organization as a hosted MCP tool returns it (each item of
+        OrganizationSummaryPage, the `outputSchema` of getOrgs): its `id`,
+        `name` and `description` only, the fields an organization selection
+        `choices` item carries. A projection of AvailableOrganization that
+        never carries the open invitation id, the custom domain, the owner,
+        the location or the metadata a server may serve on the row.
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/UUID"
+          description: Organization ID.
+          x-go-name: ID
+        name:
+          $ref: "#/components/schemas/Text"
+          description: Name of the organization.
+        description:
+          $ref: "#/components/schemas/Text"
+          description: Description of the organization.
+
+    OrganizationSummaryPage:
+      type: object
+      description: >-
+        A page of organizations, each as an OrganizationSummary: the
+        projection a hosted MCP tool returns for getOrgs.
+      additionalProperties: false
+      properties:
+        page:
+          type: integer
+          description: Zero-based page index returned in this response.
+          minimum: 0
+        pageSize:
+          type: integer
+          description: Maximum number of items returned on each page.
+          minimum: 1
+        totalCount:
+          type: integer
+          description: Total number of items across all pages.
+          minimum: 0
+        organizations:
+          type: array
+          description: Organizations in this page.
+          items:
+            x-go-type: OrganizationSummary
+            $ref: "#/components/schemas/OrganizationSummary"
 
     OrganizationPage:
       type: object

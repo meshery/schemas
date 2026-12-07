@@ -81,6 +81,14 @@ an alias of the session organization, and a caller who is not a live member,
 get the same `404`. Every operation declares `429` (`MeshkitError429`), like
 the other posting-client route families. All operations are `x-internal: ["cloud"]`.
 
+`getMentionAliases` is a hosted MCP read tool under `content:read` (keychain
+Content View, which carries View Content Items): before writing a post that
+tags people, a model reads the confirmed handle of every tagged entity in one
+call and asks the person for any it does not find. It accepts the optional
+`X-Current-Orgid` and declares the shared `409` `OrganizationSelectionRequired`.
+The writes are not tools yet. Cloud serves no mention alias route yet, so the
+tool reaches a model only once Cloud serves the route.
+
 Dedicated mention alias keys would have to start in the Features &
 Permissions sheet, which `build/permissions.csv` is refreshed from daily. Rows
 added only to the CSV would be dropped by the next refresh, so this construct

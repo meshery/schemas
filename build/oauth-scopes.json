@@ -46,8 +46,8 @@
     },
     "profiles:read": {
       "keychain": "Profile View",
-      "description": "Read the publishing profiles of the organization and the accounts linked to them.",
-      "keys": ["WorkspaceManagementViewProfiles"]
+      "description": "Read the publishing profiles and the workspaces of the organization, and the accounts linked to the profiles.",
+      "keys": ["WorkspaceManagementViewProfiles", "WorkspaceManagementViewWorkspace"]
     },
     "profiles:write": {
       "keychain": "Profile Edit",

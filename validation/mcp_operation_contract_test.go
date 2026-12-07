@@ -35,6 +35,22 @@ var hostedMcpReads = map[string]string{
 	"listMediaAssets":           "content:read",
 	"getMediaAsset":             "content:read",
 	"getMediaAssetQuota":        "content:read",
+	"getMentionAliases":         "content:read",
+	// Profiles and the workspaces they are assigned to.
+	"getProfiles":                  "profiles:read",
+	"getProfileById":               "profiles:read",
+	"getProfileConnectionMappings": "profiles:read",
+	"getProfileConnections":        "profiles:read",
+	"getWorkspaces":                "profiles:read",
+	"getWorkspaceById":             "profiles:read",
+	"getProfilesOfWorkspace":       "profiles:read",
+	// Approval requests: reading only; approve and deny are never tools.
+	"listRequests": "approvals:read",
+	"getRequest":   "approvals:read",
+	// Identity and fleet.
+	"getOrgs":                             "account:read",
+	"getBlowhornHealth":                   "account:read",
+	"getDesktopConnectionsOfOrganization": "connections:read",
 }
 
 // hostedMcpWrites is every POST or PUT operation that carries x-mcp: the
@@ -593,7 +609,7 @@ func TestScopeKeychainKeyMap(t *testing.T) {
 		"connections:read": {"WorkspaceManagementViewConnections"},
 		"events:read":      {"EventsManagementViewEvents"},
 		"account:read":     {"AccountManagementViewProfile", "AccountManagementViewPlans"},
-		"profiles:read":    {"WorkspaceManagementViewProfiles"},
+		"profiles:read":    {"WorkspaceManagementViewProfiles", "WorkspaceManagementViewWorkspace"},
 		"profiles:write":   {"WorkspaceManagementCreateProfile", "WorkspaceManagementEditProfile"},
 		"approvals:read":   {"WorkflowManagementViewRequests"},
 		"analytics:read":   {"WorkflowManagementViewLedgerEntries"},
@@ -917,6 +933,11 @@ func TestOperationsWithUuidParametersDeclare400(t *testing.T) {
 		"listMediaAssets": true, "getMediaAsset": true, "getMediaAssetQuota": true,
 		"createMediaAsset": true, "completeMediaAsset": true, "updateMediaAsset": true,
 		"deleteMediaAsset": true, "getMediaAssetDownload": true,
+		"getMentionAliases": true, "getProfiles": true, "getProfileById": true,
+		"getProfileConnectionMappings": true, "getProfileConnections": true,
+		"getWorkspaces": true, "getWorkspaceById": true, "getProfilesOfWorkspace": true,
+		"listRequests": true, "getOrgs": true, "getBlowhornHealth": true,
+		"getDesktopConnectionsOfOrganization": true,
 	}
 	seen := map[string]bool{}
 	walkBundledConstructDocs(root, func(relPath string, doc *openapi3.T, loadErr error) {
@@ -958,13 +979,33 @@ func TestOrganizationSelectorIsDeclared(t *testing.T) {
 	root := repoRootDir(t)
 	features := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta1/feature/feature_operations.yml"))
 	connections := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta3/connection/api.yml"))
+	profiles := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta3/profile/api.yml"))
+	workspaces := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta3/workspace/api.yml"))
 
 	cases := []struct {
 		operationID, orgRef, currentOrgRef string
 		op                                 any
+		// doc holds the operation's local response aliases (#/components/responses/...).
+		doc any
 	}{
-		{"getFeaturesByOrganization", "./api.yml#/components/parameters/orgId", "./api.yml#/components/parameters/currentOrgId", mustLookup(t, features, "organizationCollection", "get")},
-		{"getConnections", "#/components/parameters/orgIdQuery", "#/components/parameters/currentOrgId", mustLookup(t, connections, "paths", "/api/integrations/connections", "get")},
+		{"getFeaturesByOrganization", "./api.yml#/components/parameters/orgId", "./api.yml#/components/parameters/currentOrgId", mustLookup(t, features, "organizationCollection", "get"), features},
+		{"getConnections", "#/components/parameters/orgIdQuery", "#/components/parameters/currentOrgId", mustLookup(t, connections, "paths", "/api/integrations/connections", "get"), connections},
+		{"getProfiles", "#/components/parameters/orgIdQuery", "#/components/parameters/currentOrgId", mustLookup(t, profiles, "paths", "/api/profiles", "get"), profiles},
+		{"getProfileConnectionMappings", "#/components/parameters/orgIdQuery", "#/components/parameters/currentOrgId", mustLookup(t, profiles, "paths", "/api/profiles/connections", "get"), profiles},
+		{"getWorkspaces", "#/components/parameters/orgIdQuery", "#/components/parameters/currentOrgId", mustLookup(t, workspaces, "paths", "/api/workspaces", "get"), workspaces},
+	}
+	// response resolves a response $ref through the document's own alias, so
+	// "#/components/responses/403" and the core reference it names compare equal.
+	response := func(doc, op any, code string) string {
+		ref := fmt.Sprint(mustLookup(t, op, "responses", code, "$ref"))
+		if name, local := strings.CutPrefix(ref, "#/components/responses/"); local {
+			if alias, ok := mappingValue(mustLookup(t, doc, "components", "responses"), name); ok {
+				if target, ok := mappingValue(alias, "$ref"); ok {
+					return fmt.Sprint(target)
+				}
+			}
+		}
+		return ref
 	}
 	for _, tc := range cases {
 		if got := mustValue(tc.op, "operationId"); got != tc.operationID {
@@ -981,11 +1022,17 @@ func TestOrganizationSelectorIsDeclared(t *testing.T) {
 				t.Errorf("%s must take %s", tc.operationID, ref)
 			}
 		}
-		if ref := mustLookup(t, tc.op, "responses", "403", "$ref"); ref != "../../v1beta2/core/api.yml#/components/responses/403" {
+		if ref := response(tc.doc, tc.op, "403"); ref != "../../v1beta2/core/api.yml#/components/responses/403" {
 			t.Errorf("%s must declare the 403 response, got %v", tc.operationID, ref)
 		}
-		if ref, _ := mustLookup(t, tc.op, "responses", "400", "$ref").(string); !strings.HasSuffix(ref, "components/responses/400") {
+		if ref := response(tc.doc, tc.op, "400"); !strings.HasSuffix(ref, "components/responses/400") {
 			t.Errorf("%s must declare the 400 response for a header and path mismatch, got %q", tc.operationID, ref)
+		}
+		// Both descriptions point at the rule rather than restate it.
+		for _, desc := range []any{mustValue(tc.op, "description"), mustLookup(t, tc.op, "x-mcp", "description")} {
+			if !strings.Contains(fmt.Sprint(desc), "the organization selector in docs/mcp-operation-contract.md") {
+				t.Errorf("%s description must reference the organization selector, got %q", tc.operationID, desc)
+			}
 		}
 	}
 
@@ -1236,4 +1283,188 @@ func TestHostedMcpContentWritesFollowTheTwoGateRule(t *testing.T) {
 			}
 		}
 	}
+}
+
+// hostedMcpRouteKeys is the permission key the route behind each tool checks
+// (or, for a route Cloud has not keyed yet, the key it must check: a scoped
+// token is refused on a route that makes no key decision). A token's
+// effective keys are the user's keys intersected with its scopes' keychains,
+// so a tool whose scope keychain lacks its route's key could never succeed.
+var hostedMcpRouteKeys = map[string]string{
+	"listContentItems":   "CatalogManagementViewContentItems",
+	"getContentItem":     "CatalogManagementViewContentItems",
+	"listMediaAssets":    "CatalogManagementViewContentItems",
+	"getMediaAsset":      "CatalogManagementViewContentItems",
+	"getMediaAssetQuota": "CatalogManagementViewContentItems",
+	"getMentionAliases":  "CatalogManagementViewContentItems",
+	"insertContentItem":  "CatalogManagementCreateContentItem",
+	"createMediaAsset":   "CatalogManagementCreateContentItem",
+	"completeMediaAsset": "CatalogManagementCreateContentItem",
+	"updateContentItem":  "CatalogManagementEditContentItem",
+
+	"listSchedules":   "WorkflowManagementViewSchedules",
+	"getScheduleById": "WorkflowManagementViewSchedules",
+
+	"getConnections":                      "WorkspaceManagementViewConnections",
+	"getPlatformSessions":                 "WorkspaceManagementViewConnections",
+	"getChromeProfileMappings":            "WorkspaceManagementViewConnections",
+	"getDesktopConnectionsOfOrganization": "WorkspaceManagementViewConnections",
+
+	"getEvents": "EventsManagementViewEvents",
+
+	"getUser":                   "AccountManagementViewProfile",
+	"getOrgs":                   "AccountManagementViewProfile",
+	"getBlowhornHealth":         "AccountManagementViewProfile",
+	"getFeaturesByOrganization": "AccountManagementViewPlans",
+
+	"getProfiles":                  "WorkspaceManagementViewProfiles",
+	"getProfileById":               "WorkspaceManagementViewProfiles",
+	"getProfileConnectionMappings": "WorkspaceManagementViewProfiles",
+	"getProfileConnections":        "WorkspaceManagementViewProfiles",
+	"getProfilesOfWorkspace":       "WorkspaceManagementViewProfiles",
+	"getWorkspaces":                "WorkspaceManagementViewWorkspace",
+	"getWorkspaceById":             "WorkspaceManagementViewWorkspace",
+
+	"listRequests": "WorkflowManagementViewRequests",
+	"getRequest":   "WorkflowManagementViewRequests",
+}
+
+// Every tool names the key its route checks, the key exists, and the
+// keychain of the tool's scope carries it.
+func TestHostedMcpScopesCarryTheRouteKey(t *testing.T) {
+	root := repoRootDir(t)
+	sf := readScopeFile(t, root)
+	keys, _ := readPermissionsCSV(t, root)
+	tools := hostedMcpTools()
+	for id, scope := range tools {
+		key, ok := hostedMcpRouteKeys[id]
+		if !ok {
+			t.Errorf("%s names no route key in hostedMcpRouteKeys; add the key its route checks", id)
+			continue
+		}
+		if _, defined := keys[key]; !defined {
+			t.Errorf("%s: route key %s is not defined in build/permissions.csv", id, key)
+		}
+		if !containsString(sf.Scopes[scope].Keys, key) {
+			t.Errorf("%s: scope %s (keychain %q) does not carry %s, the key its route checks, so the tool could never succeed", id, scope, sf.Scopes[scope].Keychain, key)
+		}
+	}
+	for id := range hostedMcpRouteKeys {
+		if _, ok := tools[id]; !ok {
+			t.Errorf("hostedMcpRouteKeys names %s, which carries no x-mcp", id)
+		}
+	}
+}
+
+// hostedMcpProjections pins, for each tool with an outputSchema, every
+// property path the projection keeps ("[]" marks an array item). A model sees
+// only these fields; changing one is a deliberate edit here.
+var hostedMcpProjections = map[string][]string{
+	"getUser": {
+		"firstName", "id", "lastName",
+		"organizations", "organizations.organizationsWithRoles", "organizations.organizationsWithRoles[].description",
+		"organizations.organizationsWithRoles[].id", "organizations.organizationsWithRoles[].name",
+		"organizations.organizationsWithRoles[].roleNames", "organizations.totalCount",
+		"preferences", "preferences.selectedOrganizationId",
+	},
+	"getOrgs": {
+		"organizations", "organizations[].description", "organizations[].id", "organizations[].name",
+		"page", "pageSize", "totalCount",
+	},
+	"getWorkspaces": {
+		"page", "pageSize", "totalCount", "workspaces", "workspaces[].createdAt", "workspaces[].description",
+		"workspaces[].id", "workspaces[].name", "workspaces[].organizationId", "workspaces[].updatedAt",
+	},
+	"getWorkspaceById": {"createdAt", "description", "id", "name", "organizationId", "updatedAt"},
+	"getProfileConnections": {
+		"connections", "connections[].id", "connections[].kind", "connections[].name", "connections[].status",
+		"connections[].subType", "connections[].type", "page", "pageSize", "totalCount",
+	},
+}
+
+// hostedMcpNeverProjected are field names no projection may keep at any
+// depth: personal data, an invitation that lets someone join, internal URLs,
+// credential references and free-form metadata that can carry any of them.
+var hostedMcpNeverProjected = []string{
+	"email", "ownerEmail", "avatarUrl", "ownerAvatar", "socials", "bio", "firstLoginTime", "lastLoginTime",
+	"acceptedTermsAt", "inviteId", "domain", "grafana", "prometheus", "url", "credentialId", "metadata", "owner",
+}
+
+// Each outputSchema keeps exactly its pinned fields, every projection is
+// pinned, and none keeps a field that must never reach a model.
+func TestHostedMcpProjectionsKeepPersonalFieldsOut(t *testing.T) {
+	root := repoRootDir(t)
+	seen := map[string]bool{}
+	walkBundledConstructDocs(root, func(relPath string, doc *openapi3.T, loadErr error) {
+		if loadErr != nil {
+			t.Errorf("%s could not be loaded, so its projections went unchecked: %v", relPath, loadErr)
+			return
+		}
+		for _, item := range doc.Paths.Map() {
+			for _, method := range httpMethods {
+				op := getOperation(item, method)
+				if op == nil {
+					continue
+				}
+				value, _ := op.Extensions[mcpExtension].(map[string]any)
+				ref, ok := value["outputSchema"].(string)
+				if !ok {
+					continue
+				}
+				seen[op.OperationID] = true
+				want, pinned := hostedMcpProjections[op.OperationID]
+				if !pinned {
+					t.Errorf("%s projects onto %s, which hostedMcpProjections does not pin", op.OperationID, ref)
+					continue
+				}
+				schema := doc.Components.Schemas[strings.TrimPrefix(ref, mcpOutputSchemaPrefix)]
+				if schema == nil || schema.Value == nil {
+					t.Errorf("%s: outputSchema %s does not resolve", op.OperationID, ref)
+					continue
+				}
+				got := projectionPaths(schema.Value, "")
+				sort.Strings(got)
+				wantSorted := append([]string(nil), want...)
+				sort.Strings(wantSorted)
+				if !reflect.DeepEqual(got, wantSorted) {
+					t.Errorf("%s projection keeps %v, pinned %v", op.OperationID, got, wantSorted)
+				}
+				for _, path := range got {
+					leaf := path[strings.LastIndex(path, ".")+1:]
+					leaf = strings.TrimSuffix(leaf, "[]")
+					for _, banned := range hostedMcpNeverProjected {
+						if leaf == banned {
+							t.Errorf("%s projection keeps %s, which must never reach a model", op.OperationID, path)
+						}
+					}
+				}
+			}
+		}
+	})
+	for id := range hostedMcpProjections {
+		if !seen[id] {
+			t.Errorf("hostedMcpProjections pins %s, which declares no outputSchema", id)
+		}
+	}
+}
+
+// projectionPaths lists every property path an object schema declares,
+// following allOf and array items ("[]").
+func projectionPaths(s *openapi3.Schema, at string) []string {
+	if s == nil {
+		return nil
+	}
+	if s.Items != nil && s.Items.Value != nil {
+		return projectionPaths(s.Items.Value, at+"[]")
+	}
+	var out []string
+	for name := range schemaPropertyNames(s) {
+		path := name
+		if at != "" {
+			path = at + "." + name
+		}
+		out = append(out, path)
+		out = append(out, projectionPaths(schemaProperty(s, name), path)...)
+	}
+	return out
 }

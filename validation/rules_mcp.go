@@ -38,8 +38,9 @@ import (
 //   - states a tool hint (`destructive`, `idempotent`, `openWorld`) that is
 //     not a boolean, sits on a GET, or only repeats its method's default, or
 //   - names an `outputSchema` that is not a local component schema of the
-//     same document, is not an object, or declares a property the 2xx JSON
-//     response does not carry (a projection only removes fields).
+//     same document, is not an object, or, at any depth, declares a property
+//     the 2xx JSON response does not carry or requires one the response
+//     leaves optional (a projection only removes fields).
 const (
 	mcpExtension         = "x-mcp"
 	mcpExtensionSchema   = "schemas/extensions/mcp-operation.yaml"
@@ -356,17 +357,103 @@ func mcpOutputSchemaProblem(doc *openapi3.T, op *openapi3.Operation, raw any) st
 	if response == nil || !isObjectSchema(response) {
 		return fmt.Sprintf("outputSchema %s needs a 2xx application/json response that is an object to project", ref)
 	}
-	carried := schemaPropertyNames(response)
-	var missing []string
-	for _, p := range sortedMapKeys(projected) {
-		if !carried[p] {
-			missing = append(missing, p)
-		}
-	}
-	if len(missing) > 0 {
-		return fmt.Sprintf("outputSchema %s declares %s, which the 2xx response does not carry; a projection only removes fields", ref, strings.Join(missing, ", "))
+	if problems := projectionProblems(projection, response, ""); len(problems) > 0 {
+		return fmt.Sprintf("outputSchema %s is not a projection of the 2xx response: %s; a projection only removes fields, at every depth", ref, strings.Join(problems, "; "))
 	}
 	return ""
+}
+
+// projectionProblems compares a projection schema with the response schema it
+// projects, at every depth: each property the projection declares (allOf
+// followed) is a property of the response at the same path, each property it
+// requires the response requires too (a projection never promises a field the
+// response may leave out), and an array projects an array through its items.
+// at is the JSON path of the pair, "" at the root. Scalars are not compared:
+// the projection may restate a field's schema with its own description.
+func projectionProblems(projection, response *openapi3.Schema, at string) []string {
+	if projection == nil || response == nil {
+		return nil
+	}
+	label := func(name string) string {
+		if at == "" {
+			return name
+		}
+		return at + "." + name
+	}
+	var problems []string
+	if projection.Items != nil && projection.Items.Value != nil {
+		if response.Items == nil || response.Items.Value == nil {
+			return []string{fmt.Sprintf("%s is an array in the projection but not in the response", nonEmpty(at))}
+		}
+		return projectionProblems(projection.Items.Value, response.Items.Value, at+"[]")
+	}
+	projected := schemaPropertyNames(projection)
+	if len(projected) == 0 {
+		return nil
+	}
+	carried := schemaPropertyNames(response)
+	for _, name := range sortedMapKeys(projected) {
+		if !carried[name] {
+			problems = append(problems, fmt.Sprintf("%s is not in the response", label(name)))
+			continue
+		}
+		problems = append(problems, projectionProblems(schemaProperty(projection, name), schemaProperty(response, name), label(name))...)
+	}
+	responseRequired := schemaRequiredNames(response)
+	for _, name := range sortedMapKeys(schemaRequiredNames(projection)) {
+		if !responseRequired[name] {
+			problems = append(problems, fmt.Sprintf("%s is required in the projection but optional in the response", label(name)))
+		}
+	}
+	return problems
+}
+
+func nonEmpty(at string) string {
+	if at == "" {
+		return "the root"
+	}
+	return at
+}
+
+// schemaProperty returns the schema of a top-level property of an object
+// schema, following allOf, or nil.
+func schemaProperty(s *openapi3.Schema, name string) *openapi3.Schema {
+	if s == nil {
+		return nil
+	}
+	if ref, ok := s.Properties[name]; ok && ref != nil {
+		return ref.Value
+	}
+	for _, part := range s.AllOf {
+		if part == nil {
+			continue
+		}
+		if found := schemaProperty(part.Value, name); found != nil {
+			return found
+		}
+	}
+	return nil
+}
+
+// schemaRequiredNames returns the required property names of an object
+// schema, following allOf.
+func schemaRequiredNames(s *openapi3.Schema) map[string]bool {
+	names := map[string]bool{}
+	if s == nil {
+		return names
+	}
+	for _, name := range s.Required {
+		names[name] = true
+	}
+	for _, part := range s.AllOf {
+		if part == nil {
+			continue
+		}
+		for name := range schemaRequiredNames(part.Value) {
+			names[name] = true
+		}
+	}
+	return names
 }
 
 // jsonSuccessSchema returns the schema of the first 2xx response, in status

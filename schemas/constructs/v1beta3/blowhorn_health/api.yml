@@ -28,10 +28,22 @@ paths:
         - blowhornHealth
       summary: Get Blowhorn health
       operationId: getBlowhornHealth
+      x-mcp:
+        expose: true
+        title: Check the account's connection to an organization
+        scope: account:read
+        description: >-
+          Read-only. Returns the contract version the server speaks (`contractVersion`) and whether the organization the call acts in is bound for the caller (`bound`: the caller is a live member of it), with that organization's `organizationId` when it is and the time of the check. Call it to confirm which organization your other calls will act in before writing: name one with `X-Current-Orgid` (the `organizationId` argument), or omit it to check the caller's selected organization. `bound` false means the call has no organization the caller may act in; pick one from `getUser`. An `X-Current-Orgid` that is not a UUID answers 400.
       description: |
         Returns the frozen Blowhorn contract version and whether the
         organization of the authenticated session is bound. Migrations move
         server-side; this endpoint reports the contract the server speaks.
+        The organization is `X-Current-Orgid` when sent, otherwise the
+        caller's selected organization; an organization the caller is not a
+        live member of reads `bound` false and is not named. An
+        `X-Current-Orgid` that is not a UUID answers 400.
+      parameters:
+        - $ref: "#/components/parameters/currentOrgId"
       responses:
         "200":
           description: Blowhorn health response
@@ -39,8 +51,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BlowhornHealth"
+        "400":
+          $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
         "429":
           $ref: "#/components/responses/MeshkitError429"
         "500":
@@ -50,10 +66,18 @@ components:
   securitySchemes:
     jwt:
       type: http
-      scheme: Bearer [REDACTED]
+      scheme: bearer
       bearerFormat: JWT
 
+  parameters:
+    currentOrgId:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/currentOrgId"
+
   responses:
+    400:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/400"
+    OrganizationSelectionRequired:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
     401:
       $ref: "../../v1beta2/core/api.yml#/components/responses/401"
     MeshkitError429:

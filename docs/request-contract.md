@@ -36,13 +36,16 @@ no create operation and no create payload. The only payload is
 | `approveRequest` | `POST /api/requests/{requestId}/approve` | Optional note. `409` when the request is not pending, whatever its subject (decided, or superseded by a content edit or a soft delete of the subject); `404` when the request is pending and its subject is hard-deleted, or the request is unknown. |
 | `denyRequest` | `POST /api/requests/{requestId}/deny` | Optional note. `409` when the request is not pending, whatever its subject (decided, or superseded by a content edit or a soft delete of the subject); `404` when the request is pending and its subject is hard-deleted, or the request is unknown. |
 
-All four are `x-internal: ["cloud"]` and carry no `x-mcp` today. The schema lint
-(Rule 48) refuses `x-mcp` on `approveRequest` and `denyRequest`: deciding is a
-human act in the app, so no AI app tool can approve or deny.
-`listRequests` and `getRequest` may carry `x-mcp` under the `approvals:read`
-scope (keychain Request View, which carries View Requests and no deciding
-key), so an AI app can see that its write waits for a person and what the
-person decided.
+All four are `x-internal: ["cloud"]`. The schema lint (Rule 48) refuses
+`x-mcp` on `approveRequest` and `denyRequest`: deciding is a human act in the
+app, so no AI app tool can approve or deny. `listRequests` and `getRequest`
+are hosted MCP read tools under the `approvals:read` scope (keychain Request
+View, which carries View Requests and no deciding key), so an AI app can see
+that its write waits for a person and what the person decided. Their tool
+descriptions say that no tool approves or denies and that the app should tell
+the person a pending item needs their decision in the app. Both accept the
+optional `X-Current-Orgid` and declare the shared `409`
+`OrganizationSelectionRequired`.
 
 ## Kinds name the key that decides them
 
@@ -163,4 +166,6 @@ Neither case approves anything: `approved` is set only on a live subject.
   in the session organization, and serves the four routes.
 - **Desktop and web apps** list pending requests and call approve or deny. A
   superseded request is shown as closed, with no decider.
-- **The hosted MCP server** never exposes these operations.
+- **The hosted MCP server** exposes `listRequests` and `getRequest` as read
+  tools (`approvals:read`, keyed by View Requests) and never exposes approve
+  or deny.

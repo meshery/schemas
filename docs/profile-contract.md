@@ -83,8 +83,49 @@ profiles. Connection links reuse the existing Connection construct through
 | Assign profile to workspace | `d02cab86-8c22-411e-a82a-50b7a8446b6c` | `WorkspaceManagementAssignProfileToWorkspace` | `assignProfileToWorkspace` |
 | Remove profile from workspace | `1d8adb54-5e28-419f-83b6-2ea5ab6843a0` | `WorkspaceManagementRemoveProfileFromWorkspace` | `unassignProfileFromWorkspace` |
 
-`getProfilesOfWorkspace` is guarded the same way as the other workspace
-listings.
+`getProfilesOfWorkspace` is guarded the same way as `getProfiles` (View
+Profiles lists every visible assigned profile; without it, only the caller's
+own and representing profiles).
+
+## Hosted MCP tools
+
+The profile reads are hosted MCP read tools under the `profiles:read` scope,
+whose keychain (Profile View) carries View Profiles and View Workspace:
+`getProfiles`, `getProfileById`, `getProfileConnectionMappings`,
+`getProfileConnections` and `getProfilesOfWorkspace`, and the workspace reads
+`getWorkspaces` and `getWorkspaceById`. No profile write is a tool yet.
+
+- Each accepts the optional `X-Current-Orgid` and declares the shared `409`
+  `OrganizationSelectionRequired`. `getProfiles` and
+  `getProfileConnectionMappings` also take the `orgId` query, so they follow
+  the organization selector in
+  [mcp-operation-contract.md](mcp-operation-contract.md#the-organization-selector):
+  when both are sent they must name the same organization, and a mismatch
+  answers `400`.
+- An operation that names a profile or a workspace in its path acts in the
+  organization `X-Current-Orgid` names (or the selected organization). A
+  profile or workspace outside it answers the same `404` as one the caller
+  cannot see, never a `400`, so a mismatch does not disclose that it exists
+  elsewhere.
+- `getProfileConnections` names `outputSchema: ProfileConnectionSummaryPage`:
+  a tool sees each linked connection's `id`, `name`, `kind`, `type`, `subType`
+  and `status` only. The route lists every connection linked to the profile,
+  whoever registered it, so the URL, description, metadata (a desktop
+  install's details, a Drive account's email) and credential reference are
+  projected away for a model. The HTTP response is unchanged.
+- `getWorkspaces` and `getWorkspaceById` name `WorkspaceSummaryPage` and
+  `WorkspaceSummary`: no owner name, email or avatar, and no metadata.
+- To resolve a profile a person names, a model calls `getProfiles` with
+  `name` (exact, ignoring case) and uses the `id` as a content item's
+  `profile`. Names are not unique; with more than one match the model asks.
+
+Cloud work these tools need (layer5io/meshery-cloud): header precedence and
+the `400` on the `orgId` query routes, the `404` for a path resource outside
+the named organization, the routes in the shared `409` selection set, a key
+decision on the owner and representing-user paths (`ProfileOwnerOr` and
+`ProfileReaderOr` admit them without one, and a keychain-scoped token is
+refused on a route that makes none), View Workspace on the two workspace reads
+(they make no key decision today), and the projections.
 
 ## Consumers
 

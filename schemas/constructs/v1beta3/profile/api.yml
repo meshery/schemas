@@ -89,6 +89,12 @@ paths:
       tags:
         - profiles
       operationId: getProfiles
+      x-mcp:
+        expose: true
+        title: List publishing profiles
+        scope: profiles:read
+        description: >-
+          Read-only. Returns a page of the live publishing profiles the caller can see in the organization the call acts in: the profiles the caller owns, the one that represents the caller, those assigned to a workspace the caller is a member of and, for an organization admin, every profile of the organization. To resolve a profile a person names, pass `name` (an exact match, ignoring case) and use the profile's `id` as the `profile` of a content item. Names are not unique: when more than one profile matches, ask the person which one they mean instead of picking one. `search` matches the name or description, ignoring case; `userId` returns the profile that represents that user (the caller's own id from `getUser` finds the caller's own profile). `metadata` holds the profile's run settings. A profile carries no credential, so this read does not say which platforms a profile may post on. The organization is `X-Current-Orgid` (the `organizationId` argument) or the `orgId` query; when both are sent they must name the same organization, and a mismatch answers 400 (the organization selector in docs/mcp-operation-contract.md). When the caller named no organization and several qualify, the call answers 409 with `choices`: repeat it with one `choices[].id` as the `organizationId` argument. An `X-Current-Orgid`, `orgId` or `userId` that is not a UUID answers 400.
       summary: Get all profiles
       description: >-
         Gets the live profiles the caller can see: those the caller owns
@@ -98,7 +104,11 @@ paths:
         organization. Provider admins are not granted visibility
         automatically. `search` matches the name or description
         case-insensitively; `name` matches the name exactly, ignoring case.
+        When `X-Current-Orgid` is also sent, it must name the same
+        organization as the `orgId` query; a mismatch is refused with a 400
+        (the organization selector in docs/mcp-operation-contract.md).
       parameters:
+        - $ref: "#/components/parameters/currentOrgId"
         - $ref: "#/components/parameters/search"
         - $ref: "#/components/parameters/nameQuery"
         - $ref: "#/components/parameters/order"
@@ -114,10 +124,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ProfilePage"
+        "400":
+          $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
         "403":
           $ref: "#/components/responses/403"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
         "429":
           $ref: "#/components/responses/MeshkitError429"
         "500":
@@ -129,6 +143,12 @@ paths:
       tags:
         - profiles
       operationId: getProfileConnectionMappings
+      x-mcp:
+        expose: true
+        title: List the accounts linked to each profile
+        scope: profiles:read
+        description: >-
+          Read-only. Returns, in one page, the links between the organization's publishing profiles and the connections (platform accounts) they post through, for every profile whose connections the caller may list: with View Profiles, every profile the caller can see; without it, only the profiles the caller owns. A profile that only represents the caller contributes no links. Each item carries ids only (`profileId` and `connectionId`), ordered by profile, then connection; `getProfileConnections` returns a summary of one profile's connections. The organization is `X-Current-Orgid` (the `organizationId` argument) or the `orgId` query; when both are sent they must name the same organization, and a mismatch answers 400 (the organization selector in docs/mcp-operation-contract.md). When the caller named no organization and several qualify, the call answers 409 with `choices`: repeat it with one `choices[].id` as the `organizationId` argument. An `X-Current-Orgid` or `orgId` that is not a UUID answers 400.
       summary: Get the connection links of every visible profile
       description: >-
         Gets, in one paged read, the live profile-to-connection links of every
@@ -141,8 +161,12 @@ paths:
         getProfileConnections call per profile. Items are
         ProfileConnectionMapping records; they carry ids only, and the
         connections themselves keep their own access rules. Ordered by
-        profile, then connection.
+        profile, then connection. When `X-Current-Orgid` is also sent, it
+        must name the same organization as the `orgId` query; a mismatch is
+        refused with a 400 (the organization selector in
+        docs/mcp-operation-contract.md).
       parameters:
+        - $ref: "#/components/parameters/currentOrgId"
         - $ref: "#/components/parameters/orgIdQuery"
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSize"
@@ -159,6 +183,8 @@ paths:
           $ref: "#/components/responses/401"
         "403":
           $ref: "#/components/responses/403"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
         "429":
           $ref: "#/components/responses/MeshkitError429"
         "500":
@@ -170,6 +196,12 @@ paths:
       tags:
         - profiles
       operationId: getProfileById
+      x-mcp:
+        expose: true
+        title: Get a publishing profile
+        scope: profiles:read
+        description: >-
+          Read-only. Returns the publishing profile with the given ID when the caller can see it: as its owner (whether or not it is assigned to any workspace), as the user it represents, as an organization admin, or as a member of a workspace it is assigned to. `metadata` holds the profile's run settings. Seeing a profile does not grant access to its linked connections, and a profile carries no credential. A profile the caller cannot see answers 404. The call acts in the organization `X-Current-Orgid` (the `organizationId` argument) names, or the caller's selected organization; a profile outside that organization answers the same 404 as one the caller cannot see. When the caller named no organization and several qualify, the call answers 409 with `choices`: repeat it with one `choices[].id` as the `organizationId` argument. A `profileId` or `X-Current-Orgid` that is not a UUID answers 400.
       summary: Get profile by ID
       description: >-
         Gets a profile visible to the caller: its owner (whether or not the
@@ -179,9 +211,11 @@ paths:
         visibility automatically. A profile the caller cannot see returns
         404. Seeing the profile does not grant access to its linked
         connections. The response carries the profile's entity tag in the
-        `ETag` header.
+        `ETag` header. With `X-Current-Orgid`, a profile outside the named
+        organization answers the same 404.
       parameters:
         - $ref: "#/components/parameters/profileId"
+        - $ref: "#/components/parameters/currentOrgId"
       responses:
         "200":
           description: Profile
@@ -200,6 +234,8 @@ paths:
           $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
         "429":
           $ref: "#/components/responses/MeshkitError429"
         "500":
@@ -283,6 +319,13 @@ paths:
       tags:
         - profiles
       operationId: getProfileConnections
+      x-mcp:
+        expose: true
+        title: List the accounts a profile posts through
+        scope: profiles:read
+        outputSchema: "#/components/schemas/ProfileConnectionSummaryPage"
+        description: >-
+          Read-only. Returns a page of the connections (platform accounts) linked to a publishing profile the caller can see: as its owner, or with View Profiles as an organization admin or a member of a workspace it is assigned to. Each connection is a summary only: `id`, `name`, `kind`, `type`, `subType` and `status`. Its URL, description, metadata and credential never reach this tool, whoever registered the connection. `kind` narrows the page to connections of the given kinds; `search` matches the name. A profile the caller cannot see answers 404. The call acts in the organization `X-Current-Orgid` (the `organizationId` argument) names, or the caller's selected organization; a profile outside that organization answers the same 404 as one the caller cannot see. When the caller named no organization and several qualify, the call answers 409 with `choices`: repeat it with one `choices[].id` as the `organizationId` argument. A `profileId` or `X-Current-Orgid` that is not a UUID answers 400.
       summary: Get profile connections
       description: >-
         Gets the connections linked to a profile visible to the caller: its
@@ -293,9 +336,11 @@ paths:
         visibility automatically. A profile the caller cannot see returns
         404. Seeing the profile does not grant access to its linked
         connections, which follow their own access rules. `kind` narrows the
-        page to connections of the given kinds.
+        page to connections of the given kinds. With `X-Current-Orgid`, a
+        profile outside the named organization answers the same 404.
       parameters:
         - $ref: "#/components/parameters/profileId"
+        - $ref: "#/components/parameters/currentOrgId"
         - $ref: "#/components/parameters/connectionKindQuery"
         - $ref: "#/components/parameters/search"
         - $ref: "#/components/parameters/order"
@@ -317,6 +362,8 @@ paths:
           $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
         "429":
           $ref: "#/components/responses/MeshkitError429"
         "500":
@@ -388,6 +435,8 @@ components:
       $ref: "../../v1beta2/core/api.yml#/components/responses/403"
     "404":
       $ref: "../../v1beta2/core/api.yml#/components/responses/404"
+    OrganizationSelectionRequired:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
     MeshkitError429:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
     "500":
@@ -404,6 +453,8 @@ components:
         type: string
 
   parameters:
+    currentOrgId:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/currentOrgId"
     ifMatch:
       name: If-Match
       in: header
@@ -653,6 +704,82 @@ components:
           items:
             x-go-type: ProfileConnectionMapping
             $ref: "#/components/schemas/ProfileConnectionMapping"
+
+    ProfileConnectionSummary:
+      type: object
+      description: >-
+        The summary of a connection linked to a profile that a hosted MCP
+        tool returns (the `outputSchema` of getProfileConnections): a
+        projection of Connection that keeps what a model needs to name the
+        account and drops the URL, description, metadata and credential
+        reference, which stay readable only under the connection's own
+        access rules.
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - type
+        - subType
+        - kind
+        - status
+      properties:
+        id:
+          $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+          description: Connection ID.
+          x-go-name: ID
+        name:
+          type: string
+          description: Connection name, typically the account's handle.
+          maxLength: 255
+        type:
+          type: string
+          description: Connection type, for example `platform`.
+          maxLength: 255
+        subType:
+          type: string
+          description: Connection subtype.
+          maxLength: 255
+        kind:
+          type: string
+          description: Connection kind, for example `desktop` or `gdrive`.
+          maxLength: 255
+        status:
+          type: string
+          description: Connection status as read, for example `connected` or `disconnected`.
+          maxLength: 255
+
+    ProfileConnectionSummaryPage:
+      type: object
+      description: >-
+        A page of the connections linked to a profile, each as a
+        ProfileConnectionSummary: the projection a hosted MCP tool returns
+        for getProfileConnections.
+      additionalProperties: false
+      required:
+        - connections
+        - totalCount
+        - page
+        - pageSize
+      properties:
+        connections:
+          type: array
+          description: Connections linked to the profile, in this page.
+          x-go-type-skip-optional-pointer: true
+          items:
+            x-go-type: ProfileConnectionSummary
+            $ref: "#/components/schemas/ProfileConnectionSummary"
+        totalCount:
+          type: integer
+          description: Total number of linked connections across all pages.
+          minimum: 0
+        page:
+          type: integer
+          description: Zero-based page index returned in this response.
+          minimum: 0
+        pageSize:
+          type: integer
+          description: Maximum number of items returned on each page.
+          minimum: 1
 
   requestBodies:
     profilePayload:

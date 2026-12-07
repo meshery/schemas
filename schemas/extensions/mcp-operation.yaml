@@ -123,7 +123,7 @@ definitions:
       connections:read: Read the connections of the organization.
       events:read: Read the events of the organization, including run results.
       account:read: Read the signed-in account and the plan features of the organization.
-      profiles:read: Read the publishing profiles of the organization and the accounts linked to them.
+      profiles:read: Read the publishing profiles and the workspaces of the organization, and the accounts linked to the profiles.
       profiles:write: Create and edit the publishing profiles of the organization. Never deletes them.
       approvals:read: "Read the approval requests of the organization: which items wait for a person's decision, and who decided each. Never approves or denies."
       analytics:read: "Read the analytics the organization recorded in its ledgers: follower history, post reception and page metrics."

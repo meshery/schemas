@@ -51,6 +51,9 @@ test("every scope in build/oauth-scopes.json resolves to one keychain and existi
   assert.equal(keysOf("schedule:write").includes("WorkflowManagementPauseSchedules"), false);
   assert.ok(keysOf("schedule:write").includes("WorkflowManagementCancelSchedule"));
   assert.ok(keysOf("content:write").includes("CatalogManagementRetractContentItem"));
+  // Listing workspaces and listing their profiles are one read scope: the
+  // workspace routes check View Workspace, the profile routes View Profiles.
+  assert.deepEqual(keysOf("profiles:read"), ["WorkspaceManagementViewProfiles", "WorkspaceManagementViewWorkspace"]);
 });
 
 test("no scope keychain in build/oauth-scopes.json carries a delete, remove or decide key", () => {
