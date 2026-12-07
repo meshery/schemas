@@ -163,6 +163,8 @@ cannot silently hide unchecked operations; only a spec that loads and carries
 | `getChromeProfileMappings` | v1beta3/connection | `GET /api/integrations/chrome-profile-mappings` | `connections:read` |
 | `insertContentItem` | v1beta3/content_item | `POST /api/content-items` | `content:write` |
 | `updateContentItem` | v1beta3/content_item | `PUT /api/content-items/{contentItemId}` | `content:write` |
+| `updateContentItemFields` | v1beta3/content_item | `PUT /api/content-items/{contentItemId}/fields` | `content:write` |
+| `retractContentItem` | v1beta3/content_item | `POST /api/content-items/{contentItemId}/retract` | `content:write` (`destructive`, `idempotent`) |
 | `listMediaAssets` | v1beta3/media_asset | `GET /api/media-assets` | `content:read` |
 | `getMediaAsset` | v1beta3/media_asset | `GET /api/media-assets/{mediaAssetId}` | `content:read` |
 | `getMediaAssetQuota` | v1beta3/media_asset | `GET /api/media-assets/quota` | `content:read` |
@@ -194,9 +196,11 @@ contract is [platform-session-contract.md](platform-session-contract.md).
 `getChromeProfileMappings` answers "where are Chrome profiles mapped?"; its
 contract is [chrome-profile-mapping-contract.md](chrome-profile-mapping-contract.md).
 
-**The two content writes follow the two-gate rule.** `insertContentItem` and
-`updateContentItem` are the only tools that write content items (the media
-asset tools write files, never a post). They never publish and never
+**The content writes follow the two-gate rule.** `insertContentItem`,
+`updateContentItem` (replace the fields sent), `updateContentItemFields`
+(merge the `data` keys sent) and `retractContentItem` (take an item back out
+of the queue and keep it) are the only tools that write content items (the
+media asset tools write files, never a post). They never publish and never
 approve. The client that runs the queue posts an item only when both gates
 are open: its `data.approved` is true (marked ready, a content value the AI app
 may set itself) and its typed `approved` is true (no hold). Whether an AI
@@ -216,7 +220,13 @@ The rules the schema states and a test pins:
   Content Item, Edit Content Item and Retract Content Item and no decide or
   delete key.
 - No payload field sets approval. `approved`, `createdByClient`,
-  `approvalRequired` and `approvalPolicySource` are not in `ContentItemPayload`.
+  `approvalRequired` and `approvalPolicySource` are not in `ContentItemPayload`,
+  `ContentItemFieldsPayload` or `ContentItemRetractPayload`, and the bodies are
+  closed, so sending one answers `400`.
+- `data` is typed (`ContentItemData`), and an AI app may send the result and
+  record keys `date_promoted`, `promotion_link` and `extra["Approved by"]` only
+  as stored; changing one answers `400`
+  ([content-item-contract.md](content-item-contract.md#result-and-record-keys-are-not-an-ai-apps-to-write)).
   `createdByClient` is set by the server from the access token's OAuth client.
   `approvalPolicy` is the one approval field a write carries, and a caller
   without Decide Content Item Approvals who sends a value other than the stored
@@ -225,18 +235,24 @@ The rules the schema states and a test pins:
   never lifts one: an unapproved item stays unapproved with a fresh pending
   request, as for every writer (the open-request invariant in
   [content-item-contract.md](content-item-contract.md)).
+- `retractContentItem` sets `data.approved` false, holds the item with a
+  pending request and records who retracted it; only a person undoes it, by
+  approving that request in the app and marking the item ready. Its tool
+  states `destructive: true` and `idempotent: true`. It is gated by Retract
+  Content Item, which the Content Edit keychain carries.
 - `insertContentItem` is idempotent through `Idempotency-Key`, and an update
   is conditional through `expectedFingerprint`: a stale value answers `409`
-  and changes nothing. A client should always send it; the schema keeps it
-  optional because people's writers share the payload.
-- A per-organization daily limit on items created by AI apps (counted by
-  `createdByClient`) answers `429` on `insertContentItem`, which declares it
-  (every operation declares the shared `429` for rate limits).
-- Both accept `X-Current-Orgid`. Where more than one organization qualifies and
-  none is named, the `409` carries the `OrganizationSelectionRequiredError`
-  body: `insertContentItem` adds it to the `InsertConflict` bodies, and
-  `updateContentItem` declares `UpdateConflict`, the stale-fingerprint text
-  beside the selection body.
+  and changes nothing. A client should always send it; `updateContentItem`
+  keeps it optional because people's writers share the payload, and
+  `updateContentItemFields` requires it.
+- A per-organization daily limit of 100 items created by AI apps per UTC day
+  (counted by `createdByClient`) answers `429` on `insertContentItem`, which
+  declares it (every operation declares the shared `429` for rate limits).
+- All four accept `X-Current-Orgid`. Where more than one organization
+  qualifies and none is named, the `409` carries the
+  `OrganizationSelectionRequiredError` body: `insertContentItem` adds it to the
+  `InsertConflict` bodies, and the three writes on an existing item declare
+  `UpdateConflict`, the stale-fingerprint text beside the selection body.
 - The hosted server enforces the write policy, the idempotency store and the
   daily limit; this repository only declares the contract. Multi-tenancy and
   token and audience validation stay in the server that owns the route.
@@ -418,7 +434,7 @@ reference this section and declare the `400`. A `403` on these operations is a
 membership or permission refusal, not a mismatch against a selected organization.
 
 A UUID-constrained parameter that is not a UUID answers `400` on every hosted
-read: `X-Current-Orgid` on every x-mcp read, `threadId` on `listContentItems`. Each
+read: `X-Current-Orgid` on every x-mcp read. Each
 hosted read declares the `400`, as does `getRequest` for `requestId`.
 
 This rule covers the operations that declare `X-Current-Orgid`, including the
@@ -472,14 +488,13 @@ in-flight case by that `code`.
   `OrganizationSelectionRequiredError`; it has no permanent conflict, because
   the server assigns the row number.
 - `insertContentItem` declares its own `InsertConflict` response. Its body is
-  one of three bodies: `ContentItemInsertConflict`, whose `code` is one of the
-  two permanent codes; the shared `IdempotencyKeyInFlightError` from
+  one of three bodies: `ContentItemInsertConflict`, whose `code` is the
+  permanent code; the shared `IdempotencyKeyInFlightError` from
   `v1beta2/core`, whose `code` is `idempotency_key_in_flight`; or the shared
   `OrganizationSelectionRequiredError`, whose `code` is
-  `organization_selection_required`. The permanent codes are the insert's
-  other `409`s: `row_number_taken` for a `rowNumber` a live item holds, and
-  `thread_index_taken` for a `threadIndex` a live item of the same thread holds.
-  The in-flight code is distinct from both.
+  `organization_selection_required`. The permanent code is the insert's
+  other `409`: `row_number_taken` for a `rowNumber` a live item holds. The
+  in-flight code is distinct from it.
 
 Both operations declare the `422` and the `409` responses. A test pins that
 only those two operations declare the header, that both declare the `409`, and

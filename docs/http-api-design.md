@@ -504,9 +504,18 @@ scope is a keychain. Full contract:
 
 - Every `x-mcp` operation accepts the optional `X-Current-Orgid` header, the
   shared `currentOrgId` parameter in `v1beta2/core/api.yml`.
-- `insertContentItem` and `updateContentItem` are the only `x-mcp` writes
-  (`content:write`). They queue content for a person's approval (barring an item whose stored policy is `not_required`) and never
-  approve; see [`mcp-operation-contract.md`](mcp-operation-contract.md).
+- The content item tools (`insertContentItem`, `updateContentItem`,
+  `updateContentItemFields`, `retractContentItem`) and the media asset uploads
+  (`createMediaAsset`, `completeMediaAsset`) are the `x-mcp` writes
+  (`content:write`). The content writes follow the two-gate rule (an item
+  posts once marked ready and not held; whether an AI app's write is held
+  follows the plan), never approve, and retract instead of deleting; see
+  [`mcp-operation-contract.md`](mcp-operation-contract.md) and
+  [`content-item-contract.md`](content-item-contract.md).
+- A merge that changes some fields of a resource and keeps the rest is a `PUT`
+  on a `fields` sub-resource (`PUT /api/content-items/{contentItemId}/fields`)
+  when the resource's main `PUT` replaces, so no operation means two things
+  and no hosted tool is a `PATCH`.
 - A create that is safe to retry takes the optional `Idempotency-Key` header
   (the shared `idempotencyKey` parameter): within 24 hours the same key and the
   same request hash return the stored response, a different hash answers
