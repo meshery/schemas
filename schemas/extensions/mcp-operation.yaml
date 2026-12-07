@@ -126,5 +126,5 @@ definitions:
       profiles:read: Read the publishing profiles of the organization and the accounts linked to them.
       profiles:write: Create and edit the publishing profiles of the organization. Never deletes them.
       approvals:read: "Read the approval requests of the organization: which items wait for a person's decision, and who decided each. Never approves or denies."
-      analytics:read: "Read the analytics the organization recorded: follower history, post reception and page metrics."
+      analytics:read: "Read the analytics the organization recorded in its ledgers: follower history, post reception and page metrics."
       controls:write: Pause or stop all scheduled work of the organization at once, and lift the pause or stop.

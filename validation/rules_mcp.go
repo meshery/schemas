@@ -280,9 +280,9 @@ func lintMcpOperations(filePath string, doc *openapi3.T, scopes map[string]bool)
 			case !isDefinedScope(scope, scopes):
 				fail("scope %v is not a defined scope; it must be one of %s", scope, strings.Join(sortedScopeNames(scopes), ", "))
 			}
-			for _, key := range sortedAnyKeysOf(value) {
+			for _, key := range sortedMapKeys(value) {
 				if !mcpValueKeys[key] {
-					fail("unknown key %q; the keys are %s (read-only derives from the HTTP method and is never written by hand)", key, strings.Join(sortedBoolKeysOf(mcpValueKeys), ", "))
+					fail("unknown key %q; the keys are %s (read-only derives from the HTTP method and is never written by hand)", key, strings.Join(sortedMapKeys(mcpValueKeys), ", "))
 				}
 			}
 			for _, msg := range mcpHintProblems(method, item, op, value) {
@@ -300,12 +300,12 @@ func lintMcpOperations(filePath string, doc *openapi3.T, scopes map[string]bool)
 
 // mcpHintDefaults are the MCP tool hints an operation gets from its method
 // when x-mcp states none: no tool is destructive or reaches an open world,
-// GET and PUT are idempotent, and a POST is idempotent when it declares the
-// Idempotency-Key header.
+// GET and PUT are idempotent, a POST is idempotent when it declares the
+// Idempotency-Key header (optional or required), and any other method is not.
 func mcpHintDefaults(method string, item *openapi3.PathItem, op *openapi3.Operation) map[string]bool {
 	idempotent := method == "get" || method == "put"
 	if method == "post" {
-		idempotent = acceptsOptionalHeader(item, op, mcpIdempotencyField)
+		idempotent = declaresHeader(item, op, mcpIdempotencyField)
 	}
 	return map[string]bool{"destructive": false, "idempotent": idempotent, "openWorld": false}
 }
@@ -358,7 +358,7 @@ func mcpOutputSchemaProblem(doc *openapi3.T, op *openapi3.Operation, raw any) st
 	}
 	carried := schemaPropertyNames(response)
 	var missing []string
-	for _, p := range sortedBoolKeysOf(projected) {
+	for _, p := range sortedMapKeys(projected) {
 		if !carried[p] {
 			missing = append(missing, p)
 		}
@@ -433,16 +433,8 @@ func schemaPropertyNames(s *openapi3.Schema) map[string]bool {
 	return names
 }
 
-func sortedAnyKeysOf(m map[string]any) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}
-
-func sortedBoolKeysOf(m map[string]bool) []string {
+// sortedMapKeys returns the keys of m in order.
+func sortedMapKeys[V any](m map[string]V) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {
 		keys = append(keys, k)
@@ -477,6 +469,19 @@ func hasJSONSuccessResponse(op *openapi3.Operation) bool {
 		}
 		if media := ref.Value.Content.Get("application/json"); media != nil && media.Schema != nil {
 			return true
+		}
+	}
+	return false
+}
+
+// declaresHeader reports whether the operation or its path item declares the
+// named header parameter, optional or required.
+func declaresHeader(item *openapi3.PathItem, op *openapi3.Operation, name string) bool {
+	for _, params := range []openapi3.Parameters{op.Parameters, item.Parameters} {
+		for _, ref := range params {
+			if ref != nil && ref.Value != nil && ref.Value.In == "header" && strings.EqualFold(ref.Value.Name, name) {
+				return true
+			}
 		}
 	}
 	return false

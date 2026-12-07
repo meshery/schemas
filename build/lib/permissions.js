@@ -152,13 +152,15 @@ function parseKeychains(csvContent, options = {}) {
   return keychains;
 }
 
-// A scope keychain never carries a key that deletes or removes, or one that
-// decides a request (approves, denies, decides, accepts): an AI app holding a
+// A scope keychain never carries a key that deletes or removes (destroys,
+// purges, erases, revokes), or one that decides a request (approves, denies,
+// rejects, decides, accepts): an AI app holding a
 // scope can never destroy data or approve its own work. The verb is read from
 // the key's Function column, so a key added to the sheet later is covered
 // without a list to keep in step. validation/oauth_scope_grants_test.go holds
-// the same rule.
-const FORBIDDEN_SCOPE_KEY_VERBS = /\b(delete|deletes|remove|removes|approve|approves|deny|denies|decide|decides|accept|accepts)\b/i;
+// the same rule and also refuses every deciding key a request kind names in
+// x-decision-key, which this generator does not read.
+const FORBIDDEN_SCOPE_KEY_VERBS = /\b(delete|deletes|remove|removes|destroy|destroys|purge|purges|erase|erases|revoke|revokes|approve|approves|deny|denies|reject|rejects|decide|decides|accept|accepts)\b/i;
 
 /**
  * Why a permission key may not sit in an OAuth scope keychain, or "" when it may.

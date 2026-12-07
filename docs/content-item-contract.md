@@ -388,6 +388,8 @@ write when the plan has publish approval.
 | `not_required` | `required` | false | `item` | `approved` true, no request |
 | absent or `inherit` | `not_required` | false | the level that set it | `approved` true, no request |
 | absent or `inherit` | nothing, or `inherit` only | true | `fallback` | `approved` false, pending request |
+| absent or `inherit` (interim) | nothing: an AI app's write where the plan has publish approval | true | `fallback` | `approved` false, pending request |
+| absent or `inherit` (interim) | nothing: any other write | false | `fallback` | `approved` true, no request |
 
 The higher level in the examples stands for whichever level the hierarchy
 issue places there; the table does not fix the order. The interim rows are the

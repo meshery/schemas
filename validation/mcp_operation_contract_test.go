@@ -108,12 +108,15 @@ func readPermissionsCSV(t *testing.T, root string) (map[string]permissionRow, ma
 	return keys, keychains
 }
 
+// scopeEntry is one scope of build/oauth-scopes.json.
+type scopeEntry struct {
+	Keychain    string   `json:"keychain"`
+	Description string   `json:"description"`
+	Keys        []string `json:"keys"`
+}
+
 type scopeFile struct {
-	Scopes map[string]struct {
-		Keychain    string   `json:"keychain"`
-		Description string   `json:"description"`
-		Keys        []string `json:"keys"`
-	} `json:"scopes"`
+	Scopes map[string]scopeEntry `json:"scopes"`
 }
 
 func readScopeFile(t *testing.T, root string) scopeFile {

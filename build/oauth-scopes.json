@@ -61,7 +61,7 @@
     },
     "analytics:read": {
       "keychain": "Analytics View",
-      "description": "Read the analytics the organization recorded: follower history, post reception and page metrics.",
+      "description": "Read the analytics the organization recorded in its ledgers: follower history, post reception and page metrics.",
       "keys": ["WorkflowManagementViewLedgerEntries"]
     },
     "controls:write": {

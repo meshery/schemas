@@ -65,6 +65,9 @@ The steps below are the target model. Until the interim rule ends, see
    This fallback is still open for confirmation in
    <https://github.com/layer5io/meshery-cloud/issues/6365>.
 
+Steps 3 and 4 are not in effect yet: during the interim the preference is not
+read and the fallback is the plan rule in [Interim behavior](#interim-behavior).
+
 The field is optional. The schema declares no `default`, on purpose: step 3
 needs absence to stay distinguishable from `false`.
 

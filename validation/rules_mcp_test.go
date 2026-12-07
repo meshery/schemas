@@ -456,6 +456,14 @@ func TestRule48_ToolHints(t *testing.T) {
 			}
 		})
 	}
+	requiredKey := writeMcpOp("post", true, "idempotent: true")
+	requiredKey.parameters = strings.Replace(requiredKey.parameters, "name: Idempotency-Key\n          in: header\n          required: false", "name: Idempotency-Key\n          in: header\n          required: true", 1)
+	requireMcpViolation(t, lintMcpOp(t, requiredKey), "idempotent: true only repeats the default of a POST")
+	if vs := lintMcpOp(t, writeMcpOp("patch", false, "idempotent: true")); len(vs) != 0 {
+		t.Errorf("a PATCH is not idempotent by default, so idempotent: true carries information; got %v", vs)
+	}
+	requireMcpViolation(t, lintMcpOp(t, writeMcpOp("patch", false, "idempotent: false")), "idempotent: false only repeats the default of a PATCH")
+
 	openWorldRead := passingMcpOp()
 	openWorldRead.xmcp += "\n        openWorld: true"
 	if vs := lintMcpOp(t, openWorldRead); len(vs) != 0 {

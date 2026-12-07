@@ -220,7 +220,7 @@ func TestOAuthScopeGrantsArePinned(t *testing.T) {
 // sits in a scope keychain. It is FORBIDDEN_SCOPE_KEY_VERBS in
 // build/lib/permissions.js, which refuses such a key at generation time;
 // tests/oauth-scopes.test.js covers that side.
-var scopeKeyForbiddenVerb = regexp.MustCompile(`(?i)\b(delete|deletes|remove|removes|approve|approves|deny|denies|decide|decides|accept|accepts)\b`)
+var scopeKeyForbiddenVerb = regexp.MustCompile(`(?i)\b(delete|deletes|remove|removes|destroy|destroys|purge|purges|erase|erases|revoke|revokes|approve|approves|deny|denies|reject|rejects|decide|decides|accept|accepts)\b`)
 
 // scopeKeyViolations lists every key of every scope that deletes, removes or
 // decides: by the verb of its Function, or because a request kind names it
@@ -290,15 +290,9 @@ func TestScopeKeyRuleRefusesDeleteAndDecideKeys(t *testing.T) {
 	keys, _ := readPermissionsCSV(t, root)
 	decisionKeys := requestDecisionKeys(t, root)
 	withKey := func(name string) scopeFile {
-		var sf scopeFile
-		sf.Scopes = map[string]struct {
-			Keychain    string   `json:"keychain"`
-			Description string   `json:"description"`
-			Keys        []string `json:"keys"`
-		}{
+		return scopeFile{Scopes: map[string]scopeEntry{
 			"content:write": {Keychain: "Content Edit", Keys: []string{"CatalogManagementEditContentItem", name}},
-		}
-		return sf
+		}}
 	}
 	for name, want := range map[string]string{
 		"CatalogManagementDeleteContentItem":            `names the verb "delete"`,

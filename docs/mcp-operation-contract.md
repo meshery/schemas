@@ -64,8 +64,8 @@ flag (read-only is the method), and the lint refuses one and any other key.
 | --- | --- | --- | --- | --- |
 | GET | true | false | true | false |
 | PUT | false | false | true | false |
-| POST with `Idempotency-Key` | false | false | true | false |
-| any other POST | false | false | false | false |
+| POST that declares `Idempotency-Key` (optional or required) | false | false | true | false |
+| any other POST, and PATCH | false | false | false | false |
 
 An operation states a hint only where its behavior differs from that default,
 and Rule 48 refuses a hint that repeats it, so every written hint carries
@@ -301,11 +301,13 @@ Rules the map keeps (`validation/mcp_operation_contract_test.go`,
 - Every keychain is defined in `build/permissions.csv` and no two scopes share
   one. Every scope's keychain and keys are pinned by name and ID.
 - No scope carries a key that deletes, removes or decides a request. The rule
-  reads each key's Function and refuses the verbs delete, remove, approve,
+  reads each key's Function and refuses the verbs delete, remove, destroy,
+  purge, erase, revoke, approve, reject,
   deny, decide and accept, and refuses every deciding key a request kind names
   (`x-decision-key`), so a key added to the sheet later is covered without a
-  list to keep in step. `make generate-permissions` refuses such a key too
-  (`forbiddenScopeKeyReason` in `build/lib/permissions.js`), and
+  list to keep in step. `make generate-permissions` refuses a key by the verb
+  rule too (`forbiddenScopeKeyReason` in `build/lib/permissions.js`; the
+  `x-decision-key` check is in the Go test), and
   `TestScopeKeyRuleRefusesDeleteAndDecideKeys` proves the check fails a
   keychain that carries one.
 - The organization-wide pause and stop keys sit in `controls:write` only.
