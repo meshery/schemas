@@ -36,6 +36,7 @@ paths:
   /api/auth/flow/init:
     get:
       x-internal: ["cloud"]
+      security: []
       tags: [authFlow]
       summary: Start an authentication flow
       operationId: initAuthFlow
@@ -71,6 +72,7 @@ paths:
   /api/auth/flow:
     get:
       x-internal: ["cloud"]
+      security: []
       tags: [authFlow]
       summary: Get the envelope of an authentication flow
       operationId: getAuthFlow
@@ -98,6 +100,7 @@ paths:
   /api/auth/flow/submit:
     post:
       x-internal: ["cloud"]
+      security: []
       tags: [authFlow]
       summary: Submit an authentication flow form
       operationId: submitAuthFlow
@@ -144,6 +147,12 @@ paths:
           $ref: "#/components/responses/MeshkitError503"
 
 components:
+  securitySchemes:
+    jwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
   responses:
     MeshkitError400:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError400"
@@ -317,16 +326,9 @@ components:
       type: object
       additionalProperties: true
       description: >-
-        The attributes of one form node. Kratos defines more attributes than
-        the five named here (for example `node_type`, `autocomplete` and
-        `pattern`) and different ones per node kind, so other fields are
-        allowed.
-      required:
-        - name
-        - type
-        - value
-        - required
-        - disabled
+        The attributes of one form node. Kratos defines different attributes
+        for different node kinds, so not all named attributes are present
+        on every node. Additional fields are allowed.
       properties:
         name:
           type: string
@@ -339,7 +341,8 @@ components:
           maxLength: 255
           x-order: 2
         value:
-          description: Current value of the field. Any JSON value.
+          description: Current value of the field. Any JSON value, including null.
+          nullable: true
           x-order: 3
         required:
           type: boolean
@@ -543,7 +546,12 @@ components:
           maxLength: 1024
           x-order: 4
         transient_payload:
-          type: string
-          description: Extra payload for the flow, for example a reCAPTCHA token.
-          maxLength: 8192
+          description: >-
+            Extra payload for the flow, for example a reCAPTCHA token. A string
+            in form submissions, an object in JSON submissions.
+          oneOf:
+            - type: string
+              maxLength: 8192
+            - type: object
+              additionalProperties: true
           x-order: 5
