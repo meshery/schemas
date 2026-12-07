@@ -236,6 +236,48 @@ func TestGetEventsFilter(t *testing.T) {
 	}
 }
 
+// TestGetEventsPaginationAndReadCount pins getEvents to the canonical pageSize
+// parameter plus the deprecated pagesize alias, and pins EventsPage.readCount.
+func TestGetEventsPaginationAndReadCount(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), "schemas/constructs/v1beta3/event/api.yml"))
+
+	op := mustLookup(t, doc, "paths", "/api/events/list", "get")
+	if !operationReferencesParameter(op, "#/components/parameters/pageSize") {
+		t.Errorf("getEvents must reference pageSize")
+	}
+	if !operationReferencesParameter(op, "#/components/parameters/pagesizeLegacy") {
+		t.Errorf("getEvents must reference pagesizeLegacy")
+	}
+	if operationReferencesParameter(op, "#/components/parameters/pagesize") {
+		t.Errorf("getEvents must not reference un-deprecated pagesize")
+	}
+
+	legacy := mustLookup(t, doc, "components", "parameters", "pagesizeLegacy")
+	if got := mustValue(legacy, "name"); got != "pagesize" {
+		t.Errorf("pagesizeLegacy name = %v, want pagesize", got)
+	}
+	if got := mustValue(legacy, "deprecated"); got != true {
+		t.Errorf("pagesizeLegacy deprecated = %v, want true", got)
+	}
+
+	readCount := mustLookup(t, doc, "components", "schemas", "EventsPage", "properties", "readCount")
+	if got := mustValue(readCount, "$ref"); got != "../../v1beta2/core/api.yml#/components/schemas/Number" {
+		t.Errorf("EventsPage.readCount $ref = %v, want v1beta2 core Number", got)
+	}
+	if minVal, ok := asInt(mustValue(readCount, "minimum")); !ok || minVal != 0 {
+		t.Errorf("EventsPage.readCount minimum = %v, want 0", mustValue(readCount, "minimum"))
+	}
+	if got := mustLookup(t, readCount, "x-oapi-codegen-extra-tags", "json"); got != "readCount,omitempty" {
+		t.Errorf("EventsPage.readCount json tag = %v, want readCount,omitempty", got)
+	}
+	desc, _ := mustValue(readCount, "description").(string)
+	for _, phrase := range []string{"read", "acting organization", "ignoring filters, search, and paging"} {
+		if !strings.Contains(desc, phrase) {
+			t.Errorf("EventsPage.readCount description = %q, want it to mention %q", desc, phrase)
+		}
+	}
+}
+
 func asInt(v any) (int, bool) {
 	switch n := v.(type) {
 	case int:

@@ -76,6 +76,15 @@ fields and Cloud applies them in `EventTrackerDao.GetAllEvents`
 bounds is accepted and the bounds are ignored
 (meshery/schemas#1397).
 
+## `getEvents` pagination and `EventsPage.readCount`
+
+`GET /api/events/list` (`getEvents`) accepts the canonical `pageSize` query
+parameter alongside the deprecated `pagesize` alias (`pagesizeLegacy`).
+
+`EventsPage` returns `readCount` alongside `page`, `pageSize`, `totalCount`,
+and `data`: the count of events with status `read` in the acting organization
+(or the caller's own events), ignoring filters, search, and paging.
+
 ## Mark all events as read
 
 `POST /api/events/mark-all-read` (`markAllEventsRead`) marks every unread event
