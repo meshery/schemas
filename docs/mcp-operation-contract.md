@@ -121,10 +121,11 @@ An operation with `x-mcp` fails `make validate-schemas` unless:
 6. It accepts the optional `X-Current-Orgid` header (below), and declares no
    header a tool cannot send: a tool's header arguments are `X-Current-Orgid`
    and, on a POST, an optional `Idempotency-Key`. A PUT may also accept an
-   optional `If-Match` for HTTP clients; the tool never sends it, so the
-   operation offers a body precondition (`expectedUpdatedAt` on
-   `updateSchedule`, `expectedFingerprint` on `updateContentItem`). Any other
-   header, or a required one, is refused.
+   optional `If-Match` for HTTP clients; the tool never sends it. An
+   operation whose tools need a precondition offers one in the body
+   (`expectedUpdatedAt` on `updateSchedule`, `expectedFingerprint` on
+   `updateContentItem`); the rule does not check that, review does. Any
+   other header, or a required one, is refused.
 7. Its value matches the extension schema: `expose` is a boolean, `title` is a
    non-empty string when present, `description` is a non-empty string of at
    most 2000 characters that, on a GET, starts with "Read-only." when present, and no

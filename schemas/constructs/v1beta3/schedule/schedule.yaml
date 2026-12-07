@@ -17,8 +17,9 @@ description: |
   `paused` (and optionally `pauseReason`) on create or update, and the
   server records `pausedAt` and `pausedBy`. Cancelling is data too: a
   client sets `status` `cancelled`, and the schedule is never claimed
-  again until it is re-armed. Fields marked readOnly are server-managed
-  and refused on input (docs/schedule-contract.md).
+  again until it is re-armed. Server-managed fields are absent from
+  SchedulePayload, so a write that carries one is refused
+  (docs/schedule-contract.md).
 type: object
 additionalProperties: false
 required:
@@ -108,7 +109,7 @@ properties:
     description: >
       The action's parameters in the typed layout of `ScheduleParams`: the
       server-assigned `rowNumber`, the `profile`, `platform`, `driverMode`,
-      the action's own `args` and the `riskProfile`. Stored as one JSON
+      and the action's own `args`. Stored as one JSON
       document, so the Go type stays a map. What the schedule acts on
       belongs in `targetType` and `targetId`, not here.
     x-go-type: core.Map
@@ -324,7 +325,6 @@ properties:
       from the access token, never client-settable, and never changed by an
       update. Empty or omitted on a schedule a person created.
     maxLength: 255
-    readOnly: true
     x-oapi-codegen-extra-tags:
       db: created_by_client
       json: "createdByClient,omitempty"
@@ -344,7 +344,6 @@ properties:
       - ScheduleLastOutcomeCompleted
       - ScheduleLastOutcomeFailed
       - ScheduleLastOutcomeCancelled
-    readOnly: true
     x-oapi-codegen-extra-tags:
       db: last_outcome
       json: "lastOutcome,omitempty"
@@ -357,7 +356,6 @@ properties:
       construct), so the run's detail is one read away. Omitted when the
       release reported none, or when that event was later deleted.
       Server-managed.
-    readOnly: true
     x-go-name: LastOutcomeEventID
     x-oapi-codegen-extra-tags:
       db: last_outcome_event_id

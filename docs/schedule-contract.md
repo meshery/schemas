@@ -25,11 +25,17 @@ read returns `ScheduleParams`:
 | `platform` | `SchedulePlatform` | The platform to run on. Omitted reads as `all`. Must be one the action lists in `x-platforms`. |
 | `driverMode` | `ScheduleDriverMode` | How the app drives the browser. Omitted reads as `default`. |
 | `args` | `ScheduleArgs` | The action's own options (below). |
-| `riskProfile` | `Posture` | The Posture of the run. The top-level `posture` wins when both are set. |
 | `heldMaxRetries` | integer | Bookkeeping the worker writes around a granted retry. Other clients leave it out. |
 
 A `params` sent on update replaces the stored params as a whole, except
 `rowNumber`, which the server keeps.
+
+The run's Posture and visibility are the schedule's own `posture` and
+`visibility`, never a parameter or an argument: one field each, so no
+precedence rule is needed. `riskProfile` was renamed to `posture` as a hard
+cut-over, and a `params.riskProfile`, `args.riskProfile` or `args.visibility`
+is refused with `400`. The posting client maps `posture` to its risk profile
+and `visibility` to its feed flag when it runs the schedule.
 
 ### Per-action arguments are data
 
@@ -48,12 +54,12 @@ carries `x-decision-key`:
 so a payload has one generated type; a server checks `args` against the
 action's own schema and refuses a key the action does not accept, a missing
 required key and a platform the action does not run on with `400`. The keys
-keep the worker command's snake_case flag names (`older_than`,
-`risk_profile`): they are the names the worker matches, and rows already
-stored use them. Rule 6 reports them as style debt; renaming them is a
-version change of the worker's argument format, not of this construct.
-`visibility` (`public` or `private`) is accepted on every action. `dry_run`
-is not an argument: a rehearsal is the schedule's `dryRun`.
+are camelCase like every wire property (`olderThan`); the posting client
+maps each to its command's flag (`--older-than`). `headless` true runs the
+browser without a window and false with one; omitted lets the app choose.
+`connections` is a file name in the app's own data folder, never a path, so
+a write cannot point the app at another file on the computer. `dry_run` is
+not an argument: a rehearsal is the schedule's `dryRun`.
 
 `validation/schedule_hosted_contract_test.go` keeps the maps and the schemas in
 step and runs valid and invalid write examples through the same checks a
@@ -72,6 +78,11 @@ schedule's number is not handed out again. It is unique among the live
 schedules of the organization (a server enforces it with a unique index). A
 write that carries `params.rowNumber` is refused with `400`: there is no
 client-chosen number and so no duplicate. An update keeps the stored number.
+
+Rows stored before this contract may lack a number or share one. A server
+backfills them before it adds the unique index (numbering the unnumbered
+after the highest used, and renumbering all but the oldest of a duplicate
+set), so every schedule it returns carries its `rowNumber`.
 
 ## One-time, recurring and run-now
 
@@ -92,7 +103,11 @@ platform. A `content_item` target is honored once the worker supports it.
 
 ## Claim, outcome and the run's detail
 
-Taking a schedule's claim sets `status` `running`. Releasing it records the
+Taking a schedule's claim sets `status` `running`. A claim on a schedule that
+is disabled, paused (itself or by the organization pause) or `cancelled` is
+refused with `409`, so those controls hold even against a worker that never
+reads them; this is the one exception to the rule that a claim ignores its
+resource's state ([claim-contract.md](claim-contract.md)). Releasing it records the
 run on the schedule: `lastRunAt`, `lastError`, `lastOutcome` (the release
 `outcome`: `completed`, `failed`, `cancelled`) and `lastOutcomeEventId` (the
 release `outcomeEventId`, the event with the run's detail). `lastOutcome`
@@ -153,4 +168,11 @@ apps (`createdByClient`) answers `429`.
 `posture` and `visibility` are part of the contract and stored by the server
 as columns, like `dryRun`, `createdByClient`, `lastOutcome` and
 `lastOutcomeEventId`. A server that does not store one yet refuses it on a
-write rather than dropping it.
+write with `400` rather than dropping it; the tool descriptions say so, so an
+AI app can retry without it.
+
+Server-managed fields (`createdByClient`, `lastOutcome`, `lastOutcomeEventId`,
+`params.rowNumber` and the others the payload description lists) are kept off
+writes by their absence from `SchedulePayload`, not by `readOnly`
+([schema-authoring-reference.md](schema-authoring-reference.md)); a server
+still refuses them itself.

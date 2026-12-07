@@ -35,7 +35,8 @@ import (
 //   - declares a header a tool cannot send: a tool's only header arguments
 //     are `X-Current-Orgid` and, on a POST, `Idempotency-Key`; an optional
 //     `If-Match` on a PUT is accepted for HTTP clients and is never a tool
-//     argument (the tool sends a body precondition instead), or
+//     argument (an operation whose tools need the precondition carries it
+//     in the body, which this rule does not check), or
 //   - has a value outside the extension schema (a missing `expose`, an unknown
 //     key such as a hand-written read-only flag, or a `description` that is
 //     empty, too long, or, on a GET, does not start with "Read-only."),
@@ -313,8 +314,9 @@ func lintMcpOperations(filePath string, doc *openapi3.T, scopes map[string]bool)
 // mcpHeaderProblems checks the header parameters of an annotated operation.
 // A tool sets only two headers, X-Current-Orgid (the organizationId argument)
 // and, on a POST, Idempotency-Key (the idempotencyKey argument). A PUT may
-// also accept an optional If-Match for HTTP clients; the tool never sends it,
-// so the operation must offer a body precondition in its place. Any other
+// also accept an optional If-Match for HTTP clients; the tool never sends it.
+// Whether the body offers a precondition in its place is the operation's
+// design, reviewed by hand, not checked here. Any other
 // header, or a required one, would be an argument the hosted server cannot
 // build.
 func mcpHeaderProblems(method string, item *openapi3.PathItem, op *openapi3.Operation) []string {

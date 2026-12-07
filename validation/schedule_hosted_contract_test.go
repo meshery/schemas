@@ -6,7 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -89,32 +91,15 @@ func validateScheduleWrite(t *testing.T, doc *openapi3.T, maps scheduleActionMap
 			return err
 		}
 	} else if name := maps.argsSchema[action]; len(doc.Components.Schemas[name].Value.Required) > 0 {
-		return errorf("action %s requires args %v", action, doc.Components.Schemas[name].Value.Required)
+		return fmt.Errorf("action %s requires args %v", action, doc.Components.Schemas[name].Value.Required)
 	}
-	if platform, ok := params["platform"].(string); ok && !inList(maps.platforms[action], platform) {
-		return errorf("platform %s is not one action %s runs on", platform, action)
+	if platform, ok := params["platform"].(string); ok && !slices.Contains(maps.platforms[action], platform) {
+		return fmt.Errorf("platform %s is not one action %s runs on", platform, action)
 	}
 	if profile, _ := params["profile"].(string); action != "report" && profile == "" {
-		return errorf("action %s requires params.profile", action)
+		return fmt.Errorf("action %s requires params.profile", action)
 	}
 	return nil
-}
-
-type scheduleRefusal string
-
-func (e scheduleRefusal) Error() string { return string(e) }
-
-func errorf(format string, args ...any) error {
-	return scheduleRefusal(fmt.Sprintf(format, args...))
-}
-
-func inList(list []string, v string) bool {
-	for _, s := range list {
-		if s == v {
-			return true
-		}
-	}
-	return false
 }
 
 func TestSchedulePayloadExamples(t *testing.T) {
@@ -140,9 +125,10 @@ func TestSchedulePayloadExamples(t *testing.T) {
 		{"recurring queue pass", with(with(base("post", map[string]any{"profile": "alice", "platform": "linkedin"}), "recurrence", "daily"), "timezone", "America/Chicago"), false},
 		{"post to a slack thread", base("post", map[string]any{"profile": "alice", "platform": "slack", "args": map[string]any{"target": "#general"}}), false},
 		{"follow with a target and a limit", base("follow", map[string]any{"profile": "alice", "platform": "x", "args": map[string]any{"target": "@someone", "limit": 0}}), false},
-		{"withdraw that applies", base("withdraw", map[string]any{"profile": "alice", "args": map[string]any{"older_than": 30, "apply": true}}), false},
+		{"reconcile with an export name", base("reconcile", map[string]any{"profile": "alice", "args": map[string]any{"connections": "Connections.csv", "apply": true}}), false},
+		{"withdraw that applies", base("withdraw", map[string]any{"profile": "alice", "args": map[string]any{"olderThan": 30, "apply": true}}), false},
 		{"dry-run comment with text", with(base("comment", map[string]any{"profile": "alice", "platform": "bluesky", "args": map[string]any{"target": "https://bsky.app/p/1", "message": "Nice"}}), "dryRun", true), false},
-		{"multi-profile post", base("post", map[string]any{"profile": "alice,bob", "riskProfile": "cautious", "driverMode": "extension"}), false},
+		{"multi-profile post", base("post", map[string]any{"profile": "alice,bob", "driverMode": "extension"}), false},
 		{"re-arm with a precondition", with(with(with(base("report", nil), "status", "scheduled"), "retryCount", 0), "expectedUpdatedAt", "2026-12-06T11:59:00Z"), false},
 		{"cancel", with(base("report", nil), "status", "cancelled"), false},
 
@@ -159,7 +145,13 @@ func TestSchedulePayloadExamples(t *testing.T) {
 		{"invite without its page", base("invite", map[string]any{"profile": "alice"}), true},
 		{"follow without its target", base("follow", map[string]any{"profile": "alice", "args": map[string]any{"limit": 5}}), true},
 		{"report takes no limit", base("report", map[string]any{"args": map[string]any{"limit": 5}}), true},
-		{"analytics takes no risk profile", base("analytics", map[string]any{"profile": "alice", "args": map[string]any{"risk_profile": "brisk"}}), true},
+		{"risk profile as an argument", base("follow", map[string]any{"profile": "alice", "args": map[string]any{"target": "@a", "riskProfile": "brisk"}}), true},
+		{"connections as a path", base("reconcile", map[string]any{"profile": "alice", "args": map[string]any{"connections": "/etc/passwd"}}), true},
+		{"connections climbing out", base("reconcile", map[string]any{"profile": "alice", "args": map[string]any{"connections": "../secrets.csv"}}), true},
+		{"connections as a windows path", base("connect", map[string]any{"profile": "alice", "args": map[string]any{"connections": "C:\\Users\\a.csv"}}), true},
+		{"snake_case argument", base("withdraw", map[string]any{"profile": "alice", "args": map[string]any{"older_than": 30}}), true},
+		{"visibility as an argument", base("post", map[string]any{"profile": "alice", "args": map[string]any{"visibility": "private"}}), true},
+		{"risk profile in params", base("post", map[string]any{"profile": "alice", "riskProfile": "cautious"}), true},
 		{"follow does not run on linkedin", base("follow", map[string]any{"profile": "alice", "platform": "linkedin", "args": map[string]any{"target": "x"}}), true},
 		{"post without a profile", base("post", map[string]any{"platform": "x"}), true},
 		{"status running is server-managed", with(base("report", nil), "status", "running"), true},
@@ -185,7 +177,7 @@ func TestScheduleActionMapsAgreeWithTheSchemas(t *testing.T) {
 	sortedActions := append([]string(nil), maps.actions...)
 	sort.Strings(sortedActions)
 
-	if got := sortedStringKeys(maps.argsSchema); !reflect.DeepEqual(got, sortedActions) {
+	if got := sortedKeys(maps.argsSchema); !reflect.DeepEqual(got, sortedActions) {
 		t.Errorf("x-args-schema actions = %v, want every action %v", got, sortedActions)
 	}
 	platformsKeys := map[string]bool{}
@@ -200,7 +192,7 @@ func TestScheduleActionMapsAgreeWithTheSchemas(t *testing.T) {
 		platformEnum[v.(string)] = true
 	}
 	for action, platforms := range maps.platforms {
-		if !inList(platforms, "all") {
+		if !slices.Contains(platforms, "all") {
 			t.Errorf("x-platforms[%s] must include all", action)
 		}
 		for _, p := range platforms {
@@ -210,7 +202,7 @@ func TestScheduleActionMapsAgreeWithTheSchemas(t *testing.T) {
 		}
 	}
 	for _, a := range maps.multiProfile {
-		if !inList(maps.actions, a) {
+		if !slices.Contains(maps.actions, a) {
 			t.Errorf("x-multi-profile names %s, which is not an action", a)
 		}
 	}
@@ -238,11 +230,16 @@ func TestScheduleActionMapsAgreeWithTheSchemas(t *testing.T) {
 				t.Errorf("%s.%s type %v %v differs from ScheduleArgs.%s %v %v", name, key, prop.Value.Type, prop.Value.Enum, key, u.Value.Type, u.Value.Enum)
 			}
 		}
-		if _, ok := perAction.Properties["visibility"]; !ok {
-			t.Errorf("%s must accept visibility: every action takes it", name)
+		for _, key := range []string{"visibility", "posture", "riskProfile"} {
+			if _, ok := perAction.Properties[key]; ok {
+				t.Errorf("%s declares %s, which is the schedule's own field, not an argument", name, key)
+			}
 		}
 	}
 	for key := range union.Properties {
+		if strings.Contains(key, "_") {
+			t.Errorf("ScheduleArgs.%s must be camelCase (docs/casing-rules.md)", key)
+		}
 		if !seen[key] {
 			t.Errorf("ScheduleArgs declares %s, which no action accepts", key)
 		}
@@ -266,18 +263,20 @@ func TestScheduleActionMapsAgreeWithTheSchemas(t *testing.T) {
 	}
 }
 
-// The row number is the server's: the stored params carry it read-only and
-// required, the payload params cannot carry it, and otherwise the two agree.
+// The row number is the server's: the stored params require it, the payload
+// params cannot carry it, and otherwise the two agree. Server-managed fields are
+// kept off writes by their absence from the payload, never by readOnly
+// (docs/schema-authoring-reference.md).
 func TestScheduleRowNumberIsServerAssigned(t *testing.T) {
 	doc := loadScheduleSpec(t)
 	stored := doc.Components.Schemas["ScheduleParams"].Value
 	payload := doc.Components.Schemas["ScheduleParamsPayload"].Value
 
 	row := stored.Properties["rowNumber"]
-	if row == nil || !row.Value.ReadOnly || row.Value.Min == nil || *row.Value.Min != 1 {
-		t.Fatalf("ScheduleParams.rowNumber must be read-only with minimum 1, got %+v", row)
+	if row == nil || row.Value.Min == nil || *row.Value.Min != 1 {
+		t.Fatalf("ScheduleParams.rowNumber must have minimum 1, got %+v", row)
 	}
-	if !inList(stored.Required, "rowNumber") {
+	if !slices.Contains(stored.Required, "rowNumber") {
 		t.Error("ScheduleParams must require rowNumber")
 	}
 	if _, ok := payload.Properties["rowNumber"]; ok {
@@ -308,14 +307,13 @@ func TestScheduleOutcomeAndDryRunFields(t *testing.T) {
 	root := repoRootDir(t)
 	entity := loadYAMLMap(t, scheduleV1beta3Ent)
 	props := entity["properties"].(map[string]any)
+	payload := loadScheduleSpec(t).Components.Schemas["SchedulePayload"].Value
 	for _, name := range []string{"createdByClient", "lastOutcome", "lastOutcomeEventId"} {
-		p, ok := props[name].(map[string]any)
-		if !ok {
+		if _, ok := props[name].(map[string]any); !ok {
 			t.Errorf("Schedule must carry %s", name)
-			continue
 		}
-		if p["readOnly"] != true {
-			t.Errorf("Schedule.%s must be read-only", name)
+		if _, ok := payload.Properties[name]; ok {
+			t.Errorf("SchedulePayload must not declare the server-managed %s", name)
 		}
 	}
 	if _, ok := props["dryRun"]; !ok {
@@ -400,13 +398,4 @@ func TestOrgScheduleStopPayload(t *testing.T) {
 			}
 		})
 	}
-}
-
-func sortedStringKeys(m map[string]string) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
 }

@@ -127,7 +127,7 @@ paths:
         title: Create a schedule
         scope: schedule:write
         description: >-
-          Creates a schedule: one action that a signed-in desktop app of the organization runs when it is due. Send `name`, `action` (`post`, `invite`, `connect`, `accept`, `withdraw`, `reconcile`, `follow`, `comment`, `analytics` or `report`) and `params`: `profile` (required unless the action is `report`), `platform` (omit for every platform the action supports) and `args`, the action's own options; a key the action does not accept, a platform it does not run on, or `params.rowNumber` answers 400 (the server assigns the row number). For a one-time run leave `recurrence` empty and set `runAt`; a `runAt` of now runs as soon as a desktop app of the organization picks it up, usually within about a minute, while one is online and the organization is not paused or stopped. For a recurring run set `recurrence` (`hourly`, `daily`, `weekly`, `monthly` or `every:<minutes>`) and `timezone`. Set `dryRun` to true to rehearse the action without acting on any platform. A `post` schedule posts every approved, due queue item of its profile and platform; `targetType` and `targetId` are stored but not acted on until the desktop app supports a `content_item` target, so do not rely on them to post one item. When the organization's plan has publish approval, an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 for an AI app: a person creates it in the app. Send an `Idempotency-Key` so a retry is safe: the same key with the same request returns the first result, and with a different request answers 422. A per-organization daily limit on schedules created by AI apps answers 429. Follow a run with `getScheduleById`: `status`, `lastOutcome`, `lastError` and `lastOutcomeEventId` (the event with the run's detail). An `X-Current-Orgid` that is not a UUID answers 400.
+          Creates a schedule: one action that a signed-in desktop app of the organization runs when it is due. Send `name`, `action` (`post`, `invite`, `connect`, `accept`, `withdraw`, `reconcile`, `follow`, `comment`, `analytics` or `report`) and `params`: `profile` (required unless the action is `report`), `platform` (omit for every platform the action supports) and `args`, the action's own options; a key the action does not accept, a platform it does not run on, or `params.rowNumber` answers 400 (the server assigns the row number). For a one-time run leave `recurrence` empty and set `runAt`; a `runAt` of now runs as soon as a desktop app of the organization picks it up, usually within about a minute, while one is online and the organization is not paused or stopped. For a recurring run set `recurrence` (`hourly`, `daily`, `weekly`, `monthly` or `every:<minutes>`) and `timezone`. Set `dryRun` to true to rehearse the action without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. A `post` schedule posts every approved, due queue item of its profile and platform; `targetType` and `targetId` are stored but not acted on until the desktop app supports a `content_item` target. When the organization's plan has publish approval, an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 for an AI app: a person creates it in the app. Send an `Idempotency-Key` so a retry is safe: the same key with the same request returns the first result, and with a different request answers 422. A per-organization daily limit on schedules created by AI apps answers 429. Follow a run with `getScheduleById`: `status`, `lastOutcome`, `lastError` and `lastOutcomeEventId` (the event with the run's detail). An `X-Current-Orgid` that is not a UUID answers 400.
       parameters:
         - $ref: "#/components/parameters/idempotencyKey"
         - $ref: "#/components/parameters/currentOrgId"
@@ -255,7 +255,7 @@ paths:
         scope: schedule:write
         destructive: true
         description: >-
-          Changes the schedule with the given ID. Send `name` and `action` on every call; any other field you omit keeps its stored value. Send `expectedUpdatedAt` with the `updatedAt` of your latest read: a stale value answers 412 and changes nothing. `params`, when sent, replaces the stored params as a whole, so send `profile`, `platform` and `args` together; never send `params.rowNumber`, which the server keeps (sending it answers 400). Pause or resume the schedule with `paused` (and an optional `pauseReason`). Cancel it with `status` `cancelled`: it is never claimed again, a run already in progress finishes, and it stays readable; cancelling needs the Cancel schedule permission. Run a schedule again now with `status` `scheduled`, `nextRunAt` now and `retryCount` 0; a desktop app of the organization usually picks it up within about a minute. Set `dryRun` to rehearse runs without acting on any platform. When the organization's plan has publish approval, a change that leaves an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 for an AI app. An `X-Current-Orgid` that is not a UUID answers 400.
+          Changes the schedule with the given ID. Send `name` and `action` on every call; any other field you omit keeps its stored value. Send `expectedUpdatedAt` with the `updatedAt` of your latest read: a stale value answers 412 and changes nothing. `params`, when sent, replaces the stored params as a whole, so send `profile`, `platform` and `args` together; never send `params.rowNumber`, which the server keeps (sending it answers 400). Pause or resume the schedule with `paused` (and an optional `pauseReason`). Cancel it with `status` `cancelled`: it is never claimed again, a run already in progress finishes, and it stays readable; cancelling needs the Cancel schedule permission. Run a schedule again now with `status` `scheduled`, `nextRunAt` now and `retryCount` 0; a desktop app of the organization usually picks it up within about a minute. Set `dryRun` to rehearse runs without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. When the organization's plan has publish approval, a change that leaves an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 for an AI app. An `X-Current-Orgid` that is not a UUID answers 400.
       description: |
         Updates the client-settable fields present in the payload; an
         omitted optional field keeps its stored value, and `null` clears a
@@ -764,7 +764,7 @@ components:
         invite: Invite connections to follow a page (`args.page`).
         connect: Connect with suggested people.
         accept: Accept pending invitations.
-        withdraw: Withdraw sent invitations older than `args.older_than` days; without `args.apply` it only previews.
+        withdraw: Withdraw sent invitations older than `args.olderThan` days; without `args.apply` it only previews.
         reconcile: Reconcile the connection roster; without `args.apply` it only reports.
         follow: Follow the accounts `args.target` names.
         comment: Comment on a post - the queued comment item, or `args.message` on `args.target`.
@@ -885,28 +885,15 @@ components:
         args:
           $ref: "#/components/schemas/ScheduleArgs"
           x-order: 4
-        riskProfile:
-          $ref: "../posture/api.yml#/components/schemas/Posture"
-          x-go-type: "*posturev1beta3.Posture"
-          x-go-type-import:
-            path: github.com/meshery/schemas/models/v1beta3/posture
-            name: posturev1beta3
-          description: |
-            The Posture the run uses, written for clients that read it from
-            the parameters. The schedule's top-level `posture` wins when both
-            are set.
-          x-oapi-codegen-extra-tags:
-            json: "riskProfile,omitempty"
-          x-order: 5
         heldMaxRetries:
           type: integer
           minimum: 0
           description: |
             Bookkeeping of the posting client: the schedule's own
-            `maxRetries` while the client raised it for one retry its risk
-            profile granted. Written and removed by that client only; other
-            clients leave it out.
-          x-order: 6
+            `maxRetries` while the client raised it for one retry its Posture
+            granted. Written and removed by that client only; other clients
+            leave it out.
+          x-order: 5
 
     ScheduleParams:
       type: object
@@ -921,7 +908,6 @@ components:
           type: integer
           format: int64
           minimum: 1
-          readOnly: true
           description: |
             The schedule's activity number: assigned by the server in the
             create transaction (one more than the highest number the
@@ -944,33 +930,24 @@ components:
         args:
           $ref: "#/components/schemas/ScheduleArgs"
           x-order: 5
-        riskProfile:
-          $ref: "../posture/api.yml#/components/schemas/Posture"
-          x-go-type: "*posturev1beta3.Posture"
-          x-go-type-import:
-            path: github.com/meshery/schemas/models/v1beta3/posture
-            name: posturev1beta3
-          description: The Posture the run uses; the schedule's top-level `posture` wins when both are set.
-          x-oapi-codegen-extra-tags:
-            json: "riskProfile,omitempty"
-          x-order: 6
         heldMaxRetries:
           type: integer
           minimum: 0
           description: Bookkeeping of the posting client while it raised `maxRetries` for one granted retry.
-          x-order: 7
+          x-order: 6
 
     ScheduleArgs:
       type: object
       additionalProperties: false
       description: |
-        The action's own options, keyed by the action's flag names (the
-        names the posting client's command takes, so they keep its
-        snake_case spelling). This schema is the union of every action's
-        keys; the keys one action accepts, and the ones it requires, are the
-        component `x-args-schema` names for it on `ScheduleAction`, and a
-        server refuses a key the action does not accept with 400.
-        `visibility` is accepted on every action.
+        The action's own options, in camelCase; the posting client maps
+        each key to its command's flag (`olderThan` to `--older-than`).
+        This schema is the union of every action's keys; the keys one
+        action accepts, and the ones it requires, are the component
+        `x-args-schema` names for it on `ScheduleAction`, and a server
+        refuses a key the action does not accept with 400. The run's Posture
+        and visibility are not arguments: they are the schedule's `posture`
+        and `visibility`.
       properties:
         target:
           type: string
@@ -1001,7 +978,7 @@ components:
           type: integer
           description: The most people or accounts one run acts on. For `follow`, 0 follows the target alone.
           minimum: 0
-        older_than:
+        olderThan:
           type: integer
           description: For `withdraw`, the age in days an invitation must exceed.
           minimum: 0
@@ -1021,9 +998,14 @@ components:
           description: For `connect`, reconcile the roster first.
         connections:
           type: string
-          description: Path of a connections export on the computer that runs the schedule.
+          description: |
+            File name of a connections export in the desktop app's own data
+            folder, where the app resolves it. A name only: a path (a `/` or
+            `\`, or a leading `.`) is refused, so a write cannot point the app
+            at any other file on the computer that runs the schedule.
           minLength: 1
-          maxLength: 4096
+          maxLength: 255
+          pattern: '^[^/\\.][^/\\]*$'
         exclude:
           type: string
           description: Comma-separated accounts or items the run leaves alone.
@@ -1031,29 +1013,10 @@ components:
           maxLength: 2048
         headless:
           type: boolean
-          description: Run the browser without a window.
-        headed:
-          type: boolean
-          description: Run the browser with a window.
+          description: Run the browser without a window (true) or with one (false). Omitted lets the app choose.
         verbose:
           type: boolean
           description: Write a detailed run log.
-        risk_profile:
-          $ref: "../posture/api.yml#/components/schemas/Posture"
-          x-go-type: "*posturev1beta3.Posture"
-          x-go-type-import:
-            path: github.com/meshery/schemas/models/v1beta3/posture
-            name: posturev1beta3
-          description: The Posture this action runs under, for the actions that take one; `params.riskProfile` and the top-level `posture` win over it.
-          x-go-name: RiskProfile
-          x-oapi-codegen-extra-tags:
-            json: "risk_profile,omitempty"
-        visibility:
-          type: string
-          description: Whether a completed run may appear on the public activity feed (`public`) or not (`private`). The schedule's top-level `visibility` is the Cloud field; this is the posting client's spelling of it.
-          enum:
-            - public
-            - private
 
     ScheduleArgsPost:
       type: object
@@ -1063,19 +1026,8 @@ components:
         target: {type: string, minLength: 1, maxLength: 2048, description: The channel or thread to post to.}
         amplify: {type: string, minLength: 1, maxLength: 2048, description: A URL to amplify instead of posting the queue.}
         exclude: {type: string, minLength: 1, maxLength: 2048, description: Items the run leaves alone.}
-        headless: {type: boolean, description: Run the browser without a window.}
-        headed: {type: boolean, description: Run the browser with a window.}
+        headless: {type: boolean, description: Run the browser without a window (true) or with one (false); omitted lets the app choose.}
         verbose: {type: boolean, description: Write a detailed run log.}
-        risk_profile:
-          $ref: "../posture/api.yml#/components/schemas/Posture"
-          x-go-type: "*posturev1beta3.Posture"
-          x-go-type-import:
-            path: github.com/meshery/schemas/models/v1beta3/posture
-            name: posturev1beta3
-          x-go-name: RiskProfile
-          x-oapi-codegen-extra-tags:
-            json: "risk_profile,omitempty"
-        visibility: {type: string, enum: [public, private], description: Whether a completed run may appear on the public activity feed.}
 
     ScheduleArgsInvite:
       type: object
@@ -1088,19 +1040,8 @@ components:
         source: {type: string, minLength: 1, maxLength: 255, description: Where to find the people to invite.}
         limit: {type: integer, minimum: 0, description: The most people one run invites.}
         exclude: {type: string, minLength: 1, maxLength: 2048, description: People the run leaves alone.}
-        headless: {type: boolean, description: Run the browser without a window.}
-        headed: {type: boolean, description: Run the browser with a window.}
+        headless: {type: boolean, description: Run the browser without a window (true) or with one (false); omitted lets the app choose.}
         verbose: {type: boolean, description: Write a detailed run log.}
-        risk_profile:
-          $ref: "../posture/api.yml#/components/schemas/Posture"
-          x-go-type: "*posturev1beta3.Posture"
-          x-go-type-import:
-            path: github.com/meshery/schemas/models/v1beta3/posture
-            name: posturev1beta3
-          x-go-name: RiskProfile
-          x-oapi-codegen-extra-tags:
-            json: "risk_profile,omitempty"
-        visibility: {type: string, enum: [public, private], description: Whether a completed run may appear on the public activity feed.}
 
     ScheduleArgsConnect:
       type: object
@@ -1110,22 +1051,11 @@ components:
         limit: {type: integer, minimum: 0, description: The most people one run connects with.}
         reconcile: {type: boolean, description: Reconcile the roster first.}
         apply: {type: boolean, description: Act instead of previewing the reconcile.}
-        connections: {type: string, minLength: 1, maxLength: 4096, description: Path of a connections export on the computer that runs the schedule.}
+        connections: {type: string, minLength: 1, maxLength: 255, pattern: '^[^/\\.][^/\\]*$', description: File name of a connections export in the desktop app's data folder; a path is refused.}
         sample: {type: integer, minimum: 0, description: How many roster entries to sample.}
         exclude: {type: string, minLength: 1, maxLength: 2048, description: People the run leaves alone.}
-        headless: {type: boolean, description: Run the browser without a window.}
-        headed: {type: boolean, description: Run the browser with a window.}
+        headless: {type: boolean, description: Run the browser without a window (true) or with one (false); omitted lets the app choose.}
         verbose: {type: boolean, description: Write a detailed run log.}
-        risk_profile:
-          $ref: "../posture/api.yml#/components/schemas/Posture"
-          x-go-type: "*posturev1beta3.Posture"
-          x-go-type-import:
-            path: github.com/meshery/schemas/models/v1beta3/posture
-            name: posturev1beta3
-          x-go-name: RiskProfile
-          x-oapi-codegen-extra-tags:
-            json: "risk_profile,omitempty"
-        visibility: {type: string, enum: [public, private], description: Whether a completed run may appear on the public activity feed.}
 
     ScheduleArgsAccept:
       type: object
@@ -1134,33 +1064,20 @@ components:
       properties:
         limit: {type: integer, minimum: 0, description: The most invitations one run accepts.}
         exclude: {type: string, minLength: 1, maxLength: 2048, description: People the run leaves alone.}
-        headless: {type: boolean, description: Run the browser without a window.}
-        headed: {type: boolean, description: Run the browser with a window.}
+        headless: {type: boolean, description: Run the browser without a window (true) or with one (false); omitted lets the app choose.}
         verbose: {type: boolean, description: Write a detailed run log.}
-        risk_profile:
-          $ref: "../posture/api.yml#/components/schemas/Posture"
-          x-go-type: "*posturev1beta3.Posture"
-          x-go-type-import:
-            path: github.com/meshery/schemas/models/v1beta3/posture
-            name: posturev1beta3
-          x-go-name: RiskProfile
-          x-oapi-codegen-extra-tags:
-            json: "risk_profile,omitempty"
-        visibility: {type: string, enum: [public, private], description: Whether a completed run may appear on the public activity feed.}
 
     ScheduleArgsWithdraw:
       type: object
       additionalProperties: false
       description: The `args` `withdraw` accepts. It takes no Posture.
       properties:
-        older_than: {type: integer, minimum: 0, description: The age in days an invitation must exceed.}
+        olderThan: {type: integer, minimum: 0, description: The age in days an invitation must exceed.}
         limit: {type: integer, minimum: 0, description: The most invitations one run withdraws.}
         apply: {type: boolean, description: Withdraw instead of previewing.}
         exclude: {type: string, minLength: 1, maxLength: 2048, description: People the run leaves alone.}
-        headless: {type: boolean, description: Run the browser without a window.}
-        headed: {type: boolean, description: Run the browser with a window.}
+        headless: {type: boolean, description: Run the browser without a window (true) or with one (false); omitted lets the app choose.}
         verbose: {type: boolean, description: Write a detailed run log.}
-        visibility: {type: string, enum: [public, private], description: Whether a completed run may appear on the public activity feed.}
 
     ScheduleArgsReconcile:
       type: object
@@ -1168,11 +1085,10 @@ components:
       description: The `args` `reconcile` accepts. It takes no Posture.
       properties:
         apply: {type: boolean, description: Act instead of reporting.}
-        connections: {type: string, minLength: 1, maxLength: 4096, description: Path of a connections export on the computer that runs the schedule.}
+        connections: {type: string, minLength: 1, maxLength: 255, pattern: '^[^/\\.][^/\\]*$', description: File name of a connections export in the desktop app's data folder; a path is refused.}
         sample: {type: integer, minimum: 0, description: How many roster entries to sample.}
         exclude: {type: string, minLength: 1, maxLength: 2048, description: People the run leaves alone.}
         verbose: {type: boolean, description: Write a detailed run log.}
-        visibility: {type: string, enum: [public, private], description: Whether a completed run may appear on the public activity feed.}
 
     ScheduleArgsFollow:
       type: object
@@ -1184,19 +1100,8 @@ components:
         target: {type: string, minLength: 1, maxLength: 2048, description: The accounts to follow.}
         limit: {type: integer, minimum: 0, description: The most accounts one run follows; 0 follows the target alone.}
         exclude: {type: string, minLength: 1, maxLength: 2048, description: Accounts the run leaves alone.}
-        headless: {type: boolean, description: Run the browser without a window.}
-        headed: {type: boolean, description: Run the browser with a window.}
+        headless: {type: boolean, description: Run the browser without a window (true) or with one (false); omitted lets the app choose.}
         verbose: {type: boolean, description: Write a detailed run log.}
-        risk_profile:
-          $ref: "../posture/api.yml#/components/schemas/Posture"
-          x-go-type: "*posturev1beta3.Posture"
-          x-go-type-import:
-            path: github.com/meshery/schemas/models/v1beta3/posture
-            name: posturev1beta3
-          x-go-name: RiskProfile
-          x-oapi-codegen-extra-tags:
-            json: "risk_profile,omitempty"
-        visibility: {type: string, enum: [public, private], description: Whether a completed run may appear on the public activity feed.}
 
     ScheduleArgsComment:
       type: object
@@ -1206,19 +1111,8 @@ components:
         target: {type: string, minLength: 1, maxLength: 2048, description: The URL of the post to comment on.}
         message: {type: string, minLength: 1, maxLength: 10000, description: The comment text.}
         exclude: {type: string, minLength: 1, maxLength: 2048, description: Items the run leaves alone.}
-        headless: {type: boolean, description: Run the browser without a window.}
-        headed: {type: boolean, description: Run the browser with a window.}
+        headless: {type: boolean, description: Run the browser without a window (true) or with one (false); omitted lets the app choose.}
         verbose: {type: boolean, description: Write a detailed run log.}
-        risk_profile:
-          $ref: "../posture/api.yml#/components/schemas/Posture"
-          x-go-type: "*posturev1beta3.Posture"
-          x-go-type-import:
-            path: github.com/meshery/schemas/models/v1beta3/posture
-            name: posturev1beta3
-          x-go-name: RiskProfile
-          x-oapi-codegen-extra-tags:
-            json: "risk_profile,omitempty"
-        visibility: {type: string, enum: [public, private], description: Whether a completed run may appear on the public activity feed.}
 
     ScheduleArgsAnalytics:
       type: object
@@ -1227,10 +1121,8 @@ components:
       properties:
         lookback: {type: integer, minimum: 0, description: How many days back to collect.}
         exclude: {type: string, minLength: 1, maxLength: 2048, description: Items the run leaves alone.}
-        headless: {type: boolean, description: Run the browser without a window.}
-        headed: {type: boolean, description: Run the browser with a window.}
+        headless: {type: boolean, description: Run the browser without a window (true) or with one (false); omitted lets the app choose.}
         verbose: {type: boolean, description: Write a detailed run log.}
-        visibility: {type: string, enum: [public, private], description: Whether a completed run may appear on the public activity feed.}
 
     ScheduleArgsReport:
       type: object
@@ -1239,7 +1131,6 @@ components:
       properties:
         exclude: {type: string, minLength: 1, maxLength: 2048, description: Items the report leaves out.}
         verbose: {type: boolean, description: Write a detailed run log.}
-        visibility: {type: string, enum: [public, private], description: Whether a completed run may appear on the public activity feed.}
 
     SchedulePayload:
       type: object

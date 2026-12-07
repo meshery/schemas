@@ -406,6 +406,8 @@ paths:
           $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
+        "429":
+          $ref: "../core/api.yml#/components/responses/MeshkitError429"
         "500":
           $ref: "#/components/responses/500"
     put:
@@ -469,6 +471,8 @@ paths:
           $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
+        "429":
+          $ref: "../core/api.yml#/components/responses/MeshkitError429"
         "500":
           $ref: "#/components/responses/500"
 
