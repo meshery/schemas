@@ -31,7 +31,11 @@ import (
 //     tools, so an AI app can never decide its own request),
 //   - is a DELETE (the hosted server exposes no delete tool),
 //   - does not accept the optional `X-Current-Orgid` header, which selects the
-//     organization the call acts in, or
+//     organization the call acts in,
+//   - declares a header a tool cannot send: a tool's only header arguments
+//     are `X-Current-Orgid` and, on a POST, `Idempotency-Key`; an optional
+//     `If-Match` on a PUT is accepted for HTTP clients and is never a tool
+//     argument (the tool sends a body precondition instead), or
 //   - has a value outside the extension schema (a missing `expose`, an unknown
 //     key such as a hand-written read-only flag, or a `description` that is
 //     empty, too long, or, on a GET, does not start with "Read-only."),
@@ -59,6 +63,11 @@ const (
 	// mcpOutputSchemaPrefix opens every x-mcp.outputSchema: a component
 	// schema of the same document.
 	mcpOutputSchemaPrefix = "#/components/schemas/"
+
+	// mcpHTTPOnlyPreconditionField is the one header an annotated PUT may
+	// declare beyond the tool arguments: optional, for HTTP clients that read
+	// an ETag. A tool never sends it.
+	mcpHTTPOnlyPreconditionField = "If-Match"
 )
 
 // mcpValueKeys are the keys an x-mcp value may carry
@@ -246,6 +255,9 @@ func lintMcpOperations(filePath string, doc *openapi3.T, scopes map[string]bool)
 			if !acceptsOptionalHeader(item, op, mcpOrganizationField) {
 				fail("the operation does not accept the optional %s header (reference the shared currentOrgId parameter)", mcpOrganizationField)
 			}
+			for _, msg := range mcpHeaderProblems(method, item, op) {
+				fail("%s", msg)
+			}
 
 			value, isMap := raw.(map[string]any)
 			if !isMap {
@@ -296,6 +308,50 @@ func lintMcpOperations(filePath string, doc *openapi3.T, scopes map[string]bool)
 		}
 	}
 	return out
+}
+
+// mcpHeaderProblems checks the header parameters of an annotated operation.
+// A tool sets only two headers, X-Current-Orgid (the organizationId argument)
+// and, on a POST, Idempotency-Key (the idempotencyKey argument). A PUT may
+// also accept an optional If-Match for HTTP clients; the tool never sends it,
+// so the operation must offer a body precondition in its place. Any other
+// header, or a required one, would be an argument the hosted server cannot
+// build.
+func mcpHeaderProblems(method string, item *openapi3.PathItem, op *openapi3.Operation) []string {
+	var problems []string
+	seen := map[string]bool{}
+	for _, params := range []openapi3.Parameters{op.Parameters, item.Parameters} {
+		for _, ref := range params {
+			if ref == nil || ref.Value == nil || ref.Value.In != "header" {
+				continue
+			}
+			p := ref.Value
+			key := strings.ToLower(p.Name)
+			if seen[key] {
+				continue // an operation-level parameter overrides the path-level one
+			}
+			seen[key] = true
+			switch {
+			case strings.EqualFold(p.Name, mcpOrganizationField):
+				// checked by acceptsOptionalHeader
+			case strings.EqualFold(p.Name, mcpIdempotencyField):
+				if method != "post" {
+					problems = append(problems, fmt.Sprintf("header %s is a tool argument only on a POST", p.Name))
+				} else if p.Required {
+					problems = append(problems, fmt.Sprintf("header %s must be optional", p.Name))
+				}
+			case strings.EqualFold(p.Name, mcpHTTPOnlyPreconditionField):
+				if method != "put" {
+					problems = append(problems, fmt.Sprintf("header %s is accepted only on a PUT, for HTTP clients", p.Name))
+				} else if p.Required {
+					problems = append(problems, fmt.Sprintf("header %s must be optional: a tool never sends it", p.Name))
+				}
+			default:
+				problems = append(problems, fmt.Sprintf("header %s is not one a tool can send; a tool's header arguments are %s and, on a POST, %s", p.Name, mcpOrganizationField, mcpIdempotencyField))
+			}
+		}
+	}
+	return problems
 }
 
 // mcpHintDefaults are the MCP tool hints an operation gets from its method

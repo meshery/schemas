@@ -35,18 +35,26 @@ var hostedMcpReads = map[string]string{
 	"listMediaAssets":           "content:read",
 	"getMediaAsset":             "content:read",
 	"getMediaAssetQuota":        "content:read",
+	"getOrgSchedulePause":       "schedule:read",
+	"getOrgScheduleStop":        "schedule:read",
 }
 
 // hostedMcpWrites is every POST or PUT operation that carries x-mcp: the two
-// content item writes (U6 of the hosted MCP design) and the media asset
-// writes createMediaAsset and completeMediaAsset. No tool approves or denies,
-// so a hold on an AI app's write is lifted only by a person, and none deletes
-// or shortens a retention (updateMediaAsset is not a tool).
+// content item writes (U6 of the hosted MCP design), the media asset writes
+// createMediaAsset and completeMediaAsset, the schedule writes createSchedule
+// and updateSchedule (which also pauses and cancels one schedule), and the
+// narrow organization-wide pause and stop. No tool approves or denies, so a
+// hold on an AI app's write is lifted only by a person, and none deletes or
+// shortens a retention (updateMediaAsset is not a tool).
 var hostedMcpWrites = map[string]string{
-	"insertContentItem":  "content:write",
-	"updateContentItem":  "content:write",
-	"createMediaAsset":   "content:write",
-	"completeMediaAsset": "content:write",
+	"insertContentItem":      "content:write",
+	"updateContentItem":      "content:write",
+	"createMediaAsset":       "content:write",
+	"completeMediaAsset":     "content:write",
+	"createSchedule":         "schedule:write",
+	"updateSchedule":         "schedule:write",
+	"updateOrgSchedulePause": "controls:write",
+	"updateOrgScheduleStop":  "controls:write",
 }
 
 // hostedMcpTools is every x-mcp operation, reads and writes.
@@ -184,10 +192,9 @@ func TestHostedMcpOperationsAreExactlyTheHostedReads(t *testing.T) {
 // approve or deny its own work (Rule 48 refuses these two as well). The broad
 // organization writes also change branding, links, membership and
 // preferences, and are role gated rather than key gated, so no scope keychain
-// can bound them: the narrow updateOrgSchedulePause carries the organization
-// pause instead. listRequests, getRequest, createSchedule, updateSchedule and
-// updateOrgSchedulePause are not on this list: they may be annotated, under
-// approvals:read, schedule:write and controls:write.
+// can bound them: the narrow updateOrgSchedulePause and updateOrgScheduleStop
+// carry the organization pause and stop instead. listRequests and getRequest
+// are not on this list: they may be annotated under approvals:read.
 var mcpNeverAnnotated = map[string]string{
 	"approveRequest":      "approving a request is a human act in the app",
 	"denyRequest":         "denying a request is a human act in the app",
@@ -311,10 +318,11 @@ func TestSharedHeaderParameters(t *testing.T) {
 
 // A retry that arrives while the first request with its key is still being
 // processed answers 409 with the distinct in-flight body, and both operations
-// that take Idempotency-Key declare it. createSchedule reaches it through the
-// shared IdempotencyKeyInFlight response in v1beta2 core. insertContentItem
-// declares its own InsertConflict, which is the shared in-flight body or its
-// content-specific permanent conflicts, so a client tells the cases apart by code.
+// that take Idempotency-Key declare it. createSchedule declares its own
+// CreateConflict, the shared in-flight body or the shared organization
+// selection body. insertContentItem declares its own InsertConflict, which is
+// the shared in-flight body or its content-specific permanent conflicts, so a
+// client tells the cases apart by code.
 func TestIdempotencyKeyInFlightIsDeclared(t *testing.T) {
 	root := repoRootDir(t)
 	core := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta2/core/api.yml"))
@@ -360,12 +368,21 @@ func TestIdempotencyKeyInFlightIsDeclared(t *testing.T) {
 		t.Errorf("ContentItemInsertConflict codes = %v, want %v (the in-flight code lives in IdempotencyKeyInFlightError)", codes, want)
 	}
 
+	// createSchedule: its 409 body is the core in-flight body or the core
+	// organization selection body, both referenced rather than copied. It has
+	// no permanent conflict: the server assigns the row number.
 	schedule := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta3/schedule/api.yml"))
-	if got := mustValue(mustLookup(t, schedule, "paths", "/api/schedules", "post", "responses", "409"), "$ref"); got != "#/components/responses/IdempotencyKeyInFlight" {
-		t.Errorf("createSchedule 409 $ref = %v, want IdempotencyKeyInFlight", got)
+	if got := mustValue(mustLookup(t, schedule, "paths", "/api/schedules", "post", "responses", "409"), "$ref"); got != "#/components/responses/CreateConflict" {
+		t.Errorf("createSchedule 409 $ref = %v, want CreateConflict", got)
 	}
-	if got := mustValue(mustLookup(t, schedule, "components", "responses", "IdempotencyKeyInFlight"), "$ref"); got != "../../v1beta2/core/api.yml#/components/responses/IdempotencyKeyInFlight" {
-		t.Errorf("schedule IdempotencyKeyInFlight must reuse the core response, got %v", got)
+	scheduleBranches, _ := mustLookup(t, schedule, "components", "responses", "CreateConflict", "content", "application/json", "schema", "oneOf").([]any)
+	var scheduleRefs []string
+	for _, branch := range scheduleBranches {
+		scheduleRefs = append(scheduleRefs, fmt.Sprint(mustValue(branch, "$ref")))
+	}
+	wantScheduleRefs := []string{"../../v1beta2/core/api.yml#/components/schemas/IdempotencyKeyInFlightError", "../../v1beta2/core/api.yml#/components/schemas/OrganizationSelectionRequiredError"}
+	if !reflect.DeepEqual(scheduleRefs, wantScheduleRefs) {
+		t.Errorf("schedule CreateConflict oneOf refs = %v, want %v", scheduleRefs, wantScheduleRefs)
 	}
 }
 
@@ -491,17 +508,17 @@ func TestOrganizationSelectionRequiredIsDeclared(t *testing.T) {
 		t.Errorf("core OrganizationSelectionRequired must carry the selection body, got %v", got)
 	}
 
-	// Every x-mcp read that accepts currentOrgId declares the 409, except
-	// getFeaturesByOrganization: its path orgId always names the acting
-	// organization, so the 409 can never apply.
-	const pathOrgException = "getFeaturesByOrganization"
+	// Every x-mcp read that accepts currentOrgId declares the 409, except the
+	// reads whose path orgId always names the acting organization, so the 409
+	// can never apply.
+	pathOrgExceptions := map[string]bool{"getFeaturesByOrganization": true, "getOrgSchedulePause": true, "getOrgScheduleStop": true}
 	checked := 0
 	seen := map[string]bool{}
 	for _, op := range hostedMcpReadOperations(t, root) {
 		if _, isWrite := hostedMcpWrites[op.id]; isWrite {
 			continue // the writes declare the selection body in their own conflict responses, below
 		}
-		if op.id == pathOrgException {
+		if pathOrgExceptions[op.id] {
 			if responses, ok := mappingValue(op.op, "responses"); ok {
 				if _, has409 := mappingValue(responses, "409"); has409 {
 					t.Errorf("%s must not declare 409 OrganizationSelectionRequired; the path already names the organization", op.id)
@@ -525,11 +542,13 @@ func TestOrganizationSelectionRequiredIsDeclared(t *testing.T) {
 		seen[op.id] = true
 		checked++
 	}
-	if _, ok := seen[pathOrgException]; !ok {
-		t.Errorf("hosted reads did not include %s; scan would miss the path-org exception", pathOrgException)
+	for id := range pathOrgExceptions {
+		if _, ok := seen[id]; !ok {
+			t.Errorf("hosted reads did not include %s; scan would miss the path-org exception", id)
+		}
 	}
-	if want := len(hostedMcpReads) - 1; checked != want {
-		t.Errorf("checked %d hosted reads, want %d (every x-mcp read except %s)", checked, want, pathOrgException)
+	if want := len(hostedMcpReads) - len(pathOrgExceptions); checked != want {
+		t.Errorf("checked %d hosted reads, want %d (every x-mcp read except %v)", checked, want, sortedBoolKeys(pathOrgExceptions))
 	}
 }
 
@@ -913,6 +932,9 @@ func TestOperationsWithUuidParametersDeclare400(t *testing.T) {
 		"listMediaAssets": true, "getMediaAsset": true, "getMediaAssetQuota": true,
 		"createMediaAsset": true, "completeMediaAsset": true, "updateMediaAsset": true,
 		"deleteMediaAsset": true, "getMediaAssetDownload": true,
+		"createSchedule": true, "updateSchedule": true,
+		"getOrgSchedulePause": true, "updateOrgSchedulePause": true,
+		"getOrgScheduleStop": true, "updateOrgScheduleStop": true,
 	}
 	seen := map[string]bool{}
 	walkBundledConstructDocs(root, func(relPath string, doc *openapi3.T, loadErr error) {
@@ -985,14 +1007,47 @@ func TestOrganizationSelectorIsDeclared(t *testing.T) {
 		}
 	}
 
-	// An operation that takes its organization in the path and declares no
-	// X-Current-Orgid checks membership in that organization, and says so. The
-	// rule in the doc above covers only the operations that declare the header.
+	// The organization schedule pause and stop take their organization in the
+	// path and, as hosted tools, X-Current-Orgid too: both, the 400 a
+	// mismatch answers, the 403 a missing key answers, and a description that
+	// states the mismatch rule.
 	orgDoc := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta2/organization/api.yml"))
-	pause := mustLookup(t, orgDoc, "paths", "/api/identity/orgs/{orgId}/schedule-pause", "put")
-	for _, p := range mustValue(pause, "parameters").([]any) {
-		if ref := fmt.Sprint(mustValue(p, "$ref")); strings.HasSuffix(ref, "currentOrgId") {
-			t.Errorf("updateOrgSchedulePause must not declare X-Current-Orgid, got %s", ref)
+	stopDoc := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta3/schedule_stop/api.yml"))
+	controls := []struct {
+		operationID string
+		op          any
+	}{
+		{"getOrgSchedulePause", mustLookup(t, orgDoc, "paths", "/api/identity/orgs/{orgId}/schedule-pause", "get")},
+		{"updateOrgSchedulePause", mustLookup(t, orgDoc, "paths", "/api/identity/orgs/{orgId}/schedule-pause", "put")},
+		{"getOrgScheduleStop", mustLookup(t, stopDoc, "paths", "/api/identity/orgs/{orgId}/schedule-stop", "get")},
+		{"updateOrgScheduleStop", mustLookup(t, stopDoc, "paths", "/api/identity/orgs/{orgId}/schedule-stop", "put")},
+	}
+	for _, tc := range controls {
+		if got := mustValue(tc.op, "operationId"); got != tc.operationID {
+			t.Fatalf("operation has operationId %v, want %s", got, tc.operationID)
+		}
+		var takesOrgID, takesCurrentOrg bool
+		for _, p := range mustValue(tc.op, "parameters").([]any) {
+			ref := fmt.Sprint(mustValue(p, "$ref"))
+			takesOrgID = takesOrgID || ref == "#/components/parameters/orgId"
+			// The organization construct references the core header directly:
+			// a components alias there would change its generated Go types.
+			takesCurrentOrg = takesCurrentOrg || strings.HasSuffix(ref, "core/api.yml#/components/parameters/currentOrgId") || ref == "#/components/parameters/currentOrgId"
+		}
+		if !takesOrgID || !takesCurrentOrg {
+			t.Errorf("%s must take the path orgId and the optional X-Current-Orgid header", tc.operationID)
+		}
+		for _, code := range []string{"400", "403", "404"} {
+			if _, ok := mappingValue(mustLookup(t, tc.op, "responses"), code); !ok {
+				t.Errorf("%s must declare %s", tc.operationID, code)
+			}
+		}
+		if _, has409 := mappingValue(mustLookup(t, tc.op, "responses"), "409"); has409 {
+			t.Errorf("%s must not declare 409: its path names the organization", tc.operationID)
+		}
+		desc := fmt.Sprint(mustLookup(t, tc.op, "x-mcp", "description"))
+		if !strings.Contains(desc, "must name the same organization as `orgId`, else 400") {
+			t.Errorf("%s x-mcp.description must state the header and path mismatch rule, got %q", tc.operationID, desc)
 		}
 	}
 }

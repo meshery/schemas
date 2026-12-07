@@ -118,7 +118,13 @@ An operation with `x-mcp` fails `make validate-schemas` unless:
    request is a human act in the app and never a tool, so an AI app cannot
    decide its own request.
 5. It is not a DELETE. The hosted server exposes no delete tool.
-6. It accepts the optional `X-Current-Orgid` header (below).
+6. It accepts the optional `X-Current-Orgid` header (below), and declares no
+   header a tool cannot send: a tool's header arguments are `X-Current-Orgid`
+   and, on a POST, an optional `Idempotency-Key`. A PUT may also accept an
+   optional `If-Match` for HTTP clients; the tool never sends it, so the
+   operation offers a body precondition (`expectedUpdatedAt` on
+   `updateSchedule`, `expectedFingerprint` on `updateContentItem`). Any other
+   header, or a required one, is refused.
 7. Its value matches the extension schema: `expose` is a boolean, `title` is a
    non-empty string when present, `description` is a non-empty string of at
    most 2000 characters that, on a GET, starts with "Read-only." when present, and no
@@ -161,6 +167,21 @@ cannot silently hide unchecked operations; only a spec that loads and carries
 | `getMediaAssetQuota` | v1beta3/media_asset | `GET /api/media-assets/quota` | `content:read` |
 | `createMediaAsset` | v1beta3/media_asset | `POST /api/media-assets` | `content:write` |
 | `completeMediaAsset` | v1beta3/media_asset | `POST /api/media-assets/{mediaAssetId}/complete` | `content:write` |
+| `createSchedule` | v1beta3/schedule | `POST /api/schedules` | `schedule:write` |
+| `updateSchedule` | v1beta3/schedule | `PUT /api/schedules/{scheduleId}` | `schedule:write` (`destructive`: it cancels) |
+| `getOrgSchedulePause` | v1beta2/organization | `GET /api/identity/orgs/{orgId}/schedule-pause` | `schedule:read` |
+| `updateOrgSchedulePause` | v1beta2/organization | `PUT /api/identity/orgs/{orgId}/schedule-pause` | `controls:write` |
+| `getOrgScheduleStop` | v1beta3/schedule_stop | `GET /api/identity/orgs/{orgId}/schedule-stop` | `schedule:read` |
+| `updateOrgScheduleStop` | v1beta3/schedule_stop | `PUT /api/identity/orgs/{orgId}/schedule-stop` | `controls:write` (`destructive`) |
+
+The schedule tools write one schedule: its action is a schedulable command,
+its `params` have a typed layout with a server-assigned `rowNumber`, a one-time
+schedule with `runAt` now is the run-now path, `dryRun` rehearses, and
+`status` `cancelled` cancels (with the Cancel schedule key). When the plan has
+publish approval, an AI app's ad-hoc engagement schedule that is not a dry run
+answers `403`. The contract is [schedule-contract.md](schedule-contract.md).
+The four organization controls are in
+[schedule-pause-contract.md](schedule-pause-contract.md).
 
 The media asset tools let a client upload a file that a content item then
 posts; see "Hosted MCP tools" in [media-asset-contract.md](media-asset-contract.md).
@@ -239,13 +260,9 @@ never carry `x-mcp`, with the reason:
 Every DELETE is refused by Rule 48 as well; retracting a content item and
 cancelling a schedule are state changes (POST or PUT), never a delete.
 
-These are not on the list and may be annotated, each under a scope whose
-keychain already carries the key its route checks: `listRequests` and
-`getRequest` (`approvals:read`), `createSchedule` and `updateSchedule`
-(`schedule:write`), and `updateOrgSchedulePause` (`controls:write`; it also
-needs the optional `X-Current-Orgid` header first, see
-[schedule-pause-contract.md](schedule-pause-contract.md)). Annotating one is
-the usual recipe under [Adding a tool](#adding-a-tool).
+`listRequests` and `getRequest` are not on the list and may be annotated under
+`approvals:read`, whose keychain already carries the key their routes check.
+Annotating one is the usual recipe under [Adding a tool](#adding-a-tool).
 
 ## Scopes are keychains
 
@@ -403,12 +420,13 @@ A UUID-constrained parameter that is not a UUID answers `400` on every hosted
 read: `X-Current-Orgid` on every x-mcp read, `threadId` on `listContentItems`. Each
 hosted read declares the `400`, as does `getRequest` for `requestId`.
 
-This rule covers the operations that declare `X-Current-Orgid`. An operation
-that takes an organization in its path and does not declare the header, such
-as `updateOrgSchedulePause`, checks instead that the caller is a live member of
-the organization in its path: a caller who is not receives `404`, the same
-answer as an unknown resource, and the operation's permission check runs in
-that organization.
+This rule covers the operations that declare `X-Current-Orgid`, including the
+organization schedule pause and stop, which take the path `orgId` too and
+declare no `409`. An operation that takes an organization in its path and does
+not declare the header checks instead that the caller is a live member of the
+organization in its path: a caller who is not receives `404`, the same answer
+as an unknown resource, and the operation's permission check runs in that
+organization.
 
 ## `Idempotency-Key`
 
@@ -448,8 +466,10 @@ It is not a `MeshkitError`, because a MeshKit `code` is an unstable
 component-scoped identifier and cannot carry a contract value. Clients tell the
 in-flight case by that `code`.
 
-- `createSchedule` declares the shared `IdempotencyKeyInFlight` response, which
-  carries that body.
+- `createSchedule` declares its own `CreateConflict` response. Its body is the
+  shared `IdempotencyKeyInFlightError` or the shared
+  `OrganizationSelectionRequiredError`; it has no permanent conflict, because
+  the server assigns the row number.
 - `insertContentItem` declares its own `InsertConflict` response. Its body is
   one of three bodies: `ContentItemInsertConflict`, whose `code` is one of the
   two permanent codes; the shared `IdempotencyKeyInFlightError` from
@@ -475,9 +495,9 @@ insert codes.
 3. Run `make validate-schemas`. Rule 48 names anything missing.
 4. Add the operation to `hostedMcpReads` (a GET) or `hostedMcpWrites` (every
    POST or PUT tool: the two content item writes that queue content for
-   approval, and the media asset writes `createMediaAsset` and
-   `completeMediaAsset`) in
-   `validation/mcp_operation_contract_test.go`.
+   approval, the media asset writes `createMediaAsset` and
+   `completeMediaAsset`, the schedule writes and the organization pause and
+   stop) in `validation/mcp_operation_contract_test.go`.
 
 A new scope is a new keychain: add the keychain and keys to
 `build/permissions.csv` above its last row (and the same rows to the canonical

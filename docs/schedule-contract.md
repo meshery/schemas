@@ -1,0 +1,156 @@
+# Schedule contract
+
+`schemas/constructs/v1beta3/schedule` is an organization schedule: one action
+that a worker (the posting client's desktop app) runs when it is due, once or
+on a recurrence. This page is the contract a server, a worker and a hosted MCP
+client hold in common. The organization-wide pause and stop are in
+[schedule-pause-contract.md](schedule-pause-contract.md); claims are in
+[claim-contract.md](claim-contract.md).
+
+## The action and its parameters
+
+`action` is one of the schedulable commands, the enum `ScheduleAction`:
+`post`, `invite`, `connect`, `accept`, `withdraw`, `reconcile`, `follow`,
+`comment`, `analytics`, `report`. Anything else (unfollow, find, star, send,
+session checks, sign-in) cannot be scheduled. A write with another action is
+refused with `400`.
+
+`params` has a typed layout. A write sends `ScheduleParamsPayload` (closed); a
+read returns `ScheduleParams`:
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `rowNumber` | integer >= 1, read-only | The activity number. Server-assigned, never written by a client (below). |
+| `profile` | string | The publishing profile the action runs as. Required unless the action is `report`. A comma-separated list or `all` only for the actions in `x-multi-profile`. |
+| `platform` | `SchedulePlatform` | The platform to run on. Omitted reads as `all`. Must be one the action lists in `x-platforms`. |
+| `driverMode` | `ScheduleDriverMode` | How the app drives the browser. Omitted reads as `default`. |
+| `args` | `ScheduleArgs` | The action's own options (below). |
+| `riskProfile` | `Posture` | The Posture of the run. The top-level `posture` wins when both are set. |
+| `heldMaxRetries` | integer | Bookkeeping the worker writes around a granted retry. Other clients leave it out. |
+
+A `params` sent on update replaces the stored params as a whole, except
+`rowNumber`, which the server keeps.
+
+### Per-action arguments are data
+
+`ScheduleAction` carries four maps keyed by action, in the way `RequestKind`
+carries `x-decision-key`:
+
+- `x-args-schema` names the component schema of the action's `args`
+  (`ScheduleArgsPost`, `ScheduleArgsInvite`, ...). Each is closed and lists
+  the keys the action accepts, their types and the ones it requires (`invite`
+  requires `page`, `follow` requires `target`).
+- `x-platforms` lists the platforms the action runs on, `all` among them.
+- `x-multi-profile` lists the actions whose `profile` may be a list or `all`.
+- `x-ad-hoc` marks the ad-hoc engagement schedules (approval, below).
+
+`ScheduleArgs`, the type of `params.args`, is the union of every action's keys
+so a payload has one generated type; a server checks `args` against the
+action's own schema and refuses a key the action does not accept, a missing
+required key and a platform the action does not run on with `400`. The keys
+keep the worker command's snake_case flag names (`older_than`,
+`risk_profile`): they are the names the worker matches, and rows already
+stored use them. Rule 6 reports them as style debt; renaming them is a
+version change of the worker's argument format, not of this construct.
+`visibility` (`public` or `private`) is accepted on every action. `dry_run`
+is not an argument: a rehearsal is the schedule's `dryRun`.
+
+`validation/schedule_hosted_contract_test.go` keeps the maps and the schemas in
+step and runs valid and invalid write examples through the same checks a
+server makes.
+
+The schedulable set and each action's arguments mirror the worker's activity
+catalog (`ALLOWED_COMMANDS` in the posting client). A command or argument the
+worker gains is added here first, then served.
+
+## The row number is the server's
+
+`params.rowNumber` is assigned in the create transaction: one more than the
+highest number the organization's schedules have used, soft-deleted ones
+included, so concurrent creates never get the same number and a deleted
+schedule's number is not handed out again. It is unique among the live
+schedules of the organization (a server enforces it with a unique index). A
+write that carries `params.rowNumber` is refused with `400`: there is no
+client-chosen number and so no duplicate. An update keeps the stored number.
+
+## One-time, recurring and run-now
+
+- One-time: `recurrence` empty (or `once`, `none`) and a `runAt`.
+- Run now: a one-time schedule whose `runAt` is now or past. A worker of the
+  organization that is online picks it up at its next scan, at most about a
+  minute later, unless the organization is paused or stopped, the schedule is
+  paused, or a worker-side hold (quiet hours, caps) applies.
+- Recurring: `recurrence` `hourly`, `daily`, `weekly`, `monthly` or
+  `every:<minutes>`, with `timezone`.
+- Run an existing schedule again: `status` `scheduled`, `nextRunAt` now,
+  `retryCount` 0.
+
+`targetType` and `targetId` are stored and checked (`content_item` or
+`profile`, live in the organization), but the worker does not act on them
+yet: a `post` schedule posts every approved, due queue item of its profile and
+platform. A `content_item` target is honored once the worker supports it.
+
+## Claim, outcome and the run's detail
+
+Taking a schedule's claim sets `status` `running`. Releasing it records the
+run on the schedule: `lastRunAt`, `lastError`, `lastOutcome` (the release
+`outcome`: `completed`, `failed`, `cancelled`) and `lastOutcomeEventId` (the
+release `outcomeEventId`, the event with the run's detail). `lastOutcome`
+survives a recurring schedule's return to `scheduled`, so it always says how
+the last run went. A worker sends `outcomeEventId` with every release it can.
+
+## Dry run
+
+`dryRun` true makes every run a rehearsal: the worker walks the action without
+acting on any platform, records nothing as done, and releases the claim with
+the rehearsal's outcome and event. A worker that cannot rehearse an action
+never claims a dry-run schedule. A dry-run schedule is never held by the
+approval rule.
+
+## Cancel is a state change
+
+`status` `cancelled` on `updateSchedule` cancels a schedule; there is no
+delete tool. Moving a schedule into `cancelled` takes the Cancel schedule key
+(Workflow Management / Schedules, in the `schedule:write` keychain) besides
+Edit schedule. A cancelled schedule loses its `nextRunAt`, is refused by the
+claim (`409`), and stays readable. A run already holding the claim finishes,
+and its release leaves the schedule `cancelled`. Re-arm it with `status`
+`scheduled` and a `nextRunAt`. A client writes only `pending`, `scheduled` and
+`cancelled` (`ScheduleWritableStatus`).
+
+## Approval of ad-hoc engagement
+
+An ad-hoc engagement schedule acts on an audience nobody queued content for:
+`follow`, `invite`, `connect` and `accept` always, a `post` with
+`args.amplify`, and a `comment` with `args.message` (`x-ad-hoc`). When the
+organization's plan has publish approval, a write by an AI app (an OAuth
+client) that leaves such a schedule with `dryRun` false is refused with `403`
+and nothing is stored; a person creates it in the app. A person's write, and
+any write when the plan has no publish approval, is stored.
+
+This is the interim rule. The intended rule holds the row for a person's
+decision through a `schedule_approval` request kind, as content items do; that
+kind needs its own deciding key in the permissions sheet, which does not exist
+yet. Until it does, the refusal keeps an AI app from scheduling engagement the
+plan says a person must approve.
+
+## Hosted MCP tools
+
+| Tool | Scope | Hints |
+| --- | --- | --- |
+| `listSchedules`, `getScheduleById` | `schedule:read` | read-only |
+| `createSchedule` | `schedule:write` | idempotent through `Idempotency-Key` |
+| `updateSchedule` | `schedule:write` | destructive (it cancels) |
+
+`updateSchedule` accepts `If-Match` for HTTP clients; a tool cannot send
+headers other than `X-Current-Orgid` and `Idempotency-Key`, so it sends
+`expectedUpdatedAt` (the `updatedAt` of its latest read) instead, and a stale
+value answers `412`. A per-organization daily limit on schedules created by AI
+apps (`createdByClient`) answers `429`.
+
+## Fields Cloud stores
+
+`posture` and `visibility` are part of the contract and stored by the server
+as columns, like `dryRun`, `createdByClient`, `lastOutcome` and
+`lastOutcomeEventId`. A server that does not store one yet refuses it on a
+write rather than dropping it.
