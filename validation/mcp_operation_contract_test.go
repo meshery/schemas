@@ -51,7 +51,6 @@ var hostedMcpReads = map[string]string{
 	"getRequest":   "approvals:read",
 	// Identity and fleet.
 	"getOrgs":                             "account:read",
-	"getBlowhornHealth":                   "account:read",
 	"getDesktopConnectionsOfOrganization": "connections:read",
 	// Analytics: typed reads over the analytics ledgers and the run records,
 	// and the entitlement summary (docs/analytics-contract.md).
@@ -967,7 +966,7 @@ func TestOperationsWithUuidParametersDeclare400(t *testing.T) {
 		"getMentionAliases": true, "getProfiles": true, "getProfileById": true,
 		"getProfileConnectionMappings": true, "getProfileConnections": true,
 		"getWorkspaces": true, "getWorkspaceById": true, "getProfilesOfWorkspace": true,
-		"listRequests": true, "getOrgs": true, "getBlowhornHealth": true,
+		"listRequests": true, "getOrgs": true,
 		"getDesktopConnectionsOfOrganization": true,
 
 		"listFollowerHistory": true, "listActivityMetrics": true, "listFollowerMetrics": true,
@@ -1390,7 +1389,6 @@ var hostedMcpRouteKeys = map[string]string{
 
 	"getUser":                   "AccountManagementViewProfile",
 	"getOrgs":                   "AccountManagementViewProfile",
-	"getBlowhornHealth":         "AccountManagementViewProfile",
 	"getFeaturesByOrganization": "AccountManagementViewPlans",
 
 	"getProfiles":                  "WorkspaceManagementViewProfiles",

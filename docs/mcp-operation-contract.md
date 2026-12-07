@@ -208,7 +208,6 @@ cannot silently hide unchecked operations; only a spec that loads and carries
 | `listRequests` | v1beta3/request | `GET /api/requests` | `approvals:read` |
 | `getRequest` | v1beta3/request | `GET /api/requests/{requestId}` | `approvals:read` |
 | `getOrgs` | v1beta2/organization | `GET /api/identity/orgs` | `account:read` |
-| `getBlowhornHealth` | v1beta3/blowhorn_health | `GET /api/blowhorn/health` | `account:read` |
 | `getDesktopConnectionsOfOrganization` | v1beta3/connection | `GET /api/integrations/connections/desktop` | `connections:read` |
 | `listFollowerHistory` | v1beta3/analytics_history | `GET /api/analytics/follower-history` | `analytics:read` |
 | `listActivityMetrics` | v1beta3/activity_metrics | `GET /api/analytics/activity-metrics` | `analytics:read` |
@@ -321,11 +320,7 @@ the selected organization and the organization memberships with role names.
 `description`, the fields of an organization selection `choice`; its `all`
 query lists organizations the caller is not a member of, needs View All
 Organizations, which no scope carries, and answers `403` to a scoped token.
-`getBlowhornHealth` tells a model whether the organization a call would act in
-is one the caller may act in. It sits under `account:read` because it reports
-the caller's own account standing (membership in the organization and whether
-it is bound), the same subject as `getUser` and `getOrgs`, and carries no
-organization content. A test pins this set: a later change that adds a
+A test pins this set: a later change that adds a
 tool adds one annotation and one line to that test, and one line naming the
 key its route checks (below).
 
@@ -447,13 +442,13 @@ Profiles.
 **Routes with no key today.** Connections, events, the organization
 features, the ledgers, the workspace reads (`getWorkspaces`,
 `getWorkspaceById`), the organization list (`getOrgs`), the account read
-(`getUser`), the health read (`getBlowhornHealth`) and the desktop install
+(`getUser`) and the desktop install
 list (`getDesktopConnectionsOfOrganization`) are not gated by a permission key
 in Cloud (membership only), and the profile routes admit a profile's owner or
 represented user without a key decision. The keys in `hostedMcpRouteKeys` are
 the ones Cloud checks once it keys them: View Connections, View Events, View
-Plans (for `getFeaturesByOrganization`), View Profile (for `getUser`,
-`getOrgs` and `getBlowhornHealth`), View Workspace, View Profiles and View
+Plans (for `getFeaturesByOrganization`), View Profile (for `getUser` and
+`getOrgs`), View Workspace, View Profiles and View
 Ledger Entries (for the ledger reads and the analytics reads). The analytics
 reads, `listRuns` and `getEntitlementSummary` are new routes, declared with
 their key (View Ledger Entries, View Events and View Plans) from the start. Until Cloud keys them (decision 12, U9 step S4), a token
@@ -508,7 +503,7 @@ the `409` through the shared `OrganizationSelectionRequired` response in
 because its path `orgId` always names the acting organization. Declaring the
 `409` does not oblige an operation to demand an organization: a call that can
 run without one runs without one and never answers `409`: `getUser`, `getOrgs`
-(the caller's memberships), `getBlowhornHealth` (it reports `bound: false`)
+(the caller's memberships)
 and `getWorkspaces` with neither header nor `orgId` (it spans every
 organization the caller is a member of). `TestOrganizationSelectionRequiredIsDeclared`
 pins the body, the named `OrganizationSelectionChoice` item and its

@@ -107,7 +107,7 @@ wait before retrying. Reference it, through a `MeshkitError429` alias under the 
 `components/responses`, from every operation whose server applies a per-user rate limit. Layer5
 Cloud rate-limits the posting-client route families per user, so every operation of the v1beta3
 `claim`, `schedule`, `ledger`, `content_item`, `media_asset`, `mention_alias`, `event`, `profile`,
-`provider_capability` and `blowhorn_health` constructs declares it, as do the desktop `registerConnection`,
+`provider_capability` constructs declare it, as do the desktop `registerConnection`,
 `recordConnectionHeartbeat` and `deregisterDesktopConnection` connection operations. A client
 that receives `429` waits `Retry-After` seconds and retries; it does not treat the response as a
 refusal of the request itself. `validation/rate_limit_contract_test.go` pins the response and its
