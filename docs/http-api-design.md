@@ -624,9 +624,10 @@ Ledgers are organization-shared bookkeeping: any member of the session
 organization may record, claim, list, read, update and delete. A claim is
 bound to a connection the caller owns, so one member cannot claim on behalf
 of another member's machine; a delete or an update is not checked against
-who holds the key. The two reads also check View Ledger Entries (Workflow
-Management / Ledgers), which every member role holds, so an OAuth token
-without `analytics:read` gets `403`. The analytics ledgers have typed,
+who holds the key. The two reads are to also check View Ledger Entries
+(Workflow Management / Ledgers), which every member role holds, so an OAuth
+token without `analytics:read` gets `403` (planned with the typed analytics
+reads in Cloud; until then they check membership only). The analytics ledgers have typed,
 cursor-paged reads under `/api/analytics/` that filter by subject and day;
 the ledger reads carry no `x-mcp`, because their free `ledger` argument
 would also reach ledgers holding other people's contact details

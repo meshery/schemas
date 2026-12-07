@@ -94,9 +94,10 @@ example View Organization Runs) on the Features & Permissions sheet first.
 `getActivityResult` assembles, per call, the result the posting client's
 `analytics activity` assembles: one entry per profile and platform with
 `delivery`, `reception` and `followerChange`. The join rules are on the
-operation: the recorded outcome first, otherwise the `post` or `comment` run
-of that profile and platform ending closest after the due time within 6 hours
-(60 seconds of slack before), a failed run in the last 30 days for `failed`;
+operation: the recorded outcome, and the `post` or `comment` run of that
+profile and platform ending closest after the recorded stamp within 6 hours
+(60 seconds of slack before); for an item not yet out, the latest failed run
+since it was due (the last 30 days when it has no due time);
 reception from the latest `activity-metrics` reading whose `activityRef` is
 the URN in `promotion_link` (LinkedIn), compared with the median of the same
 subject's other activities when at least 3 exist; follower change from the
@@ -124,7 +125,9 @@ the platform values of `FeatureName`
 
 ## What a server must do
 
-Cloud serves these routes (they are declared here first):
+Cloud serves none of these routes yet: they are declared here first, and the
+Cloud analytics work implements them. Until it lands, every operation on this
+page is a contract a consumer cannot call. Cloud is to:
 
 - Select from `ledger_entries` where `ledger` is the operation's ledger and
   `organization_id` is the acting organization, map values to camelCase, apply

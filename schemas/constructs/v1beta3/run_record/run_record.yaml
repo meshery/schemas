@@ -128,6 +128,8 @@ properties:
   exitCode:
     type: integer
     nullable: true
+    minimum: -2147483648
+    maximum: 2147483647
     description: The run's process exit code; null when the record carries none.
     x-oapi-codegen-extra-tags:
       db: exit_code

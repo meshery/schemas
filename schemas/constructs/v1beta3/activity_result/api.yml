@@ -51,13 +51,14 @@ paths:
         addresses, narrowed by `profile` and `platform` when sent. The join
         rules:
         - Delivery: the item's recorded outcome (`date_promoted` and
-          `promotion_link`) is `recorded` evidence. Otherwise the delivering
-          run is the organization's `post` or `comment` run record of that
-          profile and platform that ended closest after the item's due time,
-          within 6 hours (60 seconds of slack before it); a failed run in the
-          30 days before the read makes the status `failed`. Only run records
-          that match the item contribute, so the result never lists another
-          item's runs.
+          `promotion_link`) is `recorded` evidence. The delivering run is the
+          organization's `post` or `comment` run record of that profile and
+          platform that ended closest after the recorded `date_promoted`
+          stamp, within 6 hours (60 seconds of slack before it). An item that
+          has not gone out shows the latest failed run since it was due (the
+          last 30 days when it has no due time), with its error and a fix.
+          Only run records that match the item contribute, so the result
+          never lists another item's runs.
         - Reception: the latest `activity-metrics` reading whose
           `activityRef` is the URN in the item's `promotion_link`, LinkedIn
           only, compared with the median of the same subject's other

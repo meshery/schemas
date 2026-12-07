@@ -14,10 +14,12 @@ info:
     Authorization: ledgers are organization-shared bookkeeping. Any member of
     the session organization may record, claim, list, read, update and delete
     entries in that organization's ledgers. The two reads (listLedgerEntries
-    and getLedgerEntry) also check View Ledger Entries (Workflow Management /
-    Ledgers) in that organization, which every member role holds, so a token
-    whose effective keys lack it (an OAuth token without `analytics:read`)
-    receives a 403 before any entry is read.
+    and getLedgerEntry) are to also check View Ledger Entries (Workflow
+    Management / Ledgers) in that organization, which every member role
+    holds, so a token whose effective keys lack it (an OAuth token without
+    `analytics:read`) receives a 403 before any entry is read. Planned: Cloud
+    adds the check with the typed analytics reads; until then the two reads
+    check membership only.
 
     Analytics ledgers have typed reads: `analytics-history`,
     `activity-metrics`, `follower-metrics`, `content-metrics` and
