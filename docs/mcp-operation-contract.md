@@ -270,6 +270,16 @@ ready. An edit to an item whose stored `approvalPolicy` a person set to
 is "Two gates" in [content-item-contract.md](content-item-contract.md#approval-policy).
 The rules the schema states and a test pins:
 
+- The descriptions of `insertContentItem`, `updateContentItem` and
+  `updateContentItemFields` promise approval in neither direction. Each names
+  the plan condition, tells the caller to show the person the exact content
+  and get their yes before calling (whether a person's approval follows
+  depends on the organization's plan), and names the result fields that say
+  what happened: `approved` false means the item is held for a person's
+  decision, and `approvalRequired` says whether approval applies to it. Their
+  titles name no approval. `TestHostedMcpContentWritesPromiseApprovalOnlyByPlan`
+  fails on a title or description that says the write always, or never, waits
+  for a person.
 - The scope is `content:write`, whose keychain (Content Edit) carries Create
   Content Item, Edit Content Item and Retract Content Item and no decide or
   delete key.
