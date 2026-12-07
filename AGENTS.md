@@ -88,7 +88,7 @@ Always run `make build`, `go test ./...`, and `npm run build` before committing 
   `.agents/skills/no-mistakes/SKILL.md`. As a repository convention, aim for at most three runs
   per pull request: after the third run, open an issue for anything still flagged and hand the
   pull request to a human. This is a convention of this repository, not a limit of the
-  No Mistakes tool itself — its documentation sets no fixed maximum number of runs, so
+  No Mistakes tool itself - its documentation sets no fixed maximum number of runs, so
   further runs are possible when the pipeline's rerun, retry, or recovery guidance calls
   for them. A run that stopped on a usage limit counts; one cancelled before it did anything
   does not. Three runs do not waive the merge gate.
