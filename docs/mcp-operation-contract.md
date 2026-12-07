@@ -181,8 +181,9 @@ The schedule tools write one schedule: its action is a schedulable command,
 its `params` have a typed layout with a server-assigned `rowNumber`, a one-time
 schedule with `runAt` now is the run-now path, `dryRun` rehearses, and
 `status` `cancelled` cancels (with the Cancel schedule key). When the plan has
-publish approval, an AI app's ad-hoc engagement schedule that is not a dry run
-answers `403`. The contract is [schedule-contract.md](schedule-contract.md).
+publish approval, a write by an AI app that adds or re-arms an ad-hoc
+engagement schedule that is not a dry run answers `403`; a cancel, pause or
+disable never does. The contract is [schedule-contract.md](schedule-contract.md).
 The four organization controls are in
 [schedule-pause-contract.md](schedule-pause-contract.md).
 
