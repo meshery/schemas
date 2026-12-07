@@ -18,7 +18,8 @@ today.
 the list needs no database column and no migration. The named metadata shapes
 (`ScheduleCompletedEventMetadata`, the design event shapes) are closed, and
 `metadata.actors` sits beside them at the top of `metadata`, so none of them
-changes. The public event feed never serves raw metadata, so actors are not
+changes. The public event feed projects only typed metadata keys into `EventFeedItem`
+(see [event-feed-contract.md](event-feed-contract.md)), so actors are not
 exposed there.
 
 ## Shape
@@ -28,7 +29,7 @@ exposed there.
 | `kind` | yes | What the actor is: the construct name in snake_case where one exists (`user`, `connection`, `profile`), or `agent` or `platform`. Open set. |
 | `role` | yes | How it took part: `actor` (who acted), `via` (the profile it acted as), `target` (where it acted). Open set. |
 | `id` | no | Identifier in the kind's namespace: a user, connection or profile uuid, or a platform id such as `x`. |
-| `displayName` | no | Name to show when the reader cannot resolve `id`. Never an email. |
+| `displayName` | no | Name to show when the reader cannot resolve `id`. Must not contain `@` (schema pattern), so it is never an email; this also rules out handles such as `@kate`. |
 | `iconUrl` | no | Avatar or logo URL. |
 
 The object is closed (`additionalProperties: false`). Actors are display hints
