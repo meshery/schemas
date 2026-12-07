@@ -49,6 +49,12 @@ paths:
         - mentionAliases
       summary: List mention aliases
       operationId: getMentionAliases
+      x-mcp:
+        expose: true
+        title: Look up how people are tagged on each platform
+        scope: content:read
+        description: >-
+          Read-only. Returns a page of the organization's mention aliases: for an entity a post tags as `@entity`, the `handle` a member confirmed for it on one `platform` (`linkedin`, `x`, `bluesky`, `reddit` or `slack`). Before writing a post that tags people or companies, pass every tagged entity as `entity` (repeatable, compared ignoring case) and use each returned handle on its platform; an entity with no alias on a platform returns nothing for it, so ask the person for that handle rather than guessing. `platform` (repeatable) narrows the page; `search` matches `entity` or `handle`. Ordered by `entity`, then `platform`, unless `order` names `entity`, `platform`, `createdAt` or `updatedAt`. When the caller named no organization and several qualify, the call answers 409 with `choices`: repeat it with one `choices[].id` as the `organizationId` argument. An `X-Current-Orgid` that is not a UUID answers 400.
       description: |
         Returns a paginated list of the mention aliases of the organization
         of the authenticated session. `entity` (repeatable) returns only the
@@ -61,6 +67,7 @@ paths:
         the default is `entity asc`, then `platform asc`. An organization
         with no matching alias returns an empty page.
       parameters:
+        - $ref: "#/components/parameters/currentOrgId"
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSize"
         - $ref: "#/components/parameters/search"
@@ -82,6 +89,8 @@ paths:
           $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
         "429":
           $ref: "#/components/responses/MeshkitError429"
         "500":
@@ -180,10 +189,14 @@ components:
       $ref: "../../v1beta2/core/api.yml#/components/responses/404"
     MeshkitError429:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
+    OrganizationSelectionRequired:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
     500:
       $ref: "../../v1beta2/core/api.yml#/components/responses/500"
 
   parameters:
+    currentOrgId:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/currentOrgId"
     page:
       $ref: "../../v1beta2/core/api.yml#/components/parameters/page"
     pageSize:

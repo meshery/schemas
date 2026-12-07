@@ -89,6 +89,7 @@ var oauthScopePins = map[string]oauthScopePin{
 		keychainID: "1181c826-4de3-4356-a3d2-80710d73afce",
 		keys: []oauthScopeKeyPin{
 			{"WorkspaceManagementViewProfiles", "77f8a444-f9ac-4cb5-bb26-832b53addf01"},
+			{"WorkspaceManagementViewWorkspace", "bc9379e8-dc18-4655-b53c-c641271c4ba3"},
 		},
 	},
 	"profiles:write": {

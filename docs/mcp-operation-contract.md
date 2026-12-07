@@ -89,13 +89,33 @@ before the field existed. Present, it names a component schema in the same
 `api.yml`; the hosted server advertises it as the tool's `outputSchema`,
 returns the result as `structuredContent` that validates against it, and
 projects the response onto it, so a property the schema does not declare never
-reaches the model. The lint requires it to be an object schema whose
-properties all exist on the 2xx `application/json` response (allOf followed),
-so the projection only removes fields. Use it to keep a field away from a
-model without changing the HTTP API: an organization read projected to `id`,
-`name` and `description` (no `inviteId` or `domain`), or a reduced user
-profile. A response that is a bare array cannot have one: MCP requires an
-object output schema.
+reaches the model. The lint requires it to be an object schema that is a
+projection of the 2xx `application/json` response at every depth (allOf and
+array items followed): each property it declares, at each path, is a property
+of the response at the same path, and each property it requires, the response
+requires too, so the projection only removes fields and never promises one the
+response may leave out. Use it to keep a field away from a model without
+changing the HTTP API. A response that is a bare array cannot have one: MCP
+requires an object output schema. The projections today:
+
+| Tool | `outputSchema` | What a model never sees |
+| --- | --- | --- |
+| `getUser` | `UserIdentity` | email, avatar, bio, location, socials, login and terms times, provider, every preference but `selectedOrganizationId` (Grafana and Prometheus settings and URLs included), teams |
+| `getOrgs` | `OrganizationSummaryPage` | the open invitation id (`inviteId`), the custom domain, owner, location and metadata Cloud serves on the row |
+| `getWorkspaces`, `getWorkspaceById` | `WorkspaceSummaryPage`, `WorkspaceSummary` | the owner's name, email and avatar, and the free-form metadata |
+| `getProfileConnections` | `ProfileConnectionSummaryPage` | each linked connection's URL, description, metadata and credential reference, whoever registered it |
+
+`TestHostedMcpProjectionsKeepPersonalFieldsOut` pins every field each
+projection keeps and refuses a projection that keeps a field named `email`,
+`inviteId`, `domain`, `owner`, `metadata`, `url`, `credentialId` or another
+personal or credential field at any depth.
+
+The profile reads (`getProfiles`, `getProfileById`, `getProfilesOfWorkspace`)
+are not projected. A profile holds no personal data and no credential (the
+profile contract keeps credentials out of its `metadata`); its `owner` and
+`userId` are ids, and its `metadata` holds the run settings a model needs to
+act as the profile. A profile field that carries personal data gets a
+projection first.
 
 **Descriptions.** MCP clients never see HTTP response headers; the hosted
 server maps only the JSON body into the tool result. A shared OpenAPI
@@ -127,8 +147,9 @@ An operation with `x-mcp` fails `make validate-schemas` unless:
    `destructive` and `idempotent` are not on a GET, and none repeats the
    method's default.
 9. `outputSchema`, when present, is a local `#/components/schemas/<Name>` of
-   the same document, an object schema that declares properties, and declares
-   no property the 2xx `application/json` response lacks.
+   the same document, an object schema that declares properties, and, at
+   every depth, declares no property the 2xx `application/json` response
+   lacks and requires none the response leaves optional.
 
 The rule scans every non-deprecated construct `api.yml` of every version, not
 only the newest version of each construct, because an operation can be served
@@ -163,6 +184,19 @@ cannot silently hide unchecked operations; only a spec that loads and carries
 | `getMediaAssetQuota` | v1beta3/media_asset | `GET /api/media-assets/quota` | `content:read` |
 | `createMediaAsset` | v1beta3/media_asset | `POST /api/media-assets` | `content:write` |
 | `completeMediaAsset` | v1beta3/media_asset | `POST /api/media-assets/{mediaAssetId}/complete` | `content:write` |
+| `getMentionAliases` | v1beta3/mention_alias | `GET /api/mention-aliases` | `content:read` |
+| `getProfiles` | v1beta3/profile | `GET /api/profiles` | `profiles:read` |
+| `getProfileConnectionMappings` | v1beta3/profile | `GET /api/profiles/connections` | `profiles:read` |
+| `getProfileById` | v1beta3/profile | `GET /api/profiles/{profileId}` | `profiles:read` |
+| `getProfileConnections` | v1beta3/profile | `GET /api/profiles/{profileId}/connections` | `profiles:read` |
+| `getWorkspaces` | v1beta3/workspace | `GET /api/workspaces` | `profiles:read` |
+| `getWorkspaceById` | v1beta3/workspace | `GET /api/workspaces/{workspaceId}` | `profiles:read` |
+| `getProfilesOfWorkspace` | v1beta3/workspace | `GET /api/workspaces/{workspaceId}/profiles` | `profiles:read` |
+| `listRequests` | v1beta3/request | `GET /api/requests` | `approvals:read` |
+| `getRequest` | v1beta3/request | `GET /api/requests/{requestId}` | `approvals:read` |
+| `getOrgs` | v1beta2/organization | `GET /api/identity/orgs` | `account:read` |
+| `getBlowhornHealth` | v1beta3/blowhorn_health | `GET /api/blowhorn/health` | `account:read` |
+| `getDesktopConnectionsOfOrganization` | v1beta3/connection | `GET /api/integrations/connections/desktop` | `connections:read` |
 
 The media asset tools let a client upload a file that a content item then
 posts; see "Hosted MCP tools" in [media-asset-contract.md](media-asset-contract.md).
@@ -238,8 +272,31 @@ The rules the schema states and a test pins:
 `getUser` is the account profile read. Its published `operationId` is
 `getUser`, and renaming a published operation changes generated client names,
 so the tool is named `getUser` and its `title` says "Get the current user
-profile". A test pins this set: a later change that adds a tool adds one
-annotation and one line to that test.
+profile". Its result is projected onto `UserIdentity`: the user's id and name,
+the selected organization and the organization memberships with role names.
+`getOrgs` is the organization list, projected onto `id`, `name` and
+`description`, the fields of an organization selection `choice`; its `all`
+query lists organizations the caller is not a member of, needs View All
+Organizations, which no scope carries, and answers `403` to a scoped token.
+`getBlowhornHealth` tells a model whether the organization a call would act in
+is one the caller may act in. It sits under `account:read` because it reports
+the caller's own account standing (membership in the organization and whether
+it is bound), the same subject as `getUser` and `getOrgs`, and carries no
+organization content. A test pins this set: a later change that adds a
+tool adds one annotation and one line to that test, and one line naming the
+key its route checks (below).
+
+**Reads that are not tools.** `getProviderCapabilities` is served at
+`/{version}/capabilities`, outside `/api`, takes the client's own version in
+its path, authenticates optionally, and keeps its own `X-Current-Orgid`
+(membership reporting, not the selector); it is a client handshake, and a
+hosted tool path must start with `/api/`. The organization's plan, caps and
+platforms reach a model through `getFeaturesByOrganization` today and through
+a dedicated entitlement summary read once one is added. There is no platform
+capabilities read yet. `getFeaturesByOrganization` is defined in the sidecar
+`v1beta1/feature/feature_operations.yml` and reached from `api.yml` through a
+path-level `$ref`; the bundler, the lint and the tests follow it, and a tool
+generator must follow it too rather than read inline operations only.
 
 ## Operations that are never tools, and operations that may become tools
 
@@ -256,12 +313,14 @@ Every DELETE is refused by Rule 48 as well; retracting a content item and
 cancelling a schedule are state changes (POST or PUT), never a delete.
 
 These are not on the list and may be annotated, each under a scope whose
-keychain already carries the key its route checks: `listRequests` and
-`getRequest` (`approvals:read`), `createSchedule` and `updateSchedule`
-(`schedule:write`), and `updateOrgSchedulePause` (`controls:write`; it also
-needs the optional `X-Current-Orgid` header first, see
-[schedule-pause-contract.md](schedule-pause-contract.md)). Annotating one is
-the usual recipe under [Adding a tool](#adding-a-tool).
+keychain already carries the key its route checks: `createSchedule` and
+`updateSchedule` (`schedule:write`), and `updateOrgSchedulePause`
+(`controls:write`; it also needs the optional `X-Current-Orgid` header first,
+see [schedule-pause-contract.md](schedule-pause-contract.md)). Annotating one
+is the usual recipe under [Adding a tool](#adding-a-tool). `listRequests` and
+`getRequest` carry `x-mcp` (`approvals:read`): an AI app reads whether its
+write waits for a person and what the person decided, and both tool
+descriptions say that no tool decides.
 
 ## Scopes are keychains
 
@@ -281,7 +340,7 @@ too: a token without a read scope cannot call that read.
 | `connections:read` | Connection View | View Connections (Workspace Management) |
 | `events:read` | Event View | View Events |
 | `account:read` | Account View | View Profile, View Plans |
-| `profiles:read` | Profile View | View Profiles (Workspace Management) |
+| `profiles:read` | Profile View | View Profiles, View Workspace (Workspace Management) |
 | `profiles:write` | Profile Edit | Create Profile, Edit Profile (Workspace Management) |
 | `approvals:read` | Request View | View Requests |
 | `analytics:read` | Analytics View | View Ledger Entries (Workflow Management / Ledgers) |
@@ -333,16 +392,30 @@ Rules the map keeps (`validation/mcp_operation_contract_test.go`,
 `OAuthScopes` (TypeScript). It fails when a scope names a keychain or key the
 permissions source does not define, or a key that deletes, removes or decides.
 
+**The key each tool's route checks.** `hostedMcpRouteKeys` in
+`validation/mcp_operation_contract_test.go` names, for every tool, the key its
+route checks, and `TestHostedMcpScopesCarryTheRouteKey` fails when the tool's
+scope keychain does not carry it: a token's effective keys are an
+intersection, so such a tool could never succeed. Workspaces read under
+`profiles:read` because assigning a profile to a workspace is how its members
+reach the profile; the scope therefore carries View Workspace beside View
+Profiles.
+
 **Routes with no key today.** Connections, events, the organization
-features and the ledgers are not gated by a permission key in Cloud
-(membership only). The keys above are the ones Cloud checks once it keys
-them: View Connections, View Events, View Plans (for
-`getFeaturesByOrganization`) and View Ledger Entries. Until Cloud keys them
-(decision 12, U9 step S4), a token scoped to `connections:read`,
-`events:read`, `account:read` or `analytics:read` is refused outright with
-403 on those routes: layer5io/meshery-cloud#6369 installs a default-deny gate,
-so a scoped token on a route that makes no permission-key decision is refused
-there.
+features, the ledgers, the workspace reads (`getWorkspaces`,
+`getWorkspaceById`), the organization list (`getOrgs`), the account read
+(`getUser`), the health read (`getBlowhornHealth`) and the desktop install
+list (`getDesktopConnectionsOfOrganization`) are not gated by a permission key
+in Cloud (membership only), and the profile routes admit a profile's owner or
+represented user without a key decision. The keys in `hostedMcpRouteKeys` are
+the ones Cloud checks once it keys them: View Connections, View Events, View
+Plans (for `getFeaturesByOrganization`), View Profile (for `getUser`,
+`getOrgs` and `getBlowhornHealth`), View Workspace, View Profiles and View
+Ledger Entries. Until Cloud keys them (decision 12, U9 step S4), a token
+scoped to the matching scope is refused outright with 403 on those routes:
+layer5io/meshery-cloud#6369 installs a default-deny gate, so a scoped token on
+a route that makes no permission-key decision is refused there. The mention
+alias routes are not served by Cloud yet at all.
 
 ## The organization selector
 
@@ -389,7 +462,10 @@ the `409` through the shared `OrganizationSelectionRequired` response in
 `v1beta2/core`, aliased in each construct. `getFeaturesByOrganization` does not,
 because its path `orgId` always names the acting organization. Declaring the
 `409` does not oblige an operation to demand an organization: a call that can
-run without one, such as `getUser`, runs without one. `TestOrganizationSelectionRequiredIsDeclared`
+run without one runs without one and never answers `409`: `getUser`, `getOrgs`
+(the caller's memberships), `getBlowhornHealth` (it reports `bound: false`)
+and `getWorkspaces` with neither header nor `orgId` (it spans every
+organization the caller is a member of). `TestOrganizationSelectionRequiredIsDeclared`
 pins the body, the named `OrganizationSelectionChoice` item and its
 `v1alpha1/core` mirror, and the declaration.
 
@@ -403,7 +479,8 @@ of, the same answer as an unknown one) and the shared `409`.
 `TestGetUserCredentialsDeclaresOrganizationSelection` pins it.
 
 An operation that also takes an organization in its path or query (`orgId`:
-`getFeaturesByOrganization` in its path, `getConnections` in its query) must
+`getFeaturesByOrganization` in its path; `getConnections`, `getProfiles`,
+`getProfileConnectionMappings` and `getWorkspaces` in its query) must
 name the same organization as `X-Current-Orgid` when both are sent. A mismatch
 answers `400` and returns nothing; neither value wins, so the header never
 overrides the path or query `orgId`. When the header is omitted, a path or
@@ -415,9 +492,16 @@ matches; the raw strings are never compared. Both operation descriptions
 reference this section and declare the `400`. A `403` on these operations is a
 membership or permission refusal, not a mismatch against a selected organization.
 
+An operation that names a resource in its path that belongs to one
+organization (a profile, a workspace, a content item, a request) acts in the
+organization the selector resolves, and a resource outside it answers the same
+`404` as an unknown one, never a `400`: a mismatch must not disclose that the
+resource exists in another organization.
+
 A UUID-constrained parameter that is not a UUID answers `400` on every hosted
-read: `X-Current-Orgid` on every x-mcp read. Each
-hosted read declares the `400`, as does `getRequest` for `requestId`.
+read: `X-Current-Orgid` on every x-mcp read, `profileId`, `workspaceId`,
+`requestId`, and the `orgId`, `userId` and `owner` queries. Each hosted read
+declares the `400`.
 
 This rule covers the operations that declare `X-Current-Orgid`. An operation
 that takes an organization in its path and does not declare the header, such
@@ -485,14 +569,18 @@ insert codes.
 1. Add `x-mcp` to the operation, with a `scope` from the table whose
    keychain carries the key the route checks. State `destructive`,
    `idempotent` or `openWorld` only where the method's default is wrong, and
-   `outputSchema` when the result needs a projection or a structured output.
-2. Add the optional `currentOrgId` parameter.
+   `outputSchema` when the result carries a field a model must not see or
+   needs a structured output.
+2. Add the optional `currentOrgId` parameter, the `400` it implies, and the
+   shared `409` `OrganizationSelectionRequired` on a read.
 3. Run `make validate-schemas`. Rule 48 names anything missing.
 4. Add the operation to `hostedMcpReads` (a GET) or `hostedMcpWrites` (every
    POST or PUT tool: the two content item writes that queue content for
    approval, and the media asset writes `createMediaAsset` and
    `completeMediaAsset`) in
-   `validation/mcp_operation_contract_test.go`.
+   `validation/mcp_operation_contract_test.go`, the key its route checks to
+   `hostedMcpRouteKeys`, and its kept fields to `hostedMcpProjections` when it
+   names an `outputSchema`.
 
 A new scope is a new keychain: add the keychain and keys to
 `build/permissions.csv` above its last row (and the same rows to the canonical

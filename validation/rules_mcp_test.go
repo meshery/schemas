@@ -557,12 +557,125 @@ func TestRule48_OutputSchema(t *testing.T) {
 		{"an empty name", "#/components/schemas/", thing, full, "outputSchema must be a local"},
 		{"a schema the document does not define", "#/components/schemas/Missing", thing, full, "names no schema of this document"},
 		{"a schema that is not an object", "#/components/schemas/Name", thing + "\n    Name:\n      type: string", full, "must be an object schema"},
-		{"a property the response does not carry", "#/components/schemas/Wider", thing + "\n    Wider:\n      type: object\n      properties:\n        id:\n          type: string\n        secret:\n          type: string", full, "declares secret, which the 2xx response does not carry"},
+		{"a property the response does not carry", "#/components/schemas/Wider", thing + "\n    Wider:\n      type: object\n      properties:\n        id:\n          type: string\n        secret:\n          type: string", full, "secret is not in the response"},
 		{"a response that is not an object", "#/components/schemas/ThingSummary", thing, "type: array\n                items:\n                  " + full, "needs a 2xx application/json response that is an object"},
+		{"a required property the response leaves optional", "#/components/schemas/Stricter", thing + "\n    Stricter:\n      type: object\n      required: [name]\n      properties:\n        name:\n          type: string", full, "name is required in the projection but optional in the response"},
 	}
 	for _, tc := range failing {
 		t.Run(tc.name, func(t *testing.T) {
 			requireMcpViolation(t, lintMcpOp(t, withOutput(tc.ref, tc.components, tc.response)), tc.want)
+		})
+	}
+}
+
+// The projection rule holds at every depth: a nested object or an array of
+// objects in the projection may only drop the fields the response carries at
+// the same path, so an invitation id inside a list item cannot be added back
+// by a projection, and a projection that keeps the list item's safe fields
+// passes.
+func TestRule48_OutputSchemaIsCheckedAtEveryDepth(t *testing.T) {
+	const page = `Page:
+      type: object
+      required: [items]
+      properties:
+        total:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Row"
+        owner:
+          type: object
+          properties:
+            id:
+              type: string
+            email:
+              type: string
+    Row:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        inviteId:
+          type: string`
+	op := func(projection string) mcpOp {
+		o := passingMcpOp()
+		o.xmcp += "\n        outputSchema: \"#/components/schemas/Summary\""
+		o.components = page + "\n    Summary:\n" + projection
+		o.responses = `"200":
+          description: Things
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Page"`
+		return o
+	}
+	const safe = `      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+        owner:
+          type: object
+          properties:
+            id:
+              type: string`
+	t.Run("a nested projection of the response passes", func(t *testing.T) {
+		if vs := lintMcpOp(t, op(safe)); len(vs) != 0 {
+			t.Fatalf("must pass, got %v", vs)
+		}
+	})
+
+	failing := []struct{ name, projection, want string }{
+		{"an array item property the response does not carry", `      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              secret:
+                type: string`, "items[].secret is not in the response"},
+		{"a nested object property the response does not carry", `      type: object
+      properties:
+        owner:
+          type: object
+          properties:
+            phone:
+              type: string`, "owner.phone is not in the response"},
+		{"an array where the response has an object", `      type: object
+      properties:
+        owner:
+          type: array
+          items:
+            type: string`, "owner is an array in the projection but not in the response"},
+		{"a nested required property the response leaves optional", `      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [name]
+            properties:
+              name:
+                type: string`, "items[].name is required in the projection but optional in the response"},
+	}
+	for _, tc := range failing {
+		t.Run(tc.name, func(t *testing.T) {
+			requireMcpViolation(t, lintMcpOp(t, op(tc.projection)), tc.want)
 		})
 	}
 }
