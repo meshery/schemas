@@ -1,0 +1,150 @@
+# Analytics contract
+
+The posting client collects analytics on a computer and stores them in the
+organization's ledgers; Cloud collects nothing. This page is the contract for
+the typed reads that answer those ledgers, the run records and the activity
+result of one content item, and for the compact entitlement summary. Every
+operation here is a hosted MCP read (`x-mcp`, `expose: true`).
+
+## Where each dataset lives and which operation reads it
+
+| Dataset | Store | Construct | Operation | Route | Scope | Route key |
+| --- | --- | --- | --- | --- | --- | --- |
+| Follower readings of profiles and pages | ledger `analytics-history` | `v1beta3/analytics_history` | `listFollowerHistory` | `GET /api/analytics/follower-history` | `analytics:read` | View Ledger Entries |
+| Per-post reception | ledger `activity-metrics` | `v1beta3/activity_metrics` | `listActivityMetrics` | `GET /api/analytics/activity-metrics` | `analytics:read` | View Ledger Entries |
+| Daily page new followers | ledger `follower-metrics` | `v1beta3/follower_metrics` | `listFollowerMetrics` | `GET /api/analytics/follower-metrics` | `analytics:read` | View Ledger Entries |
+| Daily page content figures | ledger `content-metrics` | `v1beta3/content_metrics` | `listContentMetrics` | `GET /api/analytics/content-metrics` | `analytics:read` | View Ledger Entries |
+| Page follower demographics | ledger `follower-demographics` | `v1beta3/follower_demographics` | `listFollowerDemographics` | `GET /api/analytics/follower-demographics` | `analytics:read` | View Ledger Entries |
+| Result of one content item | computed per call | `v1beta3/activity_result` | `getActivityResult` | `GET /api/analytics/activity-results/{contentItemId}` | `analytics:read` | View Ledger Entries |
+| Run records | event metadata (category `blowhorn`, action `run`) | `v1beta3/run_record` | `listRuns` | `GET /api/events/runs` | `events:read` | View Events |
+| Entitlement summary | computed per call | `v1beta3/plan` | `getEntitlementSummary` | `GET /api/entitlement/summary` | `account:read` | View Plans |
+
+The metric rows were once described as event metadata. The posting client has
+always stored them as ledger entries, because a ledger keeps one entry per key
+(a re-import of a day replaces that day) and a replayed event would keep the
+first reading. The constructs now say so. Only the run record is event
+metadata.
+
+`listRuns` sits under `events:read`, not `analytics:read`: it reads events,
+and the Analytics View keychain carries only View Ledger Entries. A scope's
+keychain must carry the key its route checks
+(`TestHostedMcpScopesCarryTheRouteKey`).
+
+## Record-value constructs
+
+`analytics_history`, the four metric constructs and `run_record` are
+record-value constructs ([schema-authoring-reference.md](schema-authoring-reference.md#record-value-constructs-have-no-server-generated-fields)):
+the store (a ledger entry or an event) owns the envelope and its timestamps,
+so the row has no server-generated field and its `*Payload` carries the same
+field set. Writes stay with the store's routes (`recordLedgerEntry`,
+`updateLedgerEntry`, `createEvent`); these constructs declare only reads.
+
+**Wire names.** The posting client stores a value in the store's snake_case
+column names (`reading_date`, `new_30d`, `run_id`, `duration_s`). The typed
+reads answer the construct's camelCase names, mapped mechanically
+(`reading_date` to `readingDate`, `new_30d` to `new30d`, `duration_s` to
+`durationS`). A server reads a value written in either spelling. A value it
+cannot read as the construct (a missing key field, a figure that is not a
+number, another organization's `organization_id`) is left out of the answer,
+never answered as zeros.
+
+## Filters, order and freshness
+
+The ledger reads filter by `subject` and `platform` (exact), by a `since` and
+`until` day (inclusive, on `readingDate`) and by their own keys: `kind` for
+follower history, `dimension` for demographics, `activityRef` and
+`contentItemId` for reception. `contentItemId` matches the post the item's
+`promotion_link` names; an item with no link matches no rows, and an ID that
+names no live content item of the organization answers `404`. Rows come
+oldest day first, then by the natural key.
+
+Each ledger page carries `latestReadingAt`: the latest `updatedAt` of the
+entries matching the filters other than the days and the cursor, or null when
+none does. Readings exist only when a computer collected analytics, so it is
+how a model tells stale figures from fresh ones.
+
+`listRuns` filters by `profile`, `platform`, `status`, `kind`, `command` and a
+`since` and `until` time (inclusive, on `ts`), newest first. It drops a record
+whose `organization_id` differs from its event's organization, and keeps one
+of two records with the same (runId, kind, ts, profile, platform).
+
+## Cursor paging
+
+The ledger reads and `listRuns` page by cursor (`cursor` and `limit` in
+`v1beta2/core`, see [http-api-design.md](http-api-design.md#cursor-paging)).
+A page answers `nextCursor`; the client sends it back as `cursor` with the
+same filters until it is null. `limit` is 1 to 500, 100 by default. A cursor
+the server did not issue, or one sent with other filters, answers `400`.
+Ledgers grow while a client pages, and an offset page would skip or repeat a
+row recorded meanwhile; a cursor does not.
+
+## Run history and the organization scope
+
+`scope` `user` (the default) answers the records of the caller's own runs in
+the acting organization. `scope` `organization` answers every member's and
+requires organization administration permission (Edit Organization) in the
+organization, the rule `getEvents` applies to its own `organization` scope; a
+caller without it gets `403`. No scope's keychain carries Edit Organization,
+so an OAuth client's token always gets `403` there and reads its person's own
+runs. Opening organization-wide runs to AI apps would need a narrow key (for
+example View Organization Runs) on the Features & Permissions sheet first.
+
+## Activity result
+
+`getActivityResult` assembles, per call, the result the posting client's
+`analytics activity` assembles: one entry per profile and platform with
+`delivery`, `reception` and `followerChange`. The join rules are on the
+operation: the recorded outcome first, otherwise the `post` or `comment` run
+of that profile and platform ending closest after the due time within 6 hours
+(60 seconds of slack before), a failed run in the last 30 days for `failed`;
+reception from the latest `activity-metrics` reading whose `activityRef` is
+the URN in `promotion_link` (LinkedIn), compared with the median of the same
+subject's other activities when at least 3 exist; follower change from the
+`analytics-history` reading on or before the delivery day against the first
+reading at least 7 days after it. Only run records that match the item
+contribute. Anything not collected says so with `collected` false and a
+`reason`. `ActivityResult.contentItemId` names the item.
+
+## Entitlement summary
+
+`getEntitlementSummary` answers, for the acting organization: `plan` (`id`,
+`name`, `status` `active` or `trialing`; null with no entitling
+subscription), `platforms` (the platform capabilities its plan grants, spelled
+as `data.platform`), `browserAutomation`, `scheduler`,
+`publishApprovalRequired`, `profiles` (cap and count), `devicesPerSeat`,
+`aiAppDailyItems` (cap, today's count, `resetsAt`), `mediaPendingPerPerson`
+and `mediaPendingPerClient` (null unless an OAuth client calls). A `limit` of
+null means no cap. Features are read as `getFeaturesByOrganization` reads them:
+absent means not granted (0), the larger of two quantities wins,
+`999999999999` is no cap. `publishApprovalRequired` is the answer the content
+item writes use for an AI app's write under an inherited policy; it stays
+false until a plan grants publish approval. `EntitlementPlatform` is pinned to
+the platform values of `FeatureName`
+(`TestEntitlementPlatformsMatchThePlatformFeatures`).
+
+## What a server must do
+
+Cloud serves these routes (they are declared here first):
+
+- Select from `ledger_entries` where `ledger` is the operation's ledger and
+  `organization_id` is the acting organization, map values to camelCase, apply
+  the filters and the cursor, and compute `latestReadingAt`.
+- Check the route key after organization resolution: View Ledger Entries for
+  the analytics reads, View Events for `listRuns`, View Plans for the summary.
+  `listLedgerEntries` and `getLedgerEntry` check View Ledger Entries as well.
+- Port the activity result join from the posting client and share fixtures
+  with it.
+- Compute the summary from the entitling subscriptions, the profile count, the
+  daily AI app count and the pending media counts.
+
+## Tests
+
+- `validation/analytics_contract_test.go`: every cursor read's parameters,
+  responses and page shape, the shared cursor parameters, the ledger wording
+  of the metric constructs, the `listRuns` organization-scope rule, the summary
+  platforms, and a valid and several invalid example bodies for each new
+  response.
+- `validation/record_value_constructs_test.go`: payload and entity agree, the
+  templates use null for nullable figures, and net figures accept negatives.
+- `validation/mcp_operation_contract_test.go`: the tool set, the scope, the
+  route key, the `400` and the organization selector of every new read.

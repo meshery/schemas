@@ -1,0 +1,273 @@
+openapi: 3.0.0
+info:
+  title: Analytics History
+  description: |
+    OpenAPI schema for follower readings of the organization's profiles and
+    pages, the series behind follower growth. The posting client records a
+    reading as an entry of the organization's `analytics-history` ledger
+    (see the ledger construct) each time it collects analytics on a
+    computer; this construct names the entry value's shape and declares the
+    typed read over that ledger. The read is the only operation: readings
+    are written through the ledger routes.
+    Organization scope: the read acts only in the organization the session
+    resolved to (X-Current-Orgid, then the user's selected organization),
+    and only when the caller is a live member of it.
+    Authorization: the read requires View Ledger Entries (Workflow
+    Management / Ledgers) in that organization; a caller without it
+    receives a 403 before any row is read.
+    See docs/analytics-contract.md.
+  version: v1beta3
+  contact:
+    name: Meshery Maintainers
+    email: maintainers@meshery.io
+    url: https://meshery.io
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+
+security:
+  - jwt: []
+tags:
+  - name: analytics
+    description: Typed reads over the organization's analytics ledgers.
+
+paths:
+  /api/analytics/follower-history:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - analytics
+      summary: List follower readings
+      operationId: listFollowerHistory
+      x-mcp:
+        expose: true
+        title: Read follower history
+        scope: analytics:read
+        description: >-
+          Read-only. Returns follower readings of the organization's profiles and pages, one row per `subject`, `kind`, `platform` and `readingDate`: the running `followers` total and, where the platform reports them, `following`, `new30d` (a page's measured new followers over 30 days), `impressions` and `reactions`. Filter by `subject` (the exact profile or page name), `kind` (`page` or `profile`), `platform`, and `since` and `until` days (inclusive). Rows come oldest day first; send `nextCursor` back as `cursor`, with the same filters, until it is null. Growth between two days is the difference of their `followers`; a day with no row was not read, which is not a zero. `latestReadingAt` is when the newest reading matching the filters (whatever the days and cursor) was recorded: readings exist only when a computer collected analytics, so a null or old value means the figures are stale. An `X-Current-Orgid` that is not a UUID, a malformed day or a cursor the server did not issue answers 400.
+      description: |
+        Returns the organization's follower readings from its
+        `analytics-history` ledger, oldest `readingDate` first, then by
+        `subject`, `kind` and `platform`. `subject`, `kind` and `platform`
+        match exactly; `since` and `until` bound `readingDate`, both
+        inclusive. Each row is the entry's value mapped to camelCase; a value
+        the server cannot read as an AnalyticsHistory row (a missing key
+        field, a figure that is not a number, another organization's
+        `organization_id`) is left out, never answered as zeros.
+        `latestReadingAt` is the latest `updatedAt` of the entries that match
+        `subject`, `kind` and `platform`, ignoring the days and the cursor;
+        null when none does. Paging is by cursor (docs/http-api-design.md,
+        cursor paging). An `X-Current-Orgid` that is not a UUID, a
+        malformed day, `since` after `until`, or a cursor the server did not
+        issue for these filters answers 400.
+      parameters:
+        - $ref: "#/components/parameters/subject"
+        - $ref: "#/components/parameters/kind"
+        - $ref: "#/components/parameters/platform"
+        - $ref: "#/components/parameters/since"
+        - $ref: "#/components/parameters/until"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/currentOrgId"
+      responses:
+        "200":
+          description: A page of follower readings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FollowerHistoryPage"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+components:
+  securitySchemes:
+    jwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    OrganizationSelectionRequired:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
+    400:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/400"
+    401:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/401"
+    403:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/403"
+    404:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/404"
+    MeshkitError429:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
+    500:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/500"
+
+  parameters:
+    currentOrgId:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/currentOrgId"
+    cursor:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/cursor"
+    limit:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/limit"
+    subject:
+      name: subject
+      in: query
+      required: false
+      description: Only readings of this profile or page, by its exact name.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+    kind:
+      name: kind
+      in: query
+      required: false
+      description: Only readings of pages (`page`) or of profiles' own accounts (`profile`).
+      schema:
+        type: string
+        enum:
+          - page
+          - profile
+    platform:
+      name: platform
+      in: query
+      required: false
+      description: Only readings on this platform (for example `linkedin`).
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+    since:
+      name: since
+      in: query
+      required: false
+      description: Only readings taken on or after this day (an ISO calendar date).
+      schema:
+        type: string
+        format: date
+    until:
+      name: until
+      in: query
+      required: false
+      description: Only readings taken on or before this day (an ISO calendar date).
+      schema:
+        type: string
+        format: date
+
+  schemas:
+    AnalyticsHistory:
+      $ref: "./analytics_history.yaml"
+
+    AnalyticsHistoryPayload:
+      type: object
+      description: |
+        One follower reading as the posting client records it, the value of
+        an `analytics-history` ledger entry. Contains only client-settable
+        fields; the row has no server-generated fields, because the ledger
+        stores the value as sent (the entry envelope carries the entry's own
+        timestamps), so the payload and the stored row (AnalyticsHistory)
+        share one field set.
+      additionalProperties: false
+      required:
+        - organizationId
+        - subject
+        - kind
+        - platform
+        - readingDate
+        - username
+      properties:
+        organizationId:
+          type: string
+          format: uuid
+          description: Owning organization ID.
+          x-go-type: uuid.UUID
+          x-go-type-import:
+            path: github.com/gofrs/uuid
+          x-go-name: OrganizationID
+        subject:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: The profile name or the page display name the reading is of.
+        kind:
+          type: string
+          enum:
+            - page
+            - profile
+          description: Whether the subject is a page (a company or showcase page) or a posting profile's own account.
+        platform:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The platform the account or page is on (`linkedin`, `x` and `youtube` record readings today).
+        readingDate:
+          type: string
+          format: date
+          description: The day the reading was taken, as an ISO calendar date.
+        username:
+          type: string
+          maxLength: 255
+          description: The account's handle on the platform; empty when the collector did not read one.
+        followers:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: Followers at the reading (a running total, not a change); null when the platform did not show it.
+        following:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: Accounts the subject follows at the reading; null when the platform does not report it.
+        new30d:
+          type: integer
+          nullable: true
+          description: "New followers over the 30 days before the reading, as the platform measures them (LinkedIn pages). Net of unfollows, so it can be negative. Null when the platform does not report it."
+          x-go-name: New30d
+        impressions:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: The subject's impressions total at the reading, where the platform reports one; null otherwise.
+        reactions:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: The subject's reactions total at the reading, where the platform reports one; null otherwise.
+
+    FollowerHistoryPage:
+      type: object
+      description: One cursor page of follower readings.
+      additionalProperties: false
+      required:
+        - followerHistory
+        - nextCursor
+        - latestReadingAt
+      properties:
+        followerHistory:
+          type: array
+          description: The readings on this page, oldest day first.
+          items:
+            $ref: "#/components/schemas/AnalyticsHistory"
+            x-go-type: AnalyticsHistory
+        nextCursor:
+          type: string
+          nullable: true
+          maxLength: 512
+          description: Send it back as `cursor`, with the same filters, for the next page; null on the last page.
+        latestReadingAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the newest reading matching `subject`, `kind` and `platform` was recorded, whatever the days and the cursor; null when there is none. Readings exist only when a computer collected analytics, so this says how fresh the figures are.

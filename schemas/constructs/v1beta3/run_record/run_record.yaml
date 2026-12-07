@@ -1,0 +1,169 @@
+$schema: http://json-schema.org/draft-07/schema#
+title: Run Record Schema
+description: |
+  One run record of the posting client: an action run for one profile and
+  platform, or a scheduler tick. The posting client writes each record to
+  its local run log first and then records it in the `metadata` of an event
+  (category `blowhorn`, action `run`) with an idempotency key built from
+  (runId, kind, ts, profile, platform), so a resent record is stored once;
+  the event construct carries the envelope and this construct names the
+  metadata's shape. The metadata carries these fields in the store's
+  snake_case column names (`run_id`, `dry_run`, `duration_s`); the typed
+  read (`listRuns`) answers them in the camelCase below. A record whose
+  `organization_id` is not its event's organization was filed in the wrong
+  organization and is never answered.
+type: object
+additionalProperties: false
+required:
+  - organizationId
+  - ts
+  - kind
+  - runId
+  - command
+  - profile
+  - platform
+  - source
+  - dryRun
+  - counts
+  - host
+properties:
+  organizationId:
+    type: string
+    format: uuid
+    description: The organization the run belongs to.
+    x-go-type: uuid.UUID
+    x-go-type-import:
+      path: github.com/gofrs/uuid
+    x-go-name: OrganizationID
+    x-oapi-codegen-extra-tags:
+      db: organization_id
+    x-order: 1
+  version:
+    type: integer
+    minimum: 1
+    description: Version of the run record shape the posting client wrote (1 today).
+    x-oapi-codegen-extra-tags:
+      db: version
+    x-order: 2
+  ts:
+    type: string
+    format: date-time
+    description: When the record was written, in UTC. For an action run this is when the run ended; for a tick, when the scheduler ticked.
+    x-oapi-codegen-extra-tags:
+      db: ts
+    x-order: 3
+  kind:
+    type: string
+    enum:
+      - run
+      - tick
+    description: An action run (`run`), one record per profile and platform it acted for, or a scheduler tick (`tick`).
+    x-oapi-codegen-extra-tags:
+      db: kind
+    x-order: 4
+  runId:
+    type: string
+    minLength: 1
+    maxLength: 255
+    description: Identifier of the run; the records one run wrote for several profiles or platforms share it.
+    x-id-format: external
+    x-oapi-codegen-extra-tags:
+      db: run_id
+    x-order: 5
+  command:
+    type: string
+    maxLength: 255
+    description: The action the run performed (for example `post`, `comment`, `analytics`); empty for a tick that ran nothing.
+    x-oapi-codegen-extra-tags:
+      db: command
+    x-order: 6
+  profile:
+    type: string
+    maxLength: 255
+    description: The profile the record is for; empty when the record covers no single profile.
+    x-oapi-codegen-extra-tags:
+      db: profile
+    x-order: 7
+  platform:
+    type: string
+    maxLength: 64
+    description: The platform the record is for; empty when the record covers no single platform.
+    x-oapi-codegen-extra-tags:
+      db: platform
+    x-order: 8
+  source:
+    type: string
+    maxLength: 64
+    description: What started the run (`cli`, `scheduler` or `desktop`); empty when unknown.
+    x-oapi-codegen-extra-tags:
+      db: source
+    x-order: 9
+  scheduleRow:
+    type: integer
+    nullable: true
+    minimum: 0
+    description: The row number of the schedule that started the run; null when no schedule did.
+    x-oapi-codegen-extra-tags:
+      db: schedule_row
+    x-order: 10
+  dryRun:
+    type: boolean
+    description: Whether the run was a dry run, which publishes nothing.
+    x-oapi-codegen-extra-tags:
+      db: dry_run
+    x-order: 11
+  status:
+    type: string
+    nullable: true
+    enum:
+      - ok
+      - failed
+      - error
+      - cancelled
+      - noop
+    description: "The outcome: ok, failed (the action did not go through), error (the run itself broke), cancelled, or noop (nothing to do). Null when the record carries none."
+    x-oapi-codegen-extra-tags:
+      db: status
+    x-order: 12
+  exitCode:
+    type: integer
+    nullable: true
+    description: The run's process exit code; null when the record carries none.
+    x-oapi-codegen-extra-tags:
+      db: exit_code
+    x-order: 13
+  durationS:
+    type: number
+    nullable: true
+    minimum: 0
+    description: How long the run took, in seconds; null when the record carries none.
+    x-oapi-codegen-extra-tags:
+      db: duration_s
+    x-order: 14
+  counts:
+    $ref: ./api.yml#/components/schemas/RunRecordCounts
+    description: What the run did, by outcome.
+    x-order: 15
+  error:
+    type: string
+    nullable: true
+    maxLength: 4096
+    description: The error the run reported; null when it reported none.
+    x-oapi-codegen-extra-tags:
+      db: error
+    x-order: 16
+  logPath:
+    type: string
+    nullable: true
+    maxLength: 2048
+    description: The run's log file, on the computer that ran it; null when unknown.
+    x-oapi-codegen-extra-tags:
+      db: log_path
+    x-order: 17
+  host:
+    type: string
+    maxLength: 255
+    description: Host name of the computer that ran it; empty when unknown.
+    x-oapi-codegen-extra-tags:
+      db: host
+    x-order: 18

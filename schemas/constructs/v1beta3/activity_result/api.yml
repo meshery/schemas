@@ -4,9 +4,18 @@ info:
   description: |
     OpenAPI schema for the result of one activity: delivery per profile and
     platform, reception where it is collected, and derived follower context.
-    Contract only; it declares no endpoints. Clients that assemble a result
-    locally (a command line, a desktop panel) and a server that later serves
-    it share these types.
+    Clients that assemble a result locally (a command line, a desktop panel)
+    and the server that serves `getActivityResult` share these types, and
+    the server's result follows the same join rules, stated on the
+    operation. Nothing is stored: every call assembles the result from the
+    content item, the organization's run records and its analytics ledgers.
+    Organization scope: the read acts only in the organization the session
+    resolved to (X-Current-Orgid, then the user's selected organization),
+    and only when the caller is a live member of it.
+    Authorization: the read requires View Ledger Entries (Workflow
+    Management / Ledgers) in that organization; a caller without it
+    receives a 403 before any row is read.
+    See docs/analytics-contract.md.
   version: v1beta3
   contact:
     name: Meshery Maintainers
@@ -15,8 +24,131 @@ info:
   license:
     name: Apache 2.0
     url: https://www.apache.org/licenses/LICENSE-2.0.html
-paths: {}
+security:
+  - jwt: []
+tags:
+  - name: analytics
+    description: Typed reads over the organization's analytics ledgers.
+
+paths:
+  /api/analytics/activity-results/{contentItemId}:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - analytics
+      summary: Get the result of a content item
+      operationId: getActivityResult
+      x-mcp:
+        expose: true
+        title: Read what happened to a post
+        scope: analytics:read
+        description: >-
+          Read-only. Returns what happened to one content item after it was queued, with one entry per profile and platform it addresses. `delivery` says whether it went out: `status` is delivered, unconfirmed (the action ran but its outcome could not be read), failed, scheduled, pending (due, not yet run) or draft (not ready, so it will not run), with `deliveredAt`, the live `link`, the matched run's `runId` and `attemptedAt` and, for a failure, the `error` and a `fix`. `reception` is the post's latest figures from the page's analytics export (LinkedIn only today) with `asOf` and a `comparison` to the median of the page's other posts. `followerChange` is the subject's followers at the reading before the post and the first reading at least `windowDays` after it: correlation, not cause. Anything not collected has `collected` false and a `reason` (`platform`, `notdelivered`, `nolink`, `notmatched`, `noreadings` or `unavailable`) and a `message`, never zeros. Narrow the entries with `profile` and `platform`. An `X-Current-Orgid` or `contentItemId` that is not a UUID answers 400; an ID that names no live content item of the organization answers 404.
+      description: |
+        Assembles the result of one live content item of the session
+        organization, the same result the posting client's `analytics
+        activity` assembles. One entry per profile and platform the item
+        addresses, narrowed by `profile` and `platform` when sent. The join
+        rules:
+        - Delivery: the item's recorded outcome (`date_promoted` and
+          `promotion_link`) is `recorded` evidence. Otherwise the delivering
+          run is the organization's `post` or `comment` run record of that
+          profile and platform that ended closest after the item's due time,
+          within 6 hours (60 seconds of slack before it); a failed run in the
+          30 days before the read makes the status `failed`. Only run records
+          that match the item contribute, so the result never lists another
+          item's runs.
+        - Reception: the latest `activity-metrics` reading whose
+          `activityRef` is the URN in the item's `promotion_link`, LinkedIn
+          only, compared with the median of the same subject's other
+          activities when at least 3 exist (otherwise `comparison` is null).
+        - Follower change: the subject's `analytics-history` reading on or
+          before the delivery day against the first reading at least 7 days
+          after it.
+        `activityId` is the item's row number as a string and
+        `contentItemId` its ID. An `X-Current-Orgid` or `contentItemId` that
+        is not a UUID answers 400; an ID that names no live content item of
+        the organization answers 404, the same answer as another
+        organization's item.
+      parameters:
+        - $ref: "#/components/parameters/contentItemId"
+        - $ref: "#/components/parameters/profile"
+        - $ref: "#/components/parameters/platform"
+        - $ref: "#/components/parameters/currentOrgId"
+      responses:
+        "200":
+          description: The result of the content item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityResult"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
 components:
+  securitySchemes:
+    jwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    OrganizationSelectionRequired:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
+    400:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/400"
+    401:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/401"
+    403:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/403"
+    404:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/404"
+    MeshkitError429:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
+    500:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/500"
+
+  parameters:
+    currentOrgId:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/currentOrgId"
+    contentItemId:
+      name: contentItemId
+      in: path
+      required: true
+      description: The content item ID.
+      schema:
+        $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+    profile:
+      name: profile
+      in: query
+      required: false
+      description: Only the entry of this profile, by the profile the item names.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+    platform:
+      name: platform
+      in: query
+      required: false
+      description: Only the entry on this platform (for example `linkedin`).
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+
   schemas:
     ActivityResult:
       $ref: "./activity_result.yaml"
@@ -175,9 +307,12 @@ components:
         Per-activity engagement figures. The known keys are declared and are
         null when the source did not report them, never zero. A
         platform-specific figure not listed here is carried under its own key
-        only when it was reported.
-      additionalProperties:
-        type: number
+        only when it was reported, and its value is a number. The schema
+        leaves the extra keys untyped (`additionalProperties: true`) because
+        a typed index signature cannot hold the declared optional, nullable
+        keys in generated TypeScript; readers check an extra figure is a
+        number before using it.
+      additionalProperties: true
       properties:
         impressions:
           type: number

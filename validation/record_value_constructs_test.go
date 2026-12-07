@@ -11,17 +11,21 @@ import (
 	"testing"
 )
 
-// Event-metadata constructs name the shape of an Event's metadata: they have
-// no endpoints, the events service stores and returns the metadata verbatim,
-// and nothing is server-generated, so the entity and its Payload must carry
-// the same contract (docs/schema-authoring-reference.md, "Event-metadata
-// constructs have no server-generated fields"). Both are restated by hand,
-// so this pins them together.
-var eventMetadataConstructs = []struct{ dir, entity string }{
+// Record-value constructs name the shape of a value a generic store keeps as
+// sent: a ledger entry's value or an event's metadata. The store owns the
+// envelope (its id and timestamps), so the row itself has nothing
+// server-generated, and the entity and its Payload must carry the same
+// contract (docs/schema-authoring-reference.md, "Record-value constructs have
+// no server-generated fields"). Both are restated by hand, so this pins them
+// together. A construct in this class may declare typed reads over its store;
+// writes stay with the store's own routes.
+var recordValueConstructs = []struct{ dir, entity string }{
 	{"schemas/constructs/v1beta3/activity_metrics", "ActivityMetrics"},
+	{"schemas/constructs/v1beta3/analytics_history", "AnalyticsHistory"},
 	{"schemas/constructs/v1beta3/content_metrics", "ContentMetrics"},
 	{"schemas/constructs/v1beta3/follower_demographics", "FollowerDemographics"},
 	{"schemas/constructs/v1beta3/follower_metrics", "FollowerMetrics"},
+	{"schemas/constructs/v1beta3/run_record", "RunRecord"},
 }
 
 // eventMetadataSchema returns a component schema, following a ./file $ref
@@ -65,11 +69,11 @@ func eventMetadataRequired(t *testing.T, label string, schema map[string]any) []
 	return out
 }
 
-// TestEventMetadataPayloadMatchesEntity pins each Payload to its entity:
+// TestRecordValuePayloadMatchesEntity pins each Payload to its entity:
 // the same properties, the same required list, and the same Go field name
 // per property, so a producer can always send what a reader decodes.
-func TestEventMetadataPayloadMatchesEntity(t *testing.T) {
-	for _, c := range eventMetadataConstructs {
+func TestRecordValuePayloadMatchesEntity(t *testing.T) {
+	for _, c := range recordValueConstructs {
 		t.Run(c.entity, func(t *testing.T) {
 			entity := eventMetadataSchema(t, c.dir, c.entity)
 			payload := eventMetadataSchema(t, c.dir, c.entity+"Payload")
@@ -115,15 +119,21 @@ func eventMetadataTemplate(t *testing.T, dir string) map[string]any {
 	return tmpl
 }
 
-// TestEventMetadataNetFiguresAcceptNegatives validates rows against each
+// TestRecordValueNetFiguresAcceptNegatives validates rows against each
 // entity and Payload. LinkedIn nets reversals into the organic figures, and so
 // into the totals and rates built from them; sponsored and auto-invited
 // figures, impressions and clicks are never negative.
-func TestEventMetadataNetFiguresAcceptNegatives(t *testing.T) {
+func TestRecordValueNetFiguresAcceptNegatives(t *testing.T) {
 	cases := []struct {
 		dir, entity      string
 		net, nonNegative []string
 	}{
+		{
+			dir:         "schemas/constructs/v1beta3/analytics_history",
+			entity:      "AnalyticsHistory",
+			net:         []string{"new30d"},
+			nonNegative: []string{"followers", "following", "impressions", "reactions"},
+		},
 		{
 			dir:         "schemas/constructs/v1beta3/follower_metrics",
 			entity:      "FollowerMetrics",
@@ -172,11 +182,11 @@ func TestEventMetadataNetFiguresAcceptNegatives(t *testing.T) {
 	}
 }
 
-// TestEventMetadataTemplateUsesNullForNullable pins each template to its
+// TestRecordValueTemplateUsesNullForNullable pins each template to its
 // entity: exactly the entity's properties, and null for every nullable one,
 // because the constructs define a blank source cell as null, never 0 or "".
-func TestEventMetadataTemplateUsesNullForNullable(t *testing.T) {
-	for _, c := range eventMetadataConstructs {
+func TestRecordValueTemplateUsesNullForNullable(t *testing.T) {
+	for _, c := range recordValueConstructs {
 		t.Run(c.entity, func(t *testing.T) {
 			props := eventMetadataProperties(t, c.entity, eventMetadataSchema(t, c.dir, c.entity))
 			tmpl := eventMetadataTemplate(t, c.dir)

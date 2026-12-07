@@ -1,0 +1,377 @@
+openapi: 3.0.0
+info:
+  title: Run Record
+  description: |
+    OpenAPI schema for the posting client's run records, and the typed read
+    over them. The posting client records each run as the `metadata` of an
+    event (category `blowhorn`, action `run`; see the event construct and
+    RunRecord), so the records are written through `createEvent` and this
+    construct declares only the read. The read answers the event metadata
+    as typed rows, so a client never needs `getEvents` and its filter to
+    find runs.
+    Organization scope: the read acts only in the organization the session
+    resolved to (X-Current-Orgid, then the user's selected organization),
+    and only when the caller is a live member of it.
+    Authorization: the read requires View Events (Events Management) in that
+    organization; a caller without it receives a 403 before any row is
+    read. `scope` `organization` also requires organization administration
+    permission there (Edit Organization, the rule `getEvents` applies to
+    its own `organization` scope); a caller without it receives a 403.
+    See docs/analytics-contract.md.
+  version: v1beta3
+  contact:
+    name: Meshery Maintainers
+    email: maintainers@meshery.io
+    url: https://meshery.io
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+
+security:
+  - jwt: []
+tags:
+  - name: analytics
+    description: Typed reads over the organization's analytics ledgers.
+
+paths:
+  /api/events/runs:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - analytics
+      summary: List run records
+      operationId: listRuns
+      x-mcp:
+        expose: true
+        title: Read run history
+        scope: events:read
+        description: >-
+          Read-only. Returns the posting client's run records, newest first: one row per action run and profile and platform (`kind` run) or per scheduler tick (`kind` tick), with `command` (such as post, comment or analytics), `profile`, `platform`, `source` (cli, scheduler or desktop), `scheduleRow` (the schedule that started it), `dryRun`, `status` (ok, failed, error, cancelled or noop), `counts` (attempted, confirmed, skipped, failed, unconfirmed), `error`, `durationS`, `host` (the computer) and `ts` (when it ended, UTC). Filter by `profile`, `platform`, `status`, `kind`, `command`, and `since` and `until` times (RFC 3339, inclusive). Scope `user` (the default) lists the runs the signed-in person's computers recorded in the organization. Scope `organization` lists every member's runs and needs organization administration permission (Edit Organization) in the organization; no AI app scope carries that permission, so through an AI app it answers 403: read scope `user` instead. Send `nextCursor` back as `cursor`, with the same filters, until it is null. Runs appear only after the computer that ran them is online and synced. For one content item's delivery, read `getActivityResult`. An `X-Current-Orgid` that is not a UUID, a malformed time or a cursor the server did not issue answers 400.
+      description: |
+        Returns the run records of the session organization, newest `ts`
+        first, then by `runId`, `profile` and `platform`. Each row is the
+        `metadata` of an event with category `blowhorn` and action `run`,
+        mapped to camelCase. A record whose `organization_id` differs from
+        its event's organization is left out, and of two records with the
+        same (runId, kind, ts, profile, platform) only the first recorded is
+        answered. The text filters match exactly; `since` and `until` bound
+        `ts`, both inclusive.
+        `scope` `user` (the default) answers the records of events the
+        caller owns in the session organization; `organization` answers
+        every member's, and requires organization administration permission
+        in the session organization (Edit Organization), as `getEvents`
+        requires for its own `organization` scope: a caller whose effective
+        keys lack it receives a 403. An OAuth client's token never carries
+        that key, because no scope's keychain does.
+        Paging is by cursor (docs/http-api-design.md, cursor paging). An
+        `X-Current-Orgid` that is not a UUID, a malformed time, `since`
+        after `until`, or a cursor the server did not issue for these
+        filters answers 400.
+      parameters:
+        - $ref: "#/components/parameters/profile"
+        - $ref: "#/components/parameters/platform"
+        - $ref: "#/components/parameters/status"
+        - $ref: "#/components/parameters/kind"
+        - $ref: "#/components/parameters/command"
+        - $ref: "#/components/parameters/since"
+        - $ref: "#/components/parameters/until"
+        - $ref: "#/components/parameters/scope"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/currentOrgId"
+      responses:
+        "200":
+          description: A page of run records
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunRecordPage"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+components:
+  securitySchemes:
+    jwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    OrganizationSelectionRequired:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
+    400:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/400"
+    401:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/401"
+    403:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/403"
+    404:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/404"
+    MeshkitError429:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
+    500:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/500"
+
+  parameters:
+    currentOrgId:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/currentOrgId"
+    cursor:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/cursor"
+    limit:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/limit"
+    profile:
+      name: profile
+      in: query
+      required: false
+      description: Only records of this profile, by its name as the record carries it.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+    platform:
+      name: platform
+      in: query
+      required: false
+      description: Only records on this platform (for example `linkedin`).
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+    status:
+      name: status
+      in: query
+      required: false
+      description: Only records with this outcome.
+      schema:
+        type: string
+        enum:
+          - ok
+          - failed
+          - error
+          - cancelled
+          - noop
+    kind:
+      name: kind
+      in: query
+      required: false
+      description: Only action runs (`run`) or only scheduler ticks (`tick`).
+      schema:
+        type: string
+        enum:
+          - run
+          - tick
+    command:
+      name: command
+      in: query
+      required: false
+      description: Only records of this action (for example `post`).
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+    since:
+      name: since
+      in: query
+      required: false
+      description: Only records whose `ts` is at or after this time (RFC 3339).
+      schema:
+        type: string
+        format: date-time
+    until:
+      name: until
+      in: query
+      required: false
+      description: Only records whose `ts` is at or before this time (RFC 3339).
+      schema:
+        type: string
+        format: date-time
+    scope:
+      name: scope
+      in: query
+      required: false
+      description: >-
+        Whose records to list. `user` (the default) lists the records of the
+        caller's own runs; `organization` lists every member's and requires
+        organization administration permission (Edit Organization) in the
+        organization, else 403.
+      schema:
+        type: string
+        enum:
+          - user
+          - organization
+        default: user
+
+  schemas:
+    RunRecord:
+      $ref: "./run_record.yaml"
+
+    RunRecordPayload:
+      type: object
+      description: |
+        One run record as the posting client records it, the `metadata` of
+        a `createEvent` call with category `blowhorn` and action `run`.
+        Contains only client-settable fields; the record has no
+        server-generated fields, because the events service stores the
+        metadata as sent (the event envelope carries the event's own id and
+        timestamps), so the payload and the stored record (RunRecord) share
+        one field set.
+      additionalProperties: false
+      required:
+        - organizationId
+        - ts
+        - kind
+        - runId
+        - command
+        - profile
+        - platform
+        - source
+        - dryRun
+        - counts
+        - host
+      properties:
+        organizationId:
+          type: string
+          format: uuid
+          description: The organization the run belongs to.
+          x-go-type: uuid.UUID
+          x-go-type-import:
+            path: github.com/gofrs/uuid
+          x-go-name: OrganizationID
+        version:
+          type: integer
+          minimum: 1
+          description: Version of the run record shape the posting client wrote (1 today).
+        ts:
+          type: string
+          format: date-time
+          description: When the record was written, in UTC. For an action run this is when the run ended; for a tick, when the scheduler ticked.
+        kind:
+          type: string
+          enum:
+            - run
+            - tick
+          description: An action run (`run`), one record per profile and platform it acted for, or a scheduler tick (`tick`).
+        runId:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Identifier of the run; the records one run wrote for several profiles or platforms share it.
+          x-id-format: external
+        command:
+          type: string
+          maxLength: 255
+          description: The action the run performed (for example `post`, `comment`, `analytics`); empty for a tick that ran nothing.
+        profile:
+          type: string
+          maxLength: 255
+          description: The profile the record is for; empty when the record covers no single profile.
+        platform:
+          type: string
+          maxLength: 64
+          description: The platform the record is for; empty when the record covers no single platform.
+        source:
+          type: string
+          maxLength: 64
+          description: What started the run (`cli`, `scheduler` or `desktop`); empty when unknown.
+        scheduleRow:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: The row number of the schedule that started the run; null when no schedule did.
+        dryRun:
+          type: boolean
+          description: Whether the run was a dry run, which publishes nothing.
+        status:
+          type: string
+          nullable: true
+          enum:
+            - ok
+            - failed
+            - error
+            - cancelled
+            - noop
+          description: "The outcome: ok, failed (the action did not go through), error (the run itself broke), cancelled, or noop (nothing to do). Null when the record carries none."
+        exitCode:
+          type: integer
+          nullable: true
+          description: The run's process exit code; null when the record carries none.
+        durationS:
+          type: number
+          nullable: true
+          minimum: 0
+          description: How long the run took, in seconds; null when the record carries none.
+        counts:
+          $ref: "#/components/schemas/RunRecordCounts"
+          description: What the run did, by outcome.
+        error:
+          type: string
+          nullable: true
+          maxLength: 4096
+          description: The error the run reported; null when it reported none.
+        logPath:
+          type: string
+          nullable: true
+          maxLength: 2048
+          description: The run's log file, on the computer that ran it; null when unknown.
+        host:
+          type: string
+          maxLength: 255
+          description: Host name of the computer that ran it; empty when unknown.
+
+    RunRecordCounts:
+      type: object
+      description: What the run did, by outcome. A count the record does not carry is absent, not zero.
+      additionalProperties: false
+      properties:
+        attempted:
+          type: integer
+          minimum: 0
+          description: Actions the run attempted.
+        confirmed:
+          type: integer
+          minimum: 0
+          description: Actions whose outcome the run confirmed on the platform.
+        skipped:
+          type: integer
+          minimum: 0
+          description: Actions the run skipped (for example already done).
+        failed:
+          type: integer
+          minimum: 0
+          description: Actions that failed.
+        unconfirmed:
+          type: integer
+          minimum: 0
+          description: Actions taken whose outcome the run could not read.
+
+    RunRecordPage:
+      type: object
+      description: One cursor page of run records.
+      additionalProperties: false
+      required:
+        - runs
+        - nextCursor
+      properties:
+        runs:
+          type: array
+          description: The records on this page, newest first.
+          items:
+            $ref: "#/components/schemas/RunRecord"
+            x-go-type: RunRecord
+        nextCursor:
+          type: string
+          nullable: true
+          maxLength: 512
+          description: Send it back as `cursor`, with the same filters, for the next page; null on the last page.

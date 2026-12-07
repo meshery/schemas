@@ -2,13 +2,20 @@ openapi: 3.0.0
 info:
   title: Follower Demographics
   description: |
-    OpenAPI schema for follower-breakdown snapshot rows for a page,
-    consumed by the posting client's analytics store. The rows have no endpoints
-    of their own: they are recorded and read back as the `metadata` of
-    events on the events service (category `blowhorn`, action
-    `follower_demographics`; see the event construct), so this file
-    declares the components only and the paths stay with the event
-    construct.
+    OpenAPI schema for follower-breakdown snapshot rows for a page, from
+    the page's analytics export. The posting client stores each row as an
+    entry of the organization's `follower-demographics` ledger (see the
+    ledger construct), keyed by (platform, subject, readingDate, dimension,
+    category), so a later import of the same day replaces that day's row.
+    This construct names the entry value's shape and declares the typed
+    read over that ledger; rows are written through the ledger routes.
+    Organization scope: the read acts only in the organization the session
+    resolved to (X-Current-Orgid, then the user's selected organization),
+    and only when the caller is a live member of it.
+    Authorization: the read requires View Ledger Entries (Workflow
+    Management / Ledgers) in that organization; a caller without it
+    receives a 403 before any row is read.
+    See docs/analytics-contract.md.
   version: v1beta3
   contact:
     name: Meshery Maintainers
@@ -18,14 +25,147 @@ info:
     name: Apache 2.0
     url: https://www.apache.org/licenses/LICENSE-2.0.html
 
-paths: {}
+security:
+  - jwt: []
+tags:
+  - name: analytics
+    description: Typed reads over the organization's analytics ledgers.
+
+paths:
+  /api/analytics/follower-demographics:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - analytics
+      summary: List page follower demographics
+      operationId: listFollowerDemographics
+      x-mcp:
+        expose: true
+        title: Read page follower demographics
+        scope: analytics:read
+        description: >-
+          Read-only. Returns who follows the organization's pages (LinkedIn page exports today): one row per page, snapshot day, `dimension` (`location`, `job_function`, `seniority`, `industry` or `company_size`) and `category` (the label, such as a city or an industry), with `followers`, that category's cumulative follower count on the day. A dimension's categories on one day sum to the page's total. Filter by `subject` (the exact page name), `platform`, `dimension`, and `since` and `until` days (inclusive); for the current breakdown, set `since` to the `latestReadingAt` day. Rows come oldest day first, then by dimension and category; send `nextCursor` back as `cursor`, with the same filters, until it is null. `latestReadingAt` is when the newest row matching `subject`, `platform` and `dimension` was recorded: rows exist only when a computer imported the page's analytics export, so a null or old value means the figures are stale. An `X-Current-Orgid` that is not a UUID, a malformed day, an unknown `dimension` or a cursor the server did not issue answers 400.
+      description: |
+        Returns the organization's follower breakdown snapshot rows for a page from its `follower-demographics`
+        ledger, oldest `readingDate` first, then by `subject`, `platform`, `dimension` and `category`. The text filters match exactly; `since` and
+        `until` bound `readingDate`, both inclusive. Each row is the entry's
+        value mapped to camelCase; a value the server cannot read as a
+        FollowerDemographics row (a missing key field, a figure that is not a
+        number, another organization's `organization_id`) is left out, never
+        answered as zeros. `latestReadingAt` is the latest `updatedAt` of the
+        entries that match `subject`, `platform` and `dimension`, ignoring the days and the
+        cursor; null when none does. Paging is by cursor
+        (docs/http-api-design.md, cursor paging). An `X-Current-Orgid` that
+        is not a UUID, a malformed day, `since` after `until`, or a cursor
+        the server did not issue for these filters answers 400.
+      parameters:
+        - $ref: "#/components/parameters/subject"
+        - $ref: "#/components/parameters/platform"
+        - $ref: "#/components/parameters/dimension"
+        - $ref: "#/components/parameters/since"
+        - $ref: "#/components/parameters/until"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/currentOrgId"
+      responses:
+        "200":
+          description: A page of follower demographic rows
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FollowerDemographicsPage"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
 
 components:
   securitySchemes:
     jwt:
       type: http
-      scheme: Bearer [REDACTED]
+      scheme: bearer
       bearerFormat: JWT
+
+  responses:
+    OrganizationSelectionRequired:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
+    400:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/400"
+    401:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/401"
+    403:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/403"
+    404:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/404"
+    MeshkitError429:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
+    500:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/500"
+
+  parameters:
+    currentOrgId:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/currentOrgId"
+    cursor:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/cursor"
+    limit:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/limit"
+    subject:
+      name: subject
+      in: query
+      required: false
+      description: Only rows of this page, by its exact name as the export names it.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+    platform:
+      name: platform
+      in: query
+      required: false
+      description: Only rows on this platform (for example `linkedin`).
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+    since:
+      name: since
+      in: query
+      required: false
+      description: Only rows whose `readingDate` is on or after this day (an ISO calendar date).
+      schema:
+        type: string
+        format: date
+    until:
+      name: until
+      in: query
+      required: false
+      description: Only rows whose `readingDate` is on or before this day (an ISO calendar date).
+      schema:
+        type: string
+        format: date
+    dimension:
+      name: dimension
+      in: query
+      required: false
+      description: Only rows of this breakdown.
+      schema:
+        type: string
+        enum:
+          - location
+          - job_function
+          - seniority
+          - industry
+          - company_size
 
   schemas:
     FollowerDemographics:
@@ -35,11 +175,12 @@ components:
       type: object
       description: |
         Payload for recording one follower-breakdown snapshot row for a
-        page, sent as the `metadata` of a create-event call. Contains
-        only client-settable fields; the row has no server-generated
-        fields, because the events service stores and returns event
-        metadata verbatim, so the payload and the recorded row
-        (FollowerDemographics) share one field set.
+        page, the value of a `follower-demographics` ledger entry.
+        Contains only client-settable fields; the row has no
+        server-generated fields, because the ledger stores the value as
+        sent (the entry envelope carries the entry's own timestamps), so
+        the payload and the stored row (FollowerDemographics) share one
+        field set.
       additionalProperties: false
       required:
         - organizationId
@@ -87,3 +228,29 @@ components:
         sourceFile:
           type: string
           description: The export file the row was read from; empty when the row did not come from a file export.
+
+    FollowerDemographicsPage:
+      type: object
+      description: One cursor page of follower breakdown snapshot rows for a page.
+      additionalProperties: false
+      required:
+        - followerDemographics
+        - nextCursor
+        - latestReadingAt
+      properties:
+        followerDemographics:
+          type: array
+          description: The rows on this page, in the order the operation states.
+          items:
+            $ref: "#/components/schemas/FollowerDemographics"
+            x-go-type: FollowerDemographics
+        nextCursor:
+          type: string
+          nullable: true
+          maxLength: 512
+          description: Send it back as `cursor`, with the same filters, for the next page; null on the last page.
+        latestReadingAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the newest row matching `subject`, `platform` and `dimension` was recorded, whatever the days and the cursor; null when there is none. Rows exist only when a computer imported the page's analytics export, so this says how fresh the figures are.
