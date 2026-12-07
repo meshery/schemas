@@ -290,7 +290,7 @@ paths:
         title: Edit a content item
         scope: content:write
         description: >-
-          Replaces the fields it sends of the content item with the given ID. A sent `data` replaces the whole blob: read the item first and send every key back, or use `updateContentItemFields` to change only some keys. Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing, and so does a repeat of a call that succeeded, because the fingerprint changed; read the item again. The item posts only when both gates are open: `data.approved` is true (marked ready) and no hold is open (`approved` is true). Set `data.approved` to true to mark it ready, or to false to take it back to a draft. A content edit checks the hold again: the item is held, with `approved` false and a new pending approval request that only a person decides in the app (no tool can approve or deny), when a person set its stored approval policy to `required`, or when it inherits and the organization's plan has publish approval. Otherwise an approved item stays approved and no request opens. An edit never lifts a hold: a held item stays held, with a fresh request for the new content. Send `date_promoted`, `promotion_link` and `extra["Approved by"]` back exactly as read: an AI app that changes or drops one gets 400. An `approvalPolicy` that differs from the stored one answers 403 for an AI app, so omit it or send the stored value. An unknown field, a value outside its type or an `X-Current-Orgid` that is not a UUID answers 400.
+          Replaces the fields it sends of the content item with the given ID. A sent `data` replaces the whole blob: read the item first and send every key back, or use `updateContentItemFields` to change only some keys. `data` takes the keys `insertContentItem` lists (`platform`, `message_text`, `title`, `destination`, `encoded_post`, `promote_on`, `approved`, the media links, `amplify`, `comment_on`, `extra`). Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing. A retry of a call that succeeded also answers 409, because the fingerprint changed, so it never applies twice: read the item again and check whether the change is there. The item posts only when both gates are open: `data.approved` is true (marked ready) and no hold is open (`approved` is true). Set `data.approved` to true to mark it ready, or to false to take it back to a draft. A content edit checks the hold again: the item is held, with `approved` false and a new pending approval request that only a person decides in the app (no tool can approve or deny), when a person set its stored approval policy to `required`, or when it inherits and the organization's plan has publish approval. Otherwise an approved item stays approved and no request opens. An edit never lifts a hold: a held item stays held, with a fresh request for the new content. Send `date_promoted`, `promotion_link` and `extra["Approved by"]` back exactly as read: an AI app that changes or drops one gets 400. An `approvalPolicy` that differs from the stored one answers 403 for an AI app, so omit it or send the stored value. An unknown field, a value outside its type or an `X-Current-Orgid` that is not a UUID answers 400.
       description: |
         Conditionally updates the content item. When
         `expectedFingerprint` is supplied and stale, the update is
@@ -451,7 +451,7 @@ paths:
         title: Change some fields of a content item
         scope: content:write
         description: >-
-          Changes some fields of the content item with the given ID and keeps the rest. Each `data` key you send replaces that key and every other stored key is kept; inside `data.extra` the same holds one level down. A key sent as null is removed where null is allowed (`promote_on`, `extra` keys and keys outside the typed set). `profile`, `rowNumber`, `mediaAssetIds` and `approvalPolicy` are replaced when sent and kept when omitted. Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing, and so does a repeat of a call that succeeded, because the fingerprint changed; read the item again. To mark an item ready send `data` with `approved` true; it posts only once no hold is open too (`approved` is true). The result counts as an edit the way `updateContentItem` does: when a person set the item's approval policy to `required`, or it inherits and the organization's plan has publish approval, a content edit holds it, with `approved` false and a pending approval request that only a person decides in the app (no tool can approve or deny). An edit never lifts a hold. `date_promoted`, `promotion_link` and `extra["Approved by"]` are recorded by the posting client and people: an AI app that changes one gets 400. An `approvalPolicy` that differs from the stored one answers 403 for an AI app, so omit it. An unknown field, a value outside its type or an `X-Current-Orgid` that is not a UUID answers 400.
+          Changes some fields of the content item with the given ID and keeps the rest. Each `data` key you send replaces that key and every other stored key is kept; inside `data.extra` the same holds one level down. A key sent as null is removed (any key but `platform`). `profile`, `rowNumber`, `mediaAssetIds` and `approvalPolicy` are replaced when sent and kept when omitted. Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing. A retry of a call that succeeded also answers 409, because the fingerprint changed, so it never applies twice: read the item again and check whether the change is there. To mark an item ready send `data` with `approved` true; it posts only once no hold is open too (`approved` is true). The result counts as an edit the way `updateContentItem` does: when a person set the item's approval policy to `required`, or it inherits and the organization's plan has publish approval, a content edit holds it, with `approved` false and a pending approval request that only a person decides in the app (no tool can approve or deny). An edit never lifts a hold. `date_promoted`, `promotion_link` and `extra["Approved by"]` are recorded by the posting client and people: an AI app that changes one gets 400. An `approvalPolicy` that differs from the stored one answers 403 for an AI app, so omit it. An unknown field, a value outside its type or an `X-Current-Orgid` that is not a UUID answers 400.
       description: |
         Conditionally merges the sent fields into the content item. It is
         `updateContentItem` with merge semantics, and every rule of that
@@ -463,8 +463,7 @@ paths:
         Merge: a top-level field sent replaces the stored one and an
         omitted one is kept. `data` is merged key by key: each key sent
         replaces the stored key, a key not sent is kept, and a key sent as
-        `null` is removed (null is allowed only for `promote_on`, for keys
-        of `extra` and for keys outside the typed set). `data.extra` is
+        `null` is removed (every key may be `null` except `platform`). `data.extra` is
         merged the same way one level down. A merge never touches the
         server-owned `Approved?` mirror. `mediaAssetIds` sent replaces the
         stored list and `[]` clears it.
@@ -520,7 +519,7 @@ paths:
         destructive: true
         idempotent: true
         description: >-
-          Takes a queued content item back out of the posting queue without deleting it, for example a post that should not go out. In one step it sets `data.approved` to false (no longer ready), holds the item (`approved` false) with a pending approval request, records who retracted it and when (`retractedBy`, `retractedByClient`, `retractedAt`) and the optional `reason`, and keeps the row. Only a person undoes it: they approve the item's request in the app and mark it ready again; no tool can. It does not remove a post that was already published, and a posting run that had already started on the item may still finish: read `data.date_promoted` afterwards. Retracting an item that is already retracted changes nothing and answers it. `expectedFingerprint` is optional; a stale one answers 409 and changes nothing. A caller without the Retract Content Item permission gets 403. An `X-Current-Orgid` that is not a UUID answers 400.
+          Takes a queued content item back out of the posting queue without deleting it, for example a post that should not go out. In one step it sets `data.approved` to false (no longer ready), holds the item (`approved` false) with a pending approval request, records who retracted it and when (`retractedBy`, `retractedByClient`, `retractedAt`) and the optional `reason`, and keeps the row. Only a person undoes it: the item is marked ready again and a person then approves its request in the app; no tool can approve. It does not remove a post that was already published, and a posting run that had already started on the item may still finish: read `data.date_promoted` afterwards. An item that is already not ready and held with a pending request (a retracted item, for one) is left as it is and answered, whatever `expectedFingerprint` says, so a retry is safe. Otherwise `expectedFingerprint` is optional, and a stale one answers 409 and changes nothing. A caller without the Retract Content Item permission gets 403. An `X-Current-Orgid` that is not a UUID answers 400.
       description: |
         Retracts the content item: a state change that takes it back out of
         the posting queue and keeps the row. In one transaction the server
@@ -536,17 +535,25 @@ paths:
         deleted.
         Idempotent: when the item is already not marked ready, held and has
         an open request, the call changes nothing (the retraction record
-        included) and answers the item.
-        Undo is a person's act. A person holding Decide Content Item
-        Approvals approves the item's request (`approveRequest`, never a
-        tool), which lifts the hold, and the item is marked ready again
-        (`data.approved` true) by a content write. An AI app can do neither
-        alone, so it cannot undo its own or another's retraction.
+        included) and answers the item. This check comes before the
+        `expectedFingerprint` check, so a retry of a retraction that
+        succeeded answers 200, never 409. Such an item that was never
+        retracted (a held draft) gets no retraction record.
+        Undo is a person's act, in this order. First the item is marked
+        ready again (`data.approved` true) by a content write; that is a
+        content edit, so the item stays held and its request is replaced
+        by a fresh one for the content as written. Then a person holding
+        Decide Content Item Approvals approves that request
+        (`approveRequest`, never a tool), which lifts the hold. Approving
+        first and marking ready afterwards does not work under a required
+        policy: the edit holds the item again. An AI app may mark the item
+        ready but cannot approve, so it cannot undo its own or another's
+        retraction.
         A retraction tells no platform anything: a post already published
         stays published, and a posting run that read the item before the
         retraction may still publish it and record `date_promoted`.
-        `expectedFingerprint`, when sent and stale, refuses the call with a
-        409 and nothing changes; omitted, the retraction applies to the
+        `expectedFingerprint`, when sent and stale, refuses a call that
+        would change the item with a 409 and nothing changes; omitted, the retraction applies to the
         item as it is. Authorization is the Retract Content Item key
         (Catalog Management / Content Items), carried by the
         `content:write` scope.
@@ -561,7 +568,7 @@ paths:
               $ref: "#/components/schemas/ContentItemRetractPayload"
       responses:
         "200":
-          description: Content item retracted, or already retracted
+          description: Content item retracted, or already out of the queue and left as it was
           content:
             application/json:
               schema:
@@ -890,7 +897,10 @@ components:
           type: string
           description: |
             When sent, the retraction applies only while the stored
-            fingerprint still matches, and is refused with a 409 otherwise.
+            fingerprint still matches, and is refused with a 409 otherwise
+            (an item already out of the queue is answered without the
+            check).
+          minLength: 1
           maxLength: 255
         reason:
           type: string

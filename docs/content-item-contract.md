@@ -34,7 +34,10 @@ stored key outside the typed set survives a round trip.
 | `extra["Approved by"]` | text, at most 500 | Who marked the item ready, and when. Display only. | a person, through the app (record key) |
 | `Approved?` | boolean | The mirror of the typed `approved`. | the server only |
 
-Every typed key is optional and may be `null`, which reads as absent. Keys
+Every typed key is optional and, except `platform`, may be `null`, which
+reads as absent. `extra.Short` and `extra.Community` stay the text `yes` or
+`no` because that is what the posting client reads and stores; a boolean
+would change the stored shape of every YouTube item. Keys
 outside the typed set are kept as given and the posting client reads them as
 part of `extra`; new writers put such values under `extra`.
 
@@ -60,6 +63,14 @@ validates tool arguments against the whole schema, so an AI app sends valid
 values for every key it sends; `updateContentItemFields` lets it change one
 key without resending the others.
 
+**Stored items match on read.** A read answers `data` against
+`ContentItemData`, so items stored before `data` was typed are normalized once
+by the server, the way the posting client already reads them: `promote_on` to
+an RFC 3339 instant in UTC, `approved` to a boolean (a value the posting
+client reads as true becomes `true`), `platform` lowercased, and a value that
+fits no typed key moved under `extra`. After that, a write-back of a read item
+always validates, through the hosted server too.
+
 ### Result and record keys are not an AI app's to write
 
 `date_promoted` and `promotion_link` are results: the posting client writes
@@ -73,7 +84,9 @@ them only as stored:
 - **Update and merge.** A write whose result would change any of them,
   dropping one from a replaced `data` included, answers `400` and nothing
   changes. Absent, `null` and the empty string are one value here.
-- A person's write and the posting client's write may change them.
+- A person's write and the posting client's write may change them. The
+  posting client signs in with a Cloud user token, not an OAuth client, so
+  its write-back is a first-party write.
 
 They are refused, not ignored. Ignoring them would let an AI app's write look
 successful while part of it was dropped, and the two forgeries it blocks are
@@ -134,18 +147,23 @@ states `destructive: true` and `idempotent: true`. In one transaction it:
 Nothing else changes: the row stays, and so do `date_promoted`,
 `promotion_link`, `mediaAssetIds`, the policy and every other `data` key.
 Retracting an item that is already not ready, held and has an open request
-changes nothing, the record included, and answers the item.
+changes nothing, the record included, and answers the item. That check comes
+before the `expectedFingerprint` check, so a retry of a retraction that
+succeeded answers `200`, never `409`. A held draft that was never retracted
+matches too and gets no retraction record.
 
 The retraction fields are a record of the latest retraction, kept after it is
 undone. Whether the item is held is `approved`; whether it is ready is
 `data.approved`.
 
-**Undo is a person's act.** A person holding Decide Content Item Approvals
-approves the item's request in the app (`approveRequest`, never a tool),
-which lifts the hold, and the item is marked ready again (`data.approved`
-true) by a content write, which the desktop app's Approve control does. An AI
-app can do neither alone, so it cannot undo a retraction, its own or anyone
-else's.
+**Undo is a person's act, in this order.** First the item is marked ready
+again (`data.approved` true) by a content write. That is a content edit, so the item stays held and its
+request is replaced by a fresh one for the content as written. Then a person
+holding Decide Content Item Approvals approves that request in the app
+(`approveRequest`, never a tool), which lifts the hold. The other order does
+not work under a required policy: approving first and then marking ready is
+an edit that holds the item again. An AI app may mark the item ready but
+cannot approve, so it cannot undo a retraction, its own or anyone else's.
 
 **What it does not do.** It tells no platform anything: a post already
 published stays published, and a posting run that read the item before the
@@ -556,6 +574,9 @@ backfill is the only time `Approved?` sets `approved`.
     and `rulesOfEngagement` included, answers `400`), validate each changed
     `data` key against `ContentItemData` and a changed `profile` against the
     organization's live profiles.
+  - Normalize stored `data` once, as in
+    [Stored items match on read](#the-data-blob), so every item it serves
+    matches `ContentItemData`.
   - Refuse an AI app's write that sets or changes `date_promoted`,
     `promotion_link` or `extra["Approved by"]`, and stop treating a write
     whose only changes are those keys as a content edit (the posting client's
