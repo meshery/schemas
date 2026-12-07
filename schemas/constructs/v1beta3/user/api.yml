@@ -963,8 +963,10 @@ components:
           type: boolean
           description: >-
             Interim rule (temporary): until the upstream platform, workspace and
-            profile policies exist, inherit (including absent) resolves to
-            required. During the interim this field is stored and writable but
+            profile policies exist, inherit (including absent) resolves by the
+            organization's plan: to required for a write by an AI app when the
+            plan has publish approval, and to not_required for every other
+            write. During the interim this field is stored and writable but
             is not consulted by approval resolution; it becomes the
             profile-level source once the hierarchy places that level (the
             hierarchy proposal is https://github.com/layer5io/meshery-cloud/issues/6365,
@@ -995,8 +997,8 @@ components:
             Once the marker is set, the free-form value is never read again, and
             null means inherit, not the free-form value. While the marker is
             unset, the free-form value is not shown as the preference and never
-            changes approval resolution: during the interim inherit resolves to
-            required whatever it says, as the migration section of
+            changes approval resolution: during the interim inherit resolves by
+            the organization's plan whatever it says, as the migration section of
             docs/agent-approval-preference.md describes. On read, absent means
             not set (inherit); the stored value is never null. An API token, of
             any kind, cannot change this field: a token-authenticated request
@@ -1084,8 +1086,10 @@ components:
           nullable: true
           description: >-
             Interim rule (temporary): until the upstream platform, workspace and
-            profile policies exist, inherit (including absent) resolves to
-            required, and this field is stored but not consulted by approval
+            profile policies exist, inherit (including absent) resolves by the
+            organization's plan (to required for a write by an AI app when the
+            plan has publish approval, to not_required otherwise), and this
+            field is stored but not consulted by approval
             resolution (see Preference.agentsActWithoutApproval; the hierarchy
             proposal is https://github.com/layer5io/meshery-cloud/issues/6365).
             Target model, once the hierarchy places the profile level: one

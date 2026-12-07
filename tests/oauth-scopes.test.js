@@ -7,6 +7,7 @@ const {
   parsePermissions,
   parseKeychains,
   resolveOAuthScopes,
+  forbiddenScopeKeyReason,
   generateGoFile,
   generateTypeScriptFile,
   buildIndex,
@@ -31,6 +32,11 @@ test("every scope in build/oauth-scopes.json resolves to one keychain and existi
       "connections:read",
       "events:read",
       "account:read",
+      "profiles:read",
+      "profiles:write",
+      "approvals:read",
+      "analytics:read",
+      "controls:write",
     ],
   );
   assert.equal(new Set(scopes.map((s) => s.keychain)).size, scopes.length);
@@ -38,8 +44,51 @@ test("every scope in build/oauth-scopes.json resolves to one keychain and existi
     assert.match(s.keychainId, /^[0-9a-f-]{36}$/);
     assert.ok(s.keys.length > 0, `${s.scope} carries at least one key`);
   }
-  const pause = scopes.find((s) => s.scope === "schedule:write").keys.map((k) => k.name);
-  assert.ok(pause.includes("WorkflowManagementPauseSchedules"));
+  const keysOf = (scope) => scopes.find((s) => s.scope === scope).keys.map((k) => k.name);
+  // The organization-wide pause and stop are their own scope; per-schedule
+  // writes never reach them.
+  assert.deepEqual(keysOf("controls:write"), ["WorkflowManagementPauseSchedules", "WorkflowManagementStopSchedules"]);
+  assert.equal(keysOf("schedule:write").includes("WorkflowManagementPauseSchedules"), false);
+  assert.ok(keysOf("schedule:write").includes("WorkflowManagementCancelSchedule"));
+  assert.ok(keysOf("content:write").includes("CatalogManagementRetractContentItem"));
+});
+
+test("no scope keychain in build/oauth-scopes.json carries a delete, remove or decide key", () => {
+  const byName = new Map(permissions.map((p) => [p.name, p]));
+  for (const [scope, entry] of Object.entries(scopeFile.scopes)) {
+    for (const name of entry.keys) {
+      assert.equal(forbiddenScopeKeyReason(byName.get(name)), "", `${scope} carries ${name}`);
+    }
+  }
+});
+
+for (const [name, verb] of [
+  ["CatalogManagementDeleteContentItem", "delete"],
+  ["WorkflowManagementDeleteSchedule", "delete"],
+  ["WorkspaceManagementDeleteProfile", "delete"],
+  ["WorkspaceManagementRemoveProfileFromWorkspace", "remove"],
+  ["CatalogManagementDecideContentItemApprovals", "decide"],
+  ["CatalogManagementApproveCatalogRequest", "approve"],
+  ["CatalogManagementDenyCatalogRequest", "deny"],
+  ["IdentityAccessManagementAcceptAccessRequest", "accept"],
+]) {
+  test(`a scope keychain that carries ${name} is refused`, () => {
+    const broken = {
+      scopes: { "content:write": { keychain: "Content Edit", keys: ["CatalogManagementEditContentItem", name] } },
+    };
+    assert.throws(
+      () => resolveOAuthScopes(broken, permissions, keychains),
+      new RegExp(`lists permission key "${name}": its function .* names the verb "${verb}"`),
+    );
+  });
+}
+
+test("retract and cancel are state changes, not deletes, so a scope may carry them", () => {
+  const byName = new Map(permissions.map((p) => [p.name, p]));
+  for (const name of ["CatalogManagementRetractContentItem", "WorkflowManagementCancelSchedule", "WorkflowManagementStopSchedules"]) {
+    assert.ok(byName.has(name), `${name} is in the permissions source`);
+    assert.equal(forbiddenScopeKeyReason(byName.get(name)), "", name);
+  }
 });
 
 test("a scope that names an undefined keychain is refused", () => {
@@ -74,6 +123,7 @@ test("the Go and TypeScript outputs carry the scope map", () => {
   assert.match(go, /OAuthScopeContentRead OAuthScope = "content:read"/);
   assert.match(go, /var OAuthScopeGrants = map\[OAuthScope\]OAuthScopeGrant\{/);
   assert.match(go, /Keychain:\s+"Schedule Edit"/);
+  assert.match(go, /Keychain:\s+"Control Edit"/);
   assert.match(go, /WorkflowManagementPauseSchedules,/);
   const ts = generateTypeScriptFile(index.items, index.id, scopes);
   assert.match(ts, /export const OAuthScopes = \{/);

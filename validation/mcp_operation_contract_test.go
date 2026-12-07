@@ -38,10 +38,10 @@ var hostedMcpReads = map[string]string{
 }
 
 // hostedMcpWrites is every POST or PUT operation that carries x-mcp: the two
-// content item writes that queue content for human approval (U6 of the hosted
-// MCP design) and the media asset writes createMediaAsset and
-// completeMediaAsset. No tool approves, so an AI app's write is never final,
-// and none deletes or shortens a retention (updateMediaAsset is not a tool).
+// content item writes (U6 of the hosted MCP design) and the media asset
+// writes createMediaAsset and completeMediaAsset. No tool approves or denies,
+// so a hold on an AI app's write is lifted only by a person, and none deletes
+// or shortens a retention (updateMediaAsset is not a tool).
 var hostedMcpWrites = map[string]string{
 	"insertContentItem":  "content:write",
 	"updateContentItem":  "content:write",
@@ -176,14 +176,34 @@ func TestHostedMcpOperationsAreExactlyTheHostedReads(t *testing.T) {
 	}
 }
 
-// approveRequest, denyRequest, the organization pause, the broad organization
-// updates and every create stay un-annotated in this release.
+// mcpNeverAnnotated are the operations that never carry x-mcp, with the
+// reason. Deciding a request is a human act in the app, so an AI app can never
+// approve or deny its own work (Rule 48 refuses these two as well). The broad
+// organization writes also change branding, links, membership and
+// preferences, and are role gated rather than key gated, so no scope keychain
+// can bound them: the narrow updateOrgSchedulePause carries the organization
+// pause instead. listRequests, getRequest, createSchedule, updateSchedule and
+// updateOrgSchedulePause are not on this list: they may be annotated, under
+// approvals:read, schedule:write and controls:write.
+var mcpNeverAnnotated = map[string]string{
+	"approveRequest":      "approving a request is a human act in the app",
+	"denyRequest":         "denying a request is a human act in the app",
+	"patchOrgPreferences": "it also writes branding and links and is role gated, so no scope can bound it",
+	"updateOrg":           "it rewrites the whole organization and is role gated, so no scope can bound it",
+}
+
+// The operations in mcpNeverAnnotated carry no x-mcp, and Rule 48's own
+// refusal list is part of it.
 func TestNothingElseIsAnnotated(t *testing.T) {
 	root := repoRootDir(t)
-	forbidden := map[string]bool{
-		"approveRequest": true, "denyRequest": true, "listRequests": true, "getRequest": true,
-		"updateOrgSchedulePause": true, "patchOrgPreferences": true, "updateOrg": true,
-		"createSchedule": true, "updateSchedule": true,
+	for id := range mcpForbiddenOperationIDs {
+		if _, listed := mcpNeverAnnotated[id]; !listed {
+			t.Errorf("Rule 48 refuses %s, so it belongs in mcpNeverAnnotated", id)
+		}
+	}
+	forbidden := map[string]bool{}
+	for id := range mcpNeverAnnotated {
+		forbidden[id] = true
 	}
 	seen := map[string]bool{}
 	walkBundledConstructDocs(root, func(relPath string, doc *openapi3.T, loadErr error) {
@@ -199,7 +219,7 @@ func TestNothingElseIsAnnotated(t *testing.T) {
 				}
 				seen[op.OperationID] = true
 				if _, annotated := op.Extensions[mcpExtension]; annotated {
-					t.Errorf("%s must not carry x-mcp yet (%s)", op.OperationID, relPath)
+					t.Errorf("%s must never carry x-mcp (%s): %s", op.OperationID, relPath, mcpNeverAnnotated[op.OperationID])
 				}
 			}
 		}
@@ -538,7 +558,6 @@ func TestScopeKeychainKeyMap(t *testing.T) {
 
 	keys, keychains := readPermissionsCSV(t, root)
 	seenKeychain := map[string]string{}
-	allScopeKeys := map[string]bool{}
 	for scope, entry := range sf.Scopes {
 		if _, ok := keychains[entry.Keychain]; !ok {
 			t.Errorf("scope %s names keychain %q, which build/permissions.csv does not define", scope, entry.Keychain)
@@ -554,19 +573,28 @@ func TestScopeKeychainKeyMap(t *testing.T) {
 			if _, ok := keys[k]; !ok {
 				t.Errorf("scope %s lists key %s, which build/permissions.csv does not define", scope, k)
 			}
-			allScopeKeys[k] = true
 		}
 	}
 
-	// Seeds: the keys each scope's tools need.
+	// Seeds: the keys each scope's tools need. A complete keychain carries
+	// every key its operations check and nothing more: each read scope its
+	// view key, each write scope its create, edit and state-change keys.
 	want := map[string][]string{
 		"content:read":     {"CatalogManagementViewContentItems"},
-		"content:write":    {"CatalogManagementCreateContentItem", "CatalogManagementEditContentItem"},
+		"content:write":    {"CatalogManagementCreateContentItem", "CatalogManagementEditContentItem", "CatalogManagementRetractContentItem"},
 		"schedule:read":    {"WorkflowManagementViewSchedules"},
-		"schedule:write":   {"WorkflowManagementCreateSchedule", "WorkflowManagementEditSchedule", "WorkflowManagementPauseSchedules"},
+		"schedule:write":   {"WorkflowManagementCreateSchedule", "WorkflowManagementEditSchedule", "WorkflowManagementCancelSchedule"},
 		"connections:read": {"WorkspaceManagementViewConnections"},
 		"events:read":      {"EventsManagementViewEvents"},
-		"account:read":     {"AccountManagementViewProfile"},
+		"account:read":     {"AccountManagementViewProfile", "AccountManagementViewPlans"},
+		"profiles:read":    {"WorkspaceManagementViewProfiles"},
+		"profiles:write":   {"WorkspaceManagementCreateProfile", "WorkspaceManagementEditProfile"},
+		"approvals:read":   {"WorkflowManagementViewRequests"},
+		"analytics:read":   {"WorkflowManagementViewLedgerEntries"},
+		"controls:write":   {"WorkflowManagementPauseSchedules", "WorkflowManagementStopSchedules"},
+	}
+	if len(want) != len(sf.Scopes) {
+		t.Errorf("the seed table names %d scopes, build/oauth-scopes.json %d", len(want), len(sf.Scopes))
 	}
 	for scope, wantKeys := range want {
 		if got := sf.Scopes[scope].Keys; !reflect.DeepEqual(got, wantKeys) {
@@ -574,13 +602,17 @@ func TestScopeKeychainKeyMap(t *testing.T) {
 		}
 	}
 
-	// No scope keychain carries a key that decides a request, deletes, or
-	// widens access: an AI app can never approve its own request.
-	for _, k := range []string{"CatalogManagementDecideContentItemApprovals", "CatalogManagementDeleteContentItem", "WorkflowManagementDeleteSchedule"} {
-		if allScopeKeys[k] {
-			t.Errorf("no scope may carry %s", k)
+	// The organization-wide pause and stop are their own scope: a token that
+	// may edit one schedule cannot halt every schedule of the organization.
+	for _, k := range []string{"WorkflowManagementPauseSchedules", "WorkflowManagementStopSchedules"} {
+		for scope, entry := range sf.Scopes {
+			if scope != "controls:write" && containsString(entry.Keys, k) {
+				t.Errorf("%s belongs to controls:write only, and %s carries it", k, scope)
+			}
 		}
 	}
+	// No scope keychain carries a delete, remove or decide key:
+	// TestNoScopeCarriesDeleteOrDecideKey checks every key by its function.
 }
 
 // keychainUsedElsewhere reports whether a keychain name is one of the
@@ -594,8 +626,9 @@ func keychainUsedElsewhere(name string) bool {
 	return false
 }
 
-// The pause key sits in the schedule:write keychain and is seeded to the
-// organization admin role only; the request keys are seeded as documented.
+// The pause and stop keys sit in the controls:write keychain and are seeded
+// to the organization admin role only; the request, retract, cancel and
+// ledger keys are seeded as documented.
 func TestNewPermissionKeys(t *testing.T) {
 	root := repoRootDir(t)
 	keys, _ := readPermissionsCSV(t, root)
@@ -615,9 +648,14 @@ func TestNewPermissionKeys(t *testing.T) {
 			t.Errorf("%s role columns = %v, want %v", name, k.rolesCols, roles)
 		}
 	}
-	check("WorkflowManagementPauseSchedules", "Schedule Edit", colOrgAdmin)
-	check("WorkflowManagementViewRequests", "Organization Management", colUser, colTeamAdmin, colWorkspaceAdmin, colOrgAdmin, colProviderAdmin)
+	members := []int{colUser, colTeamAdmin, colWorkspaceAdmin, colOrgAdmin, colProviderAdmin}
+	check("WorkflowManagementPauseSchedules", "Control Edit", colOrgAdmin)
+	check("WorkflowManagementStopSchedules", "Control Edit", colOrgAdmin)
+	check("WorkflowManagementViewRequests", "Organization Management", members...)
 	check("CatalogManagementDecideContentItemApprovals", "Catalog Management", colOrgAdmin, colProviderAdmin)
+	check("CatalogManagementRetractContentItem", "Content Edit", members...)
+	check("WorkflowManagementCancelSchedule", "Schedule Edit", members...)
+	check("WorkflowManagementViewLedgerEntries", "Analytics View", members...)
 }
 
 // The narrow pause operation sets and clears schedulePause and nothing else.
@@ -630,9 +668,6 @@ func TestOrgSchedulePauseOperation(t *testing.T) {
 	}
 	if got := sequenceStrings(mustValue(op, "x-internal")); !reflect.DeepEqual(got, []string{"cloud"}) {
 		t.Errorf("x-internal = %v, want [cloud]", got)
-	}
-	if _, annotated := mappingValue(op, mcpExtension); annotated {
-		t.Error("updateOrgSchedulePause must not carry x-mcp yet")
 	}
 	body := mustLookup(t, op, "requestBody", "content", "application/json", "schema")
 	if got := mustValue(body, "$ref"); got != "#/components/schemas/SchedulePausePayload" {
@@ -758,6 +793,9 @@ func TestRequestConstruct(t *testing.T) {
 			}
 			if got := sequenceStrings(mustValue(op, "x-internal")); !reflect.DeepEqual(got, []string{"cloud"}) {
 				t.Errorf("%s x-internal = %v, want [cloud]", id, got)
+			}
+			if _, never := mcpNeverAnnotated[id]; !never {
+				continue // listRequests and getRequest may be annotated under approvals:read.
 			}
 			if _, annotated := mappingValue(op, mcpExtension); annotated {
 				t.Errorf("%s must not carry x-mcp", id)
@@ -1067,8 +1105,8 @@ func stringKeyed(node any) any {
 // hostedMcpDescriptions pins the MCP tool description of the tools the
 // live hosted server offers. These are the texts connecting apps read.
 var hostedMcpDescriptions = map[string]string{
-	"insertContentItem":  "Queues a new content item for human approval. It lands unapproved with a pending approval request; only a person approves it in the app, and no tool can. Send `profile` and the content `data`. Send an `Idempotency-Key` so a retry is safe: the same key with the same request returns the first result and creates nothing again, and the same key with a different request answers 422. An `approvalPolicy` of `required` or `not_required` answers 403 for an AI app, so omit it. A per-organization daily limit on items created by AI apps answers 429. An `X-Current-Orgid` that is not a UUID answers 400.",
-	"updateContentItem":  "Edits the content item with the given ID and sends it back for human approval. Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing. An edit to the content of an approved item makes it unapproved again with a new pending approval request, unless a person set the item's stored approval policy to `not_required`, in which case it stays approved and no request opens. Only a person approves an item in the app, and no tool can. An `approvalPolicy` that differs from the stored one answers 403 for an AI app, so omit it or send the stored value. An `X-Current-Orgid` that is not a UUID answers 400.",
+	"insertContentItem":  "Adds a new content item to the organization's queue. Send `profile` and the content `data`. The item posts only when both gates are open: its `data.approved` is true (marked ready) and no hold is open on it (`approved` is true). Set `data.approved` to true to mark it ready, or leave it out to keep a draft. Whether a person must also approve it follows the organization's plan: when the plan has publish approval, the item is held, landing with `approved` false and a pending approval request that only a person decides in the app (no tool can approve or deny); otherwise it lands with no hold and `approved` true. Send an `Idempotency-Key` so a retry is safe: the same key with the same request returns the first result and creates nothing again, and the same key with a different request answers 422. An `approvalPolicy` of `required` or `not_required` answers 403 for an AI app, so omit it. A per-organization daily limit on items created by AI apps answers 429. An `X-Current-Orgid` that is not a UUID answers 400.",
+	"updateContentItem":  "Edits the content item with the given ID. Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing. The item posts only when both gates are open: its `data.approved` is true (marked ready) and no hold is open on it (`approved` is true). Set `data.approved` to true to mark it ready, or to false to take it back to a draft. A content edit checks the hold again: the item is held, with `approved` false and a new pending approval request that only a person decides in the app (no tool can approve or deny), when a person set its stored approval policy to `required`, or when it inherits and the organization's plan has publish approval. Otherwise an approved item stays approved and no request opens. An edit never lifts a hold: a held item stays held, with a fresh request for the new content. An `approvalPolicy` that differs from the stored one answers 403 for an AI app, so omit it or send the stored value. An `X-Current-Orgid` that is not a UUID answers 400.",
 	"listSchedules":      "Read-only. Returns a paginated list of the schedules in the organization of the authenticated session, optionally filtered by workspace or status. If a worker currently holds a schedule, that entry includes the live claim, which names the connection (typically a desktop app install) that is running it.",
 	"getScheduleById":    "Read-only. Returns the schedule in the organization of the authenticated session. If a worker currently holds it, the result includes the live claim, which names the connection (typically a desktop app install) that is running it.",
 	"getConnections":     "Read-only. Returns a paginated list of connections for the authenticated user with filtering, sorting and pagination support. When `X-Current-Orgid` is also sent, it must name the same organization as the `orgId` query; a mismatch is refused with a 400 (the organization selector in docs/mcp-operation-contract.md). When `X-Current-Orgid` is omitted, a sent `orgId` query names the acting organization (subject to the live-membership rule) and does not have to equal a selected organization.",
@@ -1125,12 +1163,12 @@ func TestHostedMcpDescriptions(t *testing.T) {
 	}
 }
 
-// The two content item writes queue content for human approval. They carry the
+// The two content item writes follow the two-gate rule. They carry the
 // content:write scope, accept X-Current-Orgid, declare the conflict that names
 // the selection body, and a write tool's description says that no tool
 // approves. An AI app can never decide its own request, so neither write may
 // carry a payload field that sets approval, and the scope holds no decide key.
-func TestHostedMcpContentWritesQueueForApproval(t *testing.T) {
+func TestHostedMcpContentWritesFollowTheTwoGateRule(t *testing.T) {
 	root := repoRootDir(t)
 	content := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta3/content_item/api.yml"))
 	selection := "../../v1beta2/core/api.yml#/components/schemas/OrganizationSelectionRequiredError"

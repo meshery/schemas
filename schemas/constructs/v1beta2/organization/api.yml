@@ -382,8 +382,8 @@ paths:
         the organization is already in succeeds and returns it. It answers
         the resulting SchedulePause. Authorization is one permission key in
         the organization named by `orgId` ("Workflow Management / Schedules:
-        Pause schedules", in the Schedule Edit keychain, whose OAuth scope is
-        `schedule:write`), seeded to the organization admin role; a caller
+        Pause schedules", in the Control Edit keychain, whose OAuth scope is
+        `controls:write`), seeded to the organization admin role; a caller
         without it receives 403 and nothing is written. The broad
         updateOrg and patchOrgPreferences operations can still change
         `schedulePause`; there the change requires organization admin, as

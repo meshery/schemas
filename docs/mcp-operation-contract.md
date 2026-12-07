@@ -48,14 +48,54 @@ get:
 | `title` | string, optional | Tool title shown to the person connecting an AI app. Defaults to the operation's `summary`. |
 | `description` | string, optional, 1-2000 characters | The tool description shown to the connecting app. When present it replaces the operation's OpenAPI `description` (or `summary` when there is none); when absent the tool falls back to those. |
 | `scope` | enum, required | The OAuth scope a token needs to call the operation. |
+| `destructive` | boolean, optional | The MCP `destructiveHint`, stated only as `true`, only on a POST or PUT. |
+| `idempotent` | boolean, optional | The MCP `idempotentHint`, stated only where the method's default is wrong, never on a GET. |
+| `openWorld` | boolean, optional | The MCP `openWorldHint`, stated only as `true`. |
+| `outputSchema` | string, optional | A local `#/components/schemas/<Name>`: the tool's output schema and the projection of its result. |
 
-The value is closed: `expose`, `title`, `scope` and `description` are the only
-keys. There is no `readOnly` or `destructive` flag, and the
-lint refuses one.
+The value is closed: those eight are the only keys. There is no `readOnly`
+flag (read-only is the method), and the lint refuses one and any other key.
 
-**The tool name is the `operationId`.** **Hints derive from the HTTP method**:
-GET is read-only, POST and PUT are not destructive, and a create that declares
-the `Idempotency-Key` header is idempotent. Nothing is written by hand.
+**The tool name is the `operationId`.**
+
+**Hints default from the HTTP method.** Absent hints are:
+
+| Method | `readOnlyHint` | `destructiveHint` | `idempotentHint` | `openWorldHint` |
+| --- | --- | --- | --- | --- |
+| GET | true | false | true | false |
+| PUT | false | false | true | false |
+| POST with `Idempotency-Key` | false | false | true | false |
+| any other POST | false | false | false | false |
+
+An operation states a hint only where its behavior differs from that default,
+and Rule 48 refuses a hint that repeats it, so every written hint carries
+information:
+
+- `destructive: true` on a POST or PUT whose call can end something a person
+  would want to keep: retracting a queued content item, cancelling a schedule,
+  stopping the organization's scheduled work. A client may ask before calling
+  it. A GET never carries it. Deleting stays impossible: a DELETE is never a
+  tool.
+- `idempotent: true` on a POST whose repeat with the same arguments changes
+  nothing more (`completeMediaAsset`, a state change to a fixed state), or
+  `idempotent: false` on a PUT or keyed POST whose repeat is not safe. A GET
+  never carries it.
+- `openWorld: true` on a tool that reaches a system outside the provider, for
+  example storing a file in the person's connected Google Drive.
+
+**Output intent (`outputSchema`).** Absent, the tool advertises no MCP
+`outputSchema` and returns the 2xx JSON body as is, which is what every tool did
+before the field existed. Present, it names a component schema in the same
+`api.yml`; the hosted server advertises it as the tool's `outputSchema`,
+returns the result as `structuredContent` that validates against it, and
+projects the response onto it, so a property the schema does not declare never
+reaches the model. The lint requires it to be an object schema whose
+properties all exist on the 2xx `application/json` response (allOf followed),
+so the projection only removes fields. Use it to keep a field away from a
+model without changing the HTTP API: an organization read projected to `id`,
+`name` and `description` (no `inviteId` or `domain`), or a reduced user
+profile. A response that is a bare array cannot have one: MCP requires an
+object output schema.
 
 **Descriptions.** MCP clients never see HTTP response headers; the hosted
 server maps only the JSON body into the tool result. A shared OpenAPI
@@ -83,6 +123,12 @@ An operation with `x-mcp` fails `make validate-schemas` unless:
    non-empty string when present, `description` is a non-empty string of at
    most 2000 characters that, on a GET, starts with "Read-only." when present, and no
    other key appears.
+8. Each stated hint (`destructive`, `idempotent`, `openWorld`) is a boolean,
+   `destructive` and `idempotent` are not on a GET, and none repeats the
+   method's default.
+9. `outputSchema`, when present, is a local `#/components/schemas/<Name>` of
+   the same document, an object schema that declares properties, and declares
+   no property the 2xx `application/json` response lacks.
 
 The rule scans every non-deprecated construct `api.yml` of every version, not
 only the newest version of each construct, because an operation can be served
@@ -94,7 +140,7 @@ cannot silently hide unchecked operations; only a spec that loads and carries
 `validation/rules_mcp_test.go` (each failure case and the passing case) and
 `validation/mcp_operation_contract_test.go` (the real tree).
 
-## The sixteen operations that carry it
+## The operations that carry it
 
 | `operationId` | Version | Route | Scope |
 | --- | --- | --- | --- |
@@ -126,27 +172,36 @@ contract is [platform-session-contract.md](platform-session-contract.md).
 `getChromeProfileMappings` answers "where are Chrome profiles mapped?"; its
 contract is [chrome-profile-mapping-contract.md](chrome-profile-mapping-contract.md).
 
-**The two content writes queue content for approval.** `insertContentItem` and
+**The two content writes follow the two-gate rule.** `insertContentItem` and
 `updateContentItem` are the only tools that write content items (the media
 asset tools write files, never a post). They never publish and never
-approve: an AI app's write lands unapproved with a pending
-`content_item_approval` request (an inherited policy resolves to required), and only a person holding Decide Content Item
-Approvals approves it in the app (`approveRequest` carries no `x-mcp`, and no
-scope carries that key). The one exception is an edit to an item whose stored
-`approvalPolicy` a person set to `not_required`: it stays approved and opens no
-request. The profile preference `agentsActWithoutApproval` is not consulted
-during the interim. The rules the schema states and a test pins:
+approve. The client that runs the queue posts an item only when both gates
+are open: its `data.approved` is true (marked ready, a content value the AI app
+may set itself) and its typed `approved` is true (no hold). Whether an AI
+app's write is held follows the organization's plan: when the plan has
+publish approval, an inherited policy resolves to required, and the write
+lands with `approved` false and a pending `content_item_approval` request that
+only a person holding Decide Content Item Approvals decides in the app
+(`approveRequest` carries no `x-mcp`, and no scope carries that key);
+otherwise it lands with no hold and `approved` true, and posts once marked
+ready. An edit to an item whose stored `approvalPolicy` a person set to
+`required` is held whatever the plan. The profile preference
+`agentsActWithoutApproval` is not consulted during the interim. The full rule
+is "Two gates" in [content-item-contract.md](content-item-contract.md#approval-policy).
+The rules the schema states and a test pins:
 
 - The scope is `content:write`, whose keychain (Content Edit) carries Create
-  Content Item and Edit Content Item and no decide key.
+  Content Item, Edit Content Item and Retract Content Item and no decide or
+  delete key.
 - No payload field sets approval. `approved`, `createdByClient`,
   `approvalRequired` and `approvalPolicySource` are not in `ContentItemPayload`.
   `createdByClient` is set by the server from the access token's OAuth client.
   `approvalPolicy` is the one approval field a write carries, and a caller
   without Decide Content Item Approvals who sends a value other than the stored
   one (or `required` or `not_required` on insert) gets `403`.
-- An edit to the content of an approved item resets it to unapproved with a
-  new pending request, as for every writer (the open-request invariant in
+- An edit to the content of an item re-resolves its hold as on insert, and
+  never lifts one: an unapproved item stays unapproved with a fresh pending
+  request, as for every writer (the open-request invariant in
   [content-item-contract.md](content-item-contract.md)).
 - `insertContentItem` is idempotent through `Idempotency-Key`, and an update
   is conditional through `expectedFingerprint`: a stale value answers `409`
@@ -170,45 +225,106 @@ so the tool is named `getUser` and its `title` says "Get the current user
 profile". A test pins this set: a later change that adds a tool adds one
 annotation and one line to that test.
 
+## Operations that are never tools, and operations that may become tools
+
+`TestNothingElseIsAnnotated` holds `mcpNeverAnnotated`, the operations that
+never carry `x-mcp`, with the reason:
+
+| `operationId` | Why never |
+| --- | --- |
+| `approveRequest`, `denyRequest` | Deciding a request is a human act in the app, so an AI app can never approve or deny its own work. Rule 48 refuses them too. |
+| `patchOrgPreferences` | It also writes branding and links and is role gated, so no scope keychain can bound it. |
+| `updateOrg` | It rewrites the whole organization and is role gated, so no scope keychain can bound it. |
+
+Every DELETE is refused by Rule 48 as well; retracting a content item and
+cancelling a schedule are state changes (POST or PUT), never a delete.
+
+These are not on the list and may be annotated, each under a scope whose
+keychain already carries the key its route checks: `listRequests` and
+`getRequest` (`approvals:read`), `createSchedule` and `updateSchedule`
+(`schedule:write`), and `updateOrgSchedulePause` (`controls:write`; it also
+needs the optional `X-Current-Orgid` header first, see
+[schedule-pause-contract.md](schedule-pause-contract.md)). Annotating one is
+the usual recipe under [Adding a tool](#adding-a-tool).
+
 ## Scopes are keychains
 
 A scope is a keychain (decision 6 of the hosted MCP design). Each scope names
-exactly one new keychain, and the keychain carries the existing permission keys
-its tools need. A token's effective keys are the user's keys in the request's
-organization intersected with the keys of the keychains its scopes name.
+exactly one new keychain, and the keychain carries the permission keys its
+tools need, every one of them (a complete keychain) and nothing more. A
+token's effective keys are the user's keys in the request's organization
+intersected with the keys of the keychains its scopes name. Reads are scopes
+too: a token without a read scope cannot call that read.
 
 | Scope | Keychain | Keys it carries |
 | --- | --- | --- |
 | `content:read` | Content View | View Content Items |
-| `content:write` | Content Edit | Create Content Item, Edit Content Item (its description names the upload of files to the person's connected Google Drive) |
+| `content:write` | Content Edit | Create Content Item, Edit Content Item, Retract Content Item (its description names the upload of files to the person's connected Google Drive) |
 | `schedule:read` | Schedule View | View Schedules |
-| `schedule:write` | Schedule Edit | Create schedule, Edit schedule, Pause schedules |
+| `schedule:write` | Schedule Edit | Create schedule, Edit schedule, Cancel schedule |
 | `connections:read` | Connection View | View Connections (Workspace Management) |
 | `events:read` | Event View | View Events |
-| `account:read` | Account View | View Profile |
+| `account:read` | Account View | View Profile, View Plans |
+| `profiles:read` | Profile View | View Profiles (Workspace Management) |
+| `profiles:write` | Profile Edit | Create Profile, Edit Profile (Workspace Management) |
+| `approvals:read` | Request View | View Requests |
+| `analytics:read` | Analytics View | View Ledger Entries (Workflow Management / Ledgers) |
+| `controls:write` | Control Edit | Pause schedules, Stop schedules |
 
-Rules the map keeps (`validation/mcp_operation_contract_test.go`):
+Keys added for these scopes, all in `build/permissions.csv` and pinned by ID in
+`validation/oauth_scope_grants_test.go`:
+
+| Key | Generated constant | Roles | Keychain |
+| --- | --- | --- | --- |
+| Retract Content Item (Catalog Management / Content Items) | `CatalogManagementRetractContentItem` | members (User, Team Admin, Workspace Admin, Org Admin, Provider Admin) | Content Edit |
+| Cancel schedule (Workflow Management / Schedules) | `WorkflowManagementCancelSchedule` | members | Schedule Edit |
+| Stop schedules (Workflow Management / Schedules) | `WorkflowManagementStopSchedules` | Org Admin | Control Edit |
+| View Ledger Entries (Workflow Management / Ledgers) | `WorkflowManagementViewLedgerEntries` | members | Analytics View |
+
+Retract and cancel are state changes, never deletes: a retracted item leaves
+the posting queue and stays readable, and a cancelled schedule never runs
+again and stays readable. Pause schedules moved from `schedule:write` to
+`controls:write`, so a token that may edit one schedule cannot halt every
+schedule of the organization; no route checked it before the move.
+
+Each scope's description is the consent line a person reads before granting
+it. It is written once per scope, the same text in `build/oauth-scopes.json`
+and in `x-enumDescriptions` of the extension schema
+(`TestScopeDescriptionsAgree`), and it says what the scope never does where a
+person could expect it to (approve, delete, decide).
+
+Rules the map keeps (`validation/mcp_operation_contract_test.go`,
+`validation/oauth_scope_grants_test.go`, `tests/oauth-scopes.test.js`):
 
 - The scope set in `build/oauth-scopes.json` equals the enum in the extension
   schema.
 - Every keychain is defined in `build/permissions.csv` and no two scopes share
-  one.
-- No scope carries a delete key, and none carries a key that decides a
-  request (`Decide Content Item Approvals`), so no AI app can approve.
+  one. Every scope's keychain and keys are pinned by name and ID.
+- No scope carries a key that deletes, removes or decides a request. The rule
+  reads each key's Function and refuses the verbs delete, remove, approve,
+  deny, decide and accept, and refuses every deciding key a request kind names
+  (`x-decision-key`), so a key added to the sheet later is covered without a
+  list to keep in step. `make generate-permissions` refuses such a key too
+  (`forbiddenScopeKeyReason` in `build/lib/permissions.js`), and
+  `TestScopeKeyRuleRefusesDeleteAndDecideKeys` proves the check fails a
+  keychain that carries one.
+- The organization-wide pause and stop keys sit in `controls:write` only.
 - No scope, keychain or key name contains a product name.
 
 `make generate-permissions` reads the map and emits `OAuthScopeGrants` (Go) and
 `OAuthScopes` (TypeScript). It fails when a scope names a keychain or key the
-permissions source does not define.
+permissions source does not define, or a key that deletes, removes or decides.
 
-**Routes with no key today.** Connections, events and the organization
-features are not gated by a permission key in Cloud (membership only). The
-seeds above are the closest existing keys. Until Cloud keys them (decision 12,
-U9 step S4), a token scoped to `connections:read` or `events:read` is refused
-outright with 403 on those routes: layer5io/meshery-cloud#6369 installs a
-default-deny gate, so a scoped token on a route that makes no permission-key
-decision is refused there. `account:read` does not cover
-the organization features read until then.
+**Routes with no key today.** Connections, events, the organization
+features and the ledgers are not gated by a permission key in Cloud
+(membership only). The keys above are the ones Cloud checks once it keys
+them: View Connections, View Events, View Plans (for
+`getFeaturesByOrganization`) and View Ledger Entries. Until Cloud keys them
+(decision 12, U9 step S4), a token scoped to `connections:read`,
+`events:read`, `account:read` or `analytics:read` is refused outright with
+403 on those routes: layer5io/meshery-cloud#6369 installs a default-deny gate,
+so a scoped token on a route that makes no permission-key decision is refused
+there.
 
 ## The organization selector
 
@@ -349,7 +465,10 @@ insert codes.
 
 ## Adding a tool
 
-1. Add `x-mcp` to the operation, with a `scope` from the table.
+1. Add `x-mcp` to the operation, with a `scope` from the table whose
+   keychain carries the key the route checks. State `destructive`,
+   `idempotent` or `openWorld` only where the method's default is wrong, and
+   `outputSchema` when the result needs a projection or a structured output.
 2. Add the optional `currentOrgId` parameter.
 3. Run `make validate-schemas`. Rule 48 names anything missing.
 4. Add the operation to `hostedMcpReads` (a GET) or `hostedMcpWrites` (every
@@ -359,5 +478,9 @@ insert codes.
    `validation/mcp_operation_contract_test.go`.
 
 A new scope is a new keychain: add the keychain and keys to
-`build/permissions.csv` (and the canonical sheet), the scope to the extension
-schema enum and to `build/oauth-scopes.json`.
+`build/permissions.csv` above its last row (and the same rows to the canonical
+Features & Permissions sheet, which the CSV is refreshed from daily, or the
+next refresh drops them), the scope and its consent line to the extension
+schema enum and `x-enumDescriptions` and to `build/oauth-scopes.json`, and its
+pins to `validation/oauth_scope_grants_test.go` and the seed table in
+`TestScopeKeychainKeyMap`.

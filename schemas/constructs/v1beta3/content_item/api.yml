@@ -14,7 +14,13 @@ info:
     from its `approvalPolicy` (explicit `required` or `not_required` wins;
     `inherit` or absent inherits from higher-level settings, hierarchy defined
     in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until
-    the upstream policies exist, `inherit` or absent resolves to `required`.
+    the upstream policies exist, `inherit` or absent resolves by the
+    organization's plan: to `required` for a write by an AI app (an OAuth
+    client) when the plan has publish approval, and to `not_required` for
+    every other write. The posting client posts an item only when its
+    `data.approved` is true (marked ready) and its `approved` is true (no
+    hold), so a hold is the second gate, never the only one (the two-gate
+    rule in docs/content-item-contract.md).
     A content edit that resolves to required resets an approved item to
     unapproved. Any content edit supersedes the item's open request, if any,
     and an item it leaves unapproved gets a fresh pending request for the
@@ -117,10 +123,10 @@ paths:
       operationId: insertContentItem
       x-mcp:
         expose: true
-        title: Queue a content item for approval
+        title: Add a content item to the queue
         scope: content:write
         description: >-
-          Queues a new content item for human approval. It lands unapproved with a pending approval request; only a person approves it in the app, and no tool can. Send `profile` and the content `data`. Send an `Idempotency-Key` so a retry is safe: the same key with the same request returns the first result and creates nothing again, and the same key with a different request answers 422. An `approvalPolicy` of `required` or `not_required` answers 403 for an AI app, so omit it. A per-organization daily limit on items created by AI apps answers 429. An `X-Current-Orgid` that is not a UUID answers 400.
+          Adds a new content item to the organization's queue. Send `profile` and the content `data`. The item posts only when both gates are open: its `data.approved` is true (marked ready) and no hold is open on it (`approved` is true). Set `data.approved` to true to mark it ready, or leave it out to keep a draft. Whether a person must also approve it follows the organization's plan: when the plan has publish approval, the item is held, landing with `approved` false and a pending approval request that only a person decides in the app (no tool can approve or deny); otherwise it lands with no hold and `approved` true. Send an `Idempotency-Key` so a retry is safe: the same key with the same request returns the first result and creates nothing again, and the same key with a different request answers 422. An `approvalPolicy` of `required` or `not_required` answers 403 for an AI app, so omit it. A per-organization daily limit on items created by AI apps answers 429. An `X-Current-Orgid` that is not a UUID answers 400.
       parameters:
         - $ref: "#/components/parameters/idempotencyKey"
         - $ref: "#/components/parameters/currentOrgId"
@@ -189,7 +195,9 @@ paths:
         here: when it is required the item lands `approved` false with a
         pending `content_item_approval` request; when it is not required the
         server sets `approved` true and opens no request. Interim: until the
-        upstream policies exist, inherit resolves to required.
+        upstream policies exist, inherit resolves by the organization's plan:
+        to required for a write by an AI app when the plan has publish
+        approval, and to not required for every other write.
         `approved` is never in the payload (docs/content-item-contract.md,
         Approval policy).
       requestBody:
@@ -267,10 +275,10 @@ paths:
       operationId: updateContentItem
       x-mcp:
         expose: true
-        title: Edit a content item and re-queue it for approval
+        title: Edit a content item
         scope: content:write
         description: >-
-          Edits the content item with the given ID and sends it back for human approval. Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing. An edit to the content of an approved item makes it unapproved again with a new pending approval request, unless a person set the item's stored approval policy to `not_required`, in which case it stays approved and no request opens. Only a person approves an item in the app, and no tool can. An `approvalPolicy` that differs from the stored one answers 403 for an AI app, so omit it or send the stored value. An `X-Current-Orgid` that is not a UUID answers 400.
+          Edits the content item with the given ID. Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing. The item posts only when both gates are open: its `data.approved` is true (marked ready) and no hold is open on it (`approved` is true). Set `data.approved` to true to mark it ready, or to false to take it back to a draft. A content edit checks the hold again: the item is held, with `approved` false and a new pending approval request that only a person decides in the app (no tool can approve or deny), when a person set its stored approval policy to `required`, or when it inherits and the organization's plan has publish approval. Otherwise an approved item stays approved and no request opens. An edit never lifts a hold: a held item stays held, with a fresh request for the new content. An `approvalPolicy` that differs from the stored one answers 403 for an AI app, so omit it or send the stored value. An `X-Current-Orgid` that is not a UUID answers 400.
       description: |
         Conditionally updates the content item. When
         `expectedFingerprint` is supplied and stale, the update is
@@ -296,7 +304,8 @@ paths:
         content re-resolves its effective approval in the same transaction,
         with the same rule as insert: the `approvalPolicy` the update stores,
         then the higher-level settings (interim: `inherit` or absent resolves
-        to `required`). It records `approvalRequired` and
+        by the organization's plan, to `required` for a write by an AI app
+        when the plan has publish approval and to `not_required` otherwise). It records `approvalRequired` and
         `approvalPolicySource` again. Content is `profile`, `rowNumber`,
         `data` (without the server-owned `Approved?` mirror),
         `rulesOfEngagement` and `mediaAssetIds`, the fields the fingerprint
@@ -662,9 +671,11 @@ components:
             server stores `inherit` as null). Sending back the unchanged stored value
             is accepted, and an omitted value on update keeps the stored one and is
             never refused. An AI app token never carries that key. Interim: until
-            the upstream policies exist, `inherit` or absent resolves to
-            `required`, and the item's approval source is `item` for an
-            explicit value or `fallback` for `inherit` or absent.
+            the upstream policies exist, `inherit` or absent resolves by the
+            organization's plan (to `required` for a write by an AI app when
+            the plan has publish approval, to `not_required` otherwise), and
+            the item's approval source is `item` for an explicit value or
+            `fallback` for `inherit` or absent.
           x-oapi-codegen-extra-tags:
             json: "approvalPolicy,omitempty"
 
@@ -686,9 +697,12 @@ components:
         stored value changes. AI apps can never set
         `approved`; this value only says whether approval is needed.
         Interim: until the upstream platform, workspace and profile policies
-        exist, `inherit` and an absent value resolve to `required`, with
-        approval source `fallback`. The user preference
-        `agentsActWithoutApproval` is not consulted during the interim.
+        exist, `inherit` and an absent value resolve with approval source
+        `fallback`, by the organization's plan: to `required` for a write by
+        an AI app (an OAuth client) when the plan has publish approval, and to
+        `not_required` for every other write, a person's write included. The
+        user preference `agentsActWithoutApproval` is not consulted during the
+        interim.
       enum:
         - required
         - not_required

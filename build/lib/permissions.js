@@ -152,11 +152,31 @@ function parseKeychains(csvContent, options = {}) {
   return keychains;
 }
 
+// A scope keychain never carries a key that deletes or removes, or one that
+// decides a request (approves, denies, decides, accepts): an AI app holding a
+// scope can never destroy data or approve its own work. The verb is read from
+// the key's Function column, so a key added to the sheet later is covered
+// without a list to keep in step. validation/oauth_scope_grants_test.go holds
+// the same rule.
+const FORBIDDEN_SCOPE_KEY_VERBS = /\b(delete|deletes|remove|removes|approve|approves|deny|denies|decide|decides|accept|accepts)\b/i;
+
+/**
+ * Why a permission key may not sit in an OAuth scope keychain, or "" when it may.
+ * @param {{name: string, function?: string}} key - Parsed permission key
+ * @returns {string} The reason, or an empty string
+ */
+function forbiddenScopeKeyReason(key) {
+  const match = FORBIDDEN_SCOPE_KEY_VERBS.exec(key.function || "");
+  if (!match) return "";
+  return `its function "${key.function}" names the verb "${match[1].toLowerCase()}"; no scope keychain may carry a key that deletes, removes or decides a request`;
+}
+
 /**
  * Resolve the OAuth scope map (build/oauth-scopes.json) against the keychains
  * and permission keys of the permissions source. Every scope names one
- * keychain defined in the source, no two scopes share a keychain, and every
- * key is an existing generated constant.
+ * keychain defined in the source, no two scopes share a keychain, every
+ * key is an existing generated constant, and no key deletes, removes or
+ * decides a request (forbiddenScopeKeyReason).
  * @param {Object} scopeFile - Parsed oauth-scopes.json
  * @param {Array<{name: string, uuid: string}>} permissions - Parsed permission keys
  * @param {Map<string, {name: string, id: string}>} keychains - Parsed keychains
@@ -186,6 +206,10 @@ function resolveOAuthScopes(scopeFile, permissions, keychains) {
       const key = byName.get(name);
       if (!key) {
         throw new Error(`OAuth scope "${scope}" lists permission key "${name}", which is not in the permissions source`);
+      }
+      const forbidden = forbiddenScopeKeyReason(key);
+      if (forbidden) {
+        throw new Error(`OAuth scope "${scope}" lists permission key "${name}": ${forbidden}`);
       }
       return { name: key.name, uuid: key.uuid };
     });
@@ -615,6 +639,7 @@ module.exports = {
   parsePermissions,
   parseKeychains,
   resolveOAuthScopes,
+  forbiddenScopeKeyReason,
   loadOAuthScopes,
   loadPermissionsSource,
   loadPermissions,
