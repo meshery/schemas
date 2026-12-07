@@ -5,11 +5,21 @@ info:
     OpenAPI schema for content items - fingerprinted content
     values keyed by organization and row number, with conditional
     updates.
-    A content item may carry its own rules of engagement
-    (`rulesOfEngagement`), which can only tighten the rules its profile and
-    platform run under, and may belong to a thread (`threadId`,
-    `replyToId`, `threadIndex`): the parts of a split post, or the replies
-    of a conversation between profiles.
+    An item's `data` is typed (`ContentItemData`): the keys the posting
+    client reads, with their types and the platform spellings it posts to.
+    Keys outside the typed set are kept as given. `date_promoted`,
+    `promotion_link` and `extra["Approved by"]` record what the posting
+    client and a person did; an AI app (an OAuth client) may send them only
+    unchanged.
+    Three writes change an item: `updateContentItem` replaces the fields it
+    sends (a sent `data` replaces the whole blob), `updateContentItemFields`
+    merges the `data` keys it sends into the stored ones, and
+    `retractContentItem` takes a queued item back out of the queue without
+    deleting it. All three are conditional on the item's fingerprint.
+    Per-item rules of engagement and thread links are not part of this
+    contract: the posting client cannot run them yet, so a write that sends
+    `rulesOfEngagement`, `threadId`, `replyToId` or `threadIndex` is refused
+    with a 400 like any other unknown field (docs/content-item-contract.md).
     An item's approval is resolved at insert and again at each content edit
     from its `approvalPolicy` (explicit `required` or `not_required` wins;
     `inherit` or absent inherits from higher-level settings, hierarchy defined
@@ -35,8 +45,9 @@ info:
     organization), and only when the caller is a live member of it.
     Authorization: each operation requires one permission key in that
     organization (Catalog Management / Content Items: View Content
-    Items for the reads, Create Content Item, Edit Content Item and
-    Delete Content Item for the writes); a caller without it receives a
+    Items for the reads, Create Content Item, Edit Content Item, Retract
+    Content Item and Delete Content Item for the writes); a caller without
+    it receives a
     403 before any row is read. Past that check, an id that does not name
     a live content item of the organization, and a caller who is not a
     live member of it, receive the same 404, so the existence of another
@@ -69,17 +80,15 @@ paths:
         title: List content items
         scope: content:read
         description: >-
-          Read-only. Returns a paginated list of the live content items in the organization of the authenticated session, ordered by `rowNumber` unless `order` names another column (`rowNumber`, `createdAt`, `updatedAt`). `search` matches the profile or the content values, case-insensitively. `threadId` returns one whole thread: the root item it names and every live item whose `threadId` names it, ordered by `threadIndex` (the root first) unless `order` names another column. A `threadId` or `X-Current-Orgid` that is not a UUID answers 400.
+          Read-only. Returns a paginated list of the live content items in the organization of the authenticated session, ordered by `rowNumber` unless `order` names another column (`rowNumber`, `createdAt`, `updatedAt`). `search` matches the profile or the content values, case-insensitively. Each item's `data` holds what it posts (`platform`, `message_text` and the other typed keys), whether it is marked ready (`data.approved`) and, once posted, `date_promoted` and `promotion_link`; its `approved` is false while a person's approval is pending. An `X-Current-Orgid` that is not a UUID answers 400.
       description: |
         Returns a paginated list of the live content items in the
         organization of the authenticated session, ordered by `rowNumber`
         unless `order` names another column (`rowNumber`, `createdAt`,
         `updatedAt`). `search` matches the profile or the content values,
-        case-insensitively. `threadId` returns one whole thread: the root
-        item it names and every live item whose `threadId` names it,
-        ordered by `threadIndex` (the root first) unless `order` names
-        another column. A `threadId` or `X-Current-Orgid` that is not a
-        UUID answers 400.
+        case-insensitively. An `X-Current-Orgid` that is not a UUID answers
+        400. A `threadId` query parameter is not part of this operation; a
+        server ignores it like any unknown query parameter.
       parameters:
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSize"
@@ -92,7 +101,6 @@ paths:
           description: Filter by owning profile subject (exact match).
           schema:
             type: string
-        - $ref: "#/components/parameters/threadId"
         - $ref: "#/components/parameters/currentOrgId"
       responses:
         "200":
@@ -126,7 +134,7 @@ paths:
         title: Add a content item to the queue
         scope: content:write
         description: >-
-          Adds a new content item to the organization's queue. Send `profile` and the content `data`. The item posts only when both gates are open: its `data.approved` is true (marked ready) and no hold is open on it (`approved` is true). Set `data.approved` to true to mark it ready, or leave it out to keep a draft. Whether a person must also approve it follows the organization's plan: when the plan has publish approval, the item is held, landing with `approved` false and a pending approval request that only a person decides in the app (no tool can approve or deny); otherwise it lands with no hold and `approved` true. Send an `Idempotency-Key` so a retry is safe: the same key with the same request returns the first result and creates nothing again, and the same key with a different request answers 422. An `approvalPolicy` of `required` or `not_required` answers 403 for an AI app, so omit it. A per-organization daily limit on items created by AI apps answers 429. An `X-Current-Orgid` that is not a UUID answers 400.
+          Adds one planned post to the organization's queue. Send `profile`, the id of one of the organization's profiles, and `data`: `platform` (linkedin, x, reddit, hn, slack, bluesky, github or youtube), `message_text`, and what the platform needs of `title`, `destination`, `encoded_post`, `image_url`, `video_url`, `gdrive_link`, `amplify` and `comment_on`; `promote_on` (an RFC 3339 time) holds it until then. It posts only when both gates are open: `data.approved` is true (marked ready; leave it out to keep a draft) and no hold is open (`approved` is true). When the organization's plan has publish approval, the item lands held, with `approved` false and a pending approval request that only a person decides in the app (no tool can approve or deny); otherwise it lands with no hold, and a ready item posts at the next posting run. Never send `date_promoted`, `promotion_link` or `extra["Approved by"]`: the posting client and people record them, and a value from an AI app answers 400. Send `idempotencyKey` so a retry is safe: the same key with the same request returns the first result and creates nothing again, and the same key with a different request answers 422. The organization's AI apps may create 100 items per UTC day in all; past that the call answers 429 until midnight UTC. An `approvalPolicy` of `required` or `not_required` answers 403 for an AI app, so omit it. An unknown field, a value outside its type, a `profile` that names no profile of the organization or an `X-Current-Orgid` that is not a UUID answers 400.
       parameters:
         - $ref: "#/components/parameters/idempotencyKey"
         - $ref: "#/components/parameters/currentOrgId"
@@ -147,9 +155,20 @@ paths:
         `rowNumber` that another live content item of the organization
         already holds refuses the insert with a 409 (`code`
         `row_number_taken`).
-        A `rulesOfEngagement` outside its schema (an unknown preset or
-        dial, or a value out of range) is refused with a 400, on insert
-        and on update alike.
+        The body is closed: a field it does not declare is refused with a
+        400 and nothing is inserted. That includes `rulesOfEngagement`,
+        `threadId`, `replyToId` and `threadIndex`, which the posting client
+        cannot run (docs/content-item-contract.md, "Not in the contract").
+        `data` is checked against `ContentItemData` (types, the platform
+        spellings, the `promote_on` time, lengths), and a value outside it
+        is refused with a 400; keys outside the typed set are stored as
+        given. `profile` must name a live profile of the session
+        organization, else 400.
+        Result and record keys: a write by an AI app (the access token
+        carries an OAuth client) that sends a non-empty `date_promoted`,
+        `promotion_link` or `extra["Approved by"]` is refused with a 400
+        and nothing is inserted. A person's write and the posting client's
+        may set them.
         Each `mediaAssetIds` entry must name a media asset of the session
         organization, else 400 (the same 400 for a missing, another
         organization's and a deleted asset), on insert and on update alike.
@@ -159,17 +178,10 @@ paths:
         Deleting an asset afterwards does not check content item
         references, so the posting client still checks readiness when the
         item posts.
-        Thread fields are checked against the organization's live content
-        items in the same transaction as the insert, and a violation is
-        refused with a 400: `threadId` must name a live item of the
-        organization that is not itself part of a thread; `replyToId`
-        requires `threadId` and must name that root or a live item of the
-        same thread; `threadIndex` is required exactly when `threadId` is
-        given and must exceed the position of the item `replyToId` names
-        (the root counts as 0). An item of another organization, a deleted
-        item and a missing one receive the same 400. A `threadIndex` that
-        another live item of the same thread already holds refuses the
-        insert with a 409 (`code` `thread_index_taken`).
+        An AI app's inserts count against a cap of 100 items per
+        organization per UTC day (items whose `createdByClient` is set,
+        deleted ones included); an insert past it answers 429 with a
+        `Retry-After` that reaches the next midnight UTC.
         The optional `Idempotency-Key` header makes the insert safe to
         retry: within 24 hours the same key with the same request hash
         returns the first response without inserting again, and the same
@@ -184,9 +196,9 @@ paths:
         does a retry with a different body answer 422. An in-flight claim on a
         request that never finished expires 24 hours after it was taken, the
         same TTL as the stored response (no shorter in-flight lease applies),
-        and a retry after that is processed as new. The permanent 409s of
-        this operation carry `row_number_taken` and `thread_index_taken`, so
-        a client tells the in-flight case by its `code`.
+        and a retry after that is processed as new. The permanent 409 of
+        this operation carries `row_number_taken`, so a client tells the
+        in-flight case by its `code`.
         A caller whose effective keys lack Decide Content Item Approvals in
         the session organization who sends `approvalPolicy` `required` or
         `not_required` gets a 403 and nothing is inserted; a caller holding
@@ -278,18 +290,31 @@ paths:
         title: Edit a content item
         scope: content:write
         description: >-
-          Edits the content item with the given ID. Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing. The item posts only when both gates are open: its `data.approved` is true (marked ready) and no hold is open on it (`approved` is true). Set `data.approved` to true to mark it ready, or to false to take it back to a draft. A content edit checks the hold again: the item is held, with `approved` false and a new pending approval request that only a person decides in the app (no tool can approve or deny), when a person set its stored approval policy to `required`, or when it inherits and the organization's plan has publish approval. Otherwise an approved item stays approved and no request opens. An edit never lifts a hold: a held item stays held, with a fresh request for the new content. An `approvalPolicy` that differs from the stored one answers 403 for an AI app, so omit it or send the stored value. An `X-Current-Orgid` that is not a UUID answers 400.
+          Replaces the fields it sends of the content item with the given ID. A sent `data` replaces the whole blob: read the item first and send every key back, or use `updateContentItemFields` to change only some keys. Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing, and so does a repeat of a call that succeeded, because the fingerprint changed; read the item again. The item posts only when both gates are open: `data.approved` is true (marked ready) and no hold is open (`approved` is true). Set `data.approved` to true to mark it ready, or to false to take it back to a draft. A content edit checks the hold again: the item is held, with `approved` false and a new pending approval request that only a person decides in the app (no tool can approve or deny), when a person set its stored approval policy to `required`, or when it inherits and the organization's plan has publish approval. Otherwise an approved item stays approved and no request opens. An edit never lifts a hold: a held item stays held, with a fresh request for the new content. Send `date_promoted`, `promotion_link` and `extra["Approved by"]` back exactly as read: an AI app that changes or drops one gets 400. An `approvalPolicy` that differs from the stored one answers 403 for an AI app, so omit it or send the stored value. An unknown field, a value outside its type or an `X-Current-Orgid` that is not a UUID answers 400.
       description: |
         Conditionally updates the content item. When
         `expectedFingerprint` is supplied and stale, the update is
         refused with a 409, as is an update that would move the item
         onto a `rowNumber` another live content item of the organization
         holds. An omitted `rowNumber` keeps the stored one.
-        An omitted `rulesOfEngagement` keeps the stored rules and `null`
-        clears them, so a writer that does not know the field never erases
-        it. An omitted `mediaAssetIds` keeps the stored list and `[]`
-        clears it. The thread fields are fixed at insert: omitted, or equal to the
-        stored values, they are kept; any other value is refused with a 400.
+        An omitted `mediaAssetIds` keeps the stored list and `[]`
+        clears it. A sent `data` replaces the stored blob whole; an omitted
+        `data` keeps it (`updateContentItemFields` merges keys instead).
+        The body is closed, as on insert: an undeclared field, including
+        `rulesOfEngagement`, `threadId`, `replyToId` and `threadIndex`, is
+        refused with a 400 and nothing changes.
+        Validation: each `data` key whose value the write changes is checked
+        against `ContentItemData`, and a `profile` the write changes must
+        name a live profile of the session organization; a value outside
+        them is refused with a 400 and nothing changes. A key the write
+        sends back as stored is never refused, so a write-back of an item
+        stored before `data` was typed keeps working.
+        Result and record keys: a write by an AI app (the access token
+        carries an OAuth client) whose `data` would change the stored
+        `date_promoted`, `promotion_link` or `extra["Approved by"]`
+        (including dropping one from a replaced blob) is refused with a 400
+        and nothing changes; sending them back unchanged is accepted. A
+        person's write and the posting client's may change them.
         `approved` is not in the payload, and no update sets it to true;
         only `approveRequest` does. A content edit, or an `approvalPolicy`
         change whose resolved result is required, can reset it, as described
@@ -307,13 +332,16 @@ paths:
         by the organization's plan, to `required` for a write by an AI app
         when the plan has publish approval and to `not_required` otherwise). It records `approvalRequired` and
         `approvalPolicySource` again. Content is `profile`, `rowNumber`,
-        `data` (without the server-owned `Approved?` mirror),
-        `rulesOfEngagement` and `mediaAssetIds`, the fields the fingerprint
-        covers, compared with the stored values, so a write-back that sends
-        them unchanged is not an edit. These never trigger it: the
-        `approvalPolicy` (a change to it alone is handled below),
-        `expectedFingerprint`, `id` and the thread fields (`threadId`,
-        `replyToId`, `threadIndex`, fixed at insert).
+        `data` (without the server-owned `Approved?` mirror and the result
+        and record keys) and `mediaAssetIds`, compared with the stored
+        values, so a write-back that sends them unchanged is not an edit.
+        These never trigger it: the `approvalPolicy` (a change to it alone
+        is handled below), `expectedFingerprint`, `id`, and a change to
+        the result and record keys `date_promoted`, `promotion_link` and
+        `extra["Approved by"]` (the posting client recording a post, a
+        person recording an approval). The one exception: a write that
+        empties a `date_promoted` that was set puts the item back in the
+        queue, so it is a content edit.
         Whatever the resolved approval, the item's open
         `content_item_approval` request, if it has one, is superseded: it is
         closed with `status` `superseded`, `decidedAt` set to the edit time,
@@ -383,8 +411,8 @@ paths:
         Soft-deletes the content item. When `expectedFingerprint` is
         supplied, the delete applies only when the stored fingerprint
         still matches and is refused with a 409 otherwise; without it the
-        delete is unconditional. Deleting an item that other items name in
-        `threadId` or `replyToId` leaves their references as they are.
+        delete is unconditional. Deleting is not a tool; to take a queued
+        item out of the queue and keep it, use `retractContentItem`.
         Deleting an item that has an open `content_item_approval` request
         closes that request as `superseded` in the same transaction:
         `decidedAt` is set to the delete time, and no `decidedBy` and no
@@ -406,6 +434,148 @@ paths:
           $ref: "#/components/responses/404"
         "409":
           $ref: "#/components/responses/409"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+  /api/content-items/{contentItemId}/fields:
+    put:
+      x-internal: ["cloud"]
+      tags:
+        - contentItems
+      summary: Update some fields of a content item
+      operationId: updateContentItemFields
+      x-mcp:
+        expose: true
+        title: Change some fields of a content item
+        scope: content:write
+        description: >-
+          Changes some fields of the content item with the given ID and keeps the rest. Each `data` key you send replaces that key and every other stored key is kept; inside `data.extra` the same holds one level down. A key sent as null is removed where null is allowed (`promote_on`, `extra` keys and keys outside the typed set). `profile`, `rowNumber`, `mediaAssetIds` and `approvalPolicy` are replaced when sent and kept when omitted. Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing, and so does a repeat of a call that succeeded, because the fingerprint changed; read the item again. To mark an item ready send `data` with `approved` true; it posts only once no hold is open too (`approved` is true). The result counts as an edit the way `updateContentItem` does: when a person set the item's approval policy to `required`, or it inherits and the organization's plan has publish approval, a content edit holds it, with `approved` false and a pending approval request that only a person decides in the app (no tool can approve or deny). An edit never lifts a hold. `date_promoted`, `promotion_link` and `extra["Approved by"]` are recorded by the posting client and people: an AI app that changes one gets 400. An `approvalPolicy` that differs from the stored one answers 403 for an AI app, so omit it. An unknown field, a value outside its type or an `X-Current-Orgid` that is not a UUID answers 400.
+      description: |
+        Conditionally merges the sent fields into the content item. It is
+        `updateContentItem` with merge semantics, and every rule of that
+        operation applies to the merged result: the closed body, the
+        validation of changed `data` keys and of a changed `profile`, the
+        result and record keys an AI app may not change, the
+        `approvalPolicy` key check, the re-resolution of approval on a
+        content edit and the open-request invariant.
+        Merge: a top-level field sent replaces the stored one and an
+        omitted one is kept. `data` is merged key by key: each key sent
+        replaces the stored key, a key not sent is kept, and a key sent as
+        `null` is removed (null is allowed only for `promote_on`, for keys
+        of `extra` and for keys outside the typed set). `data.extra` is
+        merged the same way one level down. A merge never touches the
+        server-owned `Approved?` mirror. `mediaAssetIds` sent replaces the
+        stored list and `[]` clears it.
+        Concurrency: `expectedFingerprint` is required. A value that no
+        longer matches the stored fingerprint refuses the write with a 409
+        and nothing changes, so two merges never interleave. A body that
+        merges to the stored item changes nothing, opens no request and
+        closes none, and answers the item.
+        Authorization is the Edit Content Item key, as for
+        `updateContentItem`.
+      parameters:
+        - $ref: "#/components/parameters/contentItemId"
+        - $ref: "#/components/parameters/currentOrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContentItemFieldsPayload"
+      responses:
+        "200":
+          description: Content item updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContentItem"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/UpdateConflict"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+  /api/content-items/{contentItemId}/retract:
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - contentItems
+      summary: Retract a content item
+      operationId: retractContentItem
+      x-mcp:
+        expose: true
+        title: Take a content item back out of the queue
+        scope: content:write
+        destructive: true
+        idempotent: true
+        description: >-
+          Takes a queued content item back out of the posting queue without deleting it, for example a post that should not go out. In one step it sets `data.approved` to false (no longer ready), holds the item (`approved` false) with a pending approval request, records who retracted it and when (`retractedBy`, `retractedByClient`, `retractedAt`) and the optional `reason`, and keeps the row. Only a person undoes it: they approve the item's request in the app and mark it ready again; no tool can. It does not remove a post that was already published, and a posting run that had already started on the item may still finish: read `data.date_promoted` afterwards. Retracting an item that is already retracted changes nothing and answers it. `expectedFingerprint` is optional; a stale one answers 409 and changes nothing. A caller without the Retract Content Item permission gets 403. An `X-Current-Orgid` that is not a UUID answers 400.
+      description: |
+        Retracts the content item: a state change that takes it back out of
+        the posting queue and keeps the row. In one transaction the server
+        sets `data.approved` to false (the item is no longer marked ready,
+        so a posting client that reads only that key stops too), sets
+        `approved` to false (the item is held), opens a pending
+        `content_item_approval` request for it unless one is already open
+        (requester the session user, `createdByClient` the caller's OAuth
+        client), records `retractedAt`, `retractedBy`, `retractedByClient`
+        and `retractionReason`, and recomputes the fingerprint. Nothing else
+        changes: `date_promoted`, `promotion_link`, `mediaAssetIds`, the
+        policy and every other `data` key are kept, and the row is not
+        deleted.
+        Idempotent: when the item is already not marked ready, held and has
+        an open request, the call changes nothing (the retraction record
+        included) and answers the item.
+        Undo is a person's act. A person holding Decide Content Item
+        Approvals approves the item's request (`approveRequest`, never a
+        tool), which lifts the hold, and the item is marked ready again
+        (`data.approved` true) by a content write. An AI app can do neither
+        alone, so it cannot undo its own or another's retraction.
+        A retraction tells no platform anything: a post already published
+        stays published, and a posting run that read the item before the
+        retraction may still publish it and record `date_promoted`.
+        `expectedFingerprint`, when sent and stale, refuses the call with a
+        409 and nothing changes; omitted, the retraction applies to the
+        item as it is. Authorization is the Retract Content Item key
+        (Catalog Management / Content Items), carried by the
+        `content:write` scope.
+      parameters:
+        - $ref: "#/components/parameters/contentItemId"
+        - $ref: "#/components/parameters/currentOrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContentItemRetractPayload"
+      responses:
+        "200":
+          description: Content item retracted, or already retracted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContentItem"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/UpdateConflict"
         "429":
           $ref: "#/components/responses/MeshkitError429"
         "500":
@@ -458,7 +628,7 @@ components:
     InsertConflict:
       description: >
         Conflict on insert. The body's `code` says which: `row_number_taken`
-        or `thread_index_taken` is permanent for this payload, and
+        is permanent for this payload, and
         `idempotency_key_in_flight` is a retry whose first request with the
         same Idempotency-Key is still being processed. Once the first request
         has finished without a 5xx, a retry receives the stored response; after
@@ -491,15 +661,6 @@ components:
       schema:
         type: string
         maxLength: 255
-    threadId:
-      name: threadId
-      in: query
-      required: false
-      description: |
-        Return one thread: the root item this ID names and every live item
-        whose `threadId` names it.
-      schema:
-        $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
     currentOrgId:
       $ref: "../../v1beta2/core/api.yml#/components/parameters/currentOrgId"
     idempotencyKey:
@@ -541,18 +702,21 @@ components:
 
     ContentItemPayload:
       type: object
+      additionalProperties: false
       description: |
-        Payload for inserting or updating a content item.
-        Contains only client-settable fields; the owning
-        `organizationId` (derived from the authenticated session), the
-        server-computed `fingerprint`, the server-set `createdByClient`,
-        `approved` (set only by `approveRequest` in the request construct),
-        the server-computed `approvalRequired` and `approvalPolicySource`
-        and the server-generated `createdAt` / `updatedAt` timestamps are
-        intentionally excluded. `approvalPolicy` is the one approval field a
-        write carries; a caller without Decide Content Item Approvals may send
-        only the stored value, or omit it (docs/content-item-contract.md,
-        Approval policy).
+        Payload for inserting or updating a content item (`insertContentItem`
+        and `updateContentItem`). Contains only client-settable fields, and it
+        is closed: a server refuses a field it does not declare with a 400 and
+        writes nothing. The owning `organizationId` (derived from the
+        authenticated session), the server-computed `fingerprint`, the
+        server-set `createdByClient`, `approved` (set only by
+        `approveRequest` in the request construct), the server-computed
+        `approvalRequired` and `approvalPolicySource`, the retraction record
+        (set only by `retractContentItem`) and the server-generated
+        `createdAt` / `updatedAt` timestamps are intentionally excluded.
+        `approvalPolicy` is the one approval field a write carries; a caller
+        without Decide Content Item Approvals may send only the stored value,
+        or omit it (docs/content-item-contract.md, Approval policy).
       required:
         - profile
       properties:
@@ -563,7 +727,11 @@ components:
             json: "id,omitempty"
         profile:
           type: string
-          description: Subject of the owning profile.
+          description: |
+            ID of the owning profile: a live profile of the session
+            organization. A write that sets it, or changes it, to a value
+            that names no such profile is refused with a 400; a write that
+            sends back the stored value is never refused for it.
           minLength: 1
           maxLength: 255
         rowNumber:
@@ -575,8 +743,11 @@ components:
             on update, the stored row number is kept.
           minimum: 1
         data:
-          type: object
-          description: Content values, stored as a JSON blob.
+          $ref: "#/components/schemas/ContentItemData"
+          description: |
+            The content values (`ContentItemData`). On insert, the item's
+            values; on update, a sent `data` replaces the stored blob whole
+            and an omitted one keeps it.
           x-go-type: core.Map
           x-go-type-import:
             path: github.com/meshery/schemas/models/core
@@ -590,52 +761,6 @@ components:
             matches, and is refused with a 409 otherwise. Ignored on
             insert.
           maxLength: 255
-        rulesOfEngagement:
-          allOf:
-            - $ref: "#/components/schemas/ContentItemRulesOfEngagement"
-          description: |
-            The item's own rules of engagement, which can only tighten the
-            rules its profile and platform run under. Omitted on insert, the
-            item has none; omitted on update, the stored rules are kept;
-            `null` on update clears them.
-          nullable: true
-          x-oapi-codegen-extra-tags:
-            json: "rulesOfEngagement,omitempty"
-        threadId:
-          type: string
-          format: uuid
-          x-go-type: core.Uuid
-          x-go-type-import:
-            path: github.com/meshery/schemas/models/core
-            name: core
-          description: |
-            ID of the thread's root item. Read on insert; on update it must
-            be omitted or equal the stored value.
-          x-go-name: ThreadID
-          x-oapi-codegen-extra-tags:
-            json: "threadId,omitempty"
-        replyToId:
-          type: string
-          format: uuid
-          x-go-type: core.Uuid
-          x-go-type-import:
-            path: github.com/meshery/schemas/models/core
-            name: core
-          description: |
-            ID of the item this item answers directly: the root named by
-            `threadId` or an item of the same thread. Requires `threadId`.
-            Read on insert; on update it must be omitted or equal the stored
-            value.
-          x-go-name: ReplyToID
-          x-oapi-codegen-extra-tags:
-            json: "replyToId,omitempty"
-        threadIndex:
-          type: integer
-          description: |
-            Position of the item in its thread, the root counting as 0.
-            Required exactly when `threadId` is given. Read on insert; on
-            update it must be omitted or equal the stored value.
-          minimum: 1
         mediaAssetIds:
           type: array
           uniqueItems: true
@@ -678,6 +803,336 @@ components:
             `fallback` for `inherit` or absent.
           x-oapi-codegen-extra-tags:
             json: "approvalPolicy,omitempty"
+
+    ContentItemFieldsPayload:
+      type: object
+      additionalProperties: false
+      description: |
+        Body of `updateContentItemFields`: the fields to merge into a
+        content item. Closed like `ContentItemPayload`. A top-level field
+        sent replaces the stored one and an omitted one is kept. `data` is
+        merged key by key, and `data.extra` one level down: a key sent
+        replaces the stored key, a key not sent is kept, and a key sent as
+        `null` is removed. `expectedFingerprint` is required, so a merge
+        never applies over a write it did not read.
+      required:
+        - expectedFingerprint
+      properties:
+        profile:
+          type: string
+          description: |
+            ID of the owning profile, as in `ContentItemPayload.profile`.
+            Omitted keeps the stored one.
+          minLength: 1
+          maxLength: 255
+        rowNumber:
+          type: integer
+          description: |
+            Row number of the content item, unique across the live content
+            items of the organization. Omitted keeps the stored one.
+          minimum: 1
+        data:
+          $ref: "#/components/schemas/ContentItemData"
+          description: |
+            The `data` keys to change (`ContentItemData`). Each key sent
+            replaces the stored key, each key not sent is kept, and a key
+            sent as `null` is removed. `extra` is merged the same way one
+            level down.
+          x-go-type: core.Map
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/core
+            name: core
+          x-go-type-skip-optional-pointer: true
+        expectedFingerprint:
+          type: string
+          description: |
+            The fingerprint of the item as last read. Required: a value that
+            no longer matches the stored fingerprint refuses the write with a
+            409 and nothing changes.
+          minLength: 1
+          maxLength: 255
+        mediaAssetIds:
+          type: array
+          uniqueItems: true
+          maxItems: 20
+          x-go-type: pq.StringArray
+          x-go-type-import:
+            path: github.com/lib/pq
+          x-go-type-skip-optional-pointer: true
+          items:
+            type: string
+            format: uuid
+            description: ID of a media_asset in the same organization.
+          description: |
+            Replaces the stored list when sent, in posting order; an empty
+            array clears it; omitted keeps it. Every id must name a live
+            `ready` media asset of the session organization, else 400.
+          x-oapi-codegen-extra-tags:
+            json: "mediaAssetIds,omitempty"
+        approvalPolicy:
+          $ref: "#/components/schemas/ApprovalPolicy"
+          description: |
+            As in `ContentItemPayload.approvalPolicy`: omitted keeps the
+            stored value, and a caller without Decide Content Item Approvals
+            that sends a value different from the stored one is refused with
+            a 403.
+          x-oapi-codegen-extra-tags:
+            json: "approvalPolicy,omitempty"
+
+    ContentItemRetractPayload:
+      type: object
+      additionalProperties: false
+      description: |
+        Body of `retractContentItem`. Both fields are optional, so `{}`
+        retracts the item as it is.
+      properties:
+        expectedFingerprint:
+          type: string
+          description: |
+            When sent, the retraction applies only while the stored
+            fingerprint still matches, and is refused with a 409 otherwise.
+          maxLength: 255
+        reason:
+          type: string
+          description: |
+            Why the item was taken out of the queue, shown to the person who
+            decides its request. Stored as `retractionReason`.
+          maxLength: 500
+
+    ContentItemData:
+      type: object
+      additionalProperties: true
+      description: |
+        The content values of one item: the keys the posting client reads to
+        decide whether and how to post it. Key names are the posting
+        client's own published spellings (snake_case), the wire contract of
+        stored items, so they are kept as they are. No key is required: an
+        item without a supported `platform` is never posted, and one without
+        `approved` true is a draft.
+        Who writes which key:
+        - Writer keys, any writer, an AI app included: `platform`,
+          `message_text`, `title`, `destination`, `encoded_post`,
+          `image_url`, `video_url`, `gdrive_link`, `amplify`, `comment_on`,
+          `promote_on`, `approved` (marked ready, the first of the two
+          posting gates) and the YouTube settings in `extra`.
+        - Result keys, written by the posting client when it posts:
+          `date_promoted` and `promotion_link`. An AI app may send them only
+          as stored.
+        - Record key, written when a person marks an item ready in the app:
+          `extra["Approved by"]`. An AI app may send it only as stored.
+        - Server-owned: `Approved?`, the mirror of the typed `approved`; the
+          server replaces whatever a client sends under it on every write.
+        Keys outside the typed set are kept as given and the posting client
+        reads them as part of `extra`; new writers put such values under
+        `extra`. A typed key sent as `null` is the same as absent; in a
+        merge (`updateContentItemFields`) it removes the key.
+      properties:
+        platform:
+          $ref: "#/components/schemas/ContentItemPlatform"
+        approved:
+          type: boolean
+          nullable: true
+          description: |
+            Marked ready: the first posting gate. `true` lets the posting
+            client post the item once no hold is open (the typed `approved`
+            of the item is true); absent, `null` or `false` keeps it a draft
+            that never posts. Only a boolean is accepted: a text value such
+            as "no" would read as ready to an older posting client.
+        promote_on:
+          type: string
+          format: date-time
+          nullable: true
+          description: |
+            The earliest time the item may post, an RFC 3339 time with a
+            zone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent
+            or `null`, the item posts at the next posting run once both
+            gates are open.
+        message_text:
+          type: string
+          nullable: true
+          maxLength: 40000
+          description: |
+            The text to post: the post body on LinkedIn, X, Bluesky, Reddit
+            (a text post) and Slack, the comment text when `comment_on` is
+            set, the description of a YouTube upload, and the text of a
+            Hacker News text submission.
+        title:
+          type: string
+          nullable: true
+          maxLength: 300
+          description: |
+            The title of a Hacker News submission, a Reddit post or a
+            YouTube upload. Unused on the other platforms.
+        destination:
+          type: string
+          nullable: true
+          maxLength: 2048
+          description: |
+            Where the post goes: `r/<name>` on Reddit; a channel (`#name`),
+            a person (`@name`) or a Slack link on Slack; the link a Hacker
+            News submission points at; on LinkedIn, the name of one of the
+            profile's configured Group or Page destinations. Absent, the
+            item posts to the profile's own feed.
+        encoded_post:
+          type: string
+          nullable: true
+          maxLength: 40000
+          description: |
+            The pre-encoded form of a LinkedIn feed post, when the item
+            carries one; the posting client passes it with `message_text`.
+            Unused on the other platforms.
+        image_url:
+          type: string
+          nullable: true
+          maxLength: 2048
+          pattern: "^(https?://\\S+)?$"
+          description: |
+            An http or https link to the image to attach on X or LinkedIn,
+            fetched without credentials when the item posts.
+        video_url:
+          type: string
+          nullable: true
+          maxLength: 2048
+          pattern: "^(https?://\\S+)?$"
+          description: |
+            An http or https link to the video to attach on X or LinkedIn,
+            or to upload to YouTube, fetched without credentials.
+        gdrive_link:
+          type: string
+          nullable: true
+          maxLength: 2048
+          pattern: "^(https?://\\S+)?$"
+          description: |
+            A shared Google Drive link to the image, used when `image_url`
+            is empty; the posting client turns it into a direct download
+            link and fetches it without credentials.
+        amplify:
+          type: string
+          nullable: true
+          maxLength: 2048
+          description: |
+            The post to amplify instead of writing a new one: a link to an
+            X or LinkedIn post to repost (with `message_text` as the
+            repost's own words when set), or the GitHub issue or pull
+            request to react to. A profile never amplifies its own post.
+        comment_on:
+          type: string
+          nullable: true
+          maxLength: 2048
+          pattern: "^(https?://\\S+)?$"
+          description: |
+            A link to the post to comment on with `message_text`, on
+            LinkedIn, X, Reddit, Hacker News or YouTube.
+        date_promoted:
+          type: string
+          nullable: true
+          maxLength: 65535
+          description: |
+            Result key, written by the posting client: when the item was
+            posted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time
+            zone, `<profile>: <time>` entries joined by `; ` for an item
+            addressed to every profile, or `clicked, outcome not read
+            <time>` when a submission's outcome could not be read. Set means
+            posted: the item is not posted again. An AI app may send it only
+            as stored.
+        promotion_link:
+          type: string
+          nullable: true
+          maxLength: 65535
+          description: |
+            Result key, written by the posting client: the link of the
+            published post, or `<profile>: <link>` entries joined by `; ` for
+            an item addressed to every profile. An AI app may send it only
+            as stored.
+        extra:
+          $ref: "#/components/schemas/ContentItemDataExtra"
+
+    ContentItemDataExtra:
+      type: object
+      additionalProperties: true
+      nullable: true
+      description: |
+        Values beside the posting columns: the YouTube settings, the record
+        of who marked the item ready, and any key a writer keeps for itself
+        (kept as given). In a merge (`updateContentItemFields`) it is merged
+        one level down, and a key sent as `null` is removed.
+      properties:
+        Visibility:
+          type: string
+          nullable: true
+          description: YouTube only. Who can see the upload.
+          enum:
+            - private
+            - unlisted
+            - public
+          x-enum-varnames:
+            - ContentItemVisibilityPrivate
+            - ContentItemVisibilityUnlisted
+            - ContentItemVisibilityPublic
+        Short:
+          type: string
+          nullable: true
+          description: YouTube only. Whether the upload is a Short.
+          enum:
+            - "yes"
+            - "no"
+          x-enum-varnames:
+            - ContentItemShortYes
+            - ContentItemShortNo
+        Community:
+          type: string
+          nullable: true
+          description: YouTube only. Whether the upload is shared to the channel's community.
+          enum:
+            - "yes"
+            - "no"
+          x-enum-varnames:
+            - ContentItemCommunityYes
+            - ContentItemCommunityNo
+        Approved by:
+          type: string
+          nullable: true
+          maxLength: 500
+          description: |
+            Record key: who marked the item ready and when, as
+            `<who> at <time>`, written when a person marks it ready in the
+            app. Display only; it approves nothing. An AI app may send it
+            only as stored.
+
+    ContentItemPlatform:
+      type: string
+      description: |
+        The platform an item posts to, in every spelling the posting client
+        reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
+        use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
+        the posting run does not publish to: such an item stays queued and
+        is refused at posting time. Lower case only.
+      enum:
+        - linkedin
+        - x
+        - twitter
+        - reddit
+        - hn
+        - slack
+        - bluesky
+        - bsky
+        - github
+        - youtube
+        - layer5
+        - meshery
+      x-enum-varnames:
+        - ContentItemPlatformLinkedin
+        - ContentItemPlatformX
+        - ContentItemPlatformTwitter
+        - ContentItemPlatformReddit
+        - ContentItemPlatformHn
+        - ContentItemPlatformSlack
+        - ContentItemPlatformBluesky
+        - ContentItemPlatformBsky
+        - ContentItemPlatformGithub
+        - ContentItemPlatformYoutube
+        - ContentItemPlatformLayer5
+        - ContentItemPlatformMeshery
 
     # The approval policy of a content item, and the setting a higher level
     # (platform, workspace, profile) would use for the same question. It is
@@ -724,108 +1179,13 @@ components:
           type: string
           description: >
             `row_number_taken`: a live item of the organization holds the
-            `rowNumber`. `thread_index_taken`: a live item of the same thread
-            holds the `threadIndex`.
+            `rowNumber`.
           enum:
             - row_number_taken
-            - thread_index_taken
         message:
           type: string
           minLength: 1
           description: The sentence the caller is shown.
-
-    ContentItemRulesOfEngagement:
-      type: object
-      x-generate-db-helpers: true
-      additionalProperties: false
-      description: |
-        A content item's own rules of engagement: a Posture preset and,
-        optionally, dials changed for this item only. Every value can only
-        tighten. The client that runs the item resolves the effective rules
-        as the stricter of these and the rules that apply to its profile and
-        platform without them (the more cautious preset wins, and each dial
-        applies only where it is stricter than the resolved preset's own);
-        the warm-up and the pause after a sign-in challenge always apply.
-        The server validates the shape and stores the value as given; it
-        never resolves or loosens it.
-      required:
-        - preset
-      properties:
-        preset:
-          $ref: "../posture/api.yml#/components/schemas/Posture"
-          x-go-type: "posturev1beta3.Posture"
-          x-go-type-import:
-            path: github.com/meshery/schemas/models/v1beta3/posture
-            name: posturev1beta3
-          description: |
-            The preset the item asks for. It applies only when it is at
-            least as cautious as the preset its profile and platform
-            resolve to.
-        dials:
-          $ref: "#/components/schemas/ContentItemRulesOfEngagementDials"
-          description: |
-            Dials changed for this item only. Omitted when none were
-            changed; present, the item's rules read as adjusted.
-
-    ContentItemRulesOfEngagementDials:
-      type: object
-      additionalProperties: false
-      description: |
-        Dials of a content item's rules of engagement. Each is optional and
-        applies only where it is stricter than the resolved preset's own
-        value; a dial that would loosen is ignored by the client that runs
-        the item.
-      properties:
-        pace:
-          type: string
-          description: Typing and interaction pace.
-          enum:
-            - slow
-            - normal
-            - fast
-          x-enum-varnames:
-            - ContentItemPaceSlow
-            - ContentItemPaceNormal
-            - ContentItemPaceFast
-        minDelaySeconds:
-          type: integer
-          description: Least time, in seconds, between two public actions on one platform for one profile.
-          minimum: 0
-          maximum: 86400
-        quietHours:
-          $ref: "#/components/schemas/ContentItemQuietHours"
-          description: Local hours with no public actions.
-        capFraction:
-          type: number
-          format: double
-          description: Share of each built-in daily cap the item may use, above 0 and at most 1.
-          minimum: 0
-          exclusiveMinimum: true
-          maximum: 1
-        noMouseMove:
-          type: boolean
-          description: Whether the item runs without pointer movement.
-
-    ContentItemQuietHours:
-      type: object
-      additionalProperties: false
-      description: |
-        A window of local hours with no public actions, from `start` up to
-        `end`, wrapping past midnight when `end` is earlier than `start`.
-      required:
-        - start
-        - end
-      properties:
-        start:
-          type: integer
-          description: Local hour the window opens.
-          minimum: 0
-          maximum: 23
-        end:
-          type: integer
-          description: Local hour the window closes.
-          minimum: 0
-          maximum: 23
 
     ContentItemPage:
       type: object

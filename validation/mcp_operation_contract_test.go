@@ -37,16 +37,19 @@ var hostedMcpReads = map[string]string{
 	"getMediaAssetQuota":        "content:read",
 }
 
-// hostedMcpWrites is every POST or PUT operation that carries x-mcp: the two
-// content item writes (U6 of the hosted MCP design) and the media asset
-// writes createMediaAsset and completeMediaAsset. No tool approves or denies,
-// so a hold on an AI app's write is lifted only by a person, and none deletes
-// or shortens a retention (updateMediaAsset is not a tool).
+// hostedMcpWrites is every POST or PUT operation that carries x-mcp: the
+// content item writes (insert, the whole-item update, the field merge and the
+// retract state change) and the media asset writes createMediaAsset and
+// completeMediaAsset. No tool approves or denies, so a hold on an AI app's
+// write is lifted only by a person, and none deletes or shortens a retention
+// (updateMediaAsset is not a tool).
 var hostedMcpWrites = map[string]string{
-	"insertContentItem":  "content:write",
-	"updateContentItem":  "content:write",
-	"createMediaAsset":   "content:write",
-	"completeMediaAsset": "content:write",
+	"insertContentItem":       "content:write",
+	"updateContentItem":       "content:write",
+	"updateContentItemFields": "content:write",
+	"retractContentItem":      "content:write",
+	"createMediaAsset":        "content:write",
+	"completeMediaAsset":      "content:write",
 }
 
 // hostedMcpTools is every x-mcp operation, reads and writes.
@@ -355,7 +358,7 @@ func TestIdempotencyKeyInFlightIsDeclared(t *testing.T) {
 		t.Errorf("InsertConflict oneOf refs = %v, want %v", refs, wantRefs)
 	}
 	codes := anyStrings(mustLookup(t, content, "components", "schemas", "ContentItemInsertConflict", "properties", "code", "enum"))
-	want := []string{"row_number_taken", "thread_index_taken"}
+	want := []string{"row_number_taken"}
 	if !reflect.DeepEqual(codes, want) {
 		t.Errorf("ContentItemInsertConflict codes = %v, want %v (the in-flight code lives in IdempotencyKeyInFlightError)", codes, want)
 	}
@@ -899,7 +902,7 @@ func anyStrings(v any) []string {
 // Every operation that takes a UUID-constrained parameter declares the 400
 // that a malformed UUID answers (core responses/400: "Invalid request body
 // or request param"). The hosted reads take X-Current-Orgid
-// (listContentItems also takes threadId), and getRequest also takes
+// and the content item writes validate their body, and getRequest also takes
 // requestId; listRequests, approveRequest and denyRequest already declared
 // it. A missing 400 leaves clients without a documented answer for invalid
 // input.
@@ -910,6 +913,7 @@ func TestOperationsWithUuidParametersDeclare400(t *testing.T) {
 		"getEvents": true, "getUser": true, "getFeaturesByOrganization": true,
 		"getRequest": true, "getPlatformSessions": true, "getChromeProfileMappings": true,
 		"insertContentItem": true, "updateContentItem": true,
+		"updateContentItemFields": true, "retractContentItem": true,
 		"listMediaAssets": true, "getMediaAsset": true, "getMediaAssetQuota": true,
 		"createMediaAsset": true, "completeMediaAsset": true, "updateMediaAsset": true,
 		"deleteMediaAsset": true, "getMediaAssetDownload": true,
@@ -1108,19 +1112,21 @@ func stringKeyed(node any) any {
 // hostedMcpDescriptions pins the MCP tool description of the tools the
 // live hosted server offers. These are the texts connecting apps read.
 var hostedMcpDescriptions = map[string]string{
-	"insertContentItem":  "Adds a new content item to the organization's queue. Send `profile` and the content `data`. The item posts only when both gates are open: its `data.approved` is true (marked ready) and no hold is open on it (`approved` is true). Set `data.approved` to true to mark it ready, or leave it out to keep a draft. Whether a person must also approve it follows the organization's plan: when the plan has publish approval, the item is held, landing with `approved` false and a pending approval request that only a person decides in the app (no tool can approve or deny); otherwise it lands with no hold and `approved` true. Send an `Idempotency-Key` so a retry is safe: the same key with the same request returns the first result and creates nothing again, and the same key with a different request answers 422. An `approvalPolicy` of `required` or `not_required` answers 403 for an AI app, so omit it. A per-organization daily limit on items created by AI apps answers 429. An `X-Current-Orgid` that is not a UUID answers 400.",
-	"updateContentItem":  "Edits the content item with the given ID. Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing. The item posts only when both gates are open: its `data.approved` is true (marked ready) and no hold is open on it (`approved` is true). Set `data.approved` to true to mark it ready, or to false to take it back to a draft. A content edit checks the hold again: the item is held, with `approved` false and a new pending approval request that only a person decides in the app (no tool can approve or deny), when a person set its stored approval policy to `required`, or when it inherits and the organization's plan has publish approval. Otherwise an approved item stays approved and no request opens. An edit never lifts a hold: a held item stays held, with a fresh request for the new content. An `approvalPolicy` that differs from the stored one answers 403 for an AI app, so omit it or send the stored value. An `X-Current-Orgid` that is not a UUID answers 400.",
-	"listSchedules":      "Read-only. Returns a paginated list of the schedules in the organization of the authenticated session, optionally filtered by workspace or status. If a worker currently holds a schedule, that entry includes the live claim, which names the connection (typically a desktop app install) that is running it.",
-	"getScheduleById":    "Read-only. Returns the schedule in the organization of the authenticated session. If a worker currently holds it, the result includes the live claim, which names the connection (typically a desktop app install) that is running it.",
-	"getConnections":     "Read-only. Returns a paginated list of connections for the authenticated user with filtering, sorting and pagination support. When `X-Current-Orgid` is also sent, it must name the same organization as the `orgId` query; a mismatch is refused with a 400 (the organization selector in docs/mcp-operation-contract.md). When `X-Current-Orgid` is omitted, a sent `orgId` query names the acting organization (subject to the live-membership rule) and does not have to equal a selected organization.",
-	"getEvents":          "Read-only. Returns a page of events. An `X-Current-Orgid` that is not a UUID answers 400.",
-	"getContentItem":     "Read-only. Returns the content item with the given ID in the organization of the authenticated session. An `X-Current-Orgid` that is not a UUID answers 400.",
-	"listContentItems":   "Read-only. Returns a paginated list of the live content items in the organization of the authenticated session, ordered by `rowNumber` unless `order` names another column (`rowNumber`, `createdAt`, `updatedAt`). `search` matches the profile or the content values, case-insensitively. `threadId` returns one whole thread: the root item it names and every live item whose `threadId` names it, ordered by `threadIndex` (the root first) unless `order` names another column. A `threadId` or `X-Current-Orgid` that is not a UUID answers 400.",
-	"listMediaAssets":    "Read-only. Returns a paginated list of the live media assets (uploaded image and video files) in the organization of the authenticated session, newest first unless `order` names another column (`createdAt`, `expiresAt`, `bytes`). `search` matches `name`, case-insensitively; `status` filters by `pending`, `ready`, `rejected` or `expired`. An `X-Current-Orgid` that is not a UUID answers 400.",
-	"getMediaAsset":      "Read-only. Returns the media asset with the given ID in the organization of the authenticated session, including its status (`pending`, `ready`, `rejected` or `expired`) and, for a rejected asset, its `rejectionReason`. It carries no download or upload URL. An `X-Current-Orgid` that is not a UUID answers 400.",
-	"getMediaAssetQuota": "Read-only. Returns the limits `createMediaAsset` enforces in the organization of the authenticated session, and how much of its storage is in use: the accepted `contentTypes`, the per-kind byte limits, the retention limit, the storage limit, the `backends` the provider serves and the caller's own live Google Drive connections (`driveConnections`, each with an `id` and a `name`). Read it before uploading, pick a backend from `backends`, and refuse an oversized or unsupported file before calling `createMediaAsset`. An `X-Current-Orgid` that is not a UUID answers 400.",
-	"createMediaAsset":   "Starts the upload of an image or video file so a content item can post it. Read `getMediaAssetQuota` first and pick a backend from its `backends`; send `backend`, `contentType`, `bytes` and the file's `sha256`, and send `locationStripped` `false` unless you removed location metadata before hashing. For `gdrive`, omit `connectionId` to use the caller's single live Google Drive connection, or pass one id from the quota's `driveConnections` when there are several; never pass `connectionId` with `r2`. The answer carries an `upload` object. Send the file's bytes in one request, using `upload.method` to `upload.url` with exactly `upload.headers`, before `upload.expiresAt`. `upload.url` is a secret that grants one file transfer: never store, log, show or post it. Then call `completeMediaAsset` with the asset id. When the asset is `ready`, reference its id in the `mediaAssetIds` of `insertContentItem` or `updateContentItem`, which answer 400 for an asset that is not `ready`. A create that is never completed lapses when the upload window ends, and an AI app may hold only a limited number of `pending` assets per organization. A 400 means the type, size, backend, `connectionId` or `retainUntil` is not accepted, or `gdrive` was named with no `connectionId` while several Google Drive connections exist; a 404 means no live Google Drive connection, or a `connectionId` that is not the caller's own; a 409 means the organization is past its storage limit or no organization was named and several qualify (repeat with one of `choices[].id` as the `organizationId` argument); a 429 means the app holds too many `pending` assets or is rate limited; a 502 means the storage provider could not start the upload.",
-	"completeMediaAsset": "Call after the file bytes were sent to `upload.url`. Checks the stored bytes against the declared size, content type and SHA-256. On a match the asset becomes `ready` and its id can go in the `mediaAssetIds` of `insertContentItem` or `updateContentItem`. On a size, type or checksum mismatch the asset becomes `rejected` with a `rejectionReason`, its bytes are removed, and the call answers 409: create a new asset to try again. When the bytes are not stored yet the call answers 409 and the asset stays `pending`: retry after the upload finishes. Completing an asset that is already `ready` answers it unchanged, so a retry is safe. Completing a `rejected` or `expired` asset answers 409. An `X-Current-Orgid` that is not a UUID answers 400.",
+	"updateContentItemFields": "Changes some fields of the content item with the given ID and keeps the rest. Each `data` key you send replaces that key and every other stored key is kept; inside `data.extra` the same holds one level down. A key sent as null is removed where null is allowed (`promote_on`, `extra` keys and keys outside the typed set). `profile`, `rowNumber`, `mediaAssetIds` and `approvalPolicy` are replaced when sent and kept when omitted. Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing, and so does a repeat of a call that succeeded, because the fingerprint changed; read the item again. To mark an item ready send `data` with `approved` true; it posts only once no hold is open too (`approved` is true). The result counts as an edit the way `updateContentItem` does: when a person set the item's approval policy to `required`, or it inherits and the organization's plan has publish approval, a content edit holds it, with `approved` false and a pending approval request that only a person decides in the app (no tool can approve or deny). An edit never lifts a hold. `date_promoted`, `promotion_link` and `extra[\"Approved by\"]` are recorded by the posting client and people: an AI app that changes one gets 400. An `approvalPolicy` that differs from the stored one answers 403 for an AI app, so omit it. An unknown field, a value outside its type or an `X-Current-Orgid` that is not a UUID answers 400.",
+	"retractContentItem":      "Takes a queued content item back out of the posting queue without deleting it, for example a post that should not go out. In one step it sets `data.approved` to false (no longer ready), holds the item (`approved` false) with a pending approval request, records who retracted it and when (`retractedBy`, `retractedByClient`, `retractedAt`) and the optional `reason`, and keeps the row. Only a person undoes it: they approve the item's request in the app and mark it ready again; no tool can. It does not remove a post that was already published, and a posting run that had already started on the item may still finish: read `data.date_promoted` afterwards. Retracting an item that is already retracted changes nothing and answers it. `expectedFingerprint` is optional; a stale one answers 409 and changes nothing. A caller without the Retract Content Item permission gets 403. An `X-Current-Orgid` that is not a UUID answers 400.",
+	"insertContentItem":       "Adds one planned post to the organization's queue. Send `profile`, the id of one of the organization's profiles, and `data`: `platform` (linkedin, x, reddit, hn, slack, bluesky, github or youtube), `message_text`, and what the platform needs of `title`, `destination`, `encoded_post`, `image_url`, `video_url`, `gdrive_link`, `amplify` and `comment_on`; `promote_on` (an RFC 3339 time) holds it until then. It posts only when both gates are open: `data.approved` is true (marked ready; leave it out to keep a draft) and no hold is open (`approved` is true). When the organization's plan has publish approval, the item lands held, with `approved` false and a pending approval request that only a person decides in the app (no tool can approve or deny); otherwise it lands with no hold, and a ready item posts at the next posting run. Never send `date_promoted`, `promotion_link` or `extra[\"Approved by\"]`: the posting client and people record them, and a value from an AI app answers 400. Send `idempotencyKey` so a retry is safe: the same key with the same request returns the first result and creates nothing again, and the same key with a different request answers 422. The organization's AI apps may create 100 items per UTC day in all; past that the call answers 429 until midnight UTC. An `approvalPolicy` of `required` or `not_required` answers 403 for an AI app, so omit it. An unknown field, a value outside its type, a `profile` that names no profile of the organization or an `X-Current-Orgid` that is not a UUID answers 400.",
+	"updateContentItem":       "Replaces the fields it sends of the content item with the given ID. A sent `data` replaces the whole blob: read the item first and send every key back, or use `updateContentItemFields` to change only some keys. Send `expectedFingerprint` from the latest read: a stale value answers 409 and changes nothing, and so does a repeat of a call that succeeded, because the fingerprint changed; read the item again. The item posts only when both gates are open: `data.approved` is true (marked ready) and no hold is open (`approved` is true). Set `data.approved` to true to mark it ready, or to false to take it back to a draft. A content edit checks the hold again: the item is held, with `approved` false and a new pending approval request that only a person decides in the app (no tool can approve or deny), when a person set its stored approval policy to `required`, or when it inherits and the organization's plan has publish approval. Otherwise an approved item stays approved and no request opens. An edit never lifts a hold: a held item stays held, with a fresh request for the new content. Send `date_promoted`, `promotion_link` and `extra[\"Approved by\"]` back exactly as read: an AI app that changes or drops one gets 400. An `approvalPolicy` that differs from the stored one answers 403 for an AI app, so omit it or send the stored value. An unknown field, a value outside its type or an `X-Current-Orgid` that is not a UUID answers 400.",
+	"listSchedules":           "Read-only. Returns a paginated list of the schedules in the organization of the authenticated session, optionally filtered by workspace or status. If a worker currently holds a schedule, that entry includes the live claim, which names the connection (typically a desktop app install) that is running it.",
+	"getScheduleById":         "Read-only. Returns the schedule in the organization of the authenticated session. If a worker currently holds it, the result includes the live claim, which names the connection (typically a desktop app install) that is running it.",
+	"getConnections":          "Read-only. Returns a paginated list of connections for the authenticated user with filtering, sorting and pagination support. When `X-Current-Orgid` is also sent, it must name the same organization as the `orgId` query; a mismatch is refused with a 400 (the organization selector in docs/mcp-operation-contract.md). When `X-Current-Orgid` is omitted, a sent `orgId` query names the acting organization (subject to the live-membership rule) and does not have to equal a selected organization.",
+	"getEvents":               "Read-only. Returns a page of events. An `X-Current-Orgid` that is not a UUID answers 400.",
+	"getContentItem":          "Read-only. Returns the content item with the given ID in the organization of the authenticated session. An `X-Current-Orgid` that is not a UUID answers 400.",
+	"listContentItems":        "Read-only. Returns a paginated list of the live content items in the organization of the authenticated session, ordered by `rowNumber` unless `order` names another column (`rowNumber`, `createdAt`, `updatedAt`). `search` matches the profile or the content values, case-insensitively. Each item's `data` holds what it posts (`platform`, `message_text` and the other typed keys), whether it is marked ready (`data.approved`) and, once posted, `date_promoted` and `promotion_link`; its `approved` is false while a person's approval is pending. An `X-Current-Orgid` that is not a UUID answers 400.",
+	"listMediaAssets":         "Read-only. Returns a paginated list of the live media assets (uploaded image and video files) in the organization of the authenticated session, newest first unless `order` names another column (`createdAt`, `expiresAt`, `bytes`). `search` matches `name`, case-insensitively; `status` filters by `pending`, `ready`, `rejected` or `expired`. An `X-Current-Orgid` that is not a UUID answers 400.",
+	"getMediaAsset":           "Read-only. Returns the media asset with the given ID in the organization of the authenticated session, including its status (`pending`, `ready`, `rejected` or `expired`) and, for a rejected asset, its `rejectionReason`. It carries no download or upload URL. An `X-Current-Orgid` that is not a UUID answers 400.",
+	"getMediaAssetQuota":      "Read-only. Returns the limits `createMediaAsset` enforces in the organization of the authenticated session, and how much of its storage is in use: the accepted `contentTypes`, the per-kind byte limits, the retention limit, the storage limit, the `backends` the provider serves and the caller's own live Google Drive connections (`driveConnections`, each with an `id` and a `name`). Read it before uploading, pick a backend from `backends`, and refuse an oversized or unsupported file before calling `createMediaAsset`. An `X-Current-Orgid` that is not a UUID answers 400.",
+	"createMediaAsset":        "Starts the upload of an image or video file so a content item can post it. Read `getMediaAssetQuota` first and pick a backend from its `backends`; send `backend`, `contentType`, `bytes` and the file's `sha256`, and send `locationStripped` `false` unless you removed location metadata before hashing. For `gdrive`, omit `connectionId` to use the caller's single live Google Drive connection, or pass one id from the quota's `driveConnections` when there are several; never pass `connectionId` with `r2`. The answer carries an `upload` object. Send the file's bytes in one request, using `upload.method` to `upload.url` with exactly `upload.headers`, before `upload.expiresAt`. `upload.url` is a secret that grants one file transfer: never store, log, show or post it. Then call `completeMediaAsset` with the asset id. When the asset is `ready`, reference its id in the `mediaAssetIds` of `insertContentItem` or `updateContentItem`, which answer 400 for an asset that is not `ready`. A create that is never completed lapses when the upload window ends, and an AI app may hold only a limited number of `pending` assets per organization. A 400 means the type, size, backend, `connectionId` or `retainUntil` is not accepted, or `gdrive` was named with no `connectionId` while several Google Drive connections exist; a 404 means no live Google Drive connection, or a `connectionId` that is not the caller's own; a 409 means the organization is past its storage limit or no organization was named and several qualify (repeat with one of `choices[].id` as the `organizationId` argument); a 429 means the app holds too many `pending` assets or is rate limited; a 502 means the storage provider could not start the upload.",
+	"completeMediaAsset":      "Call after the file bytes were sent to `upload.url`. Checks the stored bytes against the declared size, content type and SHA-256. On a match the asset becomes `ready` and its id can go in the `mediaAssetIds` of `insertContentItem` or `updateContentItem`. On a size, type or checksum mismatch the asset becomes `rejected` with a `rejectionReason`, its bytes are removed, and the call answers 409: create a new asset to try again. When the bytes are not stored yet the call answers 409 and the asset stays `pending`: retry after the upload finishes. Completing an asset that is already `ready` answers it unchanged, so a retry is safe. Completing a `rejected` or `expired` asset answers 409. An `X-Current-Orgid` that is not a UUID answers 400.",
 }
 
 // Every GET x-mcp operation carries a description that starts with
@@ -1166,11 +1172,11 @@ func TestHostedMcpDescriptions(t *testing.T) {
 	}
 }
 
-// The two content item writes follow the two-gate rule. They carry the
+// The content item writes follow the two-gate rule. They carry the
 // content:write scope, accept X-Current-Orgid, declare the conflict that names
-// the selection body, and a write tool's description says that no tool
-// approves. An AI app can never decide its own request, so neither write may
-// carry a payload field that sets approval, and the scope holds no decide key.
+// the selection body, and each write tool's description says that no tool
+// approves. An AI app can never decide its own request, so no write may carry
+// a payload field that sets approval, and the scope holds no decide key.
 func TestHostedMcpContentWritesFollowTheTwoGateRule(t *testing.T) {
 	root := repoRootDir(t)
 	content := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta3/content_item/api.yml"))
@@ -1178,7 +1184,9 @@ func TestHostedMcpContentWritesFollowTheTwoGateRule(t *testing.T) {
 
 	insert := mustLookup(t, content, "paths", "/api/content-items", "post")
 	update := mustLookup(t, content, "paths", "/api/content-items/{contentItemId}", "put")
-	for id, op := range map[string]any{"insertContentItem": insert, "updateContentItem": update} {
+	fields := mustLookup(t, content, "paths", "/api/content-items/{contentItemId}/fields", "put")
+	retract := mustLookup(t, content, "paths", "/api/content-items/{contentItemId}/retract", "post")
+	for id, op := range map[string]any{"insertContentItem": insert, "updateContentItem": update, "updateContentItemFields": fields, "retractContentItem": retract} {
 		if got := mustValue(op, "operationId"); got != id {
 			t.Fatalf("operation %v has operationId %v, want %s", op, got, id)
 		}
@@ -1195,11 +1203,17 @@ func TestHostedMcpContentWritesFollowTheTwoGateRule(t *testing.T) {
 		if !hasOrg {
 			t.Errorf("%s must take the optional X-Current-Orgid header", id)
 		}
+		if desc := fmt.Sprint(mustValue(mcp, "description")); !strings.Contains(desc, "no tool can") {
+			t.Errorf("%s x-mcp.description must say that no tool can approve or undo it", id)
+		}
 	}
 
-	// Update's 409 names the selection body next to the stale-fingerprint text.
-	if ref := mustLookup(t, update, "responses", "409", "$ref"); ref != "#/components/responses/UpdateConflict" {
-		t.Errorf("updateContentItem 409 $ref = %v, want UpdateConflict", ref)
+	// The writes on an existing item answer 409 with the selection body next
+	// to the stale-fingerprint text.
+	for id, op := range map[string]any{"updateContentItem": update, "updateContentItemFields": fields, "retractContentItem": retract} {
+		if ref := mustLookup(t, op, "responses", "409", "$ref"); ref != "#/components/responses/UpdateConflict" {
+			t.Errorf("%s 409 $ref = %v, want UpdateConflict", id, ref)
+		}
 	}
 	if got := mustValue(mustLookup(t, content, "components", "responses", "UpdateConflict", "content", "application/json", "schema"), "$ref"); got != selection {
 		t.Errorf("UpdateConflict JSON body = %v, want the organization selection body", got)
@@ -1214,10 +1228,12 @@ func TestHostedMcpContentWritesFollowTheTwoGateRule(t *testing.T) {
 
 	// No client-settable field sets approval, and the scope's keychain holds no
 	// decide key (the scope map test pins the keys).
-	props, _ := mappingValue(mustLookup(t, content, "components", "schemas", "ContentItemPayload"), "properties")
-	for _, banned := range []string{"approved", "createdByClient", "approvalRequired", "approvalPolicySource"} {
-		if _, ok := mappingValue(props, banned); ok {
-			t.Errorf("ContentItemPayload must not carry %s: an AI app could set approval or its own client", banned)
+	for _, payload := range []string{"ContentItemPayload", "ContentItemFieldsPayload", "ContentItemRetractPayload"} {
+		props, _ := mappingValue(mustLookup(t, content, "components", "schemas", payload), "properties")
+		for _, banned := range []string{"approved", "createdByClient", "approvalRequired", "approvalPolicySource"} {
+			if _, ok := mappingValue(props, banned); ok {
+				t.Errorf("%s must not carry %s: an AI app could set approval or its own client", payload, banned)
+			}
 		}
 	}
 }
