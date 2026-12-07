@@ -138,7 +138,14 @@ An operation with `x-mcp` fails `make validate-schemas` unless:
    request is a human act in the app and never a tool, so an AI app cannot
    decide its own request.
 5. It is not a DELETE. The hosted server exposes no delete tool.
-6. It accepts the optional `X-Current-Orgid` header (below).
+6. It accepts the optional `X-Current-Orgid` header (below), and declares no
+   header a tool cannot send: a tool's header arguments are `X-Current-Orgid`
+   and, on a POST, an optional `Idempotency-Key`. A PUT may also accept an
+   optional `If-Match` for HTTP clients; the tool never sends it. An
+   operation whose tools need a precondition offers one in the body
+   (`expectedUpdatedAt` on `updateSchedule`, `expectedFingerprint` on
+   `updateContentItem`); the rule does not check that, review does. Any
+   other header, or a required one, is refused.
 7. Its value matches the extension schema: `expose` is a boolean, `title` is a
    non-empty string when present, `description` is a non-empty string of at
    most 2000 characters that, on a GET, starts with "Read-only." when present, and no
@@ -184,6 +191,12 @@ cannot silently hide unchecked operations; only a spec that loads and carries
 | `getMediaAssetQuota` | v1beta3/media_asset | `GET /api/media-assets/quota` | `content:read` |
 | `createMediaAsset` | v1beta3/media_asset | `POST /api/media-assets` | `content:write` |
 | `completeMediaAsset` | v1beta3/media_asset | `POST /api/media-assets/{mediaAssetId}/complete` | `content:write` |
+| `createSchedule` | v1beta3/schedule | `POST /api/schedules` | `schedule:write` |
+| `updateSchedule` | v1beta3/schedule | `PUT /api/schedules/{scheduleId}` | `schedule:write` (`destructive`: it cancels) |
+| `getOrgSchedulePause` | v1beta2/organization | `GET /api/identity/orgs/{orgId}/schedule-pause` | `schedule:read` |
+| `updateOrgSchedulePause` | v1beta2/organization | `PUT /api/identity/orgs/{orgId}/schedule-pause` | `controls:write` |
+| `getOrgScheduleStop` | v1beta3/schedule_stop | `GET /api/identity/orgs/{orgId}/schedule-stop` | `schedule:read` |
+| `updateOrgScheduleStop` | v1beta3/schedule_stop | `PUT /api/identity/orgs/{orgId}/schedule-stop` | `controls:write` (`destructive`) |
 | `getMentionAliases` | v1beta3/mention_alias | `GET /api/mention-aliases` | `content:read` |
 | `getProfiles` | v1beta3/profile | `GET /api/profiles` | `profiles:read` |
 | `getProfileConnectionMappings` | v1beta3/profile | `GET /api/profiles/connections` | `profiles:read` |
@@ -195,8 +208,25 @@ cannot silently hide unchecked operations; only a spec that loads and carries
 | `listRequests` | v1beta3/request | `GET /api/requests` | `approvals:read` |
 | `getRequest` | v1beta3/request | `GET /api/requests/{requestId}` | `approvals:read` |
 | `getOrgs` | v1beta2/organization | `GET /api/identity/orgs` | `account:read` |
-| `getBlowhornHealth` | v1beta3/blowhorn_health | `GET /api/blowhorn/health` | `account:read` |
 | `getDesktopConnectionsOfOrganization` | v1beta3/connection | `GET /api/integrations/connections/desktop` | `connections:read` |
+| `listFollowerHistory` | v1beta3/analytics_history | `GET /api/analytics/follower-history` | `analytics:read` |
+| `listActivityMetrics` | v1beta3/activity_metrics | `GET /api/analytics/activity-metrics` | `analytics:read` |
+| `listFollowerMetrics` | v1beta3/follower_metrics | `GET /api/analytics/follower-metrics` | `analytics:read` |
+| `listContentMetrics` | v1beta3/content_metrics | `GET /api/analytics/content-metrics` | `analytics:read` |
+| `listFollowerDemographics` | v1beta3/follower_demographics | `GET /api/analytics/follower-demographics` | `analytics:read` |
+| `getActivityResult` | v1beta3/activity_result | `GET /api/analytics/activity-results/{contentItemId}` | `analytics:read` |
+| `listRuns` | v1beta3/run_record | `GET /api/events/runs` | `events:read` |
+| `getEntitlementSummary` | v1beta3/plan | `GET /api/entitlement/summary` | `account:read` |
+
+The schedule tools write one schedule: its action is a schedulable command,
+its `params` have a typed layout with a server-assigned `rowNumber`, a one-time
+schedule with `runAt` now is the run-now path, `dryRun` rehearses, and
+`status` `cancelled` cancels (with the Cancel schedule key). When the plan has
+publish approval, a write by an AI app that adds or re-arms an ad-hoc
+engagement schedule that is not a dry run answers `403`; a cancel, pause or
+disable never does. The contract is [schedule-contract.md](schedule-contract.md).
+The four organization controls are in
+[schedule-pause-contract.md](schedule-pause-contract.md).
 
 The media asset tools let a client upload a file that a content item then
 posts; see "Hosted MCP tools" in [media-asset-contract.md](media-asset-contract.md).
@@ -207,6 +237,18 @@ facto delete.
 contract is [platform-session-contract.md](platform-session-contract.md).
 `getChromeProfileMappings` answers "where are Chrome profiles mapped?"; its
 contract is [chrome-profile-mapping-contract.md](chrome-profile-mapping-contract.md).
+
+The analytics reads (`listFollowerHistory`, `listActivityMetrics`,
+`listFollowerMetrics`, `listContentMetrics`, `listFollowerDemographics`), the
+run history (`listRuns`) and the activity result of one content item
+(`getActivityResult`) answer typed, cursor-paged rows over the analytics
+ledgers and the run records, and `getEntitlementSummary` answers what the
+plan allows and how much of it is in use; their contract is
+[analytics-contract.md](analytics-contract.md). `listRuns` is under
+`events:read` because it reads events; its `organization` scope needs Edit
+Organization, which no scope carries, so an AI app reads its person's own
+runs. `listLedgerEntries` stays un-annotated: its free `ledger` argument would
+also reach contact ledgers.
 
 **The content writes follow the two-gate rule.** `insertContentItem`,
 `updateContentItem` (replace the fields sent), `updateContentItemFields`
@@ -278,11 +320,7 @@ the selected organization and the organization memberships with role names.
 `description`, the fields of an organization selection `choice`; its `all`
 query lists organizations the caller is not a member of, needs View All
 Organizations, which no scope carries, and answers `403` to a scoped token.
-`getBlowhornHealth` tells a model whether the organization a call would act in
-is one the caller may act in. It sits under `account:read` because it reports
-the caller's own account standing (membership in the organization and whether
-it is bound), the same subject as `getUser` and `getOrgs`, and carries no
-organization content. A test pins this set: a later change that adds a
+A test pins this set: a later change that adds a
 tool adds one annotation and one line to that test, and one line naming the
 key its route checks (below).
 
@@ -312,15 +350,15 @@ never carry `x-mcp`, with the reason:
 Every DELETE is refused by Rule 48 as well; retracting a content item and
 cancelling a schedule are state changes (POST or PUT), never a delete.
 
-These are not on the list and may be annotated, each under a scope whose
-keychain already carries the key its route checks: `createSchedule` and
-`updateSchedule` (`schedule:write`), and `updateOrgSchedulePause`
-(`controls:write`; it also needs the optional `X-Current-Orgid` header first,
-see [schedule-pause-contract.md](schedule-pause-contract.md)). Annotating one
-is the usual recipe under [Adding a tool](#adding-a-tool). `listRequests` and
-`getRequest` carry `x-mcp` (`approvals:read`): an AI app reads whether its
-write waits for a person and what the person decided, and both tool
-descriptions say that no tool decides.
+`listRequests` and `getRequest` carry `x-mcp` under `approvals:read`; an AI app
+can read whether its write waits for a person and what the person decided, but
+neither tool decides. The schedule tools `createSchedule` and `updateSchedule`
+use `schedule:write`; the organization controls `getOrgSchedulePause` and
+`getOrgScheduleStop` use `schedule:read`, and `updateOrgSchedulePause` and
+`updateOrgScheduleStop` use `controls:write`. The update operations take the
+optional `X-Current-Orgid` header; see
+[schedule-pause-contract.md](schedule-pause-contract.md). Each uses a scope
+whose keychain carries the key its route checks.
 
 ## Scopes are keychains
 
@@ -404,14 +442,16 @@ Profiles.
 **Routes with no key today.** Connections, events, the organization
 features, the ledgers, the workspace reads (`getWorkspaces`,
 `getWorkspaceById`), the organization list (`getOrgs`), the account read
-(`getUser`), the health read (`getBlowhornHealth`) and the desktop install
+(`getUser`) and the desktop install
 list (`getDesktopConnectionsOfOrganization`) are not gated by a permission key
 in Cloud (membership only), and the profile routes admit a profile's owner or
 represented user without a key decision. The keys in `hostedMcpRouteKeys` are
 the ones Cloud checks once it keys them: View Connections, View Events, View
-Plans (for `getFeaturesByOrganization`), View Profile (for `getUser`,
-`getOrgs` and `getBlowhornHealth`), View Workspace, View Profiles and View
-Ledger Entries. Until Cloud keys them (decision 12, U9 step S4), a token
+Plans (for `getFeaturesByOrganization`), View Profile (for `getUser` and
+`getOrgs`), View Workspace, View Profiles and View
+Ledger Entries (for the ledger reads and the analytics reads). The analytics
+reads, `listRuns` and `getEntitlementSummary` are new routes, declared with
+their key (View Ledger Entries, View Events and View Plans) from the start. Until Cloud keys them (decision 12, U9 step S4), a token
 scoped to the matching scope is refused outright with 403 on those routes:
 layer5io/meshery-cloud#6369 installs a default-deny gate, so a scoped token on
 a route that makes no permission-key decision is refused there. The mention
@@ -463,7 +503,7 @@ the `409` through the shared `OrganizationSelectionRequired` response in
 because its path `orgId` always names the acting organization. Declaring the
 `409` does not oblige an operation to demand an organization: a call that can
 run without one runs without one and never answers `409`: `getUser`, `getOrgs`
-(the caller's memberships), `getBlowhornHealth` (it reports `bound: false`)
+(the caller's memberships)
 and `getWorkspaces` with neither header nor `orgId` (it spans every
 organization the caller is a member of). `TestOrganizationSelectionRequiredIsDeclared`
 pins the body, the named `OrganizationSelectionChoice` item and its
@@ -503,12 +543,13 @@ read: `X-Current-Orgid` on every x-mcp read, `profileId`, `workspaceId`,
 `requestId`, and the `orgId`, `userId` and `owner` queries. Each hosted read
 declares the `400`.
 
-This rule covers the operations that declare `X-Current-Orgid`. An operation
-that takes an organization in its path and does not declare the header, such
-as `updateOrgSchedulePause`, checks instead that the caller is a live member of
-the organization in its path: a caller who is not receives `404`, the same
-answer as an unknown resource, and the operation's permission check runs in
-that organization.
+This rule covers the operations that declare `X-Current-Orgid`, including the
+organization schedule pause and stop, which take the path `orgId` too and
+declare no `409`. An operation that takes an organization in its path and does
+not declare the header checks instead that the caller is a live member of the
+organization in its path: a caller who is not receives `404`, the same answer
+as an unknown resource, and the operation's permission check runs in that
+organization.
 
 ## `Idempotency-Key`
 
@@ -548,8 +589,10 @@ It is not a `MeshkitError`, because a MeshKit `code` is an unstable
 component-scoped identifier and cannot carry a contract value. Clients tell the
 in-flight case by that `code`.
 
-- `createSchedule` declares the shared `IdempotencyKeyInFlight` response, which
-  carries that body.
+- `createSchedule` declares its own `CreateConflict` response. Its body is the
+  shared `IdempotencyKeyInFlightError` or the shared
+  `OrganizationSelectionRequiredError`; it has no permanent conflict, because
+  the server assigns the row number.
 - `insertContentItem` declares its own `InsertConflict` response. Its body is
   one of three bodies: `ContentItemInsertConflict`, whose `code` is the
   permanent code; the shared `IdempotencyKeyInFlightError` from
@@ -574,11 +617,9 @@ insert codes.
 2. Add the optional `currentOrgId` parameter, the `400` it implies, and the
    shared `409` `OrganizationSelectionRequired` on a read.
 3. Run `make validate-schemas`. Rule 48 names anything missing.
-4. Add the operation to `hostedMcpReads` (a GET) or `hostedMcpWrites` (every
-   POST or PUT tool: the two content item writes that queue content for
-   approval, and the media asset writes `createMediaAsset` and
-   `completeMediaAsset`) in
-   `validation/mcp_operation_contract_test.go`, the key its route checks to
+4. Add the operation to `hostedMcpReads` (a GET) or `hostedMcpWrites` (a POST
+   or PUT tool) in `validation/mcp_operation_contract_test.go`, the key its
+   route checks to
    `hostedMcpRouteKeys`, and its kept fields to `hostedMcpProjections` when it
    names an `outputSchema`.
 

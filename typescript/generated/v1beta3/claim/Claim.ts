@@ -30,7 +30,11 @@ export interface paths {
          *     organization; a server verifies the resource types it serves (for
          *     example `content_item` and `schedule`) and refuses any other type with
          *     `400`. Decided in a single server-side statement, so of two racing
-         *     claimants exactly one wins.
+         *     claimants exactly one wins. A schedule is the one resource whose own
+         *     state can refuse a claim: a schedule that is disabled, paused (itself
+         *     or by the organization pause) or `cancelled` answers `409`, and
+         *     taking a schedule's claim sets its `status` to `running`
+         *     (docs/schedule-contract.md).
          */
         post: operations["createClaim"];
         delete?: never;
@@ -87,7 +91,7 @@ export interface paths {
         put?: never;
         /**
          * Release a claim
-         * @description Ends an active claim and records what happened: sets `status` to `released`, `releasedAt`, `releasedBy` and the reported `outcome`, `outcomeError` and `outcomeEventId`. The holder may release its own claim from any of its connections (the claim's `claimantUserId` is the caller); a member holding Release claims of other members may release anyone's. Anyone else is answered `409`. Releasing a claim that is already released is a no-op that returns the stored claim unchanged, whatever outcome is sent. A claim that expired cannot be released (`409`): the resource may already have been handed off. `outcomeError` is accepted only with `outcome: failed`; `outcomeEventId` must name a live event the claim's holder owns, else `404`.
+         * @description Ends an active claim and records what happened: sets `status` to `released`, `releasedAt`, `releasedBy` and the reported `outcome`, `outcomeError` and `outcomeEventId`. The holder may release its own claim from any of its connections (the claim's `claimantUserId` is the caller); a member holding Release claims of other members may release anyone's. Anyone else is answered `409`. Releasing a claim that is already released is a no-op that returns the stored claim unchanged, whatever outcome is sent. A claim that expired cannot be released (`409`): the resource may already have been handed off. `outcomeError` is accepted only with `outcome: failed`; `outcomeEventId` must name a live event the claim's holder owns, else `404`. Releasing a schedule's claim records the `outcome` and `outcomeEventId` on the schedule as `lastOutcome` and `lastOutcomeEventId`; a cancelled schedule stays cancelled.
          */
         post: operations["releaseClaim"];
         delete?: never;

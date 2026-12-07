@@ -19,26 +19,26 @@
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/activity_metrics/activity_metrics.yaml",
     "core": false,
-    "extension": false
+    "extension": true
   },
   {
     "construct": "activity_result",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/activity_result/activity_result.yaml",
     "core": false,
-    "extension": false
+    "extension": true
+  },
+  {
+    "construct": "analytics_history",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/analytics_history/analytics_history.yaml",
+    "core": false,
+    "extension": true
   },
   {
     "construct": "badge",
     "version": "v1beta2",
     "href": "/schemas/constructs/v1beta2/badge/api.yml",
-    "core": false,
-    "extension": true
-  },
-  {
-    "construct": "blowhorn_health",
-    "version": "v1beta3",
-    "href": "/schemas/constructs/v1beta3/blowhorn_health/api.yml",
     "core": false,
     "extension": true
   },
@@ -105,7 +105,7 @@
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/content_metrics/content_metrics.yaml",
     "core": false,
-    "extension": false
+    "extension": true
   },
   {
     "construct": "controllers_config",
@@ -199,14 +199,14 @@
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/follower_demographics/follower_demographics.yaml",
     "core": false,
-    "extension": false
+    "extension": true
   },
   {
     "construct": "follower_metrics",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/follower_metrics/follower_metrics.yaml",
     "core": false,
-    "extension": false
+    "extension": true
   },
   {
     "construct": "github",
@@ -373,6 +373,13 @@
     "extension": true
   },
   {
+    "construct": "run_record",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/run_record/run_record.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
     "construct": "schedule",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/schedule/schedule.yaml",
@@ -384,7 +391,7 @@
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/schedule_stop/schedule_stop.yaml",
     "core": false,
-    "extension": false
+    "extension": true
   },
   {
     "construct": "subcategory",

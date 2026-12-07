@@ -3,22 +3,53 @@
  * Do not make direct changes to the file.
  */
 
-export type paths = Record<string, never>;
+export interface paths {
+    "/api/analytics/content-metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List daily page content figures
+         * @description Returns the organization's daily content figures for a page from its `content-metrics`
+         *     ledger, oldest `readingDate` first, then by `subject` and `platform`. The text filters match exactly; `since` and
+         *     `until` bound `readingDate`, both inclusive. Each row is the entry's
+         *     value mapped to camelCase; a value the server cannot read as a
+         *     ContentMetrics row (a missing key field, a figure that is not a
+         *     number, another organization's `organization_id`) is left out, never
+         *     answered as zeros. `latestReadingAt` is the latest `updatedAt` of the
+         *     entries that match `subject` and `platform`, ignoring the days and the
+         *     cursor; null when none does. Paging is by cursor
+         *     (docs/http-api-design.md, cursor paging). An `X-Current-Orgid` that
+         *     is not a UUID, a malformed day, `since` after `until`, or a cursor
+         *     the server did not issue for these filters answers 400.
+         */
+        get: operations["listContentMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
          * Content Metrics Schema
-         * @description Server-returned daily content figures for one page, as recorded in the
-         *     `metadata` of an event on the events service (category `blowhorn`,
-         *     action `content_metrics`); the event construct carries the envelope and
-         *     this construct names the metadata's own shape, which Event leaves open.
+         * @description Server-returned daily content figures for one page, as stored as an
+         *     entry of the organization's `content-metrics` ledger; the ledger entry
+         *     carries the envelope and this construct names the value's shape.
          *     One row is one page on one day, keyed by (organizationId, platform,
          *     subject, readingDate): the day's impressions, clicks, reactions,
          *     comments and reposts, each split organic / sponsored alongside its
          *     total, plus the engagement rates the source export reports. A figure
-         *     exists only when the export carries its column — an export without a
-         *     sponsored breakdown records no sponsored figures — and every figure is
+         *     exists only when the export carries its column (an export without a
+         *     sponsored breakdown records no sponsored figures), and every figure is
          *     nullable: a blank cell is not a zero.
          *     Reactions, comments and reposts are net of the ones withdrawn, deleted
          *     or undone that day, and LinkedIn counts each such reversal as organic,
@@ -28,6 +59,10 @@ export interface components {
          *     can be negative. Impressions, unique impressions and clicks cannot be
          *     taken back, and the sponsored figures count engagements only, so those
          *     are never negative.
+         *     The ledger keeps one entry per key, so a later import of the same day
+         *     replaces that day's row. The entry's `value` carries these fields in the
+         *     store's snake_case column names (`reading_date`); the typed read answers
+         *     them in the camelCase below.
          */
         ContentMetrics: {
             /**
@@ -86,11 +121,12 @@ export interface components {
             sourceFile?: string;
         };
         /**
-         * @description Payload for recording one day's content figures for a page, sent as
-         *     the `metadata` of a create-event call. Contains only client-settable
-         *     fields; the row has no server-generated fields, because the events
-         *     service stores and returns event metadata verbatim, so the payload
-         *     and the recorded row (ContentMetrics) share one field set.
+         * @description Payload for recording one day's content figures for a page, the
+         *     value of a `content-metrics` ledger entry. Contains only
+         *     client-settable fields; the row has no server-generated fields,
+         *     because the ledger stores the value as sent (the entry envelope
+         *     carries the entry's own timestamps), so the payload and the stored
+         *     row (ContentMetrics) share one field set.
          */
         ContentMetricsPayload: {
             /**
@@ -148,12 +184,395 @@ export interface components {
             /** @description The export file the row was read from; empty when the row did not come from a file export. */
             sourceFile?: string;
         };
+        /** @description One cursor page of daily content figures for a page. */
+        ContentMetricsPage: {
+            /** @description The rows on this page, in the order the operation states. */
+            contentMetrics: {
+                /**
+                 * Format: uuid
+                 * @description Owning organization ID.
+                 */
+                organizationId: string;
+                /** @description The platform the page belongs to (today only `linkedin` produces these exports). */
+                platform: string;
+                /** @description The page the figures describe, named as the source export names it. */
+                subject: string;
+                /**
+                 * Format: date
+                 * @description The day the figures describe, as an ISO calendar date.
+                 */
+                readingDate: string;
+                /** @description Organic impressions that day; null when the export's cell is blank. */
+                impressionsOrganic?: number | null;
+                /** @description Sponsored impressions that day; null when the export's cell is blank. */
+                impressionsSponsored?: number | null;
+                /** @description All impressions that day; null when the export's cell is blank. */
+                impressions?: number | null;
+                /** @description Unique impressions that day (the export reports this figure for organic only); null when the export's cell is blank. */
+                uniqueImpressions?: number | null;
+                /** @description Organic clicks that day; null when the export's cell is blank. */
+                clicksOrganic?: number | null;
+                /** @description Sponsored clicks that day; null when the export's cell is blank. */
+                clicksSponsored?: number | null;
+                /** @description All clicks that day; null when the export's cell is blank. */
+                clicks?: number | null;
+                /** @description Organic reactions that day, net of reactions withdrawn. LinkedIn counts a withdrawn reaction as organic even when it was given to sponsored content, so the figure is negative on a day more reactions were withdrawn than given. Null when the export's cell is blank. */
+                reactionsOrganic?: number | null;
+                /** @description Sponsored reactions that day; null when the export's cell is blank. */
+                reactionsSponsored?: number | null;
+                /** @description All reactions that day, net of the withdrawals the organic figure carries, so it can be negative. Null when the export's cell is blank. */
+                reactions?: number | null;
+                /** @description Organic comments that day, net of comments deleted. LinkedIn counts a deleted comment as organic even when it was made on sponsored content, so the figure is negative on a day more comments were deleted than made. Null when the export's cell is blank. */
+                commentsOrganic?: number | null;
+                /** @description Sponsored comments that day; null when the export's cell is blank. */
+                commentsSponsored?: number | null;
+                /** @description All comments that day, net of the deletions the organic figure carries, so it can be negative. Null when the export's cell is blank. */
+                comments?: number | null;
+                /** @description Organic reposts that day, net of reposts undone. LinkedIn counts an undone repost as organic even when it was of sponsored content, so the figure is negative on a day more reposts were undone than made. Null when the export's cell is blank. */
+                repostsOrganic?: number | null;
+                /** @description Sponsored reposts that day; null when the export's cell is blank. */
+                repostsSponsored?: number | null;
+                /** @description All reposts that day, net of the undone reposts the organic figure carries, so it can be negative. Null when the export's cell is blank. */
+                reposts?: number | null;
+                /** @description Organic engagement rate that day, as the export reports it: the day's net organic engagements over its impressions, so it is negative when those engagements are. Null when the export's cell is blank. */
+                engagementRateOrganic?: number | null;
+                /** @description Sponsored engagement rate that day, as the export reports it; null when the export's cell is blank. */
+                engagementRateSponsored?: number | null;
+                /** @description Overall engagement rate that day, as the export reports it: negative when the day's net engagements are. Null when the export's cell is blank. */
+                engagementRate?: number | null;
+                /** @description The export file the row was read from; empty when the row did not come from a file export. */
+                sourceFile?: string;
+            }[];
+            /** @description Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+            nextCursor: string | null;
+            /**
+             * Format: date-time
+             * @description When the newest row matching `subject` and `platform` was recorded, whatever the days and the cursor; null when there is none. Rows exist only when a computer imported the page's analytics export, so this says how fresh the figures are.
+             */
+            latestReadingAt: string | null;
+        };
     };
-    responses: never;
-    parameters: never;
+    responses: {
+        /** @description Invalid request body or request param */
+        400: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "text/plain": string;
+            };
+        };
+        /** @description Expired JWT token used or insufficient privilege */
+        401: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "text/plain": string;
+            };
+        };
+        /** @description Forbidden */
+        403: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "text/plain": string;
+            };
+        };
+        /** @description Result not found */
+        404: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "text/plain": string;
+            };
+        };
+        /** @description Internal server error */
+        500: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "text/plain": string;
+            };
+        };
+        /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
+        OrganizationSelectionRequired: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /**
+                     * @description Machine-readable reason. Always `organization_selection_required` for this body.
+                     * @enum {string}
+                     */
+                    code: "organization_selection_required";
+                    /** @description The sentence the caller is shown. */
+                    message: string;
+                    /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
+                    choices: {
+                        /**
+                         * Format: uuid
+                         * @description Organization ID.
+                         */
+                        id: string;
+                        /** @description Name of the organization. */
+                        name: string;
+                        /** @description Description of the organization. */
+                        description: string;
+                    }[];
+                };
+            };
+        };
+        /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
+        MeshkitError429: {
+            headers: {
+                /** @description Number of seconds the caller must wait before retrying. */
+                "Retry-After": number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @description The sentence the caller is shown. */
+                    error: string;
+                    /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                    code?: string;
+                    /**
+                     * @description MeshKit severity name. Omitted when MeshKit reports none.
+                     * @enum {string}
+                     */
+                    severity?: "emergency" | "alert" | "critical" | "fatal";
+                    /** @description MeshKit's probable causes of the error. */
+                    probableCause?: string[];
+                    /** @description MeshKit's suggested remediations for the error. */
+                    suggestedRemediation?: string[];
+                };
+            };
+        };
+    };
+    parameters: {
+        /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+        currentOrgId: string;
+        /** @description Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+        cursor: string;
+        /** @description Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+        limit: number;
+        /** @description Only rows of this page, by its exact name as the export names it. */
+        subject: string;
+        /** @description Only rows on this platform (for example `linkedin`). */
+        platform: string;
+        /** @description Only rows whose `readingDate` is on or after this day (an ISO calendar date). */
+        since: string;
+        /** @description Only rows whose `readingDate` is on or before this day (an ISO calendar date). */
+        until: string;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
 }
 export type $defs = Record<string, never>;
-export type operations = Record<string, never>;
+export interface operations {
+    listContentMetrics: {
+        parameters: {
+            query?: {
+                /** @description Only rows of this page, by its exact name as the export names it. */
+                subject?: string;
+                /** @description Only rows on this platform (for example `linkedin`). */
+                platform?: string;
+                /** @description Only rows whose `readingDate` is on or after this day (an ISO calendar date). */
+                since?: string;
+                /** @description Only rows whose `readingDate` is on or before this day (an ISO calendar date). */
+                until?: string;
+                /** @description Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+                cursor?: string;
+                /** @description Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+                limit?: number;
+            };
+            header?: {
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                "X-Current-Orgid"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of daily content figures */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The rows on this page, in the order the operation states. */
+                        contentMetrics: {
+                            /**
+                             * Format: uuid
+                             * @description Owning organization ID.
+                             */
+                            organizationId: string;
+                            /** @description The platform the page belongs to (today only `linkedin` produces these exports). */
+                            platform: string;
+                            /** @description The page the figures describe, named as the source export names it. */
+                            subject: string;
+                            /**
+                             * Format: date
+                             * @description The day the figures describe, as an ISO calendar date.
+                             */
+                            readingDate: string;
+                            /** @description Organic impressions that day; null when the export's cell is blank. */
+                            impressionsOrganic?: number | null;
+                            /** @description Sponsored impressions that day; null when the export's cell is blank. */
+                            impressionsSponsored?: number | null;
+                            /** @description All impressions that day; null when the export's cell is blank. */
+                            impressions?: number | null;
+                            /** @description Unique impressions that day (the export reports this figure for organic only); null when the export's cell is blank. */
+                            uniqueImpressions?: number | null;
+                            /** @description Organic clicks that day; null when the export's cell is blank. */
+                            clicksOrganic?: number | null;
+                            /** @description Sponsored clicks that day; null when the export's cell is blank. */
+                            clicksSponsored?: number | null;
+                            /** @description All clicks that day; null when the export's cell is blank. */
+                            clicks?: number | null;
+                            /** @description Organic reactions that day, net of reactions withdrawn. LinkedIn counts a withdrawn reaction as organic even when it was given to sponsored content, so the figure is negative on a day more reactions were withdrawn than given. Null when the export's cell is blank. */
+                            reactionsOrganic?: number | null;
+                            /** @description Sponsored reactions that day; null when the export's cell is blank. */
+                            reactionsSponsored?: number | null;
+                            /** @description All reactions that day, net of the withdrawals the organic figure carries, so it can be negative. Null when the export's cell is blank. */
+                            reactions?: number | null;
+                            /** @description Organic comments that day, net of comments deleted. LinkedIn counts a deleted comment as organic even when it was made on sponsored content, so the figure is negative on a day more comments were deleted than made. Null when the export's cell is blank. */
+                            commentsOrganic?: number | null;
+                            /** @description Sponsored comments that day; null when the export's cell is blank. */
+                            commentsSponsored?: number | null;
+                            /** @description All comments that day, net of the deletions the organic figure carries, so it can be negative. Null when the export's cell is blank. */
+                            comments?: number | null;
+                            /** @description Organic reposts that day, net of reposts undone. LinkedIn counts an undone repost as organic even when it was of sponsored content, so the figure is negative on a day more reposts were undone than made. Null when the export's cell is blank. */
+                            repostsOrganic?: number | null;
+                            /** @description Sponsored reposts that day; null when the export's cell is blank. */
+                            repostsSponsored?: number | null;
+                            /** @description All reposts that day, net of the undone reposts the organic figure carries, so it can be negative. Null when the export's cell is blank. */
+                            reposts?: number | null;
+                            /** @description Organic engagement rate that day, as the export reports it: the day's net organic engagements over its impressions, so it is negative when those engagements are. Null when the export's cell is blank. */
+                            engagementRateOrganic?: number | null;
+                            /** @description Sponsored engagement rate that day, as the export reports it; null when the export's cell is blank. */
+                            engagementRateSponsored?: number | null;
+                            /** @description Overall engagement rate that day, as the export reports it: negative when the day's net engagements are. Null when the export's cell is blank. */
+                            engagementRate?: number | null;
+                            /** @description The export file the row was read from; empty when the row did not come from a file export. */
+                            sourceFile?: string;
+                        }[];
+                        /** @description Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+                        nextCursor: string | null;
+                        /**
+                         * Format: date-time
+                         * @description When the newest row matching `subject` and `platform` was recorded, whatever the days and the cursor; null when there is none. Rows exist only when a computer imported the page's analytics export, so this says how fresh the figures are.
+                         */
+                        latestReadingAt: string | null;
+                    };
+                };
+            };
+            /** @description Invalid request body or request param */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expired JWT token used or insufficient privilege */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Machine-readable reason. Always `organization_selection_required` for this body.
+                         * @enum {string}
+                         */
+                        code: "organization_selection_required";
+                        /** @description The sentence the caller is shown. */
+                        message: string;
+                        /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
+                        choices: {
+                            /**
+                             * Format: uuid
+                             * @description Organization ID.
+                             */
+                            id: string;
+                            /** @description Name of the organization. */
+                            name: string;
+                            /** @description Description of the organization. */
+                            description: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
+            429: {
+                headers: {
+                    /** @description Number of seconds the caller must wait before retrying. */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                    };
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+}

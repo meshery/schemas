@@ -1792,7 +1792,8 @@ const UserSchema: Record<string, unknown> = {
           "expose": true,
           "title": "Get the current user profile",
           "scope": "account:read",
-          "description": "Read-only. Returns the profile of the signed-in user. An `X-Current-Orgid` that is not a UUID answers 400."
+          "outputSchema": "#/components/schemas/UserIdentity",
+          "description": "Read-only. Returns who the signed-in user is and where they may act: their `id`, `firstName` and `lastName`, the organization they last selected (`preferences.selectedOrganizationId`), and every organization they are a live member of with the names of their roles in it (`organizations.organizationsWithRoles`, each with `id`, `name`, `description` and `roleNames`). Use an organization `id` as the `organizationId` argument of another tool, and the user `id` as `userId` of `getProfiles` to find the profile that represents the user. A null `organizationsWithRoles` means the memberships could not be read, not that there are none. No email address, social account, login time or other personal detail reaches this tool. It needs no organization. An `X-Current-Orgid` that is not a UUID answers 400."
         },
         "summary": "Get current user profile",
         "description": "Returns the profile of the signed-in user. An `X-Current-Orgid` that is not a UUID answers 400.\n",
@@ -5637,6 +5638,216 @@ const UserSchema: Record<string, unknown> = {
             "format": "date-time",
             "nullable": true,
             "x-go-type-skip-optional-pointer": true
+          }
+        }
+      },
+      "UserIdentity": {
+        "type": "object",
+        "description": "The signed-in user as a hosted MCP tool returns them (the `outputSchema` of getUser): a projection of User that keeps the user's id and name, the selected organization and the organization memberships with role names, and drops every other personal detail (email, avatar, bio, location, socials, login and terms times, provider) and every other preference (dashboards, Grafana and Prometheus settings and their URLs, remote provider preferences).",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "firstName",
+          "lastName"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+            "x-go-type": "uuid.UUID",
+            "x-go-type-import": {
+              "path": "github.com/gofrs/uuid"
+            },
+            "x-go-name": "ID"
+          },
+          "firstName": {
+            "type": "string",
+            "description": "User's first name."
+          },
+          "lastName": {
+            "type": "string",
+            "description": "User's last name."
+          },
+          "preferences": {
+            "x-go-type": "UserIdentityPreferences",
+            "type": "object",
+            "description": "The one preference UserIdentity carries: the organization the user last selected.",
+            "additionalProperties": false,
+            "properties": {
+              "selectedOrganizationId": {
+                "type": "string",
+                "format": "uuid",
+                "maxLength": 500,
+                "description": "The organization the user last selected; the call acts in it when no organization is named and the user is still a live member of it."
+              }
+            }
+          },
+          "organizations": {
+            "x-go-type": "UserIdentityOrganizations",
+            "type": "object",
+            "description": "The organizations the user is a live member of, each with the names of the user's roles in it.",
+            "additionalProperties": false,
+            "properties": {
+              "organizationsWithRoles": {
+                "type": "array",
+                "nullable": true,
+                "description": "Organization memberships with the user's role names. null means the memberships were not measured: the read failed, so the list is unknown. An empty array is a measured absence of memberships.",
+                "items": {
+                  "x-go-type": "OrganizationMembership",
+                  "type": "object",
+                  "description": "One organization the user is a member of, with the names of the user's roles in it: a projection of OrganizationWithRoles that drops the location, owner and timestamps.",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "name",
+                    "roleNames"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
+                      "x-go-name": "ID"
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "Name of the organization."
+                    },
+                    "description": {
+                      "type": "string",
+                      "description": "Human readable description of the organization."
+                    },
+                    "roleNames": {
+                      "type": "array",
+                      "x-go-type-skip-optional-pointer": true,
+                      "description": "Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration.",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              },
+              "totalCount": {
+                "type": "integer",
+                "nullable": true,
+                "minimum": 0,
+                "description": "Number of organization memberships. null means the count was not measured."
+              }
+            }
+          }
+        }
+      },
+      "UserIdentityPreferences": {
+        "type": "object",
+        "description": "The one preference UserIdentity carries: the organization the user last selected.",
+        "additionalProperties": false,
+        "properties": {
+          "selectedOrganizationId": {
+            "type": "string",
+            "format": "uuid",
+            "maxLength": 500,
+            "description": "The organization the user last selected; the call acts in it when no organization is named and the user is still a live member of it."
+          }
+        }
+      },
+      "UserIdentityOrganizations": {
+        "type": "object",
+        "description": "The organizations the user is a live member of, each with the names of the user's roles in it.",
+        "additionalProperties": false,
+        "properties": {
+          "organizationsWithRoles": {
+            "type": "array",
+            "nullable": true,
+            "description": "Organization memberships with the user's role names. null means the memberships were not measured: the read failed, so the list is unknown. An empty array is a measured absence of memberships.",
+            "items": {
+              "x-go-type": "OrganizationMembership",
+              "type": "object",
+              "description": "One organization the user is a member of, with the names of the user's roles in it: a projection of OrganizationWithRoles that drops the location, owner and timestamps.",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name",
+                "roleNames"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                  "x-go-type": "uuid.UUID",
+                  "x-go-type-import": {
+                    "path": "github.com/gofrs/uuid"
+                  },
+                  "x-go-name": "ID"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Name of the organization."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "Human readable description of the organization."
+                },
+                "roleNames": {
+                  "type": "array",
+                  "x-go-type-skip-optional-pointer": true,
+                  "description": "Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration.",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "totalCount": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "description": "Number of organization memberships. null means the count was not measured."
+          }
+        }
+      },
+      "OrganizationMembership": {
+        "type": "object",
+        "description": "One organization the user is a member of, with the names of the user's roles in it: a projection of OrganizationWithRoles that drops the location, owner and timestamps.",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "roleNames"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+            "x-go-type": "uuid.UUID",
+            "x-go-type-import": {
+              "path": "github.com/gofrs/uuid"
+            },
+            "x-go-name": "ID"
+          },
+          "name": {
+            "type": "string",
+            "description": "Name of the organization."
+          },
+          "description": {
+            "type": "string",
+            "description": "Human readable description of the organization."
+          },
+          "roleNames": {
+            "type": "array",
+            "x-go-type-skip-optional-pointer": true,
+            "description": "Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration.",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

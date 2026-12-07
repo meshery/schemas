@@ -111,7 +111,7 @@ The YAML file for an entity represents the **full server-side object** as return
 - All server-generated fields defined in `properties`: `id`, `created_at`, `updated_at`, `deleted_at`
 - Server-generated fields that are always present belong in `required`
 
-Exception: an **event-metadata construct** (no endpoints; recorded and read back verbatim as an `Event`'s `metadata`) has no server-generated fields, so it declares none and its `*Payload` carries the same field set. See [the authoring reference](docs/schema-authoring-reference.md#event-metadata-constructs-have-no-server-generated-fields).
+Exception: a **record-value construct** (a value a generic store keeps as sent: a ledger entry's `value` or an `Event`'s `metadata`; it may declare typed reads but no writes) has no server-generated fields, so it declares none and its `*Payload` carries the same field set. See [the authoring reference](docs/schema-authoring-reference.md#record-value-constructs-have-no-server-generated-fields).
 
 Exception: a **read-through construct** (has endpoints but no stored row; every call reads the object from another system or computes it, e.g. `oauth_consent_request`) declares no `id`, `created_at`, `updated_at` or `deleted_at`. See [the authoring reference](docs/schema-authoring-reference.md#read-through-constructs-have-no-stored-row).
 
@@ -225,9 +225,11 @@ Long-form reference material lives in `docs/` to keep this file concise. Consult
 - **[`docs/platform-session-contract.md`](docs/platform-session-contract.md)** - the platform session construct: a desktop install reports browser sign-ins and `getPlatformSessions` answers where an account is signed in.
 - **[`docs/chrome-profile-mapping-contract.md`](docs/chrome-profile-mapping-contract.md)** - the Chrome profile mappings a user registered and enabled: the report, the read, the report states and how sessions link to a mapping.
 - **[`docs/mcp-operation-contract.md`](docs/mcp-operation-contract.md)** - the `x-mcp` operation extension for the hosted MCP server, the OAuth scopes (each one a keychain), the Rule 48 lint, `X-Current-Orgid` and `Idempotency-Key`.
+- **[`docs/analytics-contract.md`](docs/analytics-contract.md)** - the typed, cursor-paged reads over the analytics ledgers and run records, the activity result of a content item, the entitlement summary, and the scope and key of each.
 - **[`docs/request-contract.md`](docs/request-contract.md)** - the generic request construct: kinds, the permission key that decides each, and why approve and deny are never tools.
 - **[`docs/organization-smtp-test-operation.md`](docs/organization-smtp-test-operation.md)** - `testOrganizationSmtpConfiguration`: the send and probe modes, what a test records, what is never returned, the rate limit and the recipient policy.
-- **[`docs/schedule-pause-contract.md`](docs/schedule-pause-contract.md)** - the narrow `updateOrgSchedulePause` operation and its key, beside the broad organization updates.
+- **[`docs/schedule-contract.md`](docs/schedule-contract.md)** - the schedule's schedulable actions, typed `params` with per-action `args` maps, the server-assigned `rowNumber`, run-now, `dryRun`, cancel as a state change, the ad-hoc approval rule and the hosted schedule tools.
+- **[`docs/schedule-pause-contract.md`](docs/schedule-pause-contract.md)** - the narrow organization schedule pause and stop operations (`updateOrgSchedulePause`, `updateOrgScheduleStop` and their reads) and their keys, beside the broad organization updates.
 - **[`docs/event-organization-contract.md`](docs/event-organization-contract.md)** - `Event.organizationId`, the `getEvents` `scope` query, and the `getEvents` filter shape with its `createdAt` bounds.
 - **[`docs/design-event-metadata-contract.md`](docs/design-event-metadata-contract.md)** - the named shapes of design event metadata, its banned keys and 16 KB guard, the `status` `error` rule for an operation that did not complete, and why they have no `*Payload` twins.
 - **[`docs/connection-design-organization-contract.md`](docs/connection-design-organization-contract.md)** - `Connection.organizationId` and design `organizationId` (`meshery_patterns`), both server-assigned.
