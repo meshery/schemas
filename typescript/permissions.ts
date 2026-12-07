@@ -24,7 +24,7 @@ export interface Key {
 /**
  * Permissions Index ID used for this generated file.
  */
-export const PERMISSIONS_INDEX_ID = "750cabe9ca4346e97f35dab5285f6ef2cc47e0ae5d4622ed09b8fda708cced0e" as const;
+export const PERMISSIONS_INDEX_ID = "8bb0c6c0a6bdb69a75c63a0fa8809a9c70b60416a8d0f18783a6479032ed6673" as const;
 
 /**
  * Creates a PermissionKey from a UUID string.
@@ -5188,6 +5188,50 @@ export const Keys = {
   },
 
   /**
+   * Take a queued content item of the organization back out of the posting queue without deleting it
+   */
+  CatalogManagementRetractContentItem: {
+    id: "02e10946-c369-47f5-84dc-50eded927c67" as PermissionKey,
+    category: "Catalog Management",
+    subcategory: "Content Items",
+    function: "Retract Content Item",
+    description: "Take a queued content item of the organization back out of the posting queue without deleting it"
+  },
+
+  /**
+   * Cancel a schedule of the organization so it never runs again, without deleting it
+   */
+  WorkflowManagementCancelSchedule: {
+    id: "926d8a28-1bb4-475a-aeee-dcf4b22141db" as PermissionKey,
+    category: "Workflow Management",
+    subcategory: "Schedules",
+    function: "Cancel schedule",
+    description: "Cancel a schedule of the organization so it never runs again, without deleting it"
+  },
+
+  /**
+   * Set or lift the organization-wide schedule stop, and nothing else about the organization
+   */
+  WorkflowManagementStopSchedules: {
+    id: "67643bd8-c6d0-4407-8147-e5106ae877b4" as PermissionKey,
+    category: "Workflow Management",
+    subcategory: "Schedules",
+    function: "Stop schedules",
+    description: "Set or lift the organization-wide schedule stop, and nothing else about the organization"
+  },
+
+  /**
+   * Read the ledger entries of the organization, such as recorded analytics
+   */
+  WorkflowManagementViewLedgerEntries: {
+    id: "a8eb690d-9e91-4735-85ca-79d82d276c5c" as PermissionKey,
+    category: "Workflow Management",
+    subcategory: "Ledgers",
+    function: "View Ledger Entries",
+    description: "Read the ledger entries of the organization, such as recorded analytics"
+  },
+
+  /**
    * Mark your own events read or unread, one at a time or all at once. Changes only the read status; never deletes an event or alters what it records.
    */
   EventsManagementChangeEventReadStatus: {
@@ -7545,6 +7589,26 @@ export const PermissionKeys = {
   CatalogManagementDecideContentItemApprovals: "c7bbef80-dd16-4396-b028-152f1f85f080" as PermissionKey,
 
   /**
+   * Take a queued content item of the organization back out of the posting queue without deleting it
+   */
+  CatalogManagementRetractContentItem: "02e10946-c369-47f5-84dc-50eded927c67" as PermissionKey,
+
+  /**
+   * Cancel a schedule of the organization so it never runs again, without deleting it
+   */
+  WorkflowManagementCancelSchedule: "926d8a28-1bb4-475a-aeee-dcf4b22141db" as PermissionKey,
+
+  /**
+   * Set or lift the organization-wide schedule stop, and nothing else about the organization
+   */
+  WorkflowManagementStopSchedules: "67643bd8-c6d0-4407-8147-e5106ae877b4" as PermissionKey,
+
+  /**
+   * Read the ledger entries of the organization, such as recorded analytics
+   */
+  WorkflowManagementViewLedgerEntries: "a8eb690d-9e91-4735-85ca-79d82d276c5c" as PermissionKey,
+
+  /**
    * Mark your own events read or unread, one at a time or all at once. Changes only the read status; never deletes an event or alters what it records.
    */
   EventsManagementChangeEventReadStatus: "671f3323-f311-4ea0-9884-539291691bbc" as PermissionKey
@@ -7582,10 +7646,10 @@ export const OAuthScopes = {
     keys: [PermissionKeys.CatalogManagementViewContentItems],
   },
   "content:write": {
-    description: "Create and edit content items and media assets of the organization, including uploading files to the person's connected Google Drive. Never approves them.",
+    description: "Create and edit content items and media assets of the organization, including uploading files to the person's connected Google Drive, and take a queued item back out of the queue. Never approves or deletes them.",
     keychain: "Content Edit",
     keychainId: "f6f0a84a-29f5-4dd4-ba0c-b9c300429406",
-    keys: [PermissionKeys.CatalogManagementCreateContentItem, PermissionKeys.CatalogManagementEditContentItem],
+    keys: [PermissionKeys.CatalogManagementCreateContentItem, PermissionKeys.CatalogManagementEditContentItem, PermissionKeys.CatalogManagementRetractContentItem],
   },
   "schedule:read": {
     description: "Read the schedules of the organization.",
@@ -7594,10 +7658,10 @@ export const OAuthScopes = {
     keys: [PermissionKeys.WorkflowManagementViewSchedules],
   },
   "schedule:write": {
-    description: "Create and change schedules of the organization, and set or lift its schedule pause.",
+    description: "Create, change and cancel schedules of the organization. Never deletes them, and never pauses or stops all of the organization's scheduled work.",
     keychain: "Schedule Edit",
     keychainId: "7d41ff30-4224-4724-a944-9f9b9d7bbe68",
-    keys: [PermissionKeys.WorkflowManagementCreateSchedule, PermissionKeys.WorkflowManagementEditSchedule, PermissionKeys.WorkflowManagementPauseSchedules],
+    keys: [PermissionKeys.WorkflowManagementCreateSchedule, PermissionKeys.WorkflowManagementEditSchedule, PermissionKeys.WorkflowManagementCancelSchedule],
   },
   "connections:read": {
     description: "Read the connections of the organization.",
@@ -7612,10 +7676,40 @@ export const OAuthScopes = {
     keys: [PermissionKeys.EventsManagementViewEvents],
   },
   "account:read": {
-    description: "Read the signed-in account and the features of the organization.",
+    description: "Read the signed-in account and the plan features of the organization.",
     keychain: "Account View",
     keychainId: "d33444c0-59b2-42e2-9f14-e9ce9ead9206",
-    keys: [PermissionKeys.AccountManagementViewProfile],
+    keys: [PermissionKeys.AccountManagementViewProfile, PermissionKeys.AccountManagementViewPlans],
+  },
+  "profiles:read": {
+    description: "Read the publishing profiles and the workspaces of the organization, and the accounts linked to the profiles.",
+    keychain: "Profile View",
+    keychainId: "1181c826-4de3-4356-a3d2-80710d73afce",
+    keys: [PermissionKeys.WorkspaceManagementViewProfiles, PermissionKeys.WorkspaceManagementViewWorkspace],
+  },
+  "profiles:write": {
+    description: "Create and edit the publishing profiles of the organization. Never deletes them.",
+    keychain: "Profile Edit",
+    keychainId: "90b3317a-2ab7-4680-944c-2b70fc7c3513",
+    keys: [PermissionKeys.WorkspaceManagementCreateProfile, PermissionKeys.WorkspaceManagementEditProfile],
+  },
+  "approvals:read": {
+    description: "Read the approval requests of the organization: which items wait for a person's decision, and who decided each. Never approves or denies.",
+    keychain: "Request View",
+    keychainId: "50935dbb-be86-4d4e-9c11-26edfa9263ab",
+    keys: [PermissionKeys.WorkflowManagementViewRequests],
+  },
+  "analytics:read": {
+    description: "Read the analytics the organization recorded in its ledgers: follower history, post reception and page metrics.",
+    keychain: "Analytics View",
+    keychainId: "1c6ab8f1-afae-4fb8-baec-ca6fb15e0118",
+    keys: [PermissionKeys.WorkflowManagementViewLedgerEntries],
+  },
+  "controls:write": {
+    description: "Pause or stop all scheduled work of the organization at once, and lift the pause or stop.",
+    keychain: "Control Edit",
+    keychainId: "b026c428-9bfa-4610-9b02-6103b9044d14",
+    keys: [PermissionKeys.WorkflowManagementPauseSchedules, PermissionKeys.WorkflowManagementStopSchedules],
   },
 } as const;
 
