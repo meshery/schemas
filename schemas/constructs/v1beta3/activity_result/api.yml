@@ -43,7 +43,7 @@ paths:
         title: Read what happened to a post
         scope: analytics:read
         description: >-
-          Read-only. Returns what happened to one content item after it was queued, with one entry per profile and platform it addresses. `delivery` says whether it went out: `status` is delivered, unconfirmed (the action ran but its outcome could not be read), failed, scheduled, pending (due, not yet run) or draft (not ready, so it will not run), with `deliveredAt`, the live `link`, the matched run's `runId` and `attemptedAt` and, for a failure, the `error` and a `fix`. `reception` is the post's latest figures from the page's analytics export (LinkedIn only today) with `asOf` and a `comparison` to the median of the page's other posts. `followerChange` is the subject's followers at the reading before the post and the first reading at least `windowDays` after it: correlation, not cause. Anything not collected has `collected` false and a `reason` (`platform`, `notdelivered`, `nolink`, `notmatched`, `noreadings` or `unavailable`) and a `message`, never zeros. Narrow the entries with `profile` and `platform`. An `X-Current-Orgid` or `contentItemId` that is not a UUID answers 400; an ID that names no live content item of the organization answers 404.
+          Read-only. Returns what happened to one content item after it was queued, with one entry per profile and platform it addresses. `delivery` says whether it went out: `status` is delivered, unconfirmed (the action ran but its outcome could not be read), failed, scheduled, pending (due, not yet run) or draft (not ready, so it will not run), with `deliveredAt`, the live `link`, the matched run's `runId` and `attemptedAt` and, for a failure, the `error` and a `fix`. `reception` is the post's latest figures from the page's analytics export (LinkedIn only today) with `asOf` and a `comparison` to the median of the page's other posts. `followerChange` is the subject's followers at the reading before the post and the first reading at least `windowDays` after it: correlation, not cause. Anything not collected has `collected` false and a `reason` (`platform`, `notdelivered`, `nolink`, `notmatched`, `noreadings` or `unavailable`) and a `message`, never zeros. Narrow the entries with `profile` and `platform`. The ledger key (View Ledger Entries) covers the whole join: it is about one item of the organization's own queue and shows only the facts of the run that delivered or attempted that item, so it needs neither View Events nor View Content Items. An `X-Current-Orgid` or `contentItemId` that is not a UUID answers 400; an ID that names no live content item of the organization answers 404.
       description: |
         Assembles the result of one live content item of the session
         organization, the same result the posting client's `analytics
@@ -66,6 +66,14 @@ paths:
         - Follower change: the subject's `analytics-history` reading on or
           before the delivery day against the first reading at least 7 days
           after it.
+        Authorization: View Ledger Entries (`analytics:read`) covers the whole
+        join, the content item and run records included. The result is about
+        one item of the organization's own queue, and the run facts it shows
+        (`runId`, `attemptedAt`, `durationSeconds`, `error`, `fix`) are only
+        those of the run that delivered or attempted that item, which members
+        already see as its delivery. The run join is organization-wide, not
+        limited to the caller's own runs, because one desktop often posts the
+        organization's queue.
         `activityId` is the item's row number as a string and
         `contentItemId` its ID. An `X-Current-Orgid` or `contentItemId` that
         is not a UUID answers 400; an ID that names no live content item of

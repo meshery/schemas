@@ -89,6 +89,10 @@ so an OAuth client's token always gets `403` there and reads its person's own
 runs. Opening organization-wide runs to AI apps would need a narrow key (for
 example View Organization Runs) on the Features & Permissions sheet first.
 
+This rule governs listing every member's runs wholesale. It does not limit
+`getActivityResult`, which shows the facts of the one run that delivered or
+attempted a single content item (see Activity result).
+
 ## Activity result
 
 `getActivityResult` assembles, per call, the result the posting client's
@@ -105,6 +109,15 @@ subject's other activities when at least 3 exist; follower change from the
 reading at least 7 days after it. Only run records that match the item
 contribute. Anything not collected says so with `collected` false and a
 `reason`. `ActivityResult.contentItemId` names the item.
+
+The key is View Ledger Entries (`analytics:read`) for the whole join, the
+content item and the run records included. This is intended: the result is
+about one item of the organization's own queue, and the run facts it shows
+(`runId`, `attemptedAt`, `durationSeconds`, `error`, `fix`) are only those of
+the run that delivered or attempted that item, which members already see as
+its delivery. The run join is organization-wide and not limited to the
+caller's own runs, because one desktop often posts the organization's queue.
+It needs neither View Events nor View Content Items.
 
 ## Entitlement summary
 
