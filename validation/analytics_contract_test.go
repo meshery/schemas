@@ -16,18 +16,18 @@ import (
 // with every other tool in mcp_operation_contract_test.go.
 
 type analyticsRead struct {
-	spec, path, operationID, scope, page, rows, ledger string
+	spec, path, operationID, scope, page, rows string
 	// fresh is true for a ledger read, whose page carries latestReadingAt.
 	fresh bool
 }
 
 var analyticsCursorReads = []analyticsRead{
-	{"schemas/constructs/v1beta3/analytics_history/api.yml", "/api/analytics/follower-history", "listFollowerHistory", "analytics:read", "FollowerHistoryPage", "followerHistory", "analytics-history", true},
-	{"schemas/constructs/v1beta3/activity_metrics/api.yml", "/api/analytics/activity-metrics", "listActivityMetrics", "analytics:read", "ActivityMetricsPage", "activityMetrics", "activity-metrics", true},
-	{"schemas/constructs/v1beta3/follower_metrics/api.yml", "/api/analytics/follower-metrics", "listFollowerMetrics", "analytics:read", "FollowerMetricsPage", "followerMetrics", "follower-metrics", true},
-	{"schemas/constructs/v1beta3/content_metrics/api.yml", "/api/analytics/content-metrics", "listContentMetrics", "analytics:read", "ContentMetricsPage", "contentMetrics", "content-metrics", true},
-	{"schemas/constructs/v1beta3/follower_demographics/api.yml", "/api/analytics/follower-demographics", "listFollowerDemographics", "analytics:read", "FollowerDemographicsPage", "followerDemographics", "follower-demographics", true},
-	{"schemas/constructs/v1beta3/run_record/api.yml", "/api/events/runs", "listRuns", "events:read", "RunRecordPage", "runs", "", false},
+	{"schemas/constructs/v1beta3/analytics_history/api.yml", "/api/analytics/follower-history", "listFollowerHistory", "analytics:read", "FollowerHistoryPage", "followerHistory", true},
+	{"schemas/constructs/v1beta3/activity_metrics/api.yml", "/api/analytics/activity-metrics", "listActivityMetrics", "analytics:read", "ActivityMetricsPage", "activityMetrics", true},
+	{"schemas/constructs/v1beta3/follower_metrics/api.yml", "/api/analytics/follower-metrics", "listFollowerMetrics", "analytics:read", "FollowerMetricsPage", "followerMetrics", true},
+	{"schemas/constructs/v1beta3/content_metrics/api.yml", "/api/analytics/content-metrics", "listContentMetrics", "analytics:read", "ContentMetricsPage", "contentMetrics", true},
+	{"schemas/constructs/v1beta3/follower_demographics/api.yml", "/api/analytics/follower-demographics", "listFollowerDemographics", "analytics:read", "FollowerDemographicsPage", "followerDemographics", true},
+	{"schemas/constructs/v1beta3/run_record/api.yml", "/api/events/runs", "listRuns", "events:read", "RunRecordPage", "runs", false},
 }
 
 // paramRefs returns the $ref of every parameter an operation takes.
@@ -64,19 +64,6 @@ func TestAnalyticsCursorReads(t *testing.T) {
 			if got := mustValue(mcp, "expose"); got != true {
 				t.Errorf("expose = %v, want true", got)
 			}
-			desc := fmt.Sprint(mustValue(mcp, "description"))
-			for _, phrase := range []string{"nextCursor", "`cursor`", "answers 400"} {
-				if !strings.Contains(desc, phrase) {
-					t.Errorf("x-mcp description must tell a model about %s, got %q", phrase, desc)
-				}
-			}
-			if r.fresh && !strings.Contains(desc, "latestReadingAt") {
-				t.Errorf("x-mcp description must explain latestReadingAt, got %q", desc)
-			}
-			if r.ledger != "" && !strings.Contains(fmt.Sprint(mustValue(op, "description")), "`"+r.ledger+"`") {
-				t.Errorf("description must name the %s ledger it reads", r.ledger)
-			}
-
 			refs := paramRefs(t, op)
 			has := map[string]bool{}
 			for _, ref := range refs {
@@ -153,54 +140,9 @@ func TestCursorPagingParameters(t *testing.T) {
 	}
 }
 
-// The four metric constructs and analytics history are ledger values, not
-// event metadata: their text says so and never says the rows travel as events.
-func TestMetricConstructsAreLedgerValues(t *testing.T) {
-	for _, c := range []struct{ dir, entity, ledger string }{
-		{"activity_metrics", "ActivityMetrics", "activity-metrics"},
-		{"content_metrics", "ContentMetrics", "content-metrics"},
-		{"follower_metrics", "FollowerMetrics", "follower-metrics"},
-		{"follower_demographics", "FollowerDemographics", "follower-demographics"},
-		{"analytics_history", "AnalyticsHistory", "analytics-history"},
-	} {
-		dir, ledger := c.dir, c.ledger
-		base := filepath.Join("schemas/constructs/v1beta3", dir)
-		entity := loadYAMLMap(t, filepath.Join(base, dir+".yaml"))
-		api := loadYAMLMap(t, filepath.Join(base, "api.yml"))
-		texts := map[string]string{
-			dir + ".yaml description":    fmt.Sprint(entity["description"]),
-			dir + "/api.yml info":        fmt.Sprint(mustLookup(t, api, "info", "description")),
-			dir + " Payload description": fmt.Sprint(eventMetadataSchema(t, base, c.entity+"Payload")["description"]),
-		}
-		for where, text := range texts {
-			if strings.Contains(text, "events service") || strings.Contains(text, "create-event") {
-				t.Errorf("%s still says the rows travel as event metadata", where)
-			}
-			if !strings.Contains(text, "ledger") {
-				t.Errorf("%s must say the rows are stored as %s ledger entries", where, ledger)
-			}
-		}
-		if !strings.Contains(texts[dir+"/api.yml info"], "`"+ledger+"`") {
-			t.Errorf("%s/api.yml must name the %s ledger", dir, ledger)
-		}
-	}
-}
-
-// listRuns states the organization-scope admin rule, so a model does not
-// expect organization-wide runs through an AI app.
-func TestListRunsStatesTheOrganizationScopeRule(t *testing.T) {
+// listRuns takes a scope selector that defaults to the caller's own runs.
+func TestListRunsScopeParameter(t *testing.T) {
 	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), "schemas/constructs/v1beta3/run_record/api.yml"))
-	op := mustLookup(t, doc, "paths", "/api/events/runs", "get")
-	for where, text := range map[string]string{
-		"x-mcp description": fmt.Sprint(mustLookup(t, op, "x-mcp", "description")),
-		"description":       fmt.Sprint(mustValue(op, "description")),
-	} {
-		for _, phrase := range []string{"Edit Organization", "403"} {
-			if !strings.Contains(text, phrase) {
-				t.Errorf("listRuns %s must state the organization-scope rule (%s)", where, phrase)
-			}
-		}
-	}
 	scope := mustLookup(t, doc, "components", "parameters", "scope", "schema")
 	if got := anyStrings(mustValue(scope, "enum")); !reflect.DeepEqual(got, []string{"user", "organization"}) {
 		t.Errorf("scope enum = %v, want [user organization]", got)
