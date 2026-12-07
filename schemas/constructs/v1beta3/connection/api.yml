@@ -1598,6 +1598,7 @@ components:
         kind:
           type: string
           description: Connection kind (e.g., kubernetes, prometheus, grafana)
+          minLength: 1
           maxLength: 255
           x-oapi-codegen-extra-tags:
             json: "kind"
