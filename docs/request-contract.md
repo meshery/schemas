@@ -3,7 +3,7 @@
 `schemas/constructs/v1beta3/request` is a generic request for a decision: one
 thing that a person with the right to decide it has been asked to decide, about
 a subject. It is the one request construct. Other kinds of request (catalog
-publish, sign-up) are separate Cloud constructs today and may move onto it in a
+publish, sign-up) are still separate Cloud constructs today and may move onto it in a
 later change; this construct is defined here only once.
 
 ## Shape
