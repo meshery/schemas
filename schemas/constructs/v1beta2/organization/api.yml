@@ -383,6 +383,53 @@ paths:
           $ref: "#/components/responses/500"
 
   /api/identity/orgs/{orgId}/schedule-pause:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - Organizations
+      security:
+        - jwt: []
+      summary: Get the organization schedule pause
+      operationId: getOrgSchedulePause
+      x-mcp:
+        expose: true
+        title: Get the organization schedule pause
+        scope: schedule:read
+        description: >-
+          Read-only. Returns whether all scheduled work of the organization named by `orgId` is paused: `paused`, and while it holds the `reason`, `pausedAt` and `pausedBy`. While it holds, no desktop app of the organization starts a scheduled run; a run already in progress finishes. When `X-Current-Orgid` is also sent it must name the same organization as `orgId`, else 400.
+      description: >-
+        Returns the organization-wide schedule pause and nothing else about
+        the organization. Unset reads as `paused` false. Authorization is one
+        permission key in the organization named by `orgId` ("Workflow
+        Management / Schedules: View Schedules", in the Schedule View
+        keychain, whose OAuth scope is `schedule:read`); a caller without it
+        receives 403. The caller must be a live member of that organization;
+        a caller who is not receives 404. When `X-Current-Orgid` is also sent
+        it must name the same organization as `orgId` (the organization
+        selector in docs/mcp-operation-contract.md); a mismatch answers 400.
+        See docs/schedule-pause-contract.md.
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+        - $ref: "../core/api.yml#/components/parameters/currentOrgId"
+      responses:
+        "200":
+          description: The organization schedule pause
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SchedulePause"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "429":
+          $ref: "../core/api.yml#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
     put:
       x-internal: ["cloud"]
       tags:
@@ -390,6 +437,12 @@ paths:
       security:
         - jwt: []
       summary: Set or lift the organization schedule pause
+      x-mcp:
+        expose: true
+        title: Pause or resume all scheduled work
+        scope: controls:write
+        description: >-
+          Pauses or resumes all scheduled work of the organization named by `orgId`, and changes nothing else about it. Send `paused` true, with an optional `reason`, to pause: no desktop app of the organization starts a scheduled run while it holds, and a run already in progress finishes (stop all scheduled work with `updateOrgScheduleStop` instead). Send `paused` false to resume. Sending the state the organization is already in succeeds and returns it. Needs the Pause schedules permission, which organization admins hold; otherwise 403. When `X-Current-Orgid` is also sent it must name the same organization as `orgId`, else 400.
       description: >-
         Sets or lifts the organization-wide schedule pause and changes
         nothing else about the organization: no other preference, no
@@ -409,12 +462,14 @@ paths:
         `schedulePause`; there the change requires organization admin, as
         before. The caller must be a
         live member of the organization named by `orgId`; a caller who is not
-        receives 404, and this operation does not take `X-Current-Orgid` (see
-        the organization selector in docs/mcp-operation-contract.md). See
-        docs/schedule-pause-contract.md.
+        receives 404. When `X-Current-Orgid` is also sent it must name the
+        same organization as `orgId` (the organization selector in
+        docs/mcp-operation-contract.md); a mismatch answers 400 and nothing
+        is written. See docs/schedule-pause-contract.md.
       operationId: updateOrgSchedulePause
       parameters:
         - $ref: "#/components/parameters/orgId"
+        - $ref: "../core/api.yml#/components/parameters/currentOrgId"
       requestBody:
         required: true
         content:
@@ -436,6 +491,8 @@ paths:
           $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
+        "429":
+          $ref: "../core/api.yml#/components/responses/MeshkitError429"
         "500":
           $ref: "#/components/responses/500"
 

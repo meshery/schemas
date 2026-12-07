@@ -1,6 +1,7 @@
 package validation
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -492,6 +493,53 @@ func TestRule48_ToolHints(t *testing.T) {
 			op := passingMcpOp()
 			op.xmcp += "\n        " + hint
 			requireMcpViolation(t, lintMcpOp(t, op), "a GET must not state")
+		})
+	}
+}
+
+// withHeader appends one header parameter to the operation.
+func withHeader(op mcpOp, name string, required bool) mcpOp {
+	op.parameters += fmt.Sprintf(`
+        - name: %s
+          in: header
+          required: %t
+          schema:
+            type: string`, name, required)
+	return op
+}
+
+// A tool sets only X-Current-Orgid and, on a POST, Idempotency-Key. A PUT may
+// also accept an optional If-Match for HTTP clients, which a tool never
+// sends. Any other header would be an argument the hosted server cannot
+// build.
+func TestRule48_HeaderArguments(t *testing.T) {
+	passing := map[string]mcpOp{
+		"a POST with an optional Idempotency-Key": writeMcpOp("post", true),
+		"a PUT with an optional If-Match":         withHeader(writeMcpOp("put", false), "If-Match", false),
+	}
+	for name, op := range passing {
+		t.Run(name, func(t *testing.T) {
+			if vs := lintMcpOp(t, op); len(vs) != 0 {
+				t.Fatalf("must pass, got %v", vs)
+			}
+		})
+	}
+	failing := []struct {
+		name string
+		op   mcpOp
+		want string
+	}{
+		{"an unknown header on a GET", withHeader(passingMcpOp(), "X-Trace", false), "header X-Trace is not one a tool can send"},
+		{"an unknown header on a PUT", withHeader(writeMcpOp("put", false), "Prefer", false), "header Prefer is not one a tool can send"},
+		{"Idempotency-Key on a PUT", withHeader(writeMcpOp("put", false), "Idempotency-Key", false), "header Idempotency-Key is a tool argument only on a POST"},
+		{"a required Idempotency-Key", withHeader(writeMcpOp("post", false), "Idempotency-Key", true), "header Idempotency-Key must be optional"},
+		{"If-Match on a POST", withHeader(writeMcpOp("post", false), "If-Match", false), "header If-Match is accepted only on a PUT"},
+		{"If-Match on a GET", withHeader(passingMcpOp(), "If-Match", false), "header If-Match is accepted only on a PUT"},
+		{"a required If-Match", withHeader(writeMcpOp("put", false), "If-Match", true), "header If-Match must be optional"},
+	}
+	for _, tc := range failing {
+		t.Run(tc.name, func(t *testing.T) {
+			requireMcpViolation(t, lintMcpOp(t, tc.op), tc.want)
 		})
 	}
 }

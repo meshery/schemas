@@ -405,7 +405,10 @@ a typed target (`targetType`, `targetId`) and `params`, a due time, an optional 
 IANA `timezone`, an owner (`createdBy`), a retry budget and a `status` (`pending`,
 `scheduled`, `assigned`, `claimed`, `running`, `retrying`, `completed`, `failed`, `cancelled`).
 The per-user `/user/schedules` routes of `v1beta2/schedule` remain as a deprecated alias for
-Meshery Server's persist-schedules capability.
+Meshery Server's persist-schedules capability. The `action` is one of the schedulable commands
+(`ScheduleAction`), `params` has a typed layout whose `rowNumber` the server assigns, `dryRun`
+rehearses every run, and a client cancels with `status` `cancelled` (Cancel schedule key), never
+with a delete. Full contract: [`schedule-contract.md`](schedule-contract.md).
 
 Workers take a schedule through a **claim**, the generic `v1beta3/claim` construct: a time-bound
 hold by one connection (`claimantConnectionId`, on behalf of the session user
@@ -433,15 +436,18 @@ The rules a consumer must enforce:
   (and optionally `pauseReason`) on `PUT /api/schedules/{scheduleId}`, and the organization-wide
   pause is set or lifted by updating the organization's preferences, or alone through the
   sub-resource `PUT /api/identity/orgs/{orgId}/schedule-pause` (`updateOrgSchedulePause`, gated by
-  its own permission key so an OAuth scope can carry it; see
-  [`schedule-pause-contract.md`](schedule-pause-contract.md)). There are no `/pause` or
-  `/resume` routes.
+  its own permission key so an OAuth scope can carry it). The organization-wide stop is the
+  sub-resource `PUT /api/identity/orgs/{orgId}/schedule-stop` (`updateOrgScheduleStop`); both
+  have a matching GET (see [`schedule-pause-contract.md`](schedule-pause-contract.md)). There
+  are no `/pause`, `/resume` or `/stop` routes.
 - To change one preference member without resending the others, use
   `PATCH /api/identity/orgs/{orgId}/preferences` (`PreferencesPatchPayload`): a present member
   replaces that member, an omitted one stays unchanged. Send the `ETag` from the preferences read
   back as `If-Match` to make the write conditional (412 when the preferences changed since).
-- On schedule payloads, the claim, `pausedAt`, `pausedBy`, `retryCount`, `lastRunAt`, `lastError`,
-  `organizationId` and the timestamps are server-managed and ignored on input, not refused. A
+- On schedule payloads, the claim, `pausedAt`, `pausedBy`, `lastRunAt`, `lastError`,
+  `lastOutcome`, `lastOutcomeEventId`, `createdByClient`, `params.rowNumber`,
+  `organizationId` and the timestamps are server-managed and refused as unknown fields
+  (`SchedulePayload` is closed). A
   schedule payload accepts `status` only as `pending`, `scheduled` or `cancelled`, so the
   claim-set statuses are rejected. Organization preference writes use the closed
   `PreferencesPayload` (or the closed `PreferencesPatchPayload` on PATCH), whose `schedulePause` is
