@@ -261,8 +261,11 @@ func TestGetEventsPaginationAndReadCount(t *testing.T) {
 	}
 
 	readCount := mustLookup(t, doc, "components", "schemas", "EventsPage", "properties", "readCount")
-	if got := mustValue(readCount, "$ref"); got != "../../v1beta2/core/api.yml#/components/schemas/Number" {
-		t.Errorf("EventsPage.readCount $ref = %v, want v1beta2 core Number", got)
+	if got := mustValue(readCount, "type"); got != "integer" {
+		t.Errorf("EventsPage.readCount type = %v, want integer", got)
+	}
+	if got := mustValue(readCount, "x-go-type-skip-optional-pointer"); got != true {
+		t.Errorf("EventsPage.readCount x-go-type-skip-optional-pointer = %v, want true", got)
 	}
 	if minVal, ok := asInt(mustValue(readCount, "minimum")); !ok || minVal != 0 {
 		t.Errorf("EventsPage.readCount minimum = %v, want 0", mustValue(readCount, "minimum"))

@@ -1326,7 +1326,8 @@ components:
           x-oapi-codegen-extra-tags:
             json: "totalCount,omitempty"
         readCount:
-          $ref: ../../v1beta2/core/api.yml#/components/schemas/Number
+          type: integer
+          x-go-type-skip-optional-pointer: true
           description: >
             Count of events with status `read` in the acting organization (or
             the caller's own events), ignoring filters, search, and paging.
