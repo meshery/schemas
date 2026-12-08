@@ -1593,3 +1593,41 @@ var OAuthScopeGrants = map[OAuthScope]OAuthScopeGrant{
 		},
 	},
 }
+
+// OAuthVerifiedClient is one entry of the canonical verified-client list
+// (build/oauth-verified-clients.json). A dynamically registered client is
+// verified only when every redirect URI exactly matches one of RedirectURIs of
+// a single entry; Name is then the name the consent page shows.
+type OAuthVerifiedClient struct {
+	Name         string
+	RedirectURIs []string
+}
+
+// OAuthVerifiedClients is the canonical verified-client list, in file order.
+var OAuthVerifiedClients = []OAuthVerifiedClient{
+	{
+		Name: "Cursor",
+		RedirectURIs: []string{
+			"https://www.cursor.com/agents/mcp/oauth/callback",
+			"https://www.cursor.com/bot/mcp/oauth/callback",
+		},
+	},
+	{
+		Name: "Claude",
+		RedirectURIs: []string{
+			"https://claude.ai/api/mcp/auth_callback",
+		},
+	},
+	{
+		Name: "ChatGPT",
+		RedirectURIs: []string{
+			"https://chatgpt.com/connector_platform_oauth_redirect",
+		},
+	},
+	{
+		Name: "VS Code",
+		RedirectURIs: []string{
+			"https://vscode.dev/redirect",
+		},
+	},
+}
