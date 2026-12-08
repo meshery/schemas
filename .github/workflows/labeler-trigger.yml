@@ -18,4 +18,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Hand off to the Pull Request Labeler workflow
-        run: echo "Labels for PR #${{ github.event.pull_request.number }} are applied by the Pull Request Labeler workflow when this run completes."
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          echo "Labels for PR #$PR_NUMBER are applied by the Pull Request Labeler workflow when this run completes."
