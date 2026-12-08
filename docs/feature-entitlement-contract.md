@@ -61,6 +61,35 @@ flag column is the name `outbox/entitlement.py` maps each value to.
   meshery-cloud migration that extends the Postgres enum before a plan can
   grant it; see meshery-cloud `docs/reference/entitlement.md`.
 
+## A plan miss explains itself
+
+A server that refuses a call because the acting organization's plan does not
+include what the call needs answers `403` with a `MeshkitError` body that
+carries `planRequirement` (`PlanRequirement` in `v1beta2/core`, mirrored
+identically in `v1alpha1/core`). It is never on a permission refusal, so its
+presence is how a client tells a plan miss from a missing permission. It says
+everything a person, a REST client or a model needs to get past the refusal:
+
+| Field | Meaning |
+| --- | --- |
+| `organizationId` | The organization whose plan was checked (the acting organization). |
+| `feature` | The `FeatureName` value the call needs. Absent when the call needs a plan by name. |
+| `featureTitle` | The feature's name in human terms (`x-enumTitles`, `FeatureName.Title` in Go). Present exactly when `feature` is. |
+| `currentPlans` | The names of the plans the organization's active or trialing subscriptions are on. Empty when it has none. |
+| `eligiblePlans` | The names of the plans that include what the call needs. Empty when no plan offered today includes it. |
+| `upgradeUrl` | Where a person changes the plan: the provider's plans page from its configuration, never built from the request's host. Absent when the provider configures none. |
+| `upgradeRoles` | The organization roles whose members may change the plan, for example `Organization Admin`. At least one. |
+
+The body's `error` is a sentence built from the same facts, so a client that
+reads only `error` still tells the person what is missing and who can fix it.
+The generated RTK clients lift the object onto `error.meshkit.planRequirement`
+(`withMeshkitErrorTransform`, which drops a malformed one rather than passing
+it on), so a UI renders an upgrade explanation instead of a generic error. The
+hosted MCP server carries the same object on a tool error whose `code` is
+`plan_required` (`McpToolError`, see `docs/mcp-operation-contract.md`, "Tool
+errors"). `validation/plan_requirement_contract_test.go` pins the shape and
+validates example bodies.
+
 ## Adding a value
 
 1. Append it to the `enum` list. Never rename or reorder a published value:
@@ -73,8 +102,12 @@ flag column is the name `outbox/entitlement.py` maps each value to.
 3. Add its `x-enumDescriptions` entry saying which kind it is: a cap (name the
    sentinel) or a capability (granted when greater than 0). The generators do
    not read this extension; it exists for the published OpenAPI documentation.
+   Add its `x-enumTitles` entry, the feature's name in human terms, and the
+   same title in `models/v1beta1/feature/feature_name_helper.go`
+   (`FeatureName.Title`), which a refusal shows a person (see below).
 4. Add it to `validation/feature_name_test.go`, which pins the enum's contents
-   and order and fails when a value lacks a description.
+   and order and fails when a value lacks a description or a title, or when
+   `FeatureName.Title` disagrees with `x-enumTitles`.
 5. Run `make build` to prove the value generates cleanly. Generated artifacts
    (`models/`, `typescript/generated/`, `typescript/rtk/`) are normally
    committed by automation once the change reaches `master`, not in the PR

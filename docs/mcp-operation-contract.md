@@ -15,6 +15,7 @@ extension, the OAuth scopes it names, and the lint that enforces it.
 | The keychains and the keys | `build/permissions.csv` (Security Management / Keychains, and the key rows) |
 | The generated map | `OAuthScopeGrants` in `models/permissions` (Go), `OAuthScopes` in `typescript/permissions.ts` |
 | The lint | validate-schemas Rule 48, `validation/rules_mcp.go` |
+| A tool error's `structuredContent` | `McpToolError` in [`v1beta2/core/api.yml`](../schemas/constructs/v1beta2/core/api.yml) ([Tool errors](#tool-errors)) |
 
 **Why not `schemas/constructs/v1beta3/mcp/`.** A construct directory is
 discovered by its `api.yml`: the Go validator walks every construct for entity
@@ -208,7 +209,6 @@ cannot silently hide unchecked operations; only a spec that loads and carries
 | `listRequests` | v1beta3/request | `GET /api/requests` | `approvals:read` |
 | `getRequest` | v1beta3/request | `GET /api/requests/{requestId}` | `approvals:read` |
 | `getOrgs` | v1beta2/organization | `GET /api/identity/orgs` | `account:read` |
-| `getBlowhornHealth` | v1beta3/blowhorn_health | `GET /api/blowhorn/health` | `account:read` |
 | `getDesktopConnectionsOfOrganization` | v1beta3/connection | `GET /api/integrations/connections/desktop` | `connections:read` |
 | `listFollowerHistory` | v1beta3/analytics_history | `GET /api/analytics/follower-history` | `analytics:read` |
 | `listActivityMetrics` | v1beta3/activity_metrics | `GET /api/analytics/activity-metrics` | `analytics:read` |
@@ -271,6 +271,16 @@ ready. An edit to an item whose stored `approvalPolicy` a person set to
 is "Two gates" in [content-item-contract.md](content-item-contract.md#approval-policy).
 The rules the schema states and a test pins:
 
+- The descriptions of `insertContentItem`, `updateContentItem` and
+  `updateContentItemFields` promise approval in neither direction. Each names
+  the plan condition, tells the caller to show the person the exact content
+  and get their yes before calling (whether a person's approval follows
+  depends on the organization's plan), and names the result fields that say
+  what happened: `approved` false means the item is held for a person's
+  decision, and `approvalRequired` says whether approval applies to it. Their
+  titles name no approval. `TestHostedMcpContentWritesPromiseApprovalOnlyByPlan`
+  fails on a title or description that says the write always, or never, waits
+  for a person.
 - The scope is `content:write`, whose keychain (Content Edit) carries Create
   Content Item, Edit Content Item and Retract Content Item and no decide or
   delete key.
@@ -321,11 +331,7 @@ the selected organization and the organization memberships with role names.
 `description`, the fields of an organization selection `choice`; its `all`
 query lists organizations the caller is not a member of, needs View All
 Organizations, which no scope carries, and answers `403` to a scoped token.
-`getBlowhornHealth` tells a model whether the organization a call would act in
-is one the caller may act in. It sits under `account:read` because it reports
-the caller's own account standing (membership in the organization and whether
-it is bound), the same subject as `getUser` and `getOrgs`, and carries no
-organization content. A test pins this set: a later change that adds a
+A test pins this set: a later change that adds a
 tool adds one annotation and one line to that test, and one line naming the
 key its route checks (below).
 
@@ -447,13 +453,13 @@ Profiles.
 **Routes with no key today.** Connections, events, the organization
 features, the ledgers, the workspace reads (`getWorkspaces`,
 `getWorkspaceById`), the organization list (`getOrgs`), the account read
-(`getUser`), the health read (`getBlowhornHealth`) and the desktop install
+(`getUser`) and the desktop install
 list (`getDesktopConnectionsOfOrganization`) are not gated by a permission key
 in Cloud (membership only), and the profile routes admit a profile's owner or
 represented user without a key decision. The keys in `hostedMcpRouteKeys` are
 the ones Cloud checks once it keys them: View Connections, View Events, View
-Plans (for `getFeaturesByOrganization`), View Profile (for `getUser`,
-`getOrgs` and `getBlowhornHealth`), View Workspace, View Profiles and View
+Plans (for `getFeaturesByOrganization`), View Profile (for `getUser` and
+`getOrgs`), View Workspace, View Profiles and View
 Ledger Entries (for the ledger reads and the analytics reads). The analytics
 reads, `listRuns` and `getEntitlementSummary` are new routes, declared with
 their key (View Ledger Entries, View Events and View Plans) from the start. Until Cloud keys them (decision 12, U9 step S4), a token
@@ -508,7 +514,7 @@ the `409` through the shared `OrganizationSelectionRequired` response in
 because its path `orgId` always names the acting organization. Declaring the
 `409` does not oblige an operation to demand an organization: a call that can
 run without one runs without one and never answers `409`: `getUser`, `getOrgs`
-(the caller's memberships), `getBlowhornHealth` (it reports `bound: false`)
+(the caller's memberships)
 and `getWorkspaces` with neither header nor `orgId` (it spans every
 organization the caller is a member of). `TestOrganizationSelectionRequiredIsDeclared`
 pins the body, the named `OrganizationSelectionChoice` item and its
@@ -611,6 +617,28 @@ Both operations declare the `422` and the `409` responses. A test pins that
 only those two operations declare the header, that both declare the `409`, and
 that the in-flight code is declared on both and is distinct from the permanent
 insert codes.
+
+## Tool errors
+
+A tool call that fails is a result with `isError` true whose
+`structuredContent` is an `McpToolError` (`v1beta2/core`). The hosted server
+advertises each tool's `outputSchema` as its success schema or this one,
+because a client that validates `structuredContent` validates an error's too.
+`code` is what a model branches on; `message` is the same failure as the text
+content; `remedy` is the next step. The other fields appear when they apply:
+
+| Field | When |
+| --- | --- |
+| `httpStatus`, `errorCode` | The call reached a route: its status, and its MeshKit code when it named one (component-scoped; branch on `code`). |
+| `retryAfterSeconds`, `retryAt` | `rate_limited` or `cap_reached`, when the route said when to retry. |
+| `scope` | `insufficient_scope`: the scope the token lacks. |
+| `choices` | `organization_selection_required`: the organizations to choose from, each an `OrganizationSelectionChoice` (the 409 body's). |
+| `planRequirement` | `plan_required`: the organization's plan does not include what the call needs. The same `PlanRequirement` as the 403 body's `planRequirement` ([feature entitlement contract](feature-entitlement-contract.md#a-plan-miss-explains-itself)): the feature in human terms, the organization's current plans, the plans that include it, where the plan is changed and which roles may change it. A model tells its person exactly that, and that an organization admin makes the change, rather than retrying. |
+
+`code` is an open set: a server may add codes, and a client treats one it does
+not know as a failure it cannot recover from by itself.
+`TestPlanRequirementContract` (`validation/plan_requirement_contract_test.go`)
+pins the shape and validates example tool errors.
 
 ## Adding a tool
 

@@ -77,9 +77,22 @@ response of the authentication middleware.
 - **The verified mark marks trust, never blocks.** `client.verified` is never
   derived from a self-asserted name or from the client ID. For a dynamically
   registered client it is true only when every redirect URI of the client
-  matches one operator-listed known-client entry (that entry's https hosts or
-  its app schemes); a client that registers a known client's name, or only some
-  of its redirect targets alongside its own, is not verified. For an
+  exactly matches an https redirect URI of one entry of the canonical
+  verified-client list, [`build/oauth-verified-clients.json`](../build/oauth-verified-clients.json).
+  The match is byte-for-byte string equality: no normalisation, no wildcard and
+  no prefix match. A client that registers any loopback address (`localhost`,
+  `127.0.0.0/8`, `[::1]`) or custom-scheme (`cursor://`, `vscode://`) redirect
+  URI is not verified, even beside listed URIs, and a client with no redirect
+  URI is not verified. A client that registers a listed client's name, or only
+  some of its redirect targets alongside its own, is not verified. App schemes
+  and host-only matching never verify. A listed URI must be the vendor's final
+  server-side callback, never a relay or redirect page that forwards to a
+  destination taken from request parameters (a relay such as a code-forwarding
+  redirect page would let any client borrow the mark). The mark attests only
+  that the authorization code returns to that vendor's platform, not which
+  connector or server on that platform uses the token. The list only decides the mark and the
+  name shown: it never blocks a client and adds no redirect, scheme or host
+  restriction. For an
   operator-managed client it is true when the operator set the verified mark in
   the client's identity-provider metadata. Only the admin API can write that
   metadata, so a client can never set or clear the mark. An unverified client
@@ -95,7 +108,39 @@ response of the authentication middleware.
 where it will send them: `clientId` (an identity provider identifier, not a
 UUID), `clientName` (may be empty; self-asserted for a dynamically registered
 client, set by the operator for an operator-managed one, and never a trust
-mark), `redirectHosts`, `appSchemes`, `verified` and the optional `logoUri`.
+mark), `redirectHosts`, `appSchemes`, `verified` and the optional `logoUri`
+and `verifiedName`.
+
+`verifiedName` is the name of the verified-client list entry that every
+redirect URI of a dynamically registered client matches. It is sent only when
+`verified` is true for that reason, is never the client's self-asserted name,
+and is omitted for every other client (an operator-managed client's
+`clientName` is already operator-set). The consent page shows it in place of
+`clientName`.
+
+## The verified-client list
+
+[`build/oauth-verified-clients.json`](../build/oauth-verified-clients.json) is
+the single source of the list: each entry has a `name`, its https
+`redirectUris` and the vendor `sources` that verified them. `make
+generate-permissions` emits it as `OAuthVerifiedClients` (Go, package
+`models/permissions`) and `OAuthVerifiedClients` (TypeScript, the
+`@meshery/schemas/permissions` export). `validation/oauth_verified_clients_test.go`
+and `tests/oauth-verified-clients.test.js` enforce the entry rules (https only,
+no port, query, fragment, wildcard, userinfo, loopback or IP literal; no
+redirect URI or name listed twice) and that the generated output equals the
+file. The rules are enforced once, at generation: `loadOAuthVerifiedClients`
+in `build/lib/permissions.js` throws on an invalid file (only `name`,
+`redirectUris` and `sources` per entry; a lowercase ASCII host that is not an IP
+address in any form, `localhost` or `*.localhost`; no userinfo, port, query,
+fragment or wildcard; a path with no `%`, `..` or backslash; at least one https
+source per entry). Adding a client means: edit
+`build/oauth-verified-clients.json` with its source cited, run `make
+generate-permissions` (that is `node build/generate-permission-golang.js` and
+`node build/generate-permissions-ts.js`, then `make test-oauth-scopes` and
+`make test-oauth-verified-clients`), commit the regenerated
+`models/permissions/permissions.go` and `typescript/permissions.ts`, release
+the schemas, then bump the consumers.
 
 `logoUri` is an `https` URL (at most 2048 characters) of the client's logo
 image. It is sent only for an operator-managed client whose operator set one,

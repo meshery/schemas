@@ -43,13 +43,6 @@
     "extension": true
   },
   {
-    "construct": "blowhorn_health",
-    "version": "v1beta3",
-    "href": "/schemas/constructs/v1beta3/blowhorn_health/api.yml",
-    "core": false,
-    "extension": true
-  },
-  {
     "construct": "capability",
     "version": "v1beta1",
     "href": "/schemas/constructs/v1beta1/capability/capability.yaml",
