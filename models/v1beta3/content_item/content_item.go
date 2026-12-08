@@ -5,10 +5,11 @@ package content_item
 
 import (
 	"encoding/json"
+	"fmt"
+	"time"
 
 	"github.com/lib/pq"
 	core "github.com/meshery/schemas/models/core"
-	posturev1beta3 "github.com/meshery/schemas/models/v1beta3/posture"
 	"github.com/oapi-codegen/runtime"
 )
 
@@ -29,17 +30,44 @@ const (
 	ApprovalPolicySourceWorkspace    ContentItemApprovalPolicySource = "workspace"
 )
 
-// Defines values for ContentItemInsertConflictCode.
+// Defines values for ContentItemDataExtraCommunity.
 const (
-	RowNumberTaken   ContentItemInsertConflictCode = "row_number_taken"
-	ThreadIndexTaken ContentItemInsertConflictCode = "thread_index_taken"
+	ContentItemCommunityNo  ContentItemDataExtraCommunity = "no"
+	ContentItemCommunityYes ContentItemDataExtraCommunity = "yes"
 )
 
-// Defines values for ContentItemRulesOfEngagementDialsPace.
+// Defines values for ContentItemDataExtraShort.
 const (
-	ContentItemPaceFast   ContentItemRulesOfEngagementDialsPace = "fast"
-	ContentItemPaceNormal ContentItemRulesOfEngagementDialsPace = "normal"
-	ContentItemPaceSlow   ContentItemRulesOfEngagementDialsPace = "slow"
+	ContentItemShortNo  ContentItemDataExtraShort = "no"
+	ContentItemShortYes ContentItemDataExtraShort = "yes"
+)
+
+// Defines values for ContentItemDataExtraVisibility.
+const (
+	ContentItemVisibilityPrivate  ContentItemDataExtraVisibility = "private"
+	ContentItemVisibilityPublic   ContentItemDataExtraVisibility = "public"
+	ContentItemVisibilityUnlisted ContentItemDataExtraVisibility = "unlisted"
+)
+
+// Defines values for ContentItemInsertConflictCode.
+const (
+	RowNumberTaken ContentItemInsertConflictCode = "row_number_taken"
+)
+
+// Defines values for ContentItemPlatform.
+const (
+	ContentItemPlatformBluesky  ContentItemPlatform = "bluesky"
+	ContentItemPlatformBsky     ContentItemPlatform = "bsky"
+	ContentItemPlatformGithub   ContentItemPlatform = "github"
+	ContentItemPlatformHn       ContentItemPlatform = "hn"
+	ContentItemPlatformLayer5   ContentItemPlatform = "layer5"
+	ContentItemPlatformLinkedin ContentItemPlatform = "linkedin"
+	ContentItemPlatformMeshery  ContentItemPlatform = "meshery"
+	ContentItemPlatformReddit   ContentItemPlatform = "reddit"
+	ContentItemPlatformSlack    ContentItemPlatform = "slack"
+	ContentItemPlatformTwitter  ContentItemPlatform = "twitter"
+	ContentItemPlatformX        ContentItemPlatform = "x"
+	ContentItemPlatformYoutube  ContentItemPlatform = "youtube"
 )
 
 // ApprovalPolicy Whether an item needs a person's approval before it runs. `required`
@@ -53,18 +81,21 @@ const (
 // stored value changes. AI apps can never set
 // `approved`; this value only says whether approval is needed.
 // Interim: until the upstream platform, workspace and profile policies
-// exist, `inherit` and an absent value resolve to `required`, with
-// approval source `fallback`. The user preference
-// `agentsActWithoutApproval` is not consulted during the interim.
+// exist, `inherit` and an absent value resolve with approval source
+// `fallback`, by the organization's plan: to `required` for a write by
+// an AI app (an OAuth client) when the plan has publish approval, and to
+// `not_required` for every other write, a person's write included. The
+// user preference `agentsActWithoutApproval` is not consulted during the
+// interim.
 type ApprovalPolicy string
 
 // ContentItem Server-returned content item as persisted by the owning service.
 // Content items carry a row number and a server-computed fingerprint over
 // their canonical values; updates are conditional on the fingerprint the
 // writer read, so stale writes are refused rather than silently applied.
-// An item may carry its own rules of engagement, which can only tighten,
-// and may belong to a thread through `threadId`, `replyToId` and
-// `threadIndex`. See docs/content-item-contract.md.
+// `data` is typed by `ContentItemData` (the keys the posting client reads).
+// A retracted item keeps its row and records who retracted it. See
+// docs/content-item-contract.md.
 type ContentItem struct {
 	// Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	ID core.Uuid `db:"id" json:"id" yaml:"id"`
@@ -72,16 +103,38 @@ type ContentItem struct {
 	// OrganizationId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	OrganizationID core.Uuid `db:"organization_id" json:"organizationId" yaml:"organizationId"`
 
-	// Profile Subject of the owning profile.
+	// Profile ID of the owning profile, a profile of the organization. Items stored before writes were checked may carry another subject, which the posting client reads as a profile name.
 	Profile string `db:"profile" json:"profile" yaml:"profile"`
 
 	// RowNumber Row number of the content item, unique across the live content items of the organization.
 	RowNumber int `db:"row_number" json:"rowNumber" yaml:"rowNumber"`
 
-	// Fingerprint Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `rulesOfEngagement` and `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without them hashes exactly as it did before the fields existed. The thread fields are fixed at insert and are not part of it. Server-computed; used for conditional updates.
+	// Fingerprint Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without `mediaAssetIds` hashes exactly as it did before the field existed. Every write that changes one of them changes it, a result write-back and a retraction included. Server-computed; used for conditional updates.
 	Fingerprint string `db:"fingerprint" json:"fingerprint" yaml:"fingerprint"`
 
-	// Data Content values, stored as a JSON blob.
+	// Data The content values of one item: the keys the posting client reads to
+	// decide whether and how to post it. Key names are the posting
+	// client's own published spellings (snake_case), the wire contract of
+	// stored items, so they are kept as they are. No key is required: an
+	// item without a supported `platform` is never posted, and one without
+	// `approved` true is a draft.
+	// Who writes which key:
+	// - Writer keys, any writer, an AI app included: `platform`,
+	//   `message_text`, `title`, `destination`, `encoded_post`,
+	//   `image_url`, `video_url`, `gdrive_link`, `amplify`, `comment_on`,
+	//   `promote_on`, `approved` (marked ready, the first of the two
+	//   posting gates) and the YouTube settings in `extra`.
+	// - Result keys, written by the posting client when it posts:
+	//   `date_promoted` and `promotion_link`. An AI app may send them only
+	//   as stored.
+	// - Record key, written when a person marks an item ready in the app:
+	//   `extra["Approved by"]`. An AI app may send it only as stored.
+	// - Server-owned: `Approved?`, the mirror of the typed `approved`; the
+	//   server replaces whatever a client sends under it on every write.
+	// Keys outside the typed set are kept as given and the posting client
+	// reads them as part of `extra`; new writers put such values under
+	// `extra`. A typed key sent as `null` is the same as absent; in a
+	// merge (`updateContentItemFields`) it removes the key.
 	Data      core.Map  `db:"data" json:"data,omitempty" yaml:"data,omitempty"`
 	CreatedAt core.Time `db:"created_at" json:"createdAt" yaml:"createdAt"`
 	UpdatedAt core.Time `db:"updated_at" json:"updatedAt" yaml:"updatedAt"`
@@ -92,30 +145,10 @@ type ContentItem struct {
 	// CreatedBy A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	CreatedBy *core.Uuid `db:"created_by" json:"createdBy,omitempty" yaml:"createdBy,omitempty"`
 
-	// RulesOfEngagement A content item's own rules of engagement: a Posture preset and,
-	// optionally, dials changed for this item only. Every value can only
-	// tighten. The client that runs the item resolves the effective rules
-	// as the stricter of these and the rules that apply to its profile and
-	// platform without them (the more cautious preset wins, and each dial
-	// applies only where it is stricter than the resolved preset's own);
-	// the warm-up and the pause after a sign-in challenge always apply.
-	// The server validates the shape and stores the value as given; it
-	// never resolves or loosens it.
-	RulesOfEngagement *ContentItemRulesOfEngagement `db:"rules_of_engagement" json:"rulesOfEngagement,omitempty" yaml:"rulesOfEngagement,omitempty"`
-
-	// ThreadID ID of the root item of the thread this item belongs to: the first post of a split thread, or the first transmission of a conversation between profiles. Omitted on a standalone item and on a root itself; a root is the item other items name here. Set on insert only.
-	ThreadID *core.Uuid `db:"thread_id" json:"threadId,omitempty" yaml:"threadId,omitempty"`
-
-	// ReplyToID ID of the item this item answers directly: the thread root or another item of the same thread. A split thread's part names the part before it; a reply in a conversation between profiles names the transmission above it. Omitted when the item answers nothing. Never set without `threadId`. Set on insert only.
-	ReplyToID *core.Uuid `db:"reply_to_id" json:"replyToId,omitempty" yaml:"replyToId,omitempty"`
-
-	// ThreadIndex Position of the item in its thread, counting the root as 0. Present exactly when `threadId` is, unique among the live items of the thread, and greater than the position of the item named by `replyToId`. Set on insert only.
-	ThreadIndex *int `db:"thread_index" json:"threadIndex,omitempty" yaml:"threadIndex,omitempty"`
-
-	// MediaAssetIds The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file.
+	// MediaAssetIds The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
 	MediaAssetIds pq.StringArray `db:"media_asset_ids" json:"mediaAssetIds,omitempty" yaml:"mediaAssetIds,omitempty"`
 
-	// Approved Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item. The client that runs the queue reads this field. For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
+	// Approved Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
 	Approved bool `db:"approved" json:"approved" yaml:"approved"`
 
 	// CreatedByClient OAuth client ID of the AI app that created the item. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
@@ -132,31 +165,261 @@ type ContentItem struct {
 	// stored value changes. AI apps can never set
 	// `approved`; this value only says whether approval is needed.
 	// Interim: until the upstream platform, workspace and profile policies
-	// exist, `inherit` and an absent value resolve to `required`, with
-	// approval source `fallback`. The user preference
-	// `agentsActWithoutApproval` is not consulted during the interim.
+	// exist, `inherit` and an absent value resolve with approval source
+	// `fallback`, by the organization's plan: to `required` for a write by
+	// an AI app (an OAuth client) when the plan has publish approval, and to
+	// `not_required` for every other write, a person's write included. The
+	// user preference `agentsActWithoutApproval` is not consulted during the
+	// interim.
 	ApprovalPolicy *ApprovalPolicy `db:"approval_policy" json:"approvalPolicy,omitempty" yaml:"approvalPolicy,omitempty"`
 
-	// ApprovalRequired Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves to `true` (approval source `fallback`). Absent on items inserted before this field shipped.
+	// ApprovalRequired Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` for a write by an AI app when the organization's plan has publish approval and to `false` for every other write. Absent on items inserted before this field shipped.
 	ApprovalRequired *bool `db:"approval_required" json:"approvalRequired,omitempty" yaml:"approvalRequired,omitempty"`
 
-	// ApprovalPolicySource Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and approval is required. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
+	// ApprovalPolicySource Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
 	ApprovalPolicySource *ContentItemApprovalPolicySource `db:"approval_policy_source" json:"approvalPolicySource,omitempty" yaml:"approvalPolicySource,omitempty"`
+
+	// RetractedAt When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.
+	RetractedAt *core.NullTime `db:"retracted_at" json:"retractedAt,omitempty" yaml:"retractedAt,omitempty"`
+
+	// RetractedBy A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	RetractedBy *core.Uuid `db:"retracted_by" json:"retractedBy,omitempty" yaml:"retractedBy,omitempty"`
+
+	// RetractedByClient OAuth client ID of the AI app that last retracted the item, from the access token. Server-set, never in a payload. Empty or omitted when a person retracted it, or when it was never retracted.
+	RetractedByClient *string `db:"retracted_by_client" json:"retractedByClient,omitempty" yaml:"retractedByClient,omitempty"`
+
+	// RetractionReason The `reason` sent with the last retraction, shown to the person who decides the item's request. Server-set from that call, never in a content payload. Omitted when none was sent.
+	RetractionReason *string `db:"retraction_reason" json:"retractionReason,omitempty" yaml:"retractionReason,omitempty"`
 }
 
-// ContentItemApprovalPolicySource Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and approval is required. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
+// ContentItemApprovalPolicySource Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
 type ContentItemApprovalPolicySource string
+
+// ContentItemData The content values of one item: the keys the posting client reads to
+// decide whether and how to post it. Key names are the posting
+// client's own published spellings (snake_case), the wire contract of
+// stored items, so they are kept as they are. No key is required: an
+// item without a supported `platform` is never posted, and one without
+// `approved` true is a draft.
+// Who writes which key:
+//   - Writer keys, any writer, an AI app included: `platform`,
+//     `message_text`, `title`, `destination`, `encoded_post`,
+//     `image_url`, `video_url`, `gdrive_link`, `amplify`, `comment_on`,
+//     `promote_on`, `approved` (marked ready, the first of the two
+//     posting gates) and the YouTube settings in `extra`.
+//   - Result keys, written by the posting client when it posts:
+//     `date_promoted` and `promotion_link`. An AI app may send them only
+//     as stored.
+//   - Record key, written when a person marks an item ready in the app:
+//     `extra["Approved by"]`. An AI app may send it only as stored.
+//   - Server-owned: `Approved?`, the mirror of the typed `approved`; the
+//     server replaces whatever a client sends under it on every write.
+//
+// Keys outside the typed set are kept as given and the posting client
+// reads them as part of `extra`; new writers put such values under
+// `extra`. A typed key sent as `null` is the same as absent; in a
+// merge (`updateContentItemFields`) it removes the key.
+type ContentItemData struct {
+	// Amplify The post to amplify instead of writing a new one: a link to an
+	// X or LinkedIn post to repost (with `message_text` as the
+	// repost's own words when set), or the GitHub issue or pull
+	// request to react to. A profile never amplifies its own post.
+	Amplify *string `json:"amplify" yaml:"amplify"`
+
+	// Approved Marked ready: the first posting gate. `true` lets the posting
+	// client post the item once no hold is open (the typed `approved`
+	// of the item is true); absent, `null` or `false` keeps it a draft
+	// that never posts. Only a boolean is accepted: a text value such
+	// as "no" would read as ready to an older posting client.
+	Approved *bool `json:"approved" yaml:"approved"`
+
+	// CommentOn A link to the post to comment on with `message_text`, on
+	// LinkedIn, X, Reddit, Hacker News or YouTube.
+	CommentOn *string `json:"comment_on" yaml:"comment_on"`
+
+	// DatePromoted Result key, written by the posting client: when the item was
+	// posted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time
+	// zone, `<profile>: <time>` entries joined by `; ` for an item
+	// addressed to every profile, or `clicked, outcome not read
+	// <time>` when a submission's outcome could not be read. Set means
+	// posted: the item is not posted again. An AI app may send it only
+	// as stored.
+	DatePromoted *string `json:"date_promoted" yaml:"date_promoted"`
+
+	// Destination Where the post goes: `r/<name>` on Reddit; a channel (`#name`),
+	// a person (`@name`) or a Slack link on Slack; the link a Hacker
+	// News submission points at; on LinkedIn, the name of one of the
+	// profile's configured Group or Page destinations. Absent, the
+	// item posts to the profile's own feed.
+	Destination *string `json:"destination" yaml:"destination"`
+
+	// EncodedPost The pre-encoded form of a LinkedIn feed post, when the item
+	// carries one; the posting client passes it with `message_text`.
+	// Unused on the other platforms.
+	EncodedPost *string `json:"encoded_post" yaml:"encoded_post"`
+
+	// Extra Values beside the posting columns: the YouTube settings, the record
+	// of who marked the item ready, and any key a writer keeps for itself
+	// (kept as given). In a merge (`updateContentItemFields`) it is merged
+	// one level down, and a key sent as `null` is removed.
+	Extra *ContentItemDataExtra `json:"extra" yaml:"extra"`
+
+	// GdriveLink A shared Google Drive link to the image, used when `image_url`
+	// is empty; the posting client turns it into a direct download
+	// link and fetches it without credentials.
+	GdriveLink *string `json:"gdrive_link" yaml:"gdrive_link"`
+
+	// ImageUrl An http or https link to the image to attach on X or LinkedIn,
+	// fetched without credentials when the item posts.
+	ImageUrl *string `json:"image_url" yaml:"image_url"`
+
+	// MessageText The text to post: the post body on LinkedIn, X, Bluesky, Reddit
+	// (a text post) and Slack, the comment text when `comment_on` is
+	// set, the description of a YouTube upload, and the text of a
+	// Hacker News text submission.
+	MessageText *string `json:"message_text" yaml:"message_text"`
+
+	// Platform The platform an item posts to, in every spelling the posting client
+	// reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
+	// use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
+	// the posting run does not publish to: such an item stays queued and
+	// is refused at posting time. Lower case only.
+	Platform *ContentItemPlatform `json:"platform,omitempty" yaml:"platform,omitempty"`
+
+	// PromoteOn The earliest time the item may post, an RFC 3339 time with a
+	// zone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent
+	// or `null`, the item posts at the next posting run once both
+	// gates are open.
+	PromoteOn *time.Time `json:"promote_on" yaml:"promote_on"`
+
+	// PromotionLink Result key, written by the posting client: the link of the
+	// published post, or `<profile>: <link>` entries joined by `; ` for
+	// an item addressed to every profile. An AI app may send it only
+	// as stored.
+	PromotionLink *string `json:"promotion_link" yaml:"promotion_link"`
+
+	// Title The title of a Hacker News submission, a Reddit post or a
+	// YouTube upload. Unused on the other platforms.
+	Title *string `json:"title" yaml:"title"`
+
+	// VideoUrl An http or https link to the video to attach on X or LinkedIn,
+	// or to upload to YouTube, fetched without credentials.
+	VideoUrl             *string                `json:"video_url" yaml:"video_url"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+}
+
+// ContentItemDataExtra Values beside the posting columns: the YouTube settings, the record
+// of who marked the item ready, and any key a writer keeps for itself
+// (kept as given). In a merge (`updateContentItemFields`) it is merged
+// one level down, and a key sent as `null` is removed.
+type ContentItemDataExtra struct {
+	// ApprovedBy Record key: who marked the item ready and when, as
+	// `<who> at <time>`, written when a person marks it ready in the
+	// app. Display only; it approves nothing. An AI app may send it
+	// only as stored.
+	ApprovedBy *string `json:"Approved by" yaml:"Approved by"`
+
+	// Community YouTube only. Whether the upload is shared to the channel's community.
+	Community *ContentItemDataExtraCommunity `json:"Community" yaml:"Community"`
+
+	// Short YouTube only. Whether the upload is a Short.
+	Short *ContentItemDataExtraShort `json:"Short" yaml:"Short"`
+
+	// Visibility YouTube only. Who can see the upload.
+	Visibility           *ContentItemDataExtraVisibility `json:"Visibility" yaml:"Visibility"`
+	AdditionalProperties map[string]interface{}          `json:"-" yaml:"-"`
+}
+
+// ContentItemDataExtraCommunity YouTube only. Whether the upload is shared to the channel's community.
+type ContentItemDataExtraCommunity string
+
+// ContentItemDataExtraShort YouTube only. Whether the upload is a Short.
+type ContentItemDataExtraShort string
+
+// ContentItemDataExtraVisibility YouTube only. Who can see the upload.
+type ContentItemDataExtraVisibility string
+
+// ContentItemFieldsPayload Body of `updateContentItemFields`: the fields to merge into a
+// content item. Closed like `ContentItemPayload`. A top-level field
+// sent replaces the stored one and an omitted one is kept. `data` is
+// merged key by key, and `data.extra` one level down: a key sent
+// replaces the stored key, a key not sent is kept, and a key sent as
+// `null` is removed. `expectedFingerprint` is required, so a merge
+// never applies over a write it did not read.
+type ContentItemFieldsPayload struct {
+	// ApprovalPolicy Whether an item needs a person's approval before it runs. `required`
+	// and `not_required` are explicit and win over every higher-level
+	// setting. `inherit`, and an absent value, inherit from higher-level
+	// settings (platform, workspace, profile), hierarchy defined in
+	// https://github.com/layer5io/meshery-cloud/issues/6365. When no level
+	// sets a value, approval is required (fail closed); this fallback is
+	// still open for confirmation in that issue. The effective result is
+	// resolved at insert, again at each content edit, and again when the
+	// stored value changes. AI apps can never set
+	// `approved`; this value only says whether approval is needed.
+	// Interim: until the upstream platform, workspace and profile policies
+	// exist, `inherit` and an absent value resolve with approval source
+	// `fallback`, by the organization's plan: to `required` for a write by
+	// an AI app (an OAuth client) when the plan has publish approval, and to
+	// `not_required` for every other write, a person's write included. The
+	// user preference `agentsActWithoutApproval` is not consulted during the
+	// interim.
+	ApprovalPolicy *ApprovalPolicy `json:"approvalPolicy,omitempty" yaml:"approvalPolicy,omitempty"`
+
+	// Data The content values of one item: the keys the posting client reads to
+	// decide whether and how to post it. Key names are the posting
+	// client's own published spellings (snake_case), the wire contract of
+	// stored items, so they are kept as they are. No key is required: an
+	// item without a supported `platform` is never posted, and one without
+	// `approved` true is a draft.
+	// Who writes which key:
+	// - Writer keys, any writer, an AI app included: `platform`,
+	//   `message_text`, `title`, `destination`, `encoded_post`,
+	//   `image_url`, `video_url`, `gdrive_link`, `amplify`, `comment_on`,
+	//   `promote_on`, `approved` (marked ready, the first of the two
+	//   posting gates) and the YouTube settings in `extra`.
+	// - Result keys, written by the posting client when it posts:
+	//   `date_promoted` and `promotion_link`. An AI app may send them only
+	//   as stored.
+	// - Record key, written when a person marks an item ready in the app:
+	//   `extra["Approved by"]`. An AI app may send it only as stored.
+	// - Server-owned: `Approved?`, the mirror of the typed `approved`; the
+	//   server replaces whatever a client sends under it on every write.
+	// Keys outside the typed set are kept as given and the posting client
+	// reads them as part of `extra`; new writers put such values under
+	// `extra`. A typed key sent as `null` is the same as absent; in a
+	// merge (`updateContentItemFields`) it removes the key.
+	Data core.Map `json:"data,omitempty" yaml:"data,omitempty"`
+
+	// ExpectedFingerprint The fingerprint of the item as last read. Required: a value that
+	// no longer matches the stored fingerprint refuses the write with a
+	// 409 and nothing changes.
+	ExpectedFingerprint string `json:"expectedFingerprint" yaml:"expectedFingerprint"`
+
+	// MediaAssetIds Replaces the stored list when sent, in posting order; an empty
+	// array clears it; omitted keeps it. Every id must name a live
+	// `ready` media asset of the session organization, else 400.
+	MediaAssetIds pq.StringArray `json:"mediaAssetIds,omitempty" yaml:"mediaAssetIds,omitempty"`
+
+	// Profile ID of the owning profile, as in `ContentItemPayload.profile`.
+	// Omitted keeps the stored one.
+	Profile *string `json:"profile,omitempty" yaml:"profile,omitempty"`
+
+	// RowNumber Row number of the content item, unique across the live content
+	// items of the organization. Omitted keeps the stored one.
+	RowNumber *int `json:"rowNumber,omitempty" yaml:"rowNumber,omitempty"`
+}
 
 // ContentItemInsertConflict Body of an insert refused for a permanent conflict with the content. `code` is the machine-readable reason and `message` the sentence the caller is shown. The in-flight retry body is `IdempotencyKeyInFlightError` in v1beta2 core.
 type ContentItemInsertConflict struct {
-	// Code `row_number_taken`: a live item of the organization holds the `rowNumber`. `thread_index_taken`: a live item of the same thread holds the `threadIndex`.
+	// Code `row_number_taken`: a live item of the organization holds the `rowNumber`.
 	Code ContentItemInsertConflictCode `json:"code" yaml:"code"`
 
 	// Message The sentence the caller is shown.
 	Message string `json:"message" yaml:"message"`
 }
 
-// ContentItemInsertConflictCode `row_number_taken`: a live item of the organization holds the `rowNumber`. `thread_index_taken`: a live item of the same thread holds the `threadIndex`.
+// ContentItemInsertConflictCode `row_number_taken`: a live item of the organization holds the `rowNumber`.
 type ContentItemInsertConflictCode string
 
 // ContentItemPage Paginated collection of content items.
@@ -174,17 +437,19 @@ type ContentItemPage struct {
 	TotalCount *int `json:"totalCount,omitempty" yaml:"totalCount,omitempty"`
 }
 
-// ContentItemPayload Payload for inserting or updating a content item.
-// Contains only client-settable fields; the owning
-// `organizationId` (derived from the authenticated session), the
-// server-computed `fingerprint`, the server-set `createdByClient`,
-// `approved` (set only by `approveRequest` in the request construct),
-// the server-computed `approvalRequired` and `approvalPolicySource`
-// and the server-generated `createdAt` / `updatedAt` timestamps are
-// intentionally excluded. `approvalPolicy` is the one approval field a
-// write carries; a caller without Decide Content Item Approvals may send
-// only the stored value, or omit it (docs/content-item-contract.md,
-// Approval policy).
+// ContentItemPayload Payload for inserting or updating a content item (`insertContentItem`
+// and `updateContentItem`). Contains only client-settable fields, and it
+// is closed: a server refuses a field it does not declare with a 400 and
+// writes nothing. The owning `organizationId` (derived from the
+// authenticated session), the server-computed `fingerprint`, the
+// server-set `createdByClient`, `approved` (set only by
+// `approveRequest` in the request construct), the server-computed
+// `approvalRequired` and `approvalPolicySource`, the retraction record
+// (set only by `retractContentItem`) and the server-generated
+// `createdAt` / `updatedAt` timestamps are intentionally excluded.
+// `approvalPolicy` is the one approval field a write carries; a caller
+// without Decide Content Item Approvals may send only the stored value,
+// or omit it (docs/content-item-contract.md, Approval policy).
 type ContentItemPayload struct {
 	// ApprovalPolicy Whether an item needs a person's approval before it runs. `required`
 	// and `not_required` are explicit and win over every higher-level
@@ -197,12 +462,37 @@ type ContentItemPayload struct {
 	// stored value changes. AI apps can never set
 	// `approved`; this value only says whether approval is needed.
 	// Interim: until the upstream platform, workspace and profile policies
-	// exist, `inherit` and an absent value resolve to `required`, with
-	// approval source `fallback`. The user preference
-	// `agentsActWithoutApproval` is not consulted during the interim.
+	// exist, `inherit` and an absent value resolve with approval source
+	// `fallback`, by the organization's plan: to `required` for a write by
+	// an AI app (an OAuth client) when the plan has publish approval, and to
+	// `not_required` for every other write, a person's write included. The
+	// user preference `agentsActWithoutApproval` is not consulted during the
+	// interim.
 	ApprovalPolicy *ApprovalPolicy `json:"approvalPolicy,omitempty" yaml:"approvalPolicy,omitempty"`
 
-	// Data Content values, stored as a JSON blob.
+	// Data The content values of one item: the keys the posting client reads to
+	// decide whether and how to post it. Key names are the posting
+	// client's own published spellings (snake_case), the wire contract of
+	// stored items, so they are kept as they are. No key is required: an
+	// item without a supported `platform` is never posted, and one without
+	// `approved` true is a draft.
+	// Who writes which key:
+	// - Writer keys, any writer, an AI app included: `platform`,
+	//   `message_text`, `title`, `destination`, `encoded_post`,
+	//   `image_url`, `video_url`, `gdrive_link`, `amplify`, `comment_on`,
+	//   `promote_on`, `approved` (marked ready, the first of the two
+	//   posting gates) and the YouTube settings in `extra`.
+	// - Result keys, written by the posting client when it posts:
+	//   `date_promoted` and `promotion_link`. An AI app may send them only
+	//   as stored.
+	// - Record key, written when a person marks an item ready in the app:
+	//   `extra["Approved by"]`. An AI app may send it only as stored.
+	// - Server-owned: `Approved?`, the mirror of the typed `approved`; the
+	//   server replaces whatever a client sends under it on every write.
+	// Keys outside the typed set are kept as given and the posting client
+	// reads them as part of `extra`; new writers put such values under
+	// `extra`. A typed key sent as `null` is the same as absent; in a
+	// merge (`updateContentItemFields`) it removes the key.
 	Data core.Map `json:"data,omitempty" yaml:"data,omitempty"`
 
 	// ExpectedFingerprint Optimistic-concurrency precondition for update: when supplied,
@@ -217,104 +507,43 @@ type ContentItemPayload struct {
 	// MediaAssetIds The media assets the item posts, in posting order. Omitted on
 	// insert means none; omitted on update keeps the stored list (old
 	// clients send the whole item without it); an empty array clears it.
+	// Every id must name a live `ready` media asset of the session
+	// organization, else 400.
 	MediaAssetIds pq.StringArray `json:"mediaAssetIds,omitempty" yaml:"mediaAssetIds,omitempty"`
 
-	// Profile Subject of the owning profile.
+	// Profile ID of the owning profile: a live profile of the session
+	// organization. A write that sets it, or changes it, to a value
+	// that names no such profile is refused with a 400; a write that
+	// sends back the stored value is never refused for it.
 	Profile string `json:"profile" yaml:"profile"`
-
-	// ReplyToID ID of the item this item answers directly: the root named by
-	// `threadId` or an item of the same thread. Requires `threadId`.
-	// Read on insert; on update it must be omitted or equal the stored
-	// value.
-	ReplyToID *core.Uuid `json:"replyToId,omitempty" yaml:"replyToId,omitempty"`
 
 	// RowNumber Row number of the content item, unique across the live content
 	// items of the organization. Optional: omitted on insert, the
 	// server assigns the next row number of the organization; omitted
 	// on update, the stored row number is kept.
 	RowNumber *int `json:"rowNumber,omitempty" yaml:"rowNumber,omitempty"`
-
-	// RulesOfEngagement The item's own rules of engagement, which can only tighten the
-	// rules its profile and platform run under. Omitted on insert, the
-	// item has none; omitted on update, the stored rules are kept;
-	// `null` on update clears them.
-	RulesOfEngagement *ContentItemRulesOfEngagement `json:"rulesOfEngagement,omitempty" yaml:"rulesOfEngagement,omitempty"`
-
-	// ThreadID ID of the thread's root item. Read on insert; on update it must
-	// be omitted or equal the stored value.
-	ThreadID *core.Uuid `json:"threadId,omitempty" yaml:"threadId,omitempty"`
-
-	// ThreadIndex Position of the item in its thread, the root counting as 0.
-	// Required exactly when `threadId` is given. Read on insert; on
-	// update it must be omitted or equal the stored value.
-	ThreadIndex *int `json:"threadIndex,omitempty" yaml:"threadIndex,omitempty"`
 }
 
-// ContentItemQuietHours A window of local hours with no public actions, from `start` up to
-// `end`, wrapping past midnight when `end` is earlier than `start`.
-type ContentItemQuietHours struct {
-	// End Local hour the window closes.
-	End int `json:"end" yaml:"end"`
+// ContentItemPlatform The platform an item posts to, in every spelling the posting client
+// reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
+// use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
+// the posting run does not publish to: such an item stays queued and
+// is refused at posting time. Lower case only.
+type ContentItemPlatform string
 
-	// Start Local hour the window opens.
-	Start int `json:"start" yaml:"start"`
+// ContentItemRetractPayload Body of `retractContentItem`. Both fields are optional, so `{}`
+// retracts the item as it is.
+type ContentItemRetractPayload struct {
+	// ExpectedFingerprint When sent, the retraction applies only while the stored
+	// fingerprint still matches, and is refused with a 409 otherwise
+	// (an item already out of the queue is answered without the
+	// check).
+	ExpectedFingerprint *string `json:"expectedFingerprint,omitempty" yaml:"expectedFingerprint,omitempty"`
+
+	// Reason Why the item was taken out of the queue, shown to the person who
+	// decides its request. Stored as `retractionReason`.
+	Reason *string `json:"reason,omitempty" yaml:"reason,omitempty"`
 }
-
-// ContentItemRulesOfEngagement A content item's own rules of engagement: a Posture preset and,
-// optionally, dials changed for this item only. Every value can only
-// tighten. The client that runs the item resolves the effective rules
-// as the stricter of these and the rules that apply to its profile and
-// platform without them (the more cautious preset wins, and each dial
-// applies only where it is stricter than the resolved preset's own);
-// the warm-up and the pause after a sign-in challenge always apply.
-// The server validates the shape and stores the value as given; it
-// never resolves or loosens it.
-type ContentItemRulesOfEngagement struct {
-	// Dials Dials of a content item's rules of engagement. Each is optional and
-	// applies only where it is stricter than the resolved preset's own
-	// value; a dial that would loosen is ignored by the client that runs
-	// the item.
-	Dials *ContentItemRulesOfEngagementDials `json:"dials,omitempty" yaml:"dials,omitempty"`
-
-	// Preset The Posture preset value. Wherever the value is carried, the workload
-	// runs that preset end to end - pace, share of each built-in cap, quiet
-	// hours and the pause after a sign-in challenge - instead of the preset
-	// the surrounding resolution (profile x platform, configuration,
-	// environment, account preference, defaults) would otherwise produce;
-	// omitting the value inherits that resolution unchanged. The value is a
-	// preset name, never `custom`: custom is a reported state of a profile
-	// whose dials sit outside its preset, not a choice anything can make.
-	// Referenced by the optional `posture` property on the schedule
-	// construct's `Schedule` and `SchedulePayload` components
-	// (`v1beta3/schedule`). A new carrier references this component rather
-	// than restating the enum.
-	Preset posturev1beta3.Posture `json:"preset" yaml:"preset"`
-}
-
-// ContentItemRulesOfEngagementDials Dials of a content item's rules of engagement. Each is optional and
-// applies only where it is stricter than the resolved preset's own
-// value; a dial that would loosen is ignored by the client that runs
-// the item.
-type ContentItemRulesOfEngagementDials struct {
-	// CapFraction Share of each built-in daily cap the item may use, above 0 and at most 1.
-	CapFraction *float64 `json:"capFraction,omitempty" yaml:"capFraction,omitempty"`
-
-	// MinDelaySeconds Least time, in seconds, between two public actions on one platform for one profile.
-	MinDelaySeconds *int `json:"minDelaySeconds,omitempty" yaml:"minDelaySeconds,omitempty"`
-
-	// NoMouseMove Whether the item runs without pointer movement.
-	NoMouseMove *bool `json:"noMouseMove,omitempty" yaml:"noMouseMove,omitempty"`
-
-	// Pace Typing and interaction pace.
-	Pace *ContentItemRulesOfEngagementDialsPace `json:"pace,omitempty" yaml:"pace,omitempty"`
-
-	// QuietHours A window of local hours with no public actions, from `start` up to
-	// `end`, wrapping past midnight when `end` is earlier than `start`.
-	QuietHours *ContentItemQuietHours `json:"quietHours,omitempty" yaml:"quietHours,omitempty"`
-}
-
-// ContentItemRulesOfEngagementDialsPace Typing and interaction pace.
-type ContentItemRulesOfEngagementDialsPace string
 
 // ContentItemId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 type ContentItemId = core.Uuid
@@ -343,9 +572,6 @@ type Pagesize = int
 // Search defines model for search.
 type Search = string
 
-// ThreadId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-type ThreadId = core.Uuid
-
 // InsertConflict defines model for InsertConflict.
 type InsertConflict struct {
 	union json.RawMessage
@@ -359,6 +585,397 @@ type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError
 
 // UpdateConflict The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
 type UpdateConflict = core.OrganizationSelectionRequiredError
+
+// Getter for additional properties for ContentItemData. Returns the specified
+// element and whether it was found
+func (a ContentItemData) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for ContentItemData
+func (a *ContentItemData) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for ContentItemData to handle AdditionalProperties
+func (a *ContentItemData) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["amplify"]; found {
+		err = json.Unmarshal(raw, &a.Amplify)
+		if err != nil {
+			return fmt.Errorf("error reading 'amplify': %w", err)
+		}
+		delete(object, "amplify")
+	}
+
+	if raw, found := object["approved"]; found {
+		err = json.Unmarshal(raw, &a.Approved)
+		if err != nil {
+			return fmt.Errorf("error reading 'approved': %w", err)
+		}
+		delete(object, "approved")
+	}
+
+	if raw, found := object["comment_on"]; found {
+		err = json.Unmarshal(raw, &a.CommentOn)
+		if err != nil {
+			return fmt.Errorf("error reading 'comment_on': %w", err)
+		}
+		delete(object, "comment_on")
+	}
+
+	if raw, found := object["date_promoted"]; found {
+		err = json.Unmarshal(raw, &a.DatePromoted)
+		if err != nil {
+			return fmt.Errorf("error reading 'date_promoted': %w", err)
+		}
+		delete(object, "date_promoted")
+	}
+
+	if raw, found := object["destination"]; found {
+		err = json.Unmarshal(raw, &a.Destination)
+		if err != nil {
+			return fmt.Errorf("error reading 'destination': %w", err)
+		}
+		delete(object, "destination")
+	}
+
+	if raw, found := object["encoded_post"]; found {
+		err = json.Unmarshal(raw, &a.EncodedPost)
+		if err != nil {
+			return fmt.Errorf("error reading 'encoded_post': %w", err)
+		}
+		delete(object, "encoded_post")
+	}
+
+	if raw, found := object["extra"]; found {
+		err = json.Unmarshal(raw, &a.Extra)
+		if err != nil {
+			return fmt.Errorf("error reading 'extra': %w", err)
+		}
+		delete(object, "extra")
+	}
+
+	if raw, found := object["gdrive_link"]; found {
+		err = json.Unmarshal(raw, &a.GdriveLink)
+		if err != nil {
+			return fmt.Errorf("error reading 'gdrive_link': %w", err)
+		}
+		delete(object, "gdrive_link")
+	}
+
+	if raw, found := object["image_url"]; found {
+		err = json.Unmarshal(raw, &a.ImageUrl)
+		if err != nil {
+			return fmt.Errorf("error reading 'image_url': %w", err)
+		}
+		delete(object, "image_url")
+	}
+
+	if raw, found := object["message_text"]; found {
+		err = json.Unmarshal(raw, &a.MessageText)
+		if err != nil {
+			return fmt.Errorf("error reading 'message_text': %w", err)
+		}
+		delete(object, "message_text")
+	}
+
+	if raw, found := object["platform"]; found {
+		err = json.Unmarshal(raw, &a.Platform)
+		if err != nil {
+			return fmt.Errorf("error reading 'platform': %w", err)
+		}
+		delete(object, "platform")
+	}
+
+	if raw, found := object["promote_on"]; found {
+		err = json.Unmarshal(raw, &a.PromoteOn)
+		if err != nil {
+			return fmt.Errorf("error reading 'promote_on': %w", err)
+		}
+		delete(object, "promote_on")
+	}
+
+	if raw, found := object["promotion_link"]; found {
+		err = json.Unmarshal(raw, &a.PromotionLink)
+		if err != nil {
+			return fmt.Errorf("error reading 'promotion_link': %w", err)
+		}
+		delete(object, "promotion_link")
+	}
+
+	if raw, found := object["title"]; found {
+		err = json.Unmarshal(raw, &a.Title)
+		if err != nil {
+			return fmt.Errorf("error reading 'title': %w", err)
+		}
+		delete(object, "title")
+	}
+
+	if raw, found := object["video_url"]; found {
+		err = json.Unmarshal(raw, &a.VideoUrl)
+		if err != nil {
+			return fmt.Errorf("error reading 'video_url': %w", err)
+		}
+		delete(object, "video_url")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for ContentItemData to handle AdditionalProperties
+func (a ContentItemData) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Amplify != nil {
+		object["amplify"], err = json.Marshal(a.Amplify)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'amplify': %w", err)
+		}
+	}
+
+	if a.Approved != nil {
+		object["approved"], err = json.Marshal(a.Approved)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'approved': %w", err)
+		}
+	}
+
+	if a.CommentOn != nil {
+		object["comment_on"], err = json.Marshal(a.CommentOn)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'comment_on': %w", err)
+		}
+	}
+
+	if a.DatePromoted != nil {
+		object["date_promoted"], err = json.Marshal(a.DatePromoted)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'date_promoted': %w", err)
+		}
+	}
+
+	if a.Destination != nil {
+		object["destination"], err = json.Marshal(a.Destination)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'destination': %w", err)
+		}
+	}
+
+	if a.EncodedPost != nil {
+		object["encoded_post"], err = json.Marshal(a.EncodedPost)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'encoded_post': %w", err)
+		}
+	}
+
+	if a.Extra != nil {
+		object["extra"], err = json.Marshal(a.Extra)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'extra': %w", err)
+		}
+	}
+
+	if a.GdriveLink != nil {
+		object["gdrive_link"], err = json.Marshal(a.GdriveLink)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'gdrive_link': %w", err)
+		}
+	}
+
+	if a.ImageUrl != nil {
+		object["image_url"], err = json.Marshal(a.ImageUrl)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'image_url': %w", err)
+		}
+	}
+
+	if a.MessageText != nil {
+		object["message_text"], err = json.Marshal(a.MessageText)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'message_text': %w", err)
+		}
+	}
+
+	if a.Platform != nil {
+		object["platform"], err = json.Marshal(a.Platform)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'platform': %w", err)
+		}
+	}
+
+	if a.PromoteOn != nil {
+		object["promote_on"], err = json.Marshal(a.PromoteOn)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'promote_on': %w", err)
+		}
+	}
+
+	if a.PromotionLink != nil {
+		object["promotion_link"], err = json.Marshal(a.PromotionLink)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'promotion_link': %w", err)
+		}
+	}
+
+	if a.Title != nil {
+		object["title"], err = json.Marshal(a.Title)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'title': %w", err)
+		}
+	}
+
+	if a.VideoUrl != nil {
+		object["video_url"], err = json.Marshal(a.VideoUrl)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'video_url': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
+
+// Getter for additional properties for ContentItemDataExtra. Returns the specified
+// element and whether it was found
+func (a ContentItemDataExtra) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for ContentItemDataExtra
+func (a *ContentItemDataExtra) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for ContentItemDataExtra to handle AdditionalProperties
+func (a *ContentItemDataExtra) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["Approved by"]; found {
+		err = json.Unmarshal(raw, &a.ApprovedBy)
+		if err != nil {
+			return fmt.Errorf("error reading 'Approved by': %w", err)
+		}
+		delete(object, "Approved by")
+	}
+
+	if raw, found := object["Community"]; found {
+		err = json.Unmarshal(raw, &a.Community)
+		if err != nil {
+			return fmt.Errorf("error reading 'Community': %w", err)
+		}
+		delete(object, "Community")
+	}
+
+	if raw, found := object["Short"]; found {
+		err = json.Unmarshal(raw, &a.Short)
+		if err != nil {
+			return fmt.Errorf("error reading 'Short': %w", err)
+		}
+		delete(object, "Short")
+	}
+
+	if raw, found := object["Visibility"]; found {
+		err = json.Unmarshal(raw, &a.Visibility)
+		if err != nil {
+			return fmt.Errorf("error reading 'Visibility': %w", err)
+		}
+		delete(object, "Visibility")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for ContentItemDataExtra to handle AdditionalProperties
+func (a ContentItemDataExtra) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.ApprovedBy != nil {
+		object["Approved by"], err = json.Marshal(a.ApprovedBy)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'Approved by': %w", err)
+		}
+	}
+
+	if a.Community != nil {
+		object["Community"], err = json.Marshal(a.Community)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'Community': %w", err)
+		}
+	}
+
+	if a.Short != nil {
+		object["Short"], err = json.Marshal(a.Short)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'Short': %w", err)
+		}
+	}
+
+	if a.Visibility != nil {
+		object["Visibility"], err = json.Marshal(a.Visibility)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'Visibility': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
 
 // AsContentItemInsertConflict returns the union data inside the InsertConflict as a ContentItemInsertConflict
 func (t InsertConflict) AsContentItemInsertConflict() (ContentItemInsertConflict, error) {

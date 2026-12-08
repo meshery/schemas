@@ -3,8 +3,6 @@
 package model
 
 import (
-	"crypto/md5"
-	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"sync"
@@ -13,6 +11,7 @@ import (
 	"github.com/meshery/meshkit/database"
 	"github.com/meshery/meshkit/models/meshmodel/entity"
 	"github.com/meshery/meshkit/utils"
+	"github.com/meshery/schemas/models/core"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -23,12 +22,12 @@ const ModelDefinitionStatusIgnored = Ignored
 
 func (m ModelDefinition) ToReference() ModelReference {
 	return ModelReference{
-		Name:    m.Name,
-		Version: m.Version,
+		Name:        m.Name,
+		Version:     m.Version,
 		DisplayName: m.DisplayName,
-		Model: m.Model,
+		Model:       m.Model,
 		Registrant: RegistrantReference{
-			Kind:    m.Registrant.Kind,
+			Kind: m.Registrant.Kind,
 		},
 	}
 }
@@ -41,23 +40,11 @@ func (m ModelDefinition) Type() entity.EntityType {
 	return entity.Model
 }
 
+// GenerateID returns the model's identity, the same in every schema version
+// and shared by every registrant host. It is not the key the model is stored
+// under: Create stores the model under core.ModelRowID(identity, hostID).
 func (m *ModelDefinition) GenerateID() (uuid.UUID, error) {
-	modelIdentifier := ModelDefinition{
-		Registrant:    m.Registrant,
-		Version:       m.Version,
-		SchemaVersion: m.SchemaVersion,
-		Name:          m.Name,
-		Model: Model{
-			Version: m.Model.Version,
-		},
-	}
-	byt, err := json.Marshal(modelIdentifier)
-	if err != nil {
-		return uuid.UUID{}, err
-	}
-
-	hash := md5.Sum(byt)
-	return uuid.UUID(hash), nil
+	return core.ModelIdentityID(m.Name, string(m.Model.Version), m.Registrant.Kind), nil
 }
 
 func (m ModelDefinition) GetID() uuid.UUID {
@@ -69,41 +56,85 @@ func (m *ModelDefinition) GetEntityDetail() string {
 }
 
 func (m *ModelDefinition) Create(db *database.Handler, hostID uuid.UUID) (uuid.UUID, error) {
-	modelID, err := m.GenerateID()
-	if err != nil {
-		return modelID, err
-	}
-
-	var model ModelDefinition
 	if m.Name == "" {
 		return uuid.UUID{}, fmt.Errorf("empty or invalid model name passed")
 	}
+	if m.Model.Version == "" {
+		return uuid.UUID{}, fmt.Errorf("empty or invalid model version passed for model %q", m.Name)
+	}
+	identityID, err := m.GenerateID()
+	if err != nil {
+		return identityID, err
+	}
+	rowID := core.ModelRowID(identityID, hostID)
+
 	modelCreationLock.Lock()
 	defer modelCreationLock.Unlock()
-	err = db.First(&model, "id = ? and connection_id = ?", modelID, hostID).Error
-	if err != nil && err != gorm.ErrRecordNotFound {
+
+	var model ModelDefinition
+	err = db.First(&model, "id = ? and connection_id = ?", rowID, hostID).Error
+	if err == nil {
+		return model.ID, nil
+	}
+	if err != gorm.ErrRecordNotFound {
 		return uuid.UUID{}, err
 	}
-	if err == gorm.ErrRecordNotFound { //The model is already not present and needs to be inserted
-		id, err := m.Category.Create(db, hostID)
-		if err != nil {
-			return uuid.UUID{}, err
-		}
-		m.ID = modelID
-		m.CategoryId = id
-		m.RegistrantId = hostID
-		err = db.Omit(clause.Associations).Create(&m).Error
-		if err != nil {
-			return uuid.UUID{}, err
-		}
-		// register model inside registries table
-		// err = registerModel(db, hostID, modelID)
-		if err != nil {
-			return uuid.UUID{}, err
-		}
-		return m.ID, nil
+
+	// A row stored before #1449 has an ID derived from the old,
+	// representation-dependent hash. Reuse it rather than insert a duplicate.
+	existingID, found, err := findLegacyModelID(db, m.Name, m.Model.Version, m.Registrant.Kind, hostID)
+	if err != nil {
+		return uuid.UUID{}, err
 	}
-	return model.ID, nil
+	if found {
+		return existingID, nil
+	}
+
+	id, err := m.Category.Create(db, hostID)
+	if err != nil {
+		return uuid.UUID{}, err
+	}
+	m.ID = rowID
+	m.CategoryId = id
+	m.RegistrantId = hostID
+	result := db.Omit(clause.Associations).Clauses(clause.OnConflict{DoNothing: true}).Create(&m)
+	if result.Error != nil {
+		return uuid.UUID{}, result.Error
+	}
+	if result.RowsAffected == 0 {
+		// The v1beta1 and v1beta2 packages hold separate locks, so another
+		// Create may have stored this row first. Re-read through the same
+		// transaction, which remains usable after ON CONFLICT DO NOTHING.
+		var winner ModelDefinition
+		if err := db.First(&winner, "id = ? and connection_id = ?", rowID, hostID).Error; err != nil {
+			return uuid.UUID{}, err
+		}
+		return winner.ID, nil
+	}
+	return m.ID, nil
+}
+
+// findLegacyModelID finds a model of this name and model version already
+// registered by hostID, whatever ID it was stored under. model.version is
+// matched in Go because the model column is serialized JSON, which the
+// supported databases query differently. If the pre-fix bug left several rows
+// for the same model, the earliest registered one wins (ties broken by id),
+// since components registered first reference it.
+func findLegacyModelID(db *database.Handler, name string, modelVersion core.SemverString, registrantKind string, hostID uuid.UUID) (uuid.UUID, bool, error) {
+	var candidates []ModelDefinition
+	err := db.Omit(clause.Associations).Preload("Registrant").
+		Where("name = ? AND connection_id = ?", name, hostID).
+		Order("created_at, id").
+		Find(&candidates).Error
+	if err != nil {
+		return uuid.UUID{}, false, err
+	}
+	for _, c := range candidates {
+		if c.Model.Version == modelVersion && c.Registrant.Kind == registrantKind {
+			return c.ID, true, nil
+		}
+	}
+	return uuid.UUID{}, false, nil
 }
 
 func (m *ModelDefinition) UpdateStatus(db *database.Handler, status entity.EntityStatus) error {

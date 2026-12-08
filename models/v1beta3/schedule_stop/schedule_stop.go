@@ -5,6 +5,8 @@ package schedule_stop
 
 import (
 	"time"
+
+	core "github.com/meshery/schemas/models/core"
 )
 
 // ScheduleStop The organization-wide stop of scheduled work - the kill switch beside
@@ -13,14 +15,17 @@ import (
 // organization stops at its next safe point, and the pause the stop raised
 // holds new claims; a pause alone only holds claims and lets the work in
 // flight finish, which is why the stop is a record of its own and not a
-// member of SchedulePause. Set or lift it by updating the organization's
-// preferences; there is no stop route. Unset is treated as not stopped.
+// member of SchedulePause. Read it with getOrgScheduleStop and set or lift
+// it with updateOrgScheduleStop (`/api/identity/orgs/{orgId}/schedule-stop`);
+// the broad organization writes do not carry it. Unset is treated as not
+// stopped.
 // Lifting the stop (`stopped` false) clears `reason`, `raisedPause`,
 // `stoppedAt` and `stoppedBy` on the server, so a stored `stopped` false
 // never carries a stale stop time or identity. `raisedPause` records
-// whether this stop raised the organization pause: the client that lifts
-// the stop reads it to lift only the pause the stop itself set, never one
-// that predates the stop or was re-set while the stop stood.
+// whether this stop raised the organization pause: lifting the stop lifts
+// only the pause the stop itself set, never one that predates the stop or
+// was re-set while the stop stood. updateOrgScheduleStop records it
+// server-side.
 type ScheduleStop struct {
 	// Stopped Whether every acting process in the organization is stopped.
 	Stopped bool `json:"stopped" yaml:"stopped"`
@@ -28,7 +33,7 @@ type ScheduleStop struct {
 	// Reason Reason given for the stop. Cleared when the stop is lifted.
 	Reason *string `db:"stop_reason" json:"reason,omitempty" yaml:"reason,omitempty"`
 
-	// RaisedPause Whether this stop raised the organization-wide schedule pause. Recorded by the client that set the stop; cleared when the stop is lifted.
+	// RaisedPause Whether this stop raised the organization-wide schedule pause. Recorded by the server when the stop is set; cleared when the stop is lifted.
 	RaisedPause *bool `db:"stop_raised_pause" json:"raisedPause,omitempty" yaml:"raisedPause,omitempty"`
 
 	// StoppedAt Time the stop was set. Server-managed; recorded when `stopped` turns true and cleared when it is lifted.
@@ -38,11 +43,14 @@ type ScheduleStop struct {
 	StoppedBy *string `db:"stopped_by" json:"stoppedBy,omitempty" yaml:"stoppedBy,omitempty"`
 }
 
-// ScheduleStopPayload Client-settable organization stop: the member a client sends under
-// `scheduleStop` in an organization preferences patch. Carries only
-// `stopped`, `reason` and `raisedPause`; `stoppedAt` and `stoppedBy` are
-// recorded by the server and refused here. `stopped` is required whenever
-// `scheduleStop` is sent, so a write can never lift the stop by omission.
+// ScheduleStopPayload The organization stop as a client recorded it under `scheduleStop` in an
+// organization preferences patch, with `raisedPause` set by the client.
+// No server accepts `scheduleStop` in a preferences patch: the stop is set
+// and lifted through updateOrgScheduleStop, whose body is
+// ScheduleStopUpdatePayload and which records `raisedPause` itself. Kept
+// for clients that still build this shape. `stoppedAt` and `stoppedBy` are
+// recorded by the server and refused here. `stopped` is required, so a
+// write can never lift the stop by omission.
 type ScheduleStopPayload struct {
 	// Stopped Whether every acting process in the organization is stopped.
 	Stopped bool `json:"stopped" yaml:"stopped"`
@@ -53,3 +61,22 @@ type ScheduleStopPayload struct {
 	// RaisedPause Whether this stop raised the organization-wide schedule pause. Recorded by the client that set the stop; cleared when the stop is lifted.
 	RaisedPause *bool `db:"stop_raised_pause" json:"raisedPause,omitempty" yaml:"raisedPause,omitempty"`
 }
+
+// ScheduleStopUpdatePayload Body of updateOrgScheduleStop: `stopped` and an optional `reason`.
+// `stopped` is required, so a write can never lift the stop by
+// omission. `raisedPause`, `stoppedAt` and `stoppedBy` are recorded by
+// the server and refused here.
+type ScheduleStopUpdatePayload struct {
+	// Stopped Whether every acting process in the organization is stopped.
+	Stopped bool `json:"stopped" yaml:"stopped"`
+
+	// Reason Reason given for the stop. Stored while the stop holds and cleared when it is lifted.
+	Reason *string `json:"reason,omitempty" yaml:"reason,omitempty"`
+}
+
+// OrgId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+// OrgId defines model for orgId.
+type OrgId = string
+
+// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError429 = core.MeshkitError

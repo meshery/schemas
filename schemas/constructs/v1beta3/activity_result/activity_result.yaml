@@ -47,9 +47,18 @@ properties:
     $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
     description: When this result was assembled.
     x-order: 6
+  contentItemId:
+    type: string
+    format: uuid
+    description: The content item the result describes, when the activity is a content item. A client that assembles a result locally may leave it out.
+    x-go-type: uuid.UUID
+    x-go-type-import:
+      path: github.com/gofrs/uuid
+    x-go-name: ContentItemID
+    x-order: 7
   entries:
     type: array
     description: One entry per profile and platform the activity is addressed to.
     items:
       $ref: ./api.yml#/components/schemas/ActivityResultEntry
-    x-order: 7
+    x-order: 8

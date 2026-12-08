@@ -1,4 +1,14 @@
 import type { BaseQueryFn, FetchBaseQueryError } from "@reduxjs/toolkit/query/react";
+import type { components } from "../generated/v1beta2/core/Core";
+
+/**
+ * Why a call was refused for the organization's plan: the feature in human
+ * terms, the organization's current plans, the plans that include it, where
+ * the plan is changed and who may change it. The generated
+ * `v1beta2/core` `PlanRequirement` construct, carried on a plan miss's 403
+ * body as `planRequirement` (docs/feature-entitlement-contract.md).
+ */
+export type PlanRequirement = components["schemas"]["PlanRequirement"];
 
 /**
  * Pure MeshKit error-envelope handling, deliberately isolated from the
@@ -35,6 +45,12 @@ export interface MeshkitError {
   suggestedRemediation?: string[];
   /** Long-form description lines (`longDescription` on the wire). */
   longDescription?: string[];
+  /**
+   * Present only on a plan miss: what the organization's plan lacks and how
+   * to get it (`planRequirement` on the wire). A UI renders an upgrade
+   * explanation from it instead of a generic error.
+   */
+  planRequirement?: PlanRequirement;
 }
 
 /**
@@ -69,6 +85,7 @@ interface MeshkitErrorBody {
   probableCause?: string[];
   suggestedRemediation?: string[];
   longDescription?: string[];
+  planRequirement?: PlanRequirement;
   /** @deprecated legacy snake_case fallback; camelCase is the contract. */
   probable_cause?: string[];
   /** @deprecated legacy snake_case fallback; camelCase is the contract. */
@@ -113,6 +130,9 @@ export function withMeshkitErrorTransform<Args, Result, DefinitionExtraOptions, 
               probableCause: body.probableCause ?? body.probable_cause,
               suggestedRemediation: body.suggestedRemediation ?? body.suggested_remediation,
               longDescription: body.longDescription ?? body.long_description,
+              ...(isPlanRequirement(body.planRequirement)
+                ? { planRequirement: body.planRequirement }
+                : {}),
             },
           };
           return { error: errorWithMeshkit, meta: result.meta };
@@ -124,4 +144,22 @@ export function withMeshkitErrorTransform<Args, Result, DefinitionExtraOptions, 
     // Success case — `data` is set, `error` is undefined.
     return { data: result.data as Result, meta: result.meta };
   };
+}
+
+/**
+ * A `planRequirement` the UI can render: an object whose required list fields
+ * are string arrays. Anything else is dropped rather than lifted, so a
+ * malformed body falls back to the generic MeshKit alert instead of crashing
+ * the upgrade explanation.
+ */
+function isPlanRequirement(value: unknown): value is PlanRequirement {
+  if (typeof value !== "object" || value === null) return false;
+  const v = value as Record<string, unknown>;
+  const strings = (x: unknown) => Array.isArray(x) && x.every((s) => typeof s === "string");
+  return (
+    typeof v.organizationId === "string" &&
+    strings(v.currentPlans) &&
+    strings(v.eligiblePlans) &&
+    strings(v.upgradeRoles)
+  );
 }

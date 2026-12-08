@@ -174,8 +174,8 @@ legacy key before (or after) decoding into a generated type.
 
 ## Why the shapes have no `*Payload` twins
 
-Event-metadata constructs (`follower_metrics` and its siblings,
-[schema-authoring-reference.md](schema-authoring-reference.md#event-metadata-constructs-have-no-server-generated-fields))
+Record-value constructs (`run_record`, `follower_metrics` and their siblings,
+[schema-authoring-reference.md](schema-authoring-reference.md#record-value-constructs-have-no-server-generated-fields))
 each have their own directory and pair an entity with a `{Construct}Payload`
 carrying the same field set. These design shapes are different: they are
 sub-shapes of `Event.metadata` inside the event construct, not standalone

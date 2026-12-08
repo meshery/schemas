@@ -24,9 +24,23 @@ paths:
       security:
         - jwt: []
       summary: Read organizations
-      description: Returns organizations for the current user.
+      description: >-
+        Returns organizations for the current user. `all` widens the list to
+        every organization of the deployment and needs View All
+        Organizations; without it the call answers 403. The list does not
+        depend on an acting organization: `X-Current-Orgid` is accepted and
+        does not narrow it. An `X-Current-Orgid` that is not a UUID answers
+        400.
       operationId: getOrgs
+      x-mcp:
+        expose: true
+        title: List my organizations
+        scope: account:read
+        outputSchema: "#/components/schemas/OrganizationSummaryPage"
+        description: >-
+          Read-only. Returns a page of the organizations the caller is a live member of, each with its `id`, `name` and `description` only. Use an `id` as the `organizationId` argument of another tool to act in that organization, and ask the person which one they mean when more than one could fit. The list does not depend on the organization a call acts in. `search` matches the name. Never send `all`: it lists organizations the caller is not a member of, needs a key no scope carries, and answers 403. An `X-Current-Orgid` that is not a UUID answers 400.
       parameters:
+        - $ref: "#/components/parameters/currentOrgId"
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSize"
         - $ref: "#/components/parameters/search"
@@ -41,8 +55,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/OrganizationsPage"
+        "400":
+          $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
         "500":
           $ref: "#/components/responses/500"
     post:
@@ -363,6 +383,53 @@ paths:
           $ref: "#/components/responses/500"
 
   /api/identity/orgs/{orgId}/schedule-pause:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - Organizations
+      security:
+        - jwt: []
+      summary: Get the organization schedule pause
+      operationId: getOrgSchedulePause
+      x-mcp:
+        expose: true
+        title: Get the organization schedule pause
+        scope: schedule:read
+        description: >-
+          Read-only. Returns whether all scheduled work of the organization named by `orgId` is paused: `paused`, and while it holds the `reason`, `pausedAt` and `pausedBy`. While it holds, no desktop app of the organization starts a scheduled run; a run already in progress finishes. When `X-Current-Orgid` is also sent it must name the same organization as `orgId`, else 400.
+      description: >-
+        Returns the organization-wide schedule pause and nothing else about
+        the organization. Unset reads as `paused` false. Authorization is one
+        permission key in the organization named by `orgId` ("Workflow
+        Management / Schedules: View Schedules", in the Schedule View
+        keychain, whose OAuth scope is `schedule:read`); a caller without it
+        receives 403. The caller must be a live member of that organization;
+        a caller who is not receives 404. When `X-Current-Orgid` is also sent
+        it must name the same organization as `orgId` (the organization
+        selector in docs/mcp-operation-contract.md); a mismatch answers 400.
+        See docs/schedule-pause-contract.md.
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+        - $ref: "../core/api.yml#/components/parameters/currentOrgId"
+      responses:
+        "200":
+          description: The organization schedule pause
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SchedulePause"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "429":
+          $ref: "../core/api.yml#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
     put:
       x-internal: ["cloud"]
       tags:
@@ -370,6 +437,12 @@ paths:
       security:
         - jwt: []
       summary: Set or lift the organization schedule pause
+      x-mcp:
+        expose: true
+        title: Pause or resume all scheduled work
+        scope: controls:write
+        description: >-
+          Pauses or resumes all scheduled work of the organization named by `orgId`, and changes nothing else about it. Send `paused` true, with an optional `reason`, to pause: no desktop app of the organization starts a scheduled run while it holds, and a run already in progress finishes (stop all scheduled work with `updateOrgScheduleStop` instead). Send `paused` false to resume. Sending the state the organization is already in succeeds and returns it. Needs the Pause schedules permission, which organization admins hold; otherwise 403. When `X-Current-Orgid` is also sent it must name the same organization as `orgId`, else 400.
       description: >-
         Sets or lifts the organization-wide schedule pause and changes
         nothing else about the organization: no other preference, no
@@ -382,19 +455,21 @@ paths:
         the organization is already in succeeds and returns it. It answers
         the resulting SchedulePause. Authorization is one permission key in
         the organization named by `orgId` ("Workflow Management / Schedules:
-        Pause schedules", in the Schedule Edit keychain, whose OAuth scope is
-        `schedule:write`), seeded to the organization admin role; a caller
+        Pause schedules", in the Control Edit keychain, whose OAuth scope is
+        `controls:write`), seeded to the organization admin role; a caller
         without it receives 403 and nothing is written. The broad
         updateOrg and patchOrgPreferences operations can still change
         `schedulePause`; there the change requires organization admin, as
         before. The caller must be a
         live member of the organization named by `orgId`; a caller who is not
-        receives 404, and this operation does not take `X-Current-Orgid` (see
-        the organization selector in docs/mcp-operation-contract.md). See
-        docs/schedule-pause-contract.md.
+        receives 404. When `X-Current-Orgid` is also sent it must name the
+        same organization as `orgId` (the organization selector in
+        docs/mcp-operation-contract.md); a mismatch answers 400 and nothing
+        is written. See docs/schedule-pause-contract.md.
       operationId: updateOrgSchedulePause
       parameters:
         - $ref: "#/components/parameters/orgId"
+        - $ref: "../core/api.yml#/components/parameters/currentOrgId"
       requestBody:
         required: true
         content:
@@ -416,6 +491,8 @@ paths:
           $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
+        "429":
+          $ref: "../core/api.yml#/components/responses/MeshkitError429"
         "500":
           $ref: "#/components/responses/500"
 
@@ -550,6 +627,8 @@ components:
       bearerFormat: JWT
 
   responses:
+    OrganizationSelectionRequired:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
     400:
       $ref: "../../v1alpha1/core/api.yml#/components/responses/400"
     401:
@@ -562,6 +641,9 @@ components:
       $ref: "../../v1alpha1/core/api.yml#/components/responses/500"
 
   parameters:
+    currentOrgId:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/currentOrgId"
+
     orgId:
       name: orgId
       in: path
@@ -1097,6 +1179,54 @@ components:
           description: Organizations in this page.
           items:
             $ref: "#/components/schemas/AvailableOrganization"
+
+    OrganizationSummary:
+      type: object
+      description: >-
+        An organization as a hosted MCP tool returns it (each item of
+        OrganizationSummaryPage, the `outputSchema` of getOrgs): its `id`,
+        `name` and `description` only, the fields an organization selection
+        `choices` item carries. A projection of AvailableOrganization that
+        never carries the open invitation id, the custom domain, the owner,
+        the location or the metadata a server may serve on the row.
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/UUID"
+          description: Organization ID.
+          x-go-name: ID
+        name:
+          $ref: "#/components/schemas/Text"
+          description: Name of the organization.
+        description:
+          $ref: "#/components/schemas/Text"
+          description: Description of the organization.
+
+    OrganizationSummaryPage:
+      type: object
+      description: >-
+        A page of organizations, each as an OrganizationSummary: the
+        projection a hosted MCP tool returns for getOrgs.
+      additionalProperties: false
+      properties:
+        page:
+          type: integer
+          description: Zero-based page index returned in this response.
+          minimum: 0
+        pageSize:
+          type: integer
+          description: Maximum number of items returned on each page.
+          minimum: 1
+        totalCount:
+          type: integer
+          description: Total number of items across all pages.
+          minimum: 0
+        organizations:
+          type: array
+          description: Organizations in this page.
+          items:
+            x-go-type: OrganizationSummary
+            $ref: "#/components/schemas/OrganizationSummary"
 
     OrganizationPage:
       type: object

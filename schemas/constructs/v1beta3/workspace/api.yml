@@ -36,6 +36,13 @@ paths:
       tags:
         - workspaces
       operationId: getWorkspaces
+      x-mcp:
+        expose: true
+        title: List workspaces
+        scope: profiles:read
+        outputSchema: "#/components/schemas/WorkspaceSummaryPage"
+        description: >-
+          Read-only. Returns a page of the workspaces the caller can see. A workspace groups an organization's work, and assigning a publishing profile to a workspace is what lets the workspace's members read that profile; `getProfilesOfWorkspace` lists them. Each workspace is a summary: `id`, `name`, `description`, `organizationId` and its timestamps; owner details and metadata never reach this tool. Name an organization with `X-Current-Orgid` (the `organizationId` argument) or the `orgId` query to list its workspaces; when both are sent they must name the same organization, and a mismatch answers 400 (the organization selector in docs/mcp-operation-contract.md). With neither, the listing spans every organization the caller is a member of. `search` matches the name. An `X-Current-Orgid` or `orgId` that is not a UUID answers 400.
       summary: Get all workspaces
       description: >-
         Gets all workspaces accessible to the current user, optionally scoped
@@ -43,7 +50,11 @@ paths:
         organization the caller is a member of, so a caller with one
         organization (an anonymous user, for example) gets that
         organization's workspaces. An orgId that is not a UUID is answered 400.
+        When `X-Current-Orgid` is also sent, it must name the same
+        organization as the `orgId` query; a mismatch is refused with a 400
+        (the organization selector in docs/mcp-operation-contract.md).
       parameters:
+        - $ref: "#/components/parameters/currentOrgId"
         - $ref: "#/components/parameters/orgIdQuery"
         - $ref: "#/components/parameters/search"
         - $ref: "#/components/parameters/order"
@@ -62,6 +73,10 @@ paths:
           $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
         "500":
           $ref: "#/components/responses/500"
     post:
@@ -93,10 +108,21 @@ paths:
       tags:
         - workspaces
       operationId: getWorkspaceById
+      x-mcp:
+        expose: true
+        title: Get a workspace
+        scope: profiles:read
+        outputSchema: "#/components/schemas/WorkspaceSummary"
+        description: >-
+          Read-only. Returns the workspace with the given ID as a summary: `id`, `name`, `description`, `organizationId` and its timestamps; its owner and metadata never reach this tool. `getProfilesOfWorkspace` lists the publishing profiles assigned to it. The call acts in the organization `X-Current-Orgid` (the `organizationId` argument) names, or the caller's selected organization; a workspace outside that organization answers the same 404 as an unknown one. When the caller named no organization and several qualify, the call answers 409 with `choices`: repeat it with one `choices[].id` as the `organizationId` argument. A `workspaceId` or `X-Current-Orgid` that is not a UUID answers 400.
       summary: Get a workspace by ID
-      description: Gets a workspace by its ID.
+      description: >-
+        Gets a workspace by its ID. With `X-Current-Orgid`, a workspace
+        outside the named organization answers the same 404 as an unknown
+        one.
       parameters:
         - $ref: "#/components/parameters/workspaceId"
+        - $ref: "#/components/parameters/currentOrgId"
       responses:
         "200":
           description: Workspace
@@ -108,8 +134,12 @@ paths:
           $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
         "500":
           $ref: "#/components/responses/500"
     put:
@@ -409,13 +439,22 @@ paths:
         - workspaces
         - profiles
       operationId: getProfilesOfWorkspace
+      x-mcp:
+        expose: true
+        title: List the publishing profiles of a workspace
+        scope: profiles:read
+        description: >-
+          Read-only. Returns a page of the publishing profiles assigned to the workspace with the given ID that the caller can see: with View Profiles, every assigned profile the caller can see; without it, only the profiles the caller owns or that represent the caller. A profile can be assigned to many workspaces, and the members of each can read it. `search` matches the profile name or description. The call acts in the organization `X-Current-Orgid` (the `organizationId` argument) names, or the caller's selected organization; a workspace outside that organization answers the same 404 as an unknown one. When the caller named no organization and several qualify, the call answers 409 with `choices`: repeat it with one `choices[].id` as the `organizationId` argument. A `workspaceId` or `X-Current-Orgid` that is not a UUID answers 400.
       summary: Get profiles assigned to a workspace
       description: >-
         Gets profiles assigned to or available for a workspace depending on
         the filter. A profile can be assigned to many workspaces; members of
-        each one can read it, as can its owner and organization admins.
+        each one can read it, as can its owner and organization admins. With
+        `X-Current-Orgid`, a workspace outside the named organization answers
+        the same 404 as an unknown one.
       parameters:
         - $ref: "#/components/parameters/workspaceId"
+        - $ref: "#/components/parameters/currentOrgId"
         - $ref: "#/components/parameters/search"
         - $ref: "#/components/parameters/order"
         - $ref: "#/components/parameters/page"
@@ -433,8 +472,12 @@ paths:
           $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
         "500":
           $ref: "#/components/responses/500"
 
@@ -579,12 +622,18 @@ components:
       $ref: "../../v1beta1/core/api.yml#/components/responses/400"
     401:
       $ref: "../../v1beta1/core/api.yml#/components/responses/401"
+    403:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/403"
+    OrganizationSelectionRequired:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
     404:
       $ref: "../../v1beta1/core/api.yml#/components/responses/404"
     500:
       $ref: "../../v1beta1/core/api.yml#/components/responses/500"
 
   parameters:
+    currentOrgId:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/currentOrgId"
     workspaceId:
       name: workspaceId
       in: path
@@ -869,6 +918,66 @@ components:
           items:
             x-go-type: AvailableWorkspace
             $ref: "#/components/schemas/AvailableWorkspace"
+
+    WorkspaceSummary:
+      type: object
+      description: >-
+        The summary of a workspace that a hosted MCP tool returns (the
+        `outputSchema` of getWorkspaceById, and each item of
+        WorkspaceSummaryPage): a projection of Workspace and of
+        AvailableWorkspace that drops the owner details (name, email,
+        avatar) and the free-form metadata.
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: Workspace ID.
+          x-go-name: ID
+        name:
+          type: string
+          description: Name of the workspace.
+          maxLength: 255
+        description:
+          type: string
+          description: Description of the workspace.
+          maxLength: 5000
+        organizationId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: Organization to which this workspace belongs.
+          x-go-name: OrganizationID
+        createdAt:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Time"
+          description: Timestamp when the workspace was created.
+        updatedAt:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Time"
+          description: Timestamp when the workspace was last updated.
+
+    WorkspaceSummaryPage:
+      type: object
+      description: >-
+        A page of workspaces, each as a WorkspaceSummary: the projection a
+        hosted MCP tool returns for getWorkspaces.
+      additionalProperties: false
+      properties:
+        page:
+          type: integer
+          description: Zero-based page index returned in this response.
+          minimum: 0
+        pageSize:
+          type: integer
+          description: Maximum number of items returned on each page.
+          minimum: 1
+        totalCount:
+          type: integer
+          description: Total number of items across all pages.
+          minimum: 0
+        workspaces:
+          type: array
+          description: Workspaces in this page.
+          x-go-type-skip-optional-pointer: true
+          items:
+            x-go-type: WorkspaceSummary
+            $ref: "#/components/schemas/WorkspaceSummary"
 
     WorkspacesTeamsMapping:
       type: object

@@ -13,16 +13,24 @@ Each activity on the v1beta3 content item carries `approvalPolicy`, one of
 absent `approvalPolicy` is treated exactly like `inherit`.
 
 `approvalPolicy` only says whether approval is needed. AI apps never set
-`approved`: approval is a human act, and no tool can approve an agent write.
+`approved`: lifting a hold is a human act, and no tool can approve an agent
+write. Posting has two gates: the item's `data.approved` is true (marked
+ready, which an AI app may set itself) and its typed `approved` is true (no
+hold). See "Two gates" in [content-item-contract.md](content-item-contract.md#approval-policy).
 
 ## Interim behavior
 
 Until the upstream platform, workspace and profile policies exist, the
-interim rule applies, and it is temporary:
+interim rule applies, and it is temporary. The organization's plan decides:
 
-- **`inherit`, including an absent `approvalPolicy`, resolves to `required`.**
-  This holds whatever `agentsActWithoutApproval` says, `true` included.
+- **`inherit`, including an absent `approvalPolicy`, resolves by the plan.**
+  An AI app's write is held (`required`) only when the organization's plan has
+  publish approval; otherwise it lands without a hold (`not_required`). A
+  person's write is never held by the fallback. This holds whatever
+  `agentsActWithoutApproval` says, `true` included.
 - **An explicit `required` or `not_required` still wins**, as in the target model.
+- Either way the item posts only once its `data.approved` is true (marked
+  ready) and no hold is open.
 
 So during the interim the preference is stored and writable through
 `updateUserPreferences`, but it is **not consulted by approval resolution**.
@@ -57,12 +65,17 @@ The steps below are the target model. Until the interim rule ends, see
    This fallback is still open for confirmation in
    <https://github.com/layer5io/meshery-cloud/issues/6365>.
 
+Steps 3 and 4 are not in effect yet: during the interim the preference is not
+read and the fallback is the plan rule in [Interim behavior](#interim-behavior).
+
 The field is optional. The schema declares no `default`, on purpose: step 3
 needs absence to stay distinguishable from `false`.
 
 The table shows the target model's outcome for an activity when no level ahead
 of the profile decides. A person's write never consults the preference. Under
-the interim rule, every `inherit` or unset row resolves to `required`.
+the interim rule, every `inherit` or unset row resolves by the plan instead:
+`required` for an AI app's write when the organization's plan has publish
+approval, `not_required` otherwise.
 
 | Activity `approvalPolicy`  | Written by | Preference | Resolves to   |
 | -------------------------- | ---------- | ---------- | ------------- |
@@ -198,9 +211,9 @@ The typed field and the free-form value are resolved in this order:
    inherit. Clearing to `null` means inherit, not the free-form value.
 3. **Free-form value, only while the marker is unset.** During the interim it is
    not shown as the preference, and it never changes approval. Approval
-   resolution does not read it: inherit resolves to `required` whatever it says.
-4. **Nothing set.** The resolution falls through to the final fallback,
-   `required`.
+   resolution does not read it: inherit resolves by the plan whatever it says.
+4. **Nothing set.** The resolution falls through to the final fallback: in the
+   target model `required`, and during the interim the plan rule.
 
 Writers move to the typed field and set it through `updateUserPreferences`
 as above. Servers may copy a free-form value into the typed field on the user's

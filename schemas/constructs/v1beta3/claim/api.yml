@@ -157,7 +157,11 @@ paths:
         organization; a server verifies the resource types it serves (for
         example `content_item` and `schedule`) and refuses any other type with
         `400`. Decided in a single server-side statement, so of two racing
-        claimants exactly one wins.
+        claimants exactly one wins. A schedule is the one resource whose own
+        state can refuse a claim: a schedule that is disabled, paused (itself
+        or by the organization pause) or `cancelled` answers `409`, and
+        taking a schedule's claim sets its `status` to `running`
+        (docs/schedule-contract.md).
       requestBody:
         required: true
         content:
@@ -281,7 +285,9 @@ paths:
         released (`409`): the resource may already have been handed off.
         `outcomeError` is accepted only with `outcome: failed`;
         `outcomeEventId` must name a live event the claim's holder owns, else
-        `404`.
+        `404`. Releasing a schedule's claim records the `outcome` and
+        `outcomeEventId` on the schedule as `lastOutcome` and
+        `lastOutcomeEventId`; a cancelled schedule stays cancelled.
       parameters:
         - $ref: "#/components/parameters/claimId"
       requestBody:

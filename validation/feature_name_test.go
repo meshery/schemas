@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/meshery/schemas/models/v1beta1/feature"
 )
 
 // FeatureName (schemas/constructs/v1beta1/feature/api.yml) is the closed set of
@@ -113,5 +115,46 @@ func TestFeatureNameEnumDescribesEveryValue(t *testing.T) {
 			t.Errorf("x-enumDescriptions describes %q, which is not an enum value - "+
 				"the map and the enum must stay in lockstep", key)
 		}
+	}
+}
+
+// TestFeatureNameEnumTitlesEveryValue pins `x-enumTitles`, the name in human
+// terms a refusal shows a person (PlanRequirement.featureTitle), to the enum
+// and to the Go helper FeatureName.Title, which reads the same map.
+func TestFeatureNameEnumTitlesEveryValue(t *testing.T) {
+	schema := featureNameSchema(t)
+	values := stringSliceOf(mustLookup(t, schema, "enum"))
+	titles := mustLookup(t, schema, "x-enumTitles")
+
+	inEnum := make(map[string]bool, len(values))
+	for _, value := range values {
+		inEnum[value] = true
+		t.Run(value, func(t *testing.T) {
+			text, ok := mappingValue(titles, value)
+			if !ok {
+				t.Fatalf("x-enumTitles has no entry for %q; every feature needs a name a person reads", value)
+			}
+			title := strings.TrimSpace(fmt.Sprint(text))
+			if title == "" {
+				t.Fatalf("x-enumTitles[%q] is empty", value)
+			}
+			if title == value {
+				t.Errorf("x-enumTitles[%q] repeats the enum literal; give it a name in human terms", value)
+			}
+			if got := feature.FeatureName(value).Title(); got != title {
+				t.Errorf("FeatureName(%q).Title() = %q, x-enumTitles says %q; keep models/v1beta1/feature/feature_name_helper.go in step", value, got, title)
+			}
+		})
+	}
+
+	for _, key := range mappingKeys(titles) {
+		if !inEnum[key] {
+			t.Errorf("x-enumTitles names %q, which is not an enum value - "+
+				"the map and the enum must stay in lockstep", key)
+		}
+	}
+
+	if got := feature.FeatureName("NotAFeature").Title(); got != "NotAFeature" {
+		t.Errorf("an unknown FeatureName's Title() = %q, want its own literal", got)
 	}
 }

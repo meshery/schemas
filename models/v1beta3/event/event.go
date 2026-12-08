@@ -196,7 +196,7 @@ type Event struct {
 	Description string  `db:"description" json:"description" yaml:"description"`
 	ID          core.Id `db:"id" json:"id" yaml:"id"`
 
-	// Metadata Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent.
+	// Metadata Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent. `metadata.actors` is an optional list of EventActor entries naming the participants shown for the event; readers that find none fall back to `owner` (person) and `systemId` (system).
 	Metadata    core.Map `db:"metadata" json:"metadata" yaml:"metadata"`
 	OperationID core.Id  `db:"operation_id" json:"operationId" yaml:"operationId"`
 
@@ -246,6 +246,24 @@ type Event struct {
 
 	// ParentID W3C Trace Context `parent-id` of the sub-operation that emitted the event; see EventPayload.parentId.
 	ParentID *string `db:"parent_id" json:"parentId,omitempty" yaml:"parentId,omitempty"`
+}
+
+// EventActor One participant shown for an event: a person, an agent or machine, a profile the action went out as, or a platform it reached. Carried in Event.metadata.actors. Display hints only; never an access check.
+type EventActor struct {
+	// DisplayName Name to show when the reader cannot resolve `id`. Never an email.
+	DisplayName *string `json:"displayName,omitempty" yaml:"displayName,omitempty"`
+
+	// IconURL Avatar or logo URL; omitted when the reader resolves the icon from `kind` and `id`.
+	IconURL *string `json:"iconUrl,omitempty" yaml:"iconUrl,omitempty"`
+
+	// ID Identifier in the kind's own namespace: a user, connection or profile uuid, or a platform id such as `x`. Omitted when the actor has no id.
+	ID *string `json:"id,omitempty" yaml:"id,omitempty"`
+
+	// Kind What the actor is, the construct name in snake_case where one exists (`user`, `connection`, `profile`), or `agent` or `platform`. Open set; consumers tolerate unknown values.
+	Kind string `json:"kind" yaml:"kind"`
+
+	// Role How the actor took part: `actor` (who acted), `via` (the profile or troop it acted as) or `target` (where it acted, for example a platform). Open set.
+	Role string `json:"role" yaml:"role"`
 }
 
 // EventError The `metadata.error` of an event that reports an error: one occurrence of an ErrorDefinition (the error construct). It carries the code, the descriptions as rendered for this occurrence, the causes and remediations that apply, which of those causes are likely this time (`matchedCauses`), and the values the descriptions were rendered from (`details`). It holds only the error, never the design, the request or the response that failed. A producer that has only MeshKit's flat lists sends `probableCause` and `suggestedRemediation` alone; such an error is unpaired, and nothing may pair the lists by position. A producer with the nested form sends `probableCauses` and should also send the flat lists derived from it, for readers that predate the nesting. Like every metadata shape it is a sub-shape of Event.metadata, which stays a free-form map, so it has no `*Payload` twin (docs/error-definition-contract.md).
@@ -458,7 +476,7 @@ type EventResult struct {
 	// LastSeenAt When the condition was last seen (see Event.lastSeenAt). A call that identifies no user stores the payload's value exactly as sent. For a call that identifies a user, an opening create stores the payload's `lastSeenAt`, else `firstSeenAt`. An already-resolved insert stores the payload's `lastSeenAt`, else `resolvedAt`. Counting an occurrence, or closing one, brings the stored time forward. Omitted when the payload omitted it and the create applied no default.
 	LastSeenAt *time.Time `db:"last_seen_at" json:"lastSeenAt,omitempty" yaml:"lastSeenAt,omitempty"`
 
-	// Metadata Event-specific details, the same nullable free-form map as Event.metadata. `null` when the producer attached none. On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired.
+	// Metadata Event-specific details, the same nullable free-form map as Event.metadata. `null` when the producer attached none. On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. `metadata.actors` is an optional list of EventActor entries naming the participants shown for the event; readers that find none fall back to `owner` (person) and `systemId` (system).
 	Metadata core.Map `db:"metadata" json:"metadata,omitempty" yaml:"metadata,omitempty"`
 
 	// OccurrenceCount How many occurrences of the condition the event counts (see Event.occurrenceCount). A create without a `correlationKey`, and a call that identifies no user, stores the payload's value exactly as sent, so an omitted count stays omitted. For a call that identifies a user and carries a `correlationKey`, it is the payload's `occurrenceCount` (1 when omitted) when the event was recorded, opening a condition or inserted already resolved, growing only as later creates that do not resolve are counted. A resolving create on the open event does not add to it.
@@ -550,6 +568,55 @@ type EventVisibility string
 type EventsAggregate struct {
 	// Audit Count of audit-category events.
 	Audit                *int                   `json:"audit,omitempty" yaml:"audit,omitempty"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+}
+
+// EventsFilter JSON shape of the `filter` query parameter on getEvents, sent as a JSON-encoded string. Every field is optional; an omitted field does not filter on it. Unknown fields are ignored. `createdAfter` and `createdBefore` bound `createdAt` so a client can page one time window instead of the whole history; the server applies the bounds once meshkit and Cloud add the fields (meshery/schemas#1397), and until then they are accepted and ignored. The other fields mirror meshkit `models/events.EventsFilter` as it exists today.
+type EventsFilter struct {
+	// ActedUpon UUIDs of entities the events were performed on.
+	ActedUpon *[]uuid.UUID `json:"actedUpon,omitempty" yaml:"actedUpon,omitempty"`
+
+	// Action Actions to include; an event matches when its action is one of these.
+	Action *[]string `json:"action,omitempty" yaml:"action,omitempty"`
+
+	// Category Categories to include; an event matches when its category is one of these.
+	Category *[]string `json:"category,omitempty" yaml:"category,omitempty"`
+
+	// CreatedAfter Lower bound on `createdAt` (inclusive): only events recorded at or after this RFC 3339 timestamp are returned. Omit for no lower bound. Planned: the server applies this bound once meshkit and Cloud add the field (meshery/schemas#1397); until then it is accepted and ignored.
+	CreatedAfter *time.Time `json:"createdAfter,omitempty" yaml:"createdAfter,omitempty"`
+
+	// CreatedBefore Upper bound on `createdAt` (inclusive): only events recorded at or before this RFC 3339 timestamp are returned. Omit for no upper bound. Planned: the server applies this bound once meshkit and Cloud add the field (meshery/schemas#1397); until then it is accepted and ignored.
+	CreatedBefore *time.Time `json:"createdBefore,omitempty" yaml:"createdBefore,omitempty"`
+
+	// Limit Maximum number of events to return.
+	Limit *int `json:"limit,omitempty" yaml:"limit,omitempty"`
+
+	// Offset Number of matching events to skip.
+	Offset *int `json:"offset,omitempty" yaml:"offset,omitempty"`
+
+	// Order Sort direction, `asc` or `desc`.
+	Order *string `json:"order,omitempty" yaml:"order,omitempty"`
+
+	// Owner UUIDs of owners to filter events by.
+	Owner *[]uuid.UUID `json:"owner,omitempty" yaml:"owner,omitempty"`
+
+	// Provider Providers to include; an event matches when its provider is one of these.
+	Provider *[]string `json:"provider,omitempty" yaml:"provider,omitempty"`
+
+	// Search Free-text search over event fields.
+	Search *string `json:"search,omitempty" yaml:"search,omitempty"`
+
+	// Severity Severities to include; an event matches when its severity is one of these.
+	Severity *[]string `json:"severity,omitempty" yaml:"severity,omitempty"`
+
+	// SortOn Field the results are sorted on.
+	SortOn *string `json:"sortOn,omitempty" yaml:"sortOn,omitempty"`
+
+	// Status Read state to include, `read` or `unread`.
+	Status *string `json:"status,omitempty" yaml:"status,omitempty"`
+
+	// SystemID UUIDs of systems to filter events by.
+	SystemID             *[]uuid.UUID           `json:"systemId,omitempty" yaml:"systemId,omitempty"`
 	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
 }
 
@@ -652,9 +719,6 @@ type CurrentOrgId = string
 // EventId defines model for eventId.
 type EventId = uuid.UUID
 
-// Filter defines model for filter.
-type Filter = string
-
 // EventsScope defines model for eventsScope.
 type EventsScope string
 
@@ -666,6 +730,12 @@ type FeedCategory = string
 
 // Pagesize defines model for pagesize.
 type Pagesize = int
+
+// Filter defines model for filter.
+type Filter = string
+
+// GetEventsFilter defines model for getEventsFilter.
+type GetEventsFilter = string
 
 // Order defines model for order.
 type Order = string
@@ -1061,6 +1131,284 @@ func (a EventsAggregate) MarshalJSON() ([]byte, error) {
 		object["audit"], err = json.Marshal(a.Audit)
 		if err != nil {
 			return nil, fmt.Errorf("error marshaling 'audit': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
+
+// Getter for additional properties for EventsFilter. Returns the specified
+// element and whether it was found
+func (a EventsFilter) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for EventsFilter
+func (a *EventsFilter) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for EventsFilter to handle AdditionalProperties
+func (a *EventsFilter) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["actedUpon"]; found {
+		err = json.Unmarshal(raw, &a.ActedUpon)
+		if err != nil {
+			return fmt.Errorf("error reading 'actedUpon': %w", err)
+		}
+		delete(object, "actedUpon")
+	}
+
+	if raw, found := object["action"]; found {
+		err = json.Unmarshal(raw, &a.Action)
+		if err != nil {
+			return fmt.Errorf("error reading 'action': %w", err)
+		}
+		delete(object, "action")
+	}
+
+	if raw, found := object["category"]; found {
+		err = json.Unmarshal(raw, &a.Category)
+		if err != nil {
+			return fmt.Errorf("error reading 'category': %w", err)
+		}
+		delete(object, "category")
+	}
+
+	if raw, found := object["createdAfter"]; found {
+		err = json.Unmarshal(raw, &a.CreatedAfter)
+		if err != nil {
+			return fmt.Errorf("error reading 'createdAfter': %w", err)
+		}
+		delete(object, "createdAfter")
+	}
+
+	if raw, found := object["createdBefore"]; found {
+		err = json.Unmarshal(raw, &a.CreatedBefore)
+		if err != nil {
+			return fmt.Errorf("error reading 'createdBefore': %w", err)
+		}
+		delete(object, "createdBefore")
+	}
+
+	if raw, found := object["limit"]; found {
+		err = json.Unmarshal(raw, &a.Limit)
+		if err != nil {
+			return fmt.Errorf("error reading 'limit': %w", err)
+		}
+		delete(object, "limit")
+	}
+
+	if raw, found := object["offset"]; found {
+		err = json.Unmarshal(raw, &a.Offset)
+		if err != nil {
+			return fmt.Errorf("error reading 'offset': %w", err)
+		}
+		delete(object, "offset")
+	}
+
+	if raw, found := object["order"]; found {
+		err = json.Unmarshal(raw, &a.Order)
+		if err != nil {
+			return fmt.Errorf("error reading 'order': %w", err)
+		}
+		delete(object, "order")
+	}
+
+	if raw, found := object["owner"]; found {
+		err = json.Unmarshal(raw, &a.Owner)
+		if err != nil {
+			return fmt.Errorf("error reading 'owner': %w", err)
+		}
+		delete(object, "owner")
+	}
+
+	if raw, found := object["provider"]; found {
+		err = json.Unmarshal(raw, &a.Provider)
+		if err != nil {
+			return fmt.Errorf("error reading 'provider': %w", err)
+		}
+		delete(object, "provider")
+	}
+
+	if raw, found := object["search"]; found {
+		err = json.Unmarshal(raw, &a.Search)
+		if err != nil {
+			return fmt.Errorf("error reading 'search': %w", err)
+		}
+		delete(object, "search")
+	}
+
+	if raw, found := object["severity"]; found {
+		err = json.Unmarshal(raw, &a.Severity)
+		if err != nil {
+			return fmt.Errorf("error reading 'severity': %w", err)
+		}
+		delete(object, "severity")
+	}
+
+	if raw, found := object["sortOn"]; found {
+		err = json.Unmarshal(raw, &a.SortOn)
+		if err != nil {
+			return fmt.Errorf("error reading 'sortOn': %w", err)
+		}
+		delete(object, "sortOn")
+	}
+
+	if raw, found := object["status"]; found {
+		err = json.Unmarshal(raw, &a.Status)
+		if err != nil {
+			return fmt.Errorf("error reading 'status': %w", err)
+		}
+		delete(object, "status")
+	}
+
+	if raw, found := object["systemId"]; found {
+		err = json.Unmarshal(raw, &a.SystemID)
+		if err != nil {
+			return fmt.Errorf("error reading 'systemId': %w", err)
+		}
+		delete(object, "systemId")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for EventsFilter to handle AdditionalProperties
+func (a EventsFilter) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.ActedUpon != nil {
+		object["actedUpon"], err = json.Marshal(a.ActedUpon)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'actedUpon': %w", err)
+		}
+	}
+
+	if a.Action != nil {
+		object["action"], err = json.Marshal(a.Action)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'action': %w", err)
+		}
+	}
+
+	if a.Category != nil {
+		object["category"], err = json.Marshal(a.Category)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'category': %w", err)
+		}
+	}
+
+	if a.CreatedAfter != nil {
+		object["createdAfter"], err = json.Marshal(a.CreatedAfter)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'createdAfter': %w", err)
+		}
+	}
+
+	if a.CreatedBefore != nil {
+		object["createdBefore"], err = json.Marshal(a.CreatedBefore)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'createdBefore': %w", err)
+		}
+	}
+
+	if a.Limit != nil {
+		object["limit"], err = json.Marshal(a.Limit)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'limit': %w", err)
+		}
+	}
+
+	if a.Offset != nil {
+		object["offset"], err = json.Marshal(a.Offset)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'offset': %w", err)
+		}
+	}
+
+	if a.Order != nil {
+		object["order"], err = json.Marshal(a.Order)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'order': %w", err)
+		}
+	}
+
+	if a.Owner != nil {
+		object["owner"], err = json.Marshal(a.Owner)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'owner': %w", err)
+		}
+	}
+
+	if a.Provider != nil {
+		object["provider"], err = json.Marshal(a.Provider)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'provider': %w", err)
+		}
+	}
+
+	if a.Search != nil {
+		object["search"], err = json.Marshal(a.Search)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'search': %w", err)
+		}
+	}
+
+	if a.Severity != nil {
+		object["severity"], err = json.Marshal(a.Severity)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'severity': %w", err)
+		}
+	}
+
+	if a.SortOn != nil {
+		object["sortOn"], err = json.Marshal(a.SortOn)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'sortOn': %w", err)
+		}
+	}
+
+	if a.Status != nil {
+		object["status"], err = json.Marshal(a.Status)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'status': %w", err)
+		}
+	}
+
+	if a.SystemID != nil {
+		object["systemId"], err = json.Marshal(a.SystemID)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'systemId': %w", err)
 		}
 	}
 

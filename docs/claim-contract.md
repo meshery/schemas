@@ -59,7 +59,13 @@ keep their `resourceId` as history after the resource is gone.
 
 A claim answers one question: is someone already acting on this resource? It
 does not answer whether the resource is ready to act on. A provider does not
-refuse a claim because of a resource's own domain state.
+refuse a claim because of a resource's own domain state, with one exception the
+schedule contract makes: a schedule that is disabled, paused (itself or by the
+organization pause) or `cancelled` is refused with `409`, so those controls hold
+even against a worker that never reads them
+([schedule-contract.md](schedule-contract.md)). Taking a schedule's claim also
+sets its `status` to `running`, and its release records `lastOutcome` and
+`lastOutcomeEventId` on the schedule.
 Readiness belongs to the resource's construct or to the client that acts. For
 example, a content item reply waits until its parent's link was read back.
 That wait is the client's check, made after it holds the claim, and not a claim

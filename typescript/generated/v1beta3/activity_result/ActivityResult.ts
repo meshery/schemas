@@ -3,7 +3,61 @@
  * Do not make direct changes to the file.
  */
 
-export type paths = Record<string, never>;
+export interface paths {
+    "/api/analytics/activity-results/{contentItemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the result of a content item
+         * @description Assembles the result of one live content item of the session
+         *     organization, the same result the posting client's `analytics
+         *     activity` assembles. One entry per profile and platform the item
+         *     addresses, narrowed by `profile` and `platform` when sent. The join
+         *     rules:
+         *     - Delivery: the item's recorded outcome (`date_promoted` and
+         *       `promotion_link`) is `recorded` evidence. The delivering run is the
+         *       organization's `post` or `comment` run record of that profile and
+         *       platform that ended closest after the recorded `date_promoted`
+         *       stamp, within 6 hours (60 seconds of slack before it). An item that
+         *       has not gone out shows the latest failed run since it was due (the
+         *       last 30 days when it has no due time), with its error and a fix.
+         *       Only run records that match the item contribute, so the result
+         *       never lists another item's runs.
+         *     - Reception: the latest `activity-metrics` reading whose
+         *       `activityRef` is the URN in the item's `promotion_link`, LinkedIn
+         *       only, compared with the median of the same subject's other
+         *       activities when at least 3 exist (otherwise `comparison` is null).
+         *     - Follower change: the subject's `analytics-history` reading on or
+         *       before the delivery day against the first reading at least 7 days
+         *       after it.
+         *     Authorization: View Ledger Entries (`analytics:read`) covers the whole
+         *     join, the content item and run records included. The result is about
+         *     one item of the organization's own queue, and the run facts it shows
+         *     (`runId`, `attemptedAt`, `durationSeconds`, `error`, `fix`) are only
+         *     those of the run that delivered or attempted that item, which members
+         *     already see as its delivery. The run join is organization-wide, not
+         *     limited to the caller's own runs, because one desktop often posts the
+         *     organization's queue.
+         *     `activityId` is the item's row number as a string and
+         *     `contentItemId` its ID. An `X-Current-Orgid` or `contentItemId` that
+         *     is not a UUID answers 400; an ID that names no live content item of
+         *     the organization answers 404, the same answer as another
+         *     organization's item.
+         */
+        get: operations["getActivityResult"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
@@ -31,6 +85,11 @@ export interface components {
              * @description When this result was assembled.
              */
             generatedAt: string;
+            /**
+             * Format: uuid
+             * @description The content item the result describes, when the activity is a content item. A client that assembles a result locally may leave it out.
+             */
+            contentItemId?: string;
             /** @description One entry per profile and platform the activity is addressed to. */
             entries: {
                 /** @description Profile the entry is for. */
@@ -131,7 +190,11 @@ export interface components {
                      * @description Per-activity engagement figures. The known keys are declared and are
                      *     null when the source did not report them, never zero. A
                      *     platform-specific figure not listed here is carried under its own key
-                     *     only when it was reported.
+                     *     only when it was reported, and its value is a number. The schema
+                     *     leaves the extra keys untyped (`additionalProperties: true`) because
+                     *     a typed index signature cannot hold the declared optional, nullable
+                     *     keys in generated TypeScript; readers check an extra figure is a
+                     *     number before using it.
                      */
                     metrics?: {
                         /** @description Times the activity was shown. */
@@ -155,7 +218,7 @@ export interface components {
                         /** @description Engagements divided by impressions, as a fraction. */
                         engagementRate?: number | null;
                     } & {
-                        [key: string]: number;
+                        [key: string]: unknown;
                     };
                     /**
                      * @description Derived. How this activity's figures compare with the same subject's
@@ -174,7 +237,11 @@ export interface components {
                          * @description Per-activity engagement figures. The known keys are declared and are
                          *     null when the source did not report them, never zero. A
                          *     platform-specific figure not listed here is carried under its own key
-                         *     only when it was reported.
+                         *     only when it was reported, and its value is a number. The schema
+                         *     leaves the extra keys untyped (`additionalProperties: true`) because
+                         *     a typed index signature cannot hold the declared optional, nullable
+                         *     keys in generated TypeScript; readers check an extra figure is a
+                         *     number before using it.
                          */
                         median: {
                             /** @description Times the activity was shown. */
@@ -198,13 +265,17 @@ export interface components {
                             /** @description Engagements divided by impressions, as a fraction. */
                             engagementRate?: number | null;
                         } & {
-                            [key: string]: number;
+                            [key: string]: unknown;
                         };
                         /**
                          * @description Per-activity engagement figures. The known keys are declared and are
                          *     null when the source did not report them, never zero. A
                          *     platform-specific figure not listed here is carried under its own key
-                         *     only when it was reported.
+                         *     only when it was reported, and its value is a number. The schema
+                         *     leaves the extra keys untyped (`additionalProperties: true`) because
+                         *     a typed index signature cannot hold the declared optional, nullable
+                         *     keys in generated TypeScript; readers check an extra figure is a
+                         *     number before using it.
                          */
                         ratio: {
                             /** @description Times the activity was shown. */
@@ -228,7 +299,7 @@ export interface components {
                             /** @description Engagements divided by impressions, as a fraction. */
                             engagementRate?: number | null;
                         } & {
-                            [key: string]: number;
+                            [key: string]: unknown;
                         };
                     } | null;
                 };
@@ -382,7 +453,11 @@ export interface components {
                  * @description Per-activity engagement figures. The known keys are declared and are
                  *     null when the source did not report them, never zero. A
                  *     platform-specific figure not listed here is carried under its own key
-                 *     only when it was reported.
+                 *     only when it was reported, and its value is a number. The schema
+                 *     leaves the extra keys untyped (`additionalProperties: true`) because
+                 *     a typed index signature cannot hold the declared optional, nullable
+                 *     keys in generated TypeScript; readers check an extra figure is a
+                 *     number before using it.
                  */
                 metrics?: {
                     /** @description Times the activity was shown. */
@@ -406,7 +481,7 @@ export interface components {
                     /** @description Engagements divided by impressions, as a fraction. */
                     engagementRate?: number | null;
                 } & {
-                    [key: string]: number;
+                    [key: string]: unknown;
                 };
                 /**
                  * @description Derived. How this activity's figures compare with the same subject's
@@ -425,7 +500,11 @@ export interface components {
                      * @description Per-activity engagement figures. The known keys are declared and are
                      *     null when the source did not report them, never zero. A
                      *     platform-specific figure not listed here is carried under its own key
-                     *     only when it was reported.
+                     *     only when it was reported, and its value is a number. The schema
+                     *     leaves the extra keys untyped (`additionalProperties: true`) because
+                     *     a typed index signature cannot hold the declared optional, nullable
+                     *     keys in generated TypeScript; readers check an extra figure is a
+                     *     number before using it.
                      */
                     median: {
                         /** @description Times the activity was shown. */
@@ -449,13 +528,17 @@ export interface components {
                         /** @description Engagements divided by impressions, as a fraction. */
                         engagementRate?: number | null;
                     } & {
-                        [key: string]: number;
+                        [key: string]: unknown;
                     };
                     /**
                      * @description Per-activity engagement figures. The known keys are declared and are
                      *     null when the source did not report them, never zero. A
                      *     platform-specific figure not listed here is carried under its own key
-                     *     only when it was reported.
+                     *     only when it was reported, and its value is a number. The schema
+                     *     leaves the extra keys untyped (`additionalProperties: true`) because
+                     *     a typed index signature cannot hold the declared optional, nullable
+                     *     keys in generated TypeScript; readers check an extra figure is a
+                     *     number before using it.
                      */
                     ratio: {
                         /** @description Times the activity was shown. */
@@ -479,7 +562,7 @@ export interface components {
                         /** @description Engagements divided by impressions, as a fraction. */
                         engagementRate?: number | null;
                     } & {
-                        [key: string]: number;
+                        [key: string]: unknown;
                     };
                 } | null;
             };
@@ -611,7 +694,11 @@ export interface components {
          * @description Per-activity engagement figures. The known keys are declared and are
          *     null when the source did not report them, never zero. A
          *     platform-specific figure not listed here is carried under its own key
-         *     only when it was reported.
+         *     only when it was reported, and its value is a number. The schema
+         *     leaves the extra keys untyped (`additionalProperties: true`) because
+         *     a typed index signature cannot hold the declared optional, nullable
+         *     keys in generated TypeScript; readers check an extra figure is a
+         *     number before using it.
          */
         ActivityMetrics: {
             /** @description Times the activity was shown. */
@@ -635,7 +722,7 @@ export interface components {
             /** @description Engagements divided by impressions, as a fraction. */
             engagementRate?: number | null;
         } & {
-            [key: string]: number;
+            [key: string]: unknown;
         };
         /**
          * @description Derived. How this activity's figures compare with the same subject's
@@ -654,7 +741,11 @@ export interface components {
              * @description Per-activity engagement figures. The known keys are declared and are
              *     null when the source did not report them, never zero. A
              *     platform-specific figure not listed here is carried under its own key
-             *     only when it was reported.
+             *     only when it was reported, and its value is a number. The schema
+             *     leaves the extra keys untyped (`additionalProperties: true`) because
+             *     a typed index signature cannot hold the declared optional, nullable
+             *     keys in generated TypeScript; readers check an extra figure is a
+             *     number before using it.
              */
             median: {
                 /** @description Times the activity was shown. */
@@ -678,13 +769,17 @@ export interface components {
                 /** @description Engagements divided by impressions, as a fraction. */
                 engagementRate?: number | null;
             } & {
-                [key: string]: number;
+                [key: string]: unknown;
             };
             /**
              * @description Per-activity engagement figures. The known keys are declared and are
              *     null when the source did not report them, never zero. A
              *     platform-specific figure not listed here is carried under its own key
-             *     only when it was reported.
+             *     only when it was reported, and its value is a number. The schema
+             *     leaves the extra keys untyped (`additionalProperties: true`) because
+             *     a typed index signature cannot hold the declared optional, nullable
+             *     keys in generated TypeScript; readers check an extra figure is a
+             *     number before using it.
              */
             ratio: {
                 /** @description Times the activity was shown. */
@@ -708,7 +803,7 @@ export interface components {
                 /** @description Engagements divided by impressions, as a fraction. */
                 engagementRate?: number | null;
             } & {
-                [key: string]: number;
+                [key: string]: unknown;
             };
         } | null;
         /**
@@ -744,7 +839,11 @@ export interface components {
              * @description Per-activity engagement figures. The known keys are declared and are
              *     null when the source did not report them, never zero. A
              *     platform-specific figure not listed here is carried under its own key
-             *     only when it was reported.
+             *     only when it was reported, and its value is a number. The schema
+             *     leaves the extra keys untyped (`additionalProperties: true`) because
+             *     a typed index signature cannot hold the declared optional, nullable
+             *     keys in generated TypeScript; readers check an extra figure is a
+             *     number before using it.
              */
             metrics?: {
                 /** @description Times the activity was shown. */
@@ -768,7 +867,7 @@ export interface components {
                 /** @description Engagements divided by impressions, as a fraction. */
                 engagementRate?: number | null;
             } & {
-                [key: string]: number;
+                [key: string]: unknown;
             };
             /**
              * @description Derived. How this activity's figures compare with the same subject's
@@ -787,7 +886,11 @@ export interface components {
                  * @description Per-activity engagement figures. The known keys are declared and are
                  *     null when the source did not report them, never zero. A
                  *     platform-specific figure not listed here is carried under its own key
-                 *     only when it was reported.
+                 *     only when it was reported, and its value is a number. The schema
+                 *     leaves the extra keys untyped (`additionalProperties: true`) because
+                 *     a typed index signature cannot hold the declared optional, nullable
+                 *     keys in generated TypeScript; readers check an extra figure is a
+                 *     number before using it.
                  */
                 median: {
                     /** @description Times the activity was shown. */
@@ -811,13 +914,17 @@ export interface components {
                     /** @description Engagements divided by impressions, as a fraction. */
                     engagementRate?: number | null;
                 } & {
-                    [key: string]: number;
+                    [key: string]: unknown;
                 };
                 /**
                  * @description Per-activity engagement figures. The known keys are declared and are
                  *     null when the source did not report them, never zero. A
                  *     platform-specific figure not listed here is carried under its own key
-                 *     only when it was reported.
+                 *     only when it was reported, and its value is a number. The schema
+                 *     leaves the extra keys untyped (`additionalProperties: true`) because
+                 *     a typed index signature cannot hold the declared optional, nullable
+                 *     keys in generated TypeScript; readers check an extra figure is a
+                 *     number before using it.
                  */
                 ratio: {
                     /** @description Times the activity was shown. */
@@ -841,7 +948,7 @@ export interface components {
                     /** @description Engagements divided by impressions, as a fraction. */
                     engagementRate?: number | null;
                 } & {
-                    [key: string]: number;
+                    [key: string]: unknown;
                 };
             } | null;
         };
@@ -904,11 +1011,580 @@ export interface components {
             followers: number;
         } | null;
     };
-    responses: never;
-    parameters: never;
+    responses: {
+        /** @description Invalid request body or request param */
+        400: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "text/plain": string;
+            };
+        };
+        /** @description Expired JWT token used or insufficient privilege */
+        401: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "text/plain": string;
+            };
+        };
+        /** @description Forbidden */
+        403: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "text/plain": string;
+            };
+        };
+        /** @description Result not found */
+        404: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "text/plain": string;
+            };
+        };
+        /** @description Internal server error */
+        500: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "text/plain": string;
+            };
+        };
+        /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
+        OrganizationSelectionRequired: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /**
+                     * @description Machine-readable reason. Always `organization_selection_required` for this body.
+                     * @enum {string}
+                     */
+                    code: "organization_selection_required";
+                    /** @description The sentence the caller is shown. */
+                    message: string;
+                    /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
+                    choices: {
+                        /**
+                         * Format: uuid
+                         * @description Organization ID.
+                         */
+                        id: string;
+                        /** @description Name of the organization. */
+                        name: string;
+                        /** @description Description of the organization. */
+                        description: string;
+                    }[];
+                };
+            };
+        };
+        /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
+        MeshkitError429: {
+            headers: {
+                /** @description Number of seconds the caller must wait before retrying. */
+                "Retry-After": number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @description The sentence the caller is shown. */
+                    error: string;
+                    /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                    code?: string;
+                    /**
+                     * @description MeshKit severity name. Omitted when MeshKit reports none.
+                     * @enum {string}
+                     */
+                    severity?: "emergency" | "alert" | "critical" | "fatal";
+                    /** @description MeshKit's probable causes of the error. */
+                    probableCause?: string[];
+                    /** @description MeshKit's suggested remediations for the error. */
+                    suggestedRemediation?: string[];
+                    /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                    planRequirement?: {
+                        /**
+                         * Format: uuid
+                         * @description The organization whose plan was checked, the acting organization of the call.
+                         */
+                        organizationId: string;
+                        /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                        feature?: string;
+                        /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                        featureTitle?: string;
+                        /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                        currentPlans: string[];
+                        /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                        eligiblePlans: string[];
+                        /**
+                         * Format: uri
+                         * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                         */
+                        upgradeUrl?: string;
+                        /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                        upgradeRoles: string[];
+                    };
+                };
+            };
+        };
+    };
+    parameters: {
+        /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+        currentOrgId: string;
+        /** @description The content item ID. */
+        contentItemId: string;
+        /** @description Only the entry of this profile, by the profile the item names. */
+        profile: string;
+        /** @description Only the entry on this platform (for example `linkedin`). */
+        platform: string;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
 }
 export type $defs = Record<string, never>;
-export type operations = Record<string, never>;
+export interface operations {
+    getActivityResult: {
+        parameters: {
+            query?: {
+                /** @description Only the entry of this profile, by the profile the item names. */
+                profile?: string;
+                /** @description Only the entry on this platform (for example `linkedin`). */
+                platform?: string;
+            };
+            header?: {
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                "X-Current-Orgid"?: string;
+            };
+            path: {
+                /** @description The content item ID. */
+                contentItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result of the content item */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Identifier of the activity the result describes (for a content item, its row number as a string). */
+                        activityId: string;
+                        /** @description What the activity does, such as post, repost, comment, like, connect or invite. */
+                        kind: string;
+                        /** @description Platform the activity targets (for example linkedin, x, bluesky). */
+                        platform: string;
+                        /** @description Short human-readable preview of the activity. */
+                        title?: string;
+                        /** @description The activity's queue state when the result was read (for example done, partial, pending, scheduled, draft). */
+                        state?: string;
+                        /**
+                         * Format: date-time
+                         * @description When this result was assembled.
+                         */
+                        generatedAt: string;
+                        /**
+                         * Format: uuid
+                         * @description The content item the result describes, when the activity is a content item. A client that assembles a result locally may leave it out.
+                         */
+                        contentItemId?: string;
+                        /** @description One entry per profile and platform the activity is addressed to. */
+                        entries: {
+                            /** @description Profile the entry is for. */
+                            profile: string;
+                            /** @description Platform the entry is for. */
+                            platform: string;
+                            /**
+                             * @description Whether the activity went out for this profile and platform, from the
+                             *     recorded outcome and the run log. Measured, never derived.
+                             */
+                            delivery: {
+                                /**
+                                 * @description delivered (it went out), unconfirmed (the action was taken but its
+                                 *     outcome could not be read), failed (the last attempt failed and it
+                                 *     has not gone out), scheduled (due later), pending (due and not yet
+                                 *     run), draft (not approved, so it will not run).
+                                 * @enum {string}
+                                 */
+                                status: "delivered" | "unconfirmed" | "failed" | "scheduled" | "pending" | "draft";
+                                /**
+                                 * @description What the status rests on: recorded (the outcome stored on the
+                                 *     activity), run (a run log entry), or none (nothing has happened yet).
+                                 * @enum {string}
+                                 */
+                                evidence: "recorded" | "run" | "none";
+                                /**
+                                 * Format: date-time
+                                 * @description When it went out, as recorded.
+                                 */
+                                deliveredAt?: string | null;
+                                /**
+                                 * Format: date-time
+                                 * @description When it is due, for a scheduled or pending activity.
+                                 */
+                                scheduledFor?: string | null;
+                                /** @description Link to the live item on the platform. */
+                                link?: string | null;
+                                /** @description Host name of the computer whose run delivered or attempted it. */
+                                computer?: string | null;
+                                /** @description The browser profile a run used on its computer, when one was mapped. Null when unknown. */
+                                browserProfile?: {
+                                    /** @description Browser profile directory name. */
+                                    directory: string;
+                                    /** @description Name the browser showed for the profile. */
+                                    displayName?: string;
+                                } | null;
+                                /** @description Run log identifier of the run that delivered or attempted it. */
+                                runId?: string | null;
+                                /**
+                                 * Format: date-time
+                                 * @description When the matched run ended.
+                                 */
+                                attemptedAt?: string | null;
+                                /** @description How long the matched run took. */
+                                durationSeconds?: number | null;
+                                /** @description The error the last failed attempt reported. */
+                                error?: string | null;
+                                /** @description What to do about a failed delivery. Null when nothing failed. */
+                                fix?: {
+                                    /** @description One plain sentence saying what to do next. */
+                                    summary: string;
+                                    /** @description A command line that performs the fix, when there is one. */
+                                    command?: string | null;
+                                } | null;
+                                /** @description Log file of the matched run, on the computer that ran it. */
+                                logPath?: string | null;
+                            };
+                            /**
+                             * @description How the activity was received. Measured figures with the date they were
+                             *     read, or collected false with a reason. Never zeros for missing data.
+                             */
+                            reception: {
+                                /** @description Whether any reception figures exist for this entry. */
+                                collected: boolean;
+                                /** @description Always true; reception figures are read from the platform, not computed. */
+                                measured: boolean;
+                                /**
+                                 * @description Why reception is not collected: platform (nothing collects reception
+                                 *     for this platform yet), notdelivered (it has not gone out),
+                                 *     nolink (no live link to match on), notmatched (no collected figures
+                                 *     match its link yet), unavailable (the store does not hold reception
+                                 *     figures).
+                                 * @enum {string}
+                                 */
+                                reason?: "platform" | "notdelivered" | "nolink" | "notmatched" | "unavailable";
+                                /** @description One plain sentence for a person explaining the reason. */
+                                message?: string;
+                                /** @description Account or page the figures belong to. */
+                                subject?: string;
+                                /** @description Where the figures came from, for example a platform analytics export. */
+                                source?: string;
+                                /**
+                                 * Format: date
+                                 * @description Date the figures were read; they do not change after it.
+                                 */
+                                asOf?: string | null;
+                                /**
+                                 * @description Per-activity engagement figures. The known keys are declared and are
+                                 *     null when the source did not report them, never zero. A
+                                 *     platform-specific figure not listed here is carried under its own key
+                                 *     only when it was reported, and its value is a number. The schema
+                                 *     leaves the extra keys untyped (`additionalProperties: true`) because
+                                 *     a typed index signature cannot hold the declared optional, nullable
+                                 *     keys in generated TypeScript; readers check an extra figure is a
+                                 *     number before using it.
+                                 */
+                                metrics?: {
+                                    /** @description Times the activity was shown. */
+                                    impressions?: number | null;
+                                    /** @description Views, for media activities. */
+                                    views?: number | null;
+                                    /** @description Views outside the platform. */
+                                    offsiteViews?: number | null;
+                                    /** @description Clicks on the activity. */
+                                    clicks?: number | null;
+                                    /** @description Clicks divided by impressions, as a fraction. */
+                                    clickThroughRate?: number | null;
+                                    /** @description Likes or reactions. */
+                                    likes?: number | null;
+                                    /** @description Comments. */
+                                    comments?: number | null;
+                                    /** @description Reposts or shares. */
+                                    reposts?: number | null;
+                                    /** @description Follows attributed to the activity. */
+                                    follows?: number | null;
+                                    /** @description Engagements divided by impressions, as a fraction. */
+                                    engagementRate?: number | null;
+                                } & {
+                                    [key: string]: unknown;
+                                };
+                                /**
+                                 * @description Derived. How this activity's figures compare with the same subject's
+                                 *     other activities: the median of each figure and this activity's ratio
+                                 *     to it. Null when there are too few other activities to compare with.
+                                 */
+                                comparison?: {
+                                    /**
+                                     * @description How the typical activity is computed.
+                                     * @enum {string}
+                                     */
+                                    basis: "median";
+                                    /** @description How many other activities the median is taken over. */
+                                    sampleSize: number;
+                                    /**
+                                     * @description Per-activity engagement figures. The known keys are declared and are
+                                     *     null when the source did not report them, never zero. A
+                                     *     platform-specific figure not listed here is carried under its own key
+                                     *     only when it was reported, and its value is a number. The schema
+                                     *     leaves the extra keys untyped (`additionalProperties: true`) because
+                                     *     a typed index signature cannot hold the declared optional, nullable
+                                     *     keys in generated TypeScript; readers check an extra figure is a
+                                     *     number before using it.
+                                     */
+                                    median: {
+                                        /** @description Times the activity was shown. */
+                                        impressions?: number | null;
+                                        /** @description Views, for media activities. */
+                                        views?: number | null;
+                                        /** @description Views outside the platform. */
+                                        offsiteViews?: number | null;
+                                        /** @description Clicks on the activity. */
+                                        clicks?: number | null;
+                                        /** @description Clicks divided by impressions, as a fraction. */
+                                        clickThroughRate?: number | null;
+                                        /** @description Likes or reactions. */
+                                        likes?: number | null;
+                                        /** @description Comments. */
+                                        comments?: number | null;
+                                        /** @description Reposts or shares. */
+                                        reposts?: number | null;
+                                        /** @description Follows attributed to the activity. */
+                                        follows?: number | null;
+                                        /** @description Engagements divided by impressions, as a fraction. */
+                                        engagementRate?: number | null;
+                                    } & {
+                                        [key: string]: unknown;
+                                    };
+                                    /**
+                                     * @description Per-activity engagement figures. The known keys are declared and are
+                                     *     null when the source did not report them, never zero. A
+                                     *     platform-specific figure not listed here is carried under its own key
+                                     *     only when it was reported, and its value is a number. The schema
+                                     *     leaves the extra keys untyped (`additionalProperties: true`) because
+                                     *     a typed index signature cannot hold the declared optional, nullable
+                                     *     keys in generated TypeScript; readers check an extra figure is a
+                                     *     number before using it.
+                                     */
+                                    ratio: {
+                                        /** @description Times the activity was shown. */
+                                        impressions?: number | null;
+                                        /** @description Views, for media activities. */
+                                        views?: number | null;
+                                        /** @description Views outside the platform. */
+                                        offsiteViews?: number | null;
+                                        /** @description Clicks on the activity. */
+                                        clicks?: number | null;
+                                        /** @description Clicks divided by impressions, as a fraction. */
+                                        clickThroughRate?: number | null;
+                                        /** @description Likes or reactions. */
+                                        likes?: number | null;
+                                        /** @description Comments. */
+                                        comments?: number | null;
+                                        /** @description Reposts or shares. */
+                                        reposts?: number | null;
+                                        /** @description Follows attributed to the activity. */
+                                        follows?: number | null;
+                                        /** @description Engagements divided by impressions, as a fraction. */
+                                        engagementRate?: number | null;
+                                    } & {
+                                        [key: string]: unknown;
+                                    };
+                                } | null;
+                            };
+                            /**
+                             * @description Derived. The subject's follower count at the reading before the activity
+                             *     and the first reading at least the stated number of days after it.
+                             *     Correlation only; it does not claim the activity caused the change.
+                             */
+                            followerChange: {
+                                /** @description Whether follower readings exist on both sides of the activity. */
+                                collected: boolean;
+                                /** @description Always true; the change is computed from two measured readings. */
+                                derived: boolean;
+                                /**
+                                 * @description Why there is no change: platform (followers are not collected for
+                                 *     this subject's platform), notdelivered, noreadings (no reading on
+                                 *     one side of the activity yet).
+                                 * @enum {string}
+                                 */
+                                reason?: "platform" | "notdelivered" | "noreadings";
+                                /** @description One plain sentence for a person explaining the reason. */
+                                message?: string;
+                                /** @description Account or page whose followers were read. */
+                                subject?: string;
+                                /** @description How the change is computed. */
+                                formula?: string;
+                                /** @description Days after the activity the later reading is taken from, at least. */
+                                windowDays?: number;
+                                /** @description One measured follower reading. Null when there is none. */
+                                before?: {
+                                    /**
+                                     * Format: date
+                                     * @description Date of the reading.
+                                     */
+                                    date: string;
+                                    /** @description Followers at that reading. */
+                                    followers: number;
+                                } | null;
+                                /** @description One measured follower reading. Null when there is none. */
+                                after?: {
+                                    /**
+                                     * Format: date
+                                     * @description Date of the reading.
+                                     */
+                                    date: string;
+                                    /** @description Followers at that reading. */
+                                    followers: number;
+                                } | null;
+                                /** @description after.followers minus before.followers. */
+                                change?: number | null;
+                            };
+                        }[];
+                    };
+                };
+            };
+            /** @description Invalid request body or request param */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expired JWT token used or insufficient privilege */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Machine-readable reason. Always `organization_selection_required` for this body.
+                         * @enum {string}
+                         */
+                        code: "organization_selection_required";
+                        /** @description The sentence the caller is shown. */
+                        message: string;
+                        /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
+                        choices: {
+                            /**
+                             * Format: uuid
+                             * @description Organization ID.
+                             */
+                            id: string;
+                            /** @description Name of the organization. */
+                            name: string;
+                            /** @description Description of the organization. */
+                            description: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
+            429: {
+                headers: {
+                    /** @description Number of seconds the caller must wait before retrying. */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+}

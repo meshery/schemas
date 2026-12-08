@@ -21,6 +21,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/entitlement/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the entitlement summary of the organization
+         * @description Returns the entitlement summary of the session organization. The
+         *     plan features are read as `getFeaturesByOrganization` reads them:
+         *     only subscriptions with status `active` or `trialing` entitle, a
+         *     feature that is not listed is not granted (a cap of 0, never
+         *     unlimited), two subscriptions granting the same feature keep the
+         *     larger quantity, and a cap quantity of 999999999999 means no cap
+         *     (`limit` null). `publishApprovalRequired` is the answer the content
+         *     item writes use for an AI app's write under an inherited approval
+         *     policy (docs/content-item-contract.md, two gates): true exactly when
+         *     the plan has publish approval. The daily AI app cap and the pending
+         *     media caps are the server's own, the same values the writes enforce,
+         *     and are answered with the caller's current usage:
+         *     `aiAppDailyItems.used` counts the organization's content items
+         *     created by an OAuth client since 00:00 UTC (deleted ones included),
+         *     `mediaPendingPerPerson.used` the caller's `pending` media assets in
+         *     the organization, and `mediaPendingPerClient.used` those of the
+         *     calling OAuth client (null when the token carries no OAuth client).
+         *     An `X-Current-Orgid` that is not a UUID answers 400.
+         */
+        get: operations["getEntitlementSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -118,6 +155,111 @@ export interface components {
          * @enum {string}
          */
         Currency: "usd";
+        /** @description What the session organization's plan grants, the caps it and the server apply, and how much of each is in use. Computed per request; nothing is stored. */
+        EntitlementSummary: {
+            /**
+             * Format: uuid
+             * @description The organization the summary describes.
+             */
+            organizationId: string;
+            /** @description The plan that entitles the organization; null when no active or trialing subscription does. */
+            plan: {
+                /**
+                 * Format: uuid
+                 * @description The plan ID.
+                 */
+                id: string;
+                /** @description The plan's display name as the provider names it. Not limited to PlanName, which lists only some plans. */
+                name: string;
+                /**
+                 * @description The status of the subscription that entitles the organization.
+                 * @enum {string}
+                 */
+                status: "active" | "trialing";
+            } | null;
+            /** @description The platforms the plan lets the organization publish to. Empty when no subscription entitles it. */
+            platforms: ("linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog")[];
+            /** @description Whether the plan lets the organization publish through browser automation. */
+            browserAutomation: boolean;
+            /** @description Whether the plan lets the organization run scheduled publishes. */
+            scheduler: boolean;
+            /** @description Whether the plan has publish approval, so a write by an AI app under an inherited approval policy lands held, with a pending request a person decides in the app. False until a plan grants publish approval. */
+            publishApprovalRequired: boolean;
+            /** @description A cap and how much of it is in use. */
+            profiles: {
+                /** @description The cap; null when there is no cap, 0 when nothing is granted. */
+                limit: number | null;
+                /** @description How much is in use now. It can exceed `limit` when the cap was lowered. */
+                used: number;
+            };
+            /** @description Computers each seat may publish from; null when the plan sets no cap, 0 when it grants none. */
+            devicesPerSeat: number | null;
+            /** @description A per-UTC-day cap, how much of it is used today, and when the count resets. */
+            aiAppDailyItems: {
+                /** @description The cap per UTC day; null when there is no cap. */
+                limit: number | null;
+                /** @description How much was used since 00:00 UTC today. */
+                used: number;
+                /**
+                 * Format: date-time
+                 * @description When the count resets, the next 00:00 UTC.
+                 */
+                resetsAt: string;
+            };
+            /** @description A cap and how much of it is in use. */
+            mediaPendingPerPerson: {
+                /** @description The cap; null when there is no cap, 0 when nothing is granted. */
+                limit: number | null;
+                /** @description How much is in use now. It can exceed `limit` when the cap was lowered. */
+                used: number;
+            };
+            /** @description The cap on unfinished (`pending`) media uploads one AI app may hold in the organization for the caller, and how many it holds. Null when the call does not come from an AI app. */
+            mediaPendingPerClient: {
+                /** @description The cap; null when there is no cap, 0 when nothing is granted. */
+                limit: number | null;
+                /** @description How much is in use now. It can exceed `limit` when the cap was lowered. */
+                used: number;
+            } | null;
+        };
+        /** @description The plan that entitles the organization; null when no active or trialing subscription does. */
+        EntitlementPlan: {
+            /**
+             * Format: uuid
+             * @description The plan ID.
+             */
+            id: string;
+            /** @description The plan's display name as the provider names it. Not limited to PlanName, which lists only some plans. */
+            name: string;
+            /**
+             * @description The status of the subscription that entitles the organization.
+             * @enum {string}
+             */
+            status: "active" | "trialing";
+        } | null;
+        /**
+         * @description A platform a plan can grant publishing to, spelled as a content item's `data.platform`.
+         * @enum {string}
+         */
+        EntitlementPlatform: "linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog";
+        /** @description A cap and how much of it is in use. */
+        EntitlementUsage: {
+            /** @description The cap; null when there is no cap, 0 when nothing is granted. */
+            limit: number | null;
+            /** @description How much is in use now. It can exceed `limit` when the cap was lowered. */
+            used: number;
+        };
+        /** @description A per-UTC-day cap, how much of it is used today, and when the count resets. */
+        EntitlementDailyUsage: {
+            /** @description The cap per UTC day; null when there is no cap. */
+            limit: number | null;
+            /** @description How much was used since 00:00 UTC today. */
+            used: number;
+            /**
+             * Format: date-time
+             * @description When the count resets, the next 00:00 UTC.
+             */
+            resetsAt: string;
+        };
     };
     responses: {
         /** @description Invalid request body or request param */
@@ -138,6 +280,24 @@ export interface components {
                 "text/plain": string;
             };
         };
+        /** @description Forbidden */
+        403: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "text/plain": string;
+            };
+        };
+        /** @description Result not found */
+        404: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "text/plain": string;
+            };
+        };
         /** @description Internal server error */
         500: {
             headers: {
@@ -147,8 +307,88 @@ export interface components {
                 "text/plain": string;
             };
         };
+        /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
+        OrganizationSelectionRequired: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /**
+                     * @description Machine-readable reason. Always `organization_selection_required` for this body.
+                     * @enum {string}
+                     */
+                    code: "organization_selection_required";
+                    /** @description The sentence the caller is shown. */
+                    message: string;
+                    /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
+                    choices: {
+                        /**
+                         * Format: uuid
+                         * @description Organization ID.
+                         */
+                        id: string;
+                        /** @description Name of the organization. */
+                        name: string;
+                        /** @description Description of the organization. */
+                        description: string;
+                    }[];
+                };
+            };
+        };
+        /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
+        MeshkitError429: {
+            headers: {
+                /** @description Number of seconds the caller must wait before retrying. */
+                "Retry-After": number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @description The sentence the caller is shown. */
+                    error: string;
+                    /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                    code?: string;
+                    /**
+                     * @description MeshKit severity name. Omitted when MeshKit reports none.
+                     * @enum {string}
+                     */
+                    severity?: "emergency" | "alert" | "critical" | "fatal";
+                    /** @description MeshKit's probable causes of the error. */
+                    probableCause?: string[];
+                    /** @description MeshKit's suggested remediations for the error. */
+                    suggestedRemediation?: string[];
+                    /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                    planRequirement?: {
+                        /**
+                         * Format: uuid
+                         * @description The organization whose plan was checked, the acting organization of the call.
+                         */
+                        organizationId: string;
+                        /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                        feature?: string;
+                        /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                        featureTitle?: string;
+                        /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                        currentPlans: string[];
+                        /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                        eligiblePlans: string[];
+                        /**
+                         * Format: uri
+                         * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                         */
+                        upgradeUrl?: string;
+                        /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                        upgradeRoles: string[];
+                    };
+                };
+            };
+        };
     };
-    parameters: never;
+    parameters: {
+        /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+        currentOrgId: string;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
@@ -224,6 +464,215 @@ export interface operations {
                 };
                 content: {
                     "text/plain": string;
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    getEntitlementSummary: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                "X-Current-Orgid"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entitlement summary of the organization */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description The organization the summary describes.
+                         */
+                        organizationId: string;
+                        /** @description The plan that entitles the organization; null when no active or trialing subscription does. */
+                        plan: {
+                            /**
+                             * Format: uuid
+                             * @description The plan ID.
+                             */
+                            id: string;
+                            /** @description The plan's display name as the provider names it. Not limited to PlanName, which lists only some plans. */
+                            name: string;
+                            /**
+                             * @description The status of the subscription that entitles the organization.
+                             * @enum {string}
+                             */
+                            status: "active" | "trialing";
+                        } | null;
+                        /** @description The platforms the plan lets the organization publish to. Empty when no subscription entitles it. */
+                        platforms: ("linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog")[];
+                        /** @description Whether the plan lets the organization publish through browser automation. */
+                        browserAutomation: boolean;
+                        /** @description Whether the plan lets the organization run scheduled publishes. */
+                        scheduler: boolean;
+                        /** @description Whether the plan has publish approval, so a write by an AI app under an inherited approval policy lands held, with a pending request a person decides in the app. False until a plan grants publish approval. */
+                        publishApprovalRequired: boolean;
+                        /** @description A cap and how much of it is in use. */
+                        profiles: {
+                            /** @description The cap; null when there is no cap, 0 when nothing is granted. */
+                            limit: number | null;
+                            /** @description How much is in use now. It can exceed `limit` when the cap was lowered. */
+                            used: number;
+                        };
+                        /** @description Computers each seat may publish from; null when the plan sets no cap, 0 when it grants none. */
+                        devicesPerSeat: number | null;
+                        /** @description A per-UTC-day cap, how much of it is used today, and when the count resets. */
+                        aiAppDailyItems: {
+                            /** @description The cap per UTC day; null when there is no cap. */
+                            limit: number | null;
+                            /** @description How much was used since 00:00 UTC today. */
+                            used: number;
+                            /**
+                             * Format: date-time
+                             * @description When the count resets, the next 00:00 UTC.
+                             */
+                            resetsAt: string;
+                        };
+                        /** @description A cap and how much of it is in use. */
+                        mediaPendingPerPerson: {
+                            /** @description The cap; null when there is no cap, 0 when nothing is granted. */
+                            limit: number | null;
+                            /** @description How much is in use now. It can exceed `limit` when the cap was lowered. */
+                            used: number;
+                        };
+                        /** @description The cap on unfinished (`pending`) media uploads one AI app may hold in the organization for the caller, and how many it holds. Null when the call does not come from an AI app. */
+                        mediaPendingPerClient: {
+                            /** @description The cap; null when there is no cap, 0 when nothing is granted. */
+                            limit: number | null;
+                            /** @description How much is in use now. It can exceed `limit` when the cap was lowered. */
+                            used: number;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Invalid request body or request param */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expired JWT token used or insufficient privilege */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Machine-readable reason. Always `organization_selection_required` for this body.
+                         * @enum {string}
+                         */
+                        code: "organization_selection_required";
+                        /** @description The sentence the caller is shown. */
+                        message: string;
+                        /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
+                        choices: {
+                            /**
+                             * Format: uuid
+                             * @description Organization ID.
+                             */
+                            id: string;
+                            /** @description Name of the organization. */
+                            name: string;
+                            /** @description Description of the organization. */
+                            description: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
+            429: {
+                headers: {
+                    /** @description Number of seconds the caller must wait before retrying. */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Internal server error */

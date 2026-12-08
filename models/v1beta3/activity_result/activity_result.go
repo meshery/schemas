@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/gofrs/uuid"
 	core "github.com/meshery/schemas/models/core"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
@@ -69,13 +70,21 @@ type ActivityComparison struct {
 	// Median Per-activity engagement figures. The known keys are declared and are
 	// null when the source did not report them, never zero. A
 	// platform-specific figure not listed here is carried under its own key
-	// only when it was reported.
+	// only when it was reported, and its value is a number. The schema
+	// leaves the extra keys untyped (`additionalProperties: true`) because
+	// a typed index signature cannot hold the declared optional, nullable
+	// keys in generated TypeScript; readers check an extra figure is a
+	// number before using it.
 	Median ActivityMetrics `json:"median" yaml:"median"`
 
 	// Ratio Per-activity engagement figures. The known keys are declared and are
 	// null when the source did not report them, never zero. A
 	// platform-specific figure not listed here is carried under its own key
-	// only when it was reported.
+	// only when it was reported, and its value is a number. The schema
+	// leaves the extra keys untyped (`additionalProperties: true`) because
+	// a typed index signature cannot hold the declared optional, nullable
+	// keys in generated TypeScript; readers check an extra figure is a
+	// number before using it.
 	Ratio ActivityMetrics `json:"ratio" yaml:"ratio"`
 
 	// SampleSize How many other activities the median is taken over.
@@ -205,7 +214,11 @@ type ActivityFollowerReading struct {
 // ActivityMetrics Per-activity engagement figures. The known keys are declared and are
 // null when the source did not report them, never zero. A
 // platform-specific figure not listed here is carried under its own key
-// only when it was reported.
+// only when it was reported, and its value is a number. The schema
+// leaves the extra keys untyped (`additionalProperties: true`) because
+// a typed index signature cannot hold the declared optional, nullable
+// keys in generated TypeScript; readers check an extra figure is a
+// number before using it.
 type ActivityMetrics struct {
 	// ClickThroughRate Clicks divided by impressions, as a fraction.
 	ClickThroughRate *float32 `json:"clickThroughRate" yaml:"clickThroughRate"`
@@ -235,8 +248,8 @@ type ActivityMetrics struct {
 	Reposts *float32 `json:"reposts" yaml:"reposts"`
 
 	// Views Views, for media activities.
-	Views                *float32           `json:"views" yaml:"views"`
-	AdditionalProperties map[string]float32 `json:"-" yaml:"-"`
+	Views                *float32               `json:"views" yaml:"views"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
 }
 
 // ActivityReception How the activity was received. Measured figures with the date they were
@@ -262,7 +275,11 @@ type ActivityReception struct {
 	// Metrics Per-activity engagement figures. The known keys are declared and are
 	// null when the source did not report them, never zero. A
 	// platform-specific figure not listed here is carried under its own key
-	// only when it was reported.
+	// only when it was reported, and its value is a number. The schema
+	// leaves the extra keys untyped (`additionalProperties: true`) because
+	// a typed index signature cannot hold the declared optional, nullable
+	// keys in generated TypeScript; readers check an extra figure is a
+	// number before using it.
 	Metrics *ActivityMetrics `json:"metrics,omitempty" yaml:"metrics,omitempty"`
 
 	// Reason Why reception is not collected: platform (nothing collects reception
@@ -308,6 +325,9 @@ type ActivityResult struct {
 	State       *string   `json:"state,omitempty" yaml:"state,omitempty"`
 	GeneratedAt core.Time `json:"generatedAt" yaml:"generatedAt"`
 
+	// ContentItemID The content item the result describes, when the activity is a content item. A client that assembles a result locally may leave it out.
+	ContentItemID *uuid.UUID `json:"contentItemId,omitempty" yaml:"contentItemId,omitempty"`
+
 	// Entries One entry per profile and platform the activity is addressed to.
 	Entries []ActivityResultEntry `json:"entries" yaml:"entries"`
 }
@@ -334,9 +354,27 @@ type ActivityResultEntry struct {
 	Reception ActivityReception `json:"reception" yaml:"reception"`
 }
 
+// ContentItemId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+type ContentItemId = core.Uuid
+
+// CurrentOrgId defines model for currentOrgId.
+type CurrentOrgId = string
+
+// Platform defines model for platform.
+type Platform = string
+
+// Profile defines model for profile.
+type Profile = string
+
+// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError429 = core.MeshkitError
+
+// CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
+type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError
+
 // Getter for additional properties for ActivityMetrics. Returns the specified
 // element and whether it was found
-func (a ActivityMetrics) Get(fieldName string) (value float32, found bool) {
+func (a ActivityMetrics) Get(fieldName string) (value interface{}, found bool) {
 	if a.AdditionalProperties != nil {
 		value, found = a.AdditionalProperties[fieldName]
 	}
@@ -344,9 +382,9 @@ func (a ActivityMetrics) Get(fieldName string) (value float32, found bool) {
 }
 
 // Setter for additional properties for ActivityMetrics
-func (a *ActivityMetrics) Set(fieldName string, value float32) {
+func (a *ActivityMetrics) Set(fieldName string, value interface{}) {
 	if a.AdditionalProperties == nil {
-		a.AdditionalProperties = make(map[string]float32)
+		a.AdditionalProperties = make(map[string]interface{})
 	}
 	a.AdditionalProperties[fieldName] = value
 }
@@ -440,9 +478,9 @@ func (a *ActivityMetrics) UnmarshalJSON(b []byte) error {
 	}
 
 	if len(object) != 0 {
-		a.AdditionalProperties = make(map[string]float32)
+		a.AdditionalProperties = make(map[string]interface{})
 		for fieldName, fieldBuf := range object {
-			var fieldVal float32
+			var fieldVal interface{}
 			err := json.Unmarshal(fieldBuf, &fieldVal)
 			if err != nil {
 				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
