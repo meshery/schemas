@@ -44,7 +44,7 @@ const fs = require("fs");
 const logger = require("./lib/logger");
 const paths = require("./lib/paths");
 const {
-  loadPermissionsSource, loadOAuthScopes,
+  loadPermissionsSource, loadOAuthScopes, loadOAuthVerifiedClients,
   generateTypeScriptFile,
   buildIndex,
   saveIndex,
@@ -164,12 +164,13 @@ async function main() {
 
 // Phase 1: build and save index (hash-based id)
 const scopes = loadOAuthScopes(csvContent, { gid: options.gid });
+const verifiedClients = loadOAuthVerifiedClients();
 const index = buildIndex(permissions);
 const indexPath = saveIndex(index);
 logger.info(`Saved permissions index: ${paths.relativePath(indexPath)}`);
 
 // Phase 2: generate TypeScript file from index
-const tsContent = generateTypeScriptFile(index.items, index.id, scopes);
+const tsContent = generateTypeScriptFile(index.items, index.id, scopes, verifiedClients);
 
 // Resolve output path
     let outputPath = options.output;

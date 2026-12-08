@@ -24,7 +24,10 @@ info:
       identity provider for. The decision body cannot widen or narrow it.
     - `client.verified` marks trust and never blocks. For a dynamically
       registered client it is true only when every redirect URI of the client
-      matches one operator-listed known-client entry. For an operator-managed
+      exactly matches an https redirect URI of one entry of the canonical
+      verified-client list (build/oauth-verified-clients.json), and the page
+      then shows that entry's name (`verifiedName`) in place of the client's
+      own. Loopback and custom-scheme redirects never count. For an operator-managed
       client (pre-registered by an operator through the identity provider's
       admin API) it is true when the operator set the verified mark in the
       client's identity-provider metadata, which only the admin API can write:
@@ -271,8 +274,11 @@ components:
         still gets the consent page, is not first-party and is not
         auto-accepted, and its name and logo are operator-set. `verified`
         marks trust and never blocks: for a dynamically registered client it
-        is true only when every redirect URI matches one operator-listed
-        known-client entry; for an operator-managed client it is true when the
+        is true only when every redirect URI exactly matches an https redirect
+        URI of one entry of the canonical verified-client list
+        (build/oauth-verified-clients.json), and `verifiedName` then carries
+        that entry's name; loopback and custom-scheme redirects never count.
+        For an operator-managed client it is true when the
         operator set the verified mark in the client's identity-provider
         metadata (admin-only; a client can never set or clear it). It is never
         derived from a self-asserted name or from the client ID, and an
@@ -376,9 +382,11 @@ components:
           type: boolean
           description: >-
             Marks trust and never blocks. For a dynamically registered client
-            it is true only when every redirect URI of the client matches one
-            operator-listed known-client entry (that entry's https hosts or
-            its app schemes). For an operator-managed client it is true when
+            it is true only when every redirect URI of the client exactly
+            matches (byte-for-byte, with no normalisation, wildcard or prefix
+            match) an https redirect URI of one entry of the canonical
+            verified-client list (build/oauth-verified-clients.json); custom
+            schemes and loopback addresses never count. For an operator-managed client it is true when
             the operator set the verified mark in the client's
             identity-provider metadata, which only the admin API can write; a
             client can never set or clear it. It is never derived from a
@@ -396,6 +404,18 @@ components:
           maxLength: 2048
           pattern: '^https://'
           x-order: 6
+        verifiedName:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: >-
+            The name of the verified-client list entry that every redirect URI
+            of a dynamically registered client exactly matches. Sent only when
+            `verified` is true for that reason; never the client's
+            self-asserted name. Omitted for every other client (an
+            operator-managed client's `clientName` is already operator-set).
+            The consent page shows it in place of `clientName`.
+          x-order: 7
     OauthConsentDecisionPayload:
       type: object
       additionalProperties: false

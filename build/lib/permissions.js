@@ -332,6 +332,91 @@ function generateTypeScriptScopeLines(scopes) {
 }
 
 /**
+ * Load the canonical verified-client list (build/oauth-verified-clients.json)
+ * @param {string} [filePath] - Path to oauth-verified-clients.json
+ * @returns {Array<{name: string, redirectUris: string[], sources: string[]}>} Entries in file order; throws when the file is missing or malformed, so generation fails closed
+ */
+function loadOAuthVerifiedClients(filePath) {
+  const file = filePath || paths.fromRoot("build/oauth-verified-clients.json");
+  if (!fs.existsSync(file)) {
+    throw new Error(`OAuth verified-client list not found: ${file}`);
+  }
+  const parsed = JSON.parse(fs.readFileSync(file, "utf-8"));
+  if (!Array.isArray(parsed.clients) || parsed.clients.length === 0) {
+    throw new Error(`OAuth verified-client list ${file} must have a non-empty "clients" array`);
+  }
+  return parsed.clients;
+}
+
+/**
+ * Generate the Go declarations for the verified-client list
+ * @param {Array} clients - Entries from loadOAuthVerifiedClients
+ * @returns {string[]} Go source lines
+ */
+function generateGoVerifiedClientLines(clients) {
+  if (!clients || clients.length === 0) return [];
+  const lines = [
+    "",
+    "// OAuthVerifiedClient is one entry of the canonical verified-client list",
+    "// (build/oauth-verified-clients.json). A dynamically registered client is",
+    "// verified only when every redirect URI exactly matches one of RedirectURIs of",
+    "// a single entry; Name is then the name the consent page shows.",
+    "type OAuthVerifiedClient struct {",
+    "\tName         string",
+    "\tRedirectURIs []string",
+    "}",
+    "",
+    "// OAuthVerifiedClients is the canonical verified-client list, in file order.",
+    "var OAuthVerifiedClients = []OAuthVerifiedClient{",
+  ];
+  for (const c of clients) {
+    lines.push("\t{");
+    lines.push(`\t\tName: ${JSON.stringify(c.name)},`);
+    lines.push("\t\tRedirectURIs: []string{");
+    for (const u of c.redirectUris) lines.push(`\t\t\t${JSON.stringify(u)},`);
+    lines.push("\t\t},");
+    lines.push("\t},");
+  }
+  lines.push("}");
+  lines.push("");
+  return lines;
+}
+
+/**
+ * Generate the TypeScript declarations for the verified-client list
+ * @param {Array} clients - Entries from loadOAuthVerifiedClients
+ * @returns {string[]} TypeScript source lines
+ */
+function generateTypeScriptVerifiedClientLines(clients) {
+  if (!clients || clients.length === 0) return [];
+  const lines = [
+    "/**",
+    " * The canonical verified-client list. A dynamically registered client is",
+    " * verified only when every redirect URI exactly matches one of the",
+    " * redirectUris of a single entry; name is then the name the consent page",
+    " * shows. Generated from build/oauth-verified-clients.json.",
+    " */",
+    "export const OAuthVerifiedClients = [",
+  ];
+  for (const c of clients) {
+    lines.push("  {");
+    lines.push(`    name: ${JSON.stringify(c.name)},`);
+    lines.push("    redirectUris: [");
+    for (const u of c.redirectUris) lines.push(`      ${JSON.stringify(u)},`);
+    lines.push("    ],");
+    lines.push("  },");
+  }
+  lines.push("] as const;");
+  lines.push("");
+  lines.push("/**");
+  lines.push(" * Type of one verified-client list entry.");
+  lines.push(" */");
+  lines.push("export type OAuthVerifiedClient = (typeof OAuthVerifiedClients)[number];");
+  lines.push("");
+  return lines;
+}
+
+/**
  * Load and parse permissions from a source (file path, URL, or Google Sheets)
  * @param {string} source - Local file path, URL, or Google Sheets URL
  * @param {Object} [options] - Load options
@@ -365,7 +450,7 @@ async function loadPermissionsSource(source, options = {}) {
  * @param {Array<{name: string, uuid: string, feature: string}>} permissions - Parsed permissions
  * @returns {string} Go file content
  */
-function generateGoFile(permissions, indexId, scopes = []) {
+function generateGoFile(permissions, indexId, scopes = [], verifiedClients = []) {
   const lines = [
     "// Package permissions contains auto-generated permission key constants.",
     "// This file is generated from permissions.csv - DO NOT EDIT MANUALLY.",
@@ -410,6 +495,7 @@ function generateGoFile(permissions, indexId, scopes = []) {
   lines.push(")");
   lines.push("");
   lines.push(...generateGoScopeLines(scopes));
+  lines.push(...generateGoVerifiedClientLines(verifiedClients));
 
   return lines.join("\n");
 }
@@ -428,7 +514,7 @@ function escapeJSDocComment(str) {
  * @param {Array<{name: string, uuid: string, feature: string}>} permissions - Parsed permissions
  * @returns {string} TypeScript file content
  */
-function generateTypeScriptFile(permissions, indexId, scopes = []) {
+function generateTypeScriptFile(permissions, indexId, scopes = [], verifiedClients = []) {
   const lines = [
     "/**",
     " * Permission key constants generated from permissions.csv",
@@ -546,6 +632,7 @@ function generateTypeScriptFile(permissions, indexId, scopes = []) {
   );
   lines.push("");
   lines.push(...generateTypeScriptScopeLines(scopes));
+  lines.push(...generateTypeScriptVerifiedClientLines(verifiedClients));
 
   return lines.join("\n");
 }
@@ -643,6 +730,7 @@ module.exports = {
   resolveOAuthScopes,
   forbiddenScopeKeyReason,
   loadOAuthScopes,
+  loadOAuthVerifiedClients,
   loadPermissionsSource,
   loadPermissions,
   generateGoFile,
