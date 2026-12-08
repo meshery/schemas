@@ -1,5 +1,5 @@
 /**
- * Permission key constants generated from permissions.csv
+ * Permission key constants generated from permissions.csv and build/oauth-verified-clients.json
  * This file is auto-generated - DO NOT EDIT MANUALLY.
  * To regenerate, run: node build/generate-permissions-ts.js
  */
@@ -7733,3 +7733,36 @@ export const OAuthScopes = {
  * Type representing all valid OAuth scope strings.
  */
 export type OAuthScope = keyof typeof OAuthScopes;
+
+/**
+ * The canonical verified-client list. A dynamically registered client is
+ * verified only when every redirect URI exactly matches one of the
+ * redirectUris of a single entry; name is then the name the consent page
+ * shows. Generated from build/oauth-verified-clients.json.
+ */
+export const OAuthVerifiedClients = [
+  {
+    name: "Cursor",
+    redirectUris: [
+      "https://www.cursor.com/agents/mcp/oauth/callback",
+      "https://www.cursor.com/bot/mcp/oauth/callback",
+    ],
+  },
+  {
+    name: "Claude",
+    redirectUris: [
+      "https://claude.ai/api/mcp/auth_callback",
+    ],
+  },
+  {
+    name: "ChatGPT",
+    redirectUris: [
+      "https://chatgpt.com/connector_platform_oauth_redirect",
+    ],
+  },
+] as const;
+
+/**
+ * Type of one verified-client list entry.
+ */
+export type OAuthVerifiedClient = (typeof OAuthVerifiedClients)[number];
