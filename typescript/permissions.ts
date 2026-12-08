@@ -1,5 +1,5 @@
 /**
- * Permission key constants generated from permissions.csv
+ * Permission key constants generated from permissions.csv and build/oauth-verified-clients.json
  * This file is auto-generated - DO NOT EDIT MANUALLY.
  * To regenerate, run: node build/generate-permissions-ts.js
  */
@@ -7758,12 +7758,6 @@ export const OAuthVerifiedClients = [
     name: "ChatGPT",
     redirectUris: [
       "https://chatgpt.com/connector_platform_oauth_redirect",
-    ],
-  },
-  {
-    name: "VS Code",
-    redirectUris: [
-      "https://vscode.dev/redirect",
     ],
   },
 ] as const;

@@ -80,10 +80,17 @@ response of the authentication middleware.
   exactly matches an https redirect URI of one entry of the canonical
   verified-client list, [`build/oauth-verified-clients.json`](../build/oauth-verified-clients.json).
   The match is byte-for-byte string equality: no normalisation, no wildcard and
-  no prefix match. Custom schemes (`cursor://`, `vscode://`) and loopback
-  addresses (`localhost`, `127.0.0.0/8`, `[::1]`) never count. A client that
-  registers a listed client's name, or only some of its redirect targets
-  alongside its own, is not verified. The list only decides the mark and the
+  no prefix match. A client that registers any loopback address (`localhost`,
+  `127.0.0.0/8`, `[::1]`) or custom-scheme (`cursor://`, `vscode://`) redirect
+  URI is not verified, even beside listed URIs, and a client with no redirect
+  URI is not verified. A client that registers a listed client's name, or only
+  some of its redirect targets alongside its own, is not verified. App schemes
+  and host-only matching never verify. A listed URI must be the vendor's final
+  server-side callback, never a relay or redirect page that forwards to a
+  destination taken from request parameters (a relay such as a code-forwarding
+  redirect page would let any client borrow the mark). The mark attests only
+  that the authorization code returns to that vendor's platform, not which
+  connector or server on that platform uses the token. The list only decides the mark and the
   name shown: it never blocks a client and adds no redirect, scheme or host
   restriction. For an
   operator-managed client it is true when the operator set the verified mark in
@@ -122,7 +129,18 @@ generate-permissions` emits it as `OAuthVerifiedClients` (Go, package
 and `tests/oauth-verified-clients.test.js` enforce the entry rules (https only,
 no port, query, fragment, wildcard, userinfo, loopback or IP literal; no
 redirect URI or name listed twice) and that the generated output equals the
-file. Adding a client is a change to that file alone, with its source cited.
+file. The rules are enforced once, at generation: `loadOAuthVerifiedClients`
+in `build/lib/permissions.js` throws on an invalid file (only `name`,
+`redirectUris` and `sources` per entry; a lowercase ASCII host that is not an IP
+address in any form, `localhost` or `*.localhost`; no userinfo, port, query,
+fragment or wildcard; a path with no `%`, `..` or backslash; at least one https
+source per entry). Adding a client means: edit
+`build/oauth-verified-clients.json` with its source cited, run `make
+generate-permissions` (that is `node build/generate-permission-golang.js` and
+`node build/generate-permissions-ts.js`, then `make test-oauth-scopes` and
+`make test-oauth-verified-clients`), commit the regenerated
+`models/permissions/permissions.go` and `typescript/permissions.ts`, release
+the schemas, then bump the consumers.
 
 `logoUri` is an `https` URL (at most 2048 characters) of the client's logo
 image. It is sent only for an operator-managed client whose operator set one,

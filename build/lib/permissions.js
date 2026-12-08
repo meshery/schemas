@@ -341,9 +341,90 @@ function loadOAuthVerifiedClients(filePath) {
   if (!fs.existsSync(file)) {
     throw new Error(`OAuth verified-client list not found: ${file}`);
   }
-  const parsed = JSON.parse(fs.readFileSync(file, "utf-8"));
+  return validateOAuthVerifiedClients(JSON.parse(fs.readFileSync(file, "utf-8")), file);
+}
+
+/**
+ * Return every rule a listed redirect URI breaks (empty when it is valid).
+ * A listed URI is the vendor's final https callback: absolute, lowercase ASCII
+ * host, no IP literal in any form, no localhost, userinfo, port, query,
+ * fragment or wildcard, and a path with no percent-escape, "..", or backslash.
+ * @param {string} uri - Redirect URI as written in the file
+ * @returns {string[]} Violations
+ */
+function oauthVerifiedRedirectUriViolations(uri) {
+  if (typeof uri !== "string") return ["not a string"];
+  const m = /^https:\/\/([^/?#]*)(.*)$/.exec(uri);
+  if (!m) return ["not an absolute https URL"];
+  const [, authority, rest] = m;
+  const out = [];
+  if (uri.includes("*")) out.push("wildcard");
+  if (authority.includes("@")) out.push("userinfo");
+  const host = authority.includes("@") ? authority.slice(authority.lastIndexOf("@") + 1) : authority;
+  if (host.startsWith("[") || host.includes(":")) {
+    out.push(host.startsWith("[") ? "IPv6 literal" : "port");
+  }
+  const bare = host.replace(/:.*$/, "");
+  if (!bare) out.push("no host");
+  if (/[^\x21-\x7e]/.test(bare)) out.push("host is not ASCII");
+  if (bare !== bare.toLowerCase()) out.push("host is not lowercase");
+  if (bare.endsWith(".")) out.push("host has a trailing dot");
+  if (bare === "localhost" || bare.endsWith(".localhost")) out.push("loopback name");
+  // Dotted, hex, octal or integer IPv4 forms: every label numeric or 0x-hex.
+  const labels = bare.toLowerCase().split(".");
+  if (labels.every((l) => /^(0x[0-9a-f]*|\d+)$/.test(l))) out.push("IP literal");
+  if (rest.includes("?")) out.push("query");
+  if (rest.includes("#")) out.push("fragment");
+  const pathOnly = rest.split(/[?#]/)[0];
+  if (pathOnly.includes("%")) out.push("percent-escape in path");
+  if (pathOnly.includes("\\")) out.push("backslash in path");
+  if (pathOnly.split("/").includes("..")) out.push("dot-dot segment in path");
+  return out;
+}
+
+/**
+ * Validate a parsed verified-client list. Throws on the first invalid entry so
+ * generation fails closed; this is the one place the rules are enforced.
+ * @param {Object} parsed - Parsed oauth-verified-clients.json
+ * @param {string} [label] - Name used in error messages
+ * @returns {Array<{name: string, redirectUris: string[], sources: string[]}>} The clients
+ */
+function validateOAuthVerifiedClients(parsed, label = "OAuth verified-client list") {
+  const fail = (msg) => {
+    throw new Error(`${label}: ${msg}`);
+  };
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) fail("must be a JSON object");
+  for (const k of Object.keys(parsed)) {
+    if (k !== "$comment" && k !== "clients") fail(`unknown top-level key "${k}"`);
+  }
   if (!Array.isArray(parsed.clients) || parsed.clients.length === 0) {
-    throw new Error(`OAuth verified-client list ${file} must have a non-empty "clients" array`);
+    fail('must have a non-empty "clients" array');
+  }
+  const names = new Set();
+  const uris = new Map();
+  for (const c of parsed.clients) {
+    if (!c || typeof c !== "object" || Array.isArray(c)) fail("every entry must be an object");
+    for (const k of Object.keys(c)) {
+      if (!["name", "redirectUris", "sources"].includes(k)) fail(`entry "${c.name}" has unknown key "${k}"`);
+    }
+    if (typeof c.name !== "string" || c.name.length === 0 || c.name.length > 64) {
+      fail(`entry name ${JSON.stringify(c.name)} must be a string of 1 to 64 characters`);
+    }
+    if (names.has(c.name)) fail(`name "${c.name}" is listed twice`);
+    names.add(c.name);
+    if (!Array.isArray(c.redirectUris) || c.redirectUris.length === 0) {
+      fail(`"${c.name}" must list at least one redirect URI`);
+    }
+    for (const u of c.redirectUris) {
+      const v = oauthVerifiedRedirectUriViolations(u);
+      if (v.length > 0) fail(`"${c.name}" redirect URI ${JSON.stringify(u)}: ${v.join(", ")}`);
+      if (uris.has(u)) fail(`redirect URI ${JSON.stringify(u)} is listed under both "${uris.get(u)}" and "${c.name}"`);
+      uris.set(u, c.name);
+    }
+    if (!Array.isArray(c.sources) || c.sources.length === 0) fail(`"${c.name}" must cite at least one source`);
+    for (const s of c.sources) {
+      if (typeof s !== "string" || !/^https:\/\/[^\s/]+/.test(s)) fail(`"${c.name}" source ${JSON.stringify(s)} is not an https URL`);
+    }
   }
   return parsed.clients;
 }
@@ -453,7 +534,7 @@ async function loadPermissionsSource(source, options = {}) {
 function generateGoFile(permissions, indexId, scopes = [], verifiedClients = []) {
   const lines = [
     "// Package permissions contains auto-generated permission key constants.",
-    "// This file is generated from permissions.csv - DO NOT EDIT MANUALLY.",
+    "// This file is generated from permissions.csv and build/oauth-verified-clients.json - DO NOT EDIT MANUALLY.",
     "// To regenerate, run: node build/generate-permission-golang.js",
     "package permissions",
     'import "github.com/gofrs/uuid"',
@@ -517,7 +598,7 @@ function escapeJSDocComment(str) {
 function generateTypeScriptFile(permissions, indexId, scopes = [], verifiedClients = []) {
   const lines = [
     "/**",
-    " * Permission key constants generated from permissions.csv",
+    " * Permission key constants generated from permissions.csv and build/oauth-verified-clients.json",
     " * This file is auto-generated - DO NOT EDIT MANUALLY.",
     " * To regenerate, run: node build/generate-permissions-ts.js",
     " */",
@@ -731,6 +812,8 @@ module.exports = {
   forbiddenScopeKeyReason,
   loadOAuthScopes,
   loadOAuthVerifiedClients,
+  validateOAuthVerifiedClients,
+  oauthVerifiedRedirectUriViolations,
   loadPermissionsSource,
   loadPermissions,
   generateGoFile,

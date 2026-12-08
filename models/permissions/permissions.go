@@ -1,5 +1,5 @@
 // Package permissions contains auto-generated permission key constants.
-// This file is generated from permissions.csv - DO NOT EDIT MANUALLY.
+// This file is generated from permissions.csv and build/oauth-verified-clients.json - DO NOT EDIT MANUALLY.
 // To regenerate, run: node build/generate-permission-golang.js
 package permissions
 
@@ -1622,12 +1622,6 @@ var OAuthVerifiedClients = []OAuthVerifiedClient{
 		Name: "ChatGPT",
 		RedirectURIs: []string{
 			"https://chatgpt.com/connector_platform_oauth_redirect",
-		},
-	},
-	{
-		Name: "VS Code",
-		RedirectURIs: []string{
-			"https://vscode.dev/redirect",
 		},
 	},
 }

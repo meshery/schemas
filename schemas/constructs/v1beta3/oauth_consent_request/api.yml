@@ -27,7 +27,14 @@ info:
       exactly matches an https redirect URI of one entry of the canonical
       verified-client list (build/oauth-verified-clients.json), and the page
       then shows that entry's name (`verifiedName`) in place of the client's
-      own. Loopback and custom-scheme redirects never count. For an operator-managed
+      own. A client that registers any loopback or custom-scheme redirect URI
+      is not verified, even beside listed URIs, and a client with no redirect
+      URI is not verified. A listed URI is the vendor's final server-side
+      callback, never a relay or redirect page that forwards to a destination
+      taken from request parameters. The mark attests only that the
+      authorization code returns to that vendor's platform, not which
+      connector or server on that platform uses the token. For an
+      operator-managed
       client (pre-registered by an operator through the identity provider's
       admin API) it is true when the operator set the verified mark in the
       client's identity-provider metadata, which only the admin API can write:
@@ -277,8 +284,12 @@ components:
         is true only when every redirect URI exactly matches an https redirect
         URI of one entry of the canonical verified-client list
         (build/oauth-verified-clients.json), and `verifiedName` then carries
-        that entry's name; loopback and custom-scheme redirects never count.
-        For an operator-managed client it is true when the
+        that entry's name. A client that registers any loopback or
+        custom-scheme redirect URI is not verified, even beside listed URIs,
+        and a client with no redirect URI is not verified. The mark attests
+        only that the authorization code returns to that vendor's platform,
+        not which connector or server on that platform uses the token. For an
+        operator-managed client it is true when the
         operator set the verified mark in the client's identity-provider
         metadata (admin-only; a client can never set or clear it). It is never
         derived from a self-asserted name or from the client ID, and an
@@ -385,8 +396,13 @@ components:
             it is true only when every redirect URI of the client exactly
             matches (byte-for-byte, with no normalisation, wildcard or prefix
             match) an https redirect URI of one entry of the canonical
-            verified-client list (build/oauth-verified-clients.json); custom
-            schemes and loopback addresses never count. For an operator-managed client it is true when
+            verified-client list (build/oauth-verified-clients.json). A client
+            that registers any loopback or custom-scheme redirect URI is not
+            verified, even beside listed URIs, and a client with no redirect
+            URI is not verified. The mark attests only that the authorization
+            code returns to that vendor's platform, not which connector or
+            server on that platform uses the token. For an operator-managed
+            client it is true when
             the operator set the verified mark in the client's
             identity-provider metadata, which only the admin API can write; a
             client can never set or clear it. It is never derived from a
@@ -410,7 +426,9 @@ components:
           maxLength: 64
           description: >-
             The name of the verified-client list entry that every redirect URI
-            of a dynamically registered client exactly matches. Sent only when
+            of a dynamically registered client exactly matches. It names the
+            vendor platform the code returns to, not a connector or server on
+            it. Sent only when
             `verified` is true for that reason; never the client's
             self-asserted name. Omitted for every other client (an
             operator-managed client's `clientName` is already operator-set).

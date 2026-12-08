@@ -1,12 +1,13 @@
 package validation
 
 import (
+	"bytes"
 	"encoding/json"
-	"net"
 	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -26,6 +27,7 @@ type verifiedClientEntry struct {
 }
 
 type verifiedClientFile struct {
+	Comment string                `json:"$comment"`
 	Clients []verifiedClientEntry `json:"clients"`
 }
 
@@ -36,7 +38,9 @@ func readVerifiedClients(t *testing.T) []verifiedClientEntry {
 		t.Fatalf("read oauth-verified-clients.json: %v", err)
 	}
 	var f verifiedClientFile
-	if err := json.Unmarshal(data, &f); err != nil {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields() // only name, redirectUris, sources per entry; $comment and clients at top level
+	if err := dec.Decode(&f); err != nil {
 		t.Fatalf("parse oauth-verified-clients.json: %v", err)
 	}
 	if len(f.Clients) == 0 {
@@ -46,39 +50,81 @@ func readVerifiedClients(t *testing.T) []verifiedClientEntry {
 }
 
 // verifiedRedirectURIViolations lists every rule a listed redirect URI breaks.
+// It mirrors oauthVerifiedRedirectUriViolations in build/lib/permissions.js,
+// which enforces the rules at generation; keep the two in step.
 func verifiedRedirectURIViolations(raw string) []string {
+	m := regexp.MustCompile(`^https://([^/?#]*)(.*)$`).FindStringSubmatch(raw)
+	if m == nil {
+		return []string{"not an absolute https URL"}
+	}
+	authority, rest := m[1], m[2]
 	var v []string
 	if strings.Contains(raw, "*") {
 		v = append(v, "wildcard")
 	}
-	if strings.Contains(raw, "?") {
-		v = append(v, "query")
+	host := authority
+	if i := strings.LastIndex(authority, "@"); i >= 0 {
+		v = append(v, "userinfo")
+		host = authority[i+1:]
 	}
-	if strings.Contains(raw, "#") {
-		v = append(v, "fragment")
+	if strings.HasPrefix(host, "[") {
+		v = append(v, "IPv6 literal")
+	} else if strings.Contains(host, ":") {
+		v = append(v, "port")
 	}
-	u, err := url.Parse(raw)
-	if err != nil || !u.IsAbs() {
-		return append(v, "not an absolute URL")
+	if i := strings.Index(host, ":"); i >= 0 && !strings.HasPrefix(host, "[") {
+		host = host[:i]
 	}
-	if u.Scheme != "https" {
-		v = append(v, "not https")
-	}
-	host := strings.ToLower(u.Hostname())
 	if host == "" {
 		v = append(v, "no host")
 	}
-	if u.User != nil || strings.Contains(u.Host, "@") {
-		v = append(v, "userinfo")
+	for _, r := range host {
+		if r < 0x21 || r > 0x7e {
+			v = append(v, "host is not ASCII")
+			break
+		}
 	}
-	if u.Port() != "" || strings.HasSuffix(u.Host, ":") {
-		v = append(v, "port")
+	if host != strings.ToLower(host) {
+		v = append(v, "host is not lowercase")
 	}
-	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+	if strings.HasSuffix(host, ".") {
+		v = append(v, "host has a trailing dot")
+	}
+	lower := strings.ToLower(host)
+	if lower == "localhost" || strings.HasSuffix(lower, ".localhost") {
 		v = append(v, "loopback name")
 	}
-	if ip := net.ParseIP(host); ip != nil {
+	allNumeric := host != ""
+	numeric := regexp.MustCompile(`^(0x[0-9a-f]*|[0-9]+)$`)
+	for _, l := range strings.Split(lower, ".") {
+		if !numeric.MatchString(l) {
+			allNumeric = false
+		}
+	}
+	if allNumeric {
 		v = append(v, "IP literal")
+	}
+	if strings.Contains(rest, "?") {
+		v = append(v, "query")
+	}
+	if strings.Contains(rest, "#") {
+		v = append(v, "fragment")
+	}
+	pathOnly := rest
+	if i := strings.IndexAny(pathOnly, "?#"); i >= 0 {
+		pathOnly = pathOnly[:i]
+	}
+	if strings.Contains(pathOnly, "%") {
+		v = append(v, "percent-escape in path")
+	}
+	if strings.Contains(pathOnly, "\\") {
+		v = append(v, "backslash in path")
+	}
+	for _, seg := range strings.Split(pathOnly, "/") {
+		if seg == ".." {
+			v = append(v, "dot-dot segment in path")
+			break
+		}
 	}
 	return v
 }
@@ -132,6 +178,19 @@ func TestVerifiedRedirectURIRulesRefuseWhatTheyMust(t *testing.T) {
 		"https://127.0.0.1/cb",
 		"https://127.1.2.3/cb",
 		"https://[::1]/cb",
+		"https://[2001:db8::1]/cb",
+		"https://0x7f.0.0.1/cb",
+		"https://0x7f000001/cb",
+		"https://2130706433/cb",
+		"https://017700000001/cb",
+		"https://Example.com/cb",
+		"https://example.com./cb",
+		"https://exämple.com/cb",
+		"https://example.com/a%2e%2e/b",
+		"https://example.com/a/../b",
+		"https://example.com/a\\b",
+		"https://example.com?x=1",
+		"vscode://vscode.github-authentication/did-authenticate",
 		"/relative",
 	} {
 		if len(verifiedRedirectURIViolations(bad)) == 0 {
