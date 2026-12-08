@@ -280,6 +280,26 @@ const FeatureSchema: Record<string, unknown> = {
                           "BlowhornPlatformBluesky": "The client may publish to Bluesky; granted when quantity is greater than 0.",
                           "BlowhornPlatformGitHub": "The client may publish to GitHub; granted when quantity is greater than 0.",
                           "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0."
+                        },
+                        "x-enumTitles": {
+                          "ComponentsInDesign": "Components per design",
+                          "RelationshipsInDesign": "Relationships per design",
+                          "DesignsInWorkspace": "Designs per workspace",
+                          "WorkspacesInOrganization": "Workspaces per organization",
+                          "ImageSizeInDesign": "Image size in a design",
+                          "SizePerDesign": "Size of a design",
+                          "BlowhornProfiles": "Blowhorn posting profiles",
+                          "BlowhornBrowserAutomation": "Blowhorn browser automation",
+                          "BlowhornScheduler": "Blowhorn scheduled publishing",
+                          "BlowhornDevicesPerSeat": "Blowhorn devices per seat",
+                          "BlowhornPlatformLinkedIn": "Blowhorn publishing to LinkedIn",
+                          "BlowhornPlatformX": "Blowhorn publishing to X",
+                          "BlowhornPlatformReddit": "Blowhorn publishing to Reddit",
+                          "BlowhornPlatformHackerNews": "Blowhorn publishing to Hacker News",
+                          "BlowhornPlatformSlack": "Blowhorn publishing to Slack",
+                          "BlowhornPlatformBluesky": "Blowhorn publishing to Bluesky",
+                          "BlowhornPlatformGitHub": "Blowhorn publishing to GitHub",
+                          "BlowhornPlatformBlog": "Blowhorn publishing to a blog"
                         }
                       },
                       "quantity": {
@@ -625,6 +645,26 @@ const FeatureSchema: Record<string, unknown> = {
                           "BlowhornPlatformBluesky": "The client may publish to Bluesky; granted when quantity is greater than 0.",
                           "BlowhornPlatformGitHub": "The client may publish to GitHub; granted when quantity is greater than 0.",
                           "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0."
+                        },
+                        "x-enumTitles": {
+                          "ComponentsInDesign": "Components per design",
+                          "RelationshipsInDesign": "Relationships per design",
+                          "DesignsInWorkspace": "Designs per workspace",
+                          "WorkspacesInOrganization": "Workspaces per organization",
+                          "ImageSizeInDesign": "Image size in a design",
+                          "SizePerDesign": "Size of a design",
+                          "BlowhornProfiles": "Blowhorn posting profiles",
+                          "BlowhornBrowserAutomation": "Blowhorn browser automation",
+                          "BlowhornScheduler": "Blowhorn scheduled publishing",
+                          "BlowhornDevicesPerSeat": "Blowhorn devices per seat",
+                          "BlowhornPlatformLinkedIn": "Blowhorn publishing to LinkedIn",
+                          "BlowhornPlatformX": "Blowhorn publishing to X",
+                          "BlowhornPlatformReddit": "Blowhorn publishing to Reddit",
+                          "BlowhornPlatformHackerNews": "Blowhorn publishing to Hacker News",
+                          "BlowhornPlatformSlack": "Blowhorn publishing to Slack",
+                          "BlowhornPlatformBluesky": "Blowhorn publishing to Bluesky",
+                          "BlowhornPlatformGitHub": "Blowhorn publishing to GitHub",
+                          "BlowhornPlatformBlog": "Blowhorn publishing to a blog"
                         }
                       },
                       "quantity": {
@@ -1032,6 +1072,26 @@ const FeatureSchema: Record<string, unknown> = {
               "BlowhornPlatformBluesky": "The client may publish to Bluesky; granted when quantity is greater than 0.",
               "BlowhornPlatformGitHub": "The client may publish to GitHub; granted when quantity is greater than 0.",
               "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0."
+            },
+            "x-enumTitles": {
+              "ComponentsInDesign": "Components per design",
+              "RelationshipsInDesign": "Relationships per design",
+              "DesignsInWorkspace": "Designs per workspace",
+              "WorkspacesInOrganization": "Workspaces per organization",
+              "ImageSizeInDesign": "Image size in a design",
+              "SizePerDesign": "Size of a design",
+              "BlowhornProfiles": "Blowhorn posting profiles",
+              "BlowhornBrowserAutomation": "Blowhorn browser automation",
+              "BlowhornScheduler": "Blowhorn scheduled publishing",
+              "BlowhornDevicesPerSeat": "Blowhorn devices per seat",
+              "BlowhornPlatformLinkedIn": "Blowhorn publishing to LinkedIn",
+              "BlowhornPlatformX": "Blowhorn publishing to X",
+              "BlowhornPlatformReddit": "Blowhorn publishing to Reddit",
+              "BlowhornPlatformHackerNews": "Blowhorn publishing to Hacker News",
+              "BlowhornPlatformSlack": "Blowhorn publishing to Slack",
+              "BlowhornPlatformBluesky": "Blowhorn publishing to Bluesky",
+              "BlowhornPlatformGitHub": "Blowhorn publishing to GitHub",
+              "BlowhornPlatformBlog": "Blowhorn publishing to a blog"
             }
           },
           "quantity": {
@@ -1115,6 +1175,26 @@ const FeatureSchema: Record<string, unknown> = {
           "BlowhornPlatformBluesky": "The client may publish to Bluesky; granted when quantity is greater than 0.",
           "BlowhornPlatformGitHub": "The client may publish to GitHub; granted when quantity is greater than 0.",
           "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0."
+        },
+        "x-enumTitles": {
+          "ComponentsInDesign": "Components per design",
+          "RelationshipsInDesign": "Relationships per design",
+          "DesignsInWorkspace": "Designs per workspace",
+          "WorkspacesInOrganization": "Workspaces per organization",
+          "ImageSizeInDesign": "Image size in a design",
+          "SizePerDesign": "Size of a design",
+          "BlowhornProfiles": "Blowhorn posting profiles",
+          "BlowhornBrowserAutomation": "Blowhorn browser automation",
+          "BlowhornScheduler": "Blowhorn scheduled publishing",
+          "BlowhornDevicesPerSeat": "Blowhorn devices per seat",
+          "BlowhornPlatformLinkedIn": "Blowhorn publishing to LinkedIn",
+          "BlowhornPlatformX": "Blowhorn publishing to X",
+          "BlowhornPlatformReddit": "Blowhorn publishing to Reddit",
+          "BlowhornPlatformHackerNews": "Blowhorn publishing to Hacker News",
+          "BlowhornPlatformSlack": "Blowhorn publishing to Slack",
+          "BlowhornPlatformBluesky": "Blowhorn publishing to Bluesky",
+          "BlowhornPlatformGitHub": "Blowhorn publishing to GitHub",
+          "BlowhornPlatformBlog": "Blowhorn publishing to a blog"
         },
         "description": "Enumeration of feature names that can be granted by a plan. A feature is either a cap, where `quantity` is the maximum and 999999999999 denotes unlimited, or a capability, where any `quantity` greater than 0 grants it. A feature a plan does not list is not granted."
       },
@@ -1334,6 +1414,26 @@ const FeatureSchema: Record<string, unknown> = {
                 "BlowhornPlatformBluesky": "The client may publish to Bluesky; granted when quantity is greater than 0.",
                 "BlowhornPlatformGitHub": "The client may publish to GitHub; granted when quantity is greater than 0.",
                 "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0."
+              },
+              "x-enumTitles": {
+                "ComponentsInDesign": "Components per design",
+                "RelationshipsInDesign": "Relationships per design",
+                "DesignsInWorkspace": "Designs per workspace",
+                "WorkspacesInOrganization": "Workspaces per organization",
+                "ImageSizeInDesign": "Image size in a design",
+                "SizePerDesign": "Size of a design",
+                "BlowhornProfiles": "Blowhorn posting profiles",
+                "BlowhornBrowserAutomation": "Blowhorn browser automation",
+                "BlowhornScheduler": "Blowhorn scheduled publishing",
+                "BlowhornDevicesPerSeat": "Blowhorn devices per seat",
+                "BlowhornPlatformLinkedIn": "Blowhorn publishing to LinkedIn",
+                "BlowhornPlatformX": "Blowhorn publishing to X",
+                "BlowhornPlatformReddit": "Blowhorn publishing to Reddit",
+                "BlowhornPlatformHackerNews": "Blowhorn publishing to Hacker News",
+                "BlowhornPlatformSlack": "Blowhorn publishing to Slack",
+                "BlowhornPlatformBluesky": "Blowhorn publishing to Bluesky",
+                "BlowhornPlatformGitHub": "Blowhorn publishing to GitHub",
+                "BlowhornPlatformBlog": "Blowhorn publishing to a blog"
               }
             },
             "quantity": {
