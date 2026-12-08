@@ -408,7 +408,7 @@ func TestMeshkitErrorContract(t *testing.T) {
 	if got := sequenceStrings(mustValue(canonical, "required")); !reflect.DeepEqual(got, []string{"error"}) {
 		t.Errorf("MeshkitError required = %v, want [error]", got)
 	}
-	if got := sortedMappingKeys(mustValue(canonical, "properties")); !reflect.DeepEqual(got, []string{"code", "error", "probableCause", "severity", "suggestedRemediation"}) {
+	if got := sortedMappingKeys(mustValue(canonical, "properties")); !reflect.DeepEqual(got, []string{"code", "error", "planRequirement", "probableCause", "severity", "suggestedRemediation"}) {
 		t.Errorf("MeshkitError properties = %v", got)
 	}
 	if got := sequenceStrings(mustLookup(t, canonical, "properties", "severity", "enum")); !reflect.DeepEqual(got, []string{"emergency", "alert", "critical", "fatal"}) {
@@ -466,7 +466,7 @@ func assertMeshkitErrorBody(t *testing.T, spec *openapi3.T, path, method, code s
 		t.Errorf("%s %s %s body does not resolve to v1beta2/core MeshkitError", method, path, code)
 		return
 	}
-	if got := slices.Sorted(maps.Keys(schema.Value.Properties)); !reflect.DeepEqual(got, []string{"code", "error", "probableCause", "severity", "suggestedRemediation"}) {
+	if got := slices.Sorted(maps.Keys(schema.Value.Properties)); !reflect.DeepEqual(got, []string{"code", "error", "planRequirement", "probableCause", "severity", "suggestedRemediation"}) {
 		t.Errorf("%s %s %s body properties = %v, want MeshkitError's", method, path, code, got)
 	}
 }

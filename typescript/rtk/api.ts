@@ -10,6 +10,7 @@ export {
   withMeshkitErrorTransform,
   type MeshkitError,
   type MeshkitFetchBaseQueryError,
+  type PlanRequirement,
 } from "./meshkitError";
 
 export const SUPPORTED_SOCIAL_ACCOUNTS = ["github", "google"];

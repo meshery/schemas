@@ -15,6 +15,7 @@ extension, the OAuth scopes it names, and the lint that enforces it.
 | The keychains and the keys | `build/permissions.csv` (Security Management / Keychains, and the key rows) |
 | The generated map | `OAuthScopeGrants` in `models/permissions` (Go), `OAuthScopes` in `typescript/permissions.ts` |
 | The lint | validate-schemas Rule 48, `validation/rules_mcp.go` |
+| A tool error's `structuredContent` | `McpToolError` in [`v1beta2/core/api.yml`](../schemas/constructs/v1beta2/core/api.yml) ([Tool errors](#tool-errors)) |
 
 **Why not `schemas/constructs/v1beta3/mcp/`.** A construct directory is
 discovered by its `api.yml`: the Go validator walks every construct for entity
@@ -616,6 +617,28 @@ Both operations declare the `422` and the `409` responses. A test pins that
 only those two operations declare the header, that both declare the `409`, and
 that the in-flight code is declared on both and is distinct from the permanent
 insert codes.
+
+## Tool errors
+
+A tool call that fails is a result with `isError` true whose
+`structuredContent` is an `McpToolError` (`v1beta2/core`). The hosted server
+advertises each tool's `outputSchema` as its success schema or this one,
+because a client that validates `structuredContent` validates an error's too.
+`code` is what a model branches on; `message` is the same failure as the text
+content; `remedy` is the next step. The other fields appear when they apply:
+
+| Field | When |
+| --- | --- |
+| `httpStatus`, `errorCode` | The call reached a route: its status, and its MeshKit code when it named one (component-scoped; branch on `code`). |
+| `retryAfterSeconds`, `retryAt` | `rate_limited` or `cap_reached`, when the route said when to retry. |
+| `scope` | `insufficient_scope`: the scope the token lacks. |
+| `choices` | `organization_selection_required`: the organizations to choose from, each an `OrganizationSelectionChoice` (the 409 body's). |
+| `planRequirement` | `plan_required`: the organization's plan does not include what the call needs. The same `PlanRequirement` as the 403 body's `planRequirement` ([feature entitlement contract](feature-entitlement-contract.md#a-plan-miss-explains-itself)): the feature in human terms, the organization's current plans, the plans that include it, where the plan is changed and which roles may change it. A model tells its person exactly that, and that an organization admin makes the change, rather than retrying. |
+
+`code` is an open set: a server may add codes, and a client treats one it does
+not know as a failure it cannot recover from by itself.
+`TestPlanRequirementContract` (`validation/plan_requirement_contract_test.go`)
+pins the shape and validates example tool errors.
 
 ## Adding a tool
 
