@@ -100,6 +100,8 @@ generate-rtk: bundle-openapi
 
 ## Run RTK Query generation regression tests (requires bundle-openapi)
 test-rtk: bundle-openapi
+	# RTK error handling imports types from this generated core package.
+	SCHEMA_PACKAGE=v1beta2/core npm run generate:types
 	node --test tests/generate-rtk.test.js
 	node --test tests/readonly-request-body.test.js
 	node --test tests/environment-connections-response.test.js
