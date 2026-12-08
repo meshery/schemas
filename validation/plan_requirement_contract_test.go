@@ -96,12 +96,14 @@ func TestPlanRequirementContract(t *testing.T) {
 			schema: "McpToolError",
 			valid:  planRequiredToolError,
 			breaks: map[string]func(map[string]any){
-				"no code":          func(b map[string]any) { delete(b, "code") },
-				"no message":       func(b map[string]any) { delete(b, "message") },
-				"unknown field":    func(b map[string]any) { b["hint"] = "x" },
-				"negative retry":   func(b map[string]any) { b["retryAfterSeconds"] = -1 },
-				"bad requirement":  func(b map[string]any) { b["planRequirement"] = map[string]any{"feature": "BlowhornScheduler"} },
-				"choice with junk": func(b map[string]any) { b["choices"] = []any{map[string]any{"id": "11111111-1111-4111-8111-111111111111", "name": "a", "description": "", "role": "admin"}} },
+				"no code":         func(b map[string]any) { delete(b, "code") },
+				"no message":      func(b map[string]any) { delete(b, "message") },
+				"unknown field":   func(b map[string]any) { b["hint"] = "x" },
+				"negative retry":  func(b map[string]any) { b["retryAfterSeconds"] = -1 },
+				"bad requirement": func(b map[string]any) { b["planRequirement"] = map[string]any{"feature": "BlowhornScheduler"} },
+				"choice with junk": func(b map[string]any) {
+					b["choices"] = []any{map[string]any{"id": "11111111-1111-4111-8111-111111111111", "name": "a", "description": "", "role": "admin"}}
+				},
 			},
 		},
 	}
