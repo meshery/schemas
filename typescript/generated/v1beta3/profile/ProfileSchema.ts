@@ -421,6 +421,69 @@ const ProfileSchema: Record<string, unknown> = {
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
                     }
                   }
                 }
@@ -447,9 +510,27 @@ const ProfileSchema: Record<string, unknown> = {
           "profiles"
         ],
         "operationId": "getProfiles",
+        "x-mcp": {
+          "expose": true,
+          "title": "List publishing profiles",
+          "scope": "profiles:read",
+          "description": "Read-only. Returns a page of the live publishing profiles the caller can see in the organization the call acts in: the profiles the caller owns, the one that represents the caller, those assigned to a workspace the caller is a member of and, for an organization admin, every profile of the organization. To resolve a profile a person names, pass `name` (an exact match, ignoring case) and use the profile's `id` as the `profile` of a content item. Names are not unique: when more than one profile matches, ask the person which one they mean instead of picking one. `search` matches the name or description, ignoring case; `userId` returns the profile that represents that user (the caller's own id from `getUser` finds the caller's own profile). `metadata` holds the profile's run settings. A profile carries no credential, so this read does not say which platforms a profile may post on. The organization is `X-Current-Orgid` (the `organizationId` argument) or the `orgId` query; when both are sent they must name the same organization, and a mismatch answers 400 (the organization selector in docs/mcp-operation-contract.md). When the caller named no organization and several qualify, the call answers 409 with `choices`: repeat it with one `choices[].id` as the `organizationId` argument. An `X-Current-Orgid`, `orgId` or `userId` that is not a UUID answers 400."
+        },
         "summary": "Get all profiles",
-        "description": "Gets the live profiles the caller can see: those the caller owns (including profiles assigned to no workspace), those that represent the caller (`userId`), those assigned to a workspace the caller is a member of, and, for organization admins, every profile of the organization. Provider admins are not granted visibility automatically. `search` matches the name or description case-insensitively; `name` matches the name exactly, ignoring case.",
+        "description": "Gets the live profiles the caller can see: those the caller owns (including profiles assigned to no workspace), those that represent the caller (`userId`), those assigned to a workspace the caller is a member of, and, for organization admins, every profile of the organization. Provider admins are not granted visibility automatically. `search` matches the name or description case-insensitively; `name` matches the name exactly, ignoring case. When `X-Current-Orgid` is also sent, it must name the same organization as the `orgId` query; a mismatch is refused with a 400 (the organization selector in docs/mcp-operation-contract.md).",
         "parameters": [
+          {
+            "name": "X-Current-Orgid",
+            "in": "header",
+            "required": false,
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "schema": {
+              "type": "string",
+              "minLength": 36,
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            }
+          },
           {
             "name": "search",
             "in": "query",
@@ -758,6 +839,16 @@ const ProfileSchema: Record<string, unknown> = {
               }
             }
           },
+          "400": {
+            "description": "Invalid request body or request param",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Expired JWT token used or insufficient privilege",
             "content": {
@@ -774,6 +865,72 @@ const ProfileSchema: Record<string, unknown> = {
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
+                  "required": [
+                    "code",
+                    "message",
+                    "choices"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
+                      "enum": [
+                        "organization_selection_required"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "choices": {
+                      "type": "array",
+                      "minItems": 2,
+                      "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
+                      "items": {
+                        "type": "object",
+                        "description": "An organization the call could act in. Same fields as AvailableOrganization.",
+                        "required": [
+                          "id",
+                          "name",
+                          "description"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "x-go-type": "uuid.UUID",
+                            "x-go-type-import": {
+                              "path": "github.com/gofrs/uuid"
+                            },
+                            "description": "Organization ID.",
+                            "x-go-name": "ID"
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "Name of the organization."
+                          },
+                          "description": {
+                            "type": "string",
+                            "description": "Description of the organization."
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -833,6 +990,69 @@ const ProfileSchema: Record<string, unknown> = {
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
                     }
                   }
                 }
@@ -861,9 +1081,27 @@ const ProfileSchema: Record<string, unknown> = {
           "profiles"
         ],
         "operationId": "getProfileConnectionMappings",
+        "x-mcp": {
+          "expose": true,
+          "title": "List the accounts linked to each profile",
+          "scope": "profiles:read",
+          "description": "Read-only. Returns, in one page, the links between the organization's publishing profiles and the connections (platform accounts) they post through, for every profile whose connections the caller may list: with View Profiles, every profile the caller can see; without it, only the profiles the caller owns. A profile that only represents the caller contributes no links. Each item carries ids only (`profileId` and `connectionId`), ordered by profile, then connection; `getProfileConnections` returns a summary of one profile's connections. The organization is `X-Current-Orgid` (the `organizationId` argument) or the `orgId` query; when both are sent they must name the same organization, and a mismatch answers 400 (the organization selector in docs/mcp-operation-contract.md). When the caller named no organization and several qualify, the call answers 409 with `choices`: repeat it with one `choices[].id` as the `organizationId` argument. An `X-Current-Orgid` or `orgId` that is not a UUID answers 400."
+        },
         "summary": "Get the connection links of every visible profile",
-        "description": "Gets, in one paged read, the live profile-to-connection links of every live profile of the organization whose connections the caller may list under getProfileConnections' rules: the profiles the caller can see, with View Profiles; without it, only the profiles the caller owns. A profile that only represents the caller (`userId`) contributes no links, as its read-only grant does not cover its connections. A client learns which connections each profile acts through without one getProfileConnections call per profile. Items are ProfileConnectionMapping records; they carry ids only, and the connections themselves keep their own access rules. Ordered by profile, then connection.",
+        "description": "Gets, in one paged read, the live profile-to-connection links of every live profile of the organization whose connections the caller may list under getProfileConnections' rules: the profiles the caller can see, with View Profiles; without it, only the profiles the caller owns. A profile that only represents the caller (`userId`) contributes no links, as its read-only grant does not cover its connections. A client learns which connections each profile acts through without one getProfileConnections call per profile. Items are ProfileConnectionMapping records; they carry ids only, and the connections themselves keep their own access rules. Ordered by profile, then connection. When `X-Current-Orgid` is also sent, it must name the same organization as the `orgId` query; a mismatch is refused with a 400 (the organization selector in docs/mcp-operation-contract.md).",
         "parameters": [
+          {
+            "name": "X-Current-Orgid",
+            "in": "header",
+            "required": false,
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "schema": {
+              "type": "string",
+              "minLength": 36,
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            }
+          },
           {
             "name": "orgId",
             "in": "query",
@@ -1057,6 +1295,72 @@ const ProfileSchema: Record<string, unknown> = {
               }
             }
           },
+          "409": {
+            "description": "Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
+                  "required": [
+                    "code",
+                    "message",
+                    "choices"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
+                      "enum": [
+                        "organization_selection_required"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "choices": {
+                      "type": "array",
+                      "minItems": 2,
+                      "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
+                      "items": {
+                        "type": "object",
+                        "description": "An organization the call could act in. Same fields as AvailableOrganization.",
+                        "required": [
+                          "id",
+                          "name",
+                          "description"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "x-go-type": "uuid.UUID",
+                            "x-go-type-import": {
+                              "path": "github.com/gofrs/uuid"
+                            },
+                            "description": "Organization ID.",
+                            "x-go-name": "ID"
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "Name of the organization."
+                          },
+                          "description": {
+                            "type": "string",
+                            "description": "Description of the organization."
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
           "429": {
             "description": "Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying.",
             "headers": {
@@ -1112,6 +1416,69 @@ const ProfileSchema: Record<string, unknown> = {
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
                     }
                   }
                 }
@@ -1140,8 +1507,14 @@ const ProfileSchema: Record<string, unknown> = {
           "profiles"
         ],
         "operationId": "getProfileById",
+        "x-mcp": {
+          "expose": true,
+          "title": "Get a publishing profile",
+          "scope": "profiles:read",
+          "description": "Read-only. Returns the publishing profile with the given ID when the caller can see it: as its owner (whether or not it is assigned to any workspace), as the user it represents, as an organization admin, or as a member of a workspace it is assigned to. `metadata` holds the profile's run settings. Seeing a profile does not grant access to its linked connections, and a profile carries no credential. A profile the caller cannot see answers 404. The call acts in the organization `X-Current-Orgid` (the `organizationId` argument) names, or the caller's selected organization; a profile outside that organization answers the same 404 as one the caller cannot see. When the caller named no organization and several qualify, the call answers 409 with `choices`: repeat it with one `choices[].id` as the `organizationId` argument. A `profileId` or `X-Current-Orgid` that is not a UUID answers 400."
+        },
         "summary": "Get profile by ID",
-        "description": "Gets a profile visible to the caller: its owner (whether or not the profile is assigned to any workspace), the user it represents (`userId`, read only), an organization admin, or a member of a workspace it is assigned to. Provider admins are not granted visibility automatically. A profile the caller cannot see returns 404. Seeing the profile does not grant access to its linked connections. The response carries the profile's entity tag in the `ETag` header.",
+        "description": "Gets a profile visible to the caller: its owner (whether or not the profile is assigned to any workspace), the user it represents (`userId`, read only), an organization admin, or a member of a workspace it is assigned to. Provider admins are not granted visibility automatically. A profile the caller cannot see returns 404. Seeing the profile does not grant access to its linked connections. The response carries the profile's entity tag in the `ETag` header. With `X-Current-Orgid`, a profile outside the named organization answers the same 404.",
         "parameters": [
           {
             "name": "profileId",
@@ -1156,6 +1529,18 @@ const ProfileSchema: Record<string, unknown> = {
               "x-go-type-import": {
                 "path": "github.com/gofrs/uuid"
               }
+            }
+          },
+          {
+            "name": "X-Current-Orgid",
+            "in": "header",
+            "required": false,
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "schema": {
+              "type": "string",
+              "minLength": 36,
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
             }
           }
         ],
@@ -1405,6 +1790,72 @@ const ProfileSchema: Record<string, unknown> = {
               }
             }
           },
+          "409": {
+            "description": "Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
+                  "required": [
+                    "code",
+                    "message",
+                    "choices"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
+                      "enum": [
+                        "organization_selection_required"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "choices": {
+                      "type": "array",
+                      "minItems": 2,
+                      "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
+                      "items": {
+                        "type": "object",
+                        "description": "An organization the call could act in. Same fields as AvailableOrganization.",
+                        "required": [
+                          "id",
+                          "name",
+                          "description"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "x-go-type": "uuid.UUID",
+                            "x-go-type-import": {
+                              "path": "github.com/gofrs/uuid"
+                            },
+                            "description": "Organization ID.",
+                            "x-go-name": "ID"
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "Name of the organization."
+                          },
+                          "description": {
+                            "type": "string",
+                            "description": "Description of the organization."
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
           "429": {
             "description": "Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying.",
             "headers": {
@@ -1459,6 +1910,69 @@ const ProfileSchema: Record<string, unknown> = {
                       "description": "MeshKit's suggested remediations for the error.",
                       "items": {
                         "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
                       }
                     }
                   }
@@ -1902,6 +2416,69 @@ const ProfileSchema: Record<string, unknown> = {
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
                     }
                   }
                 }
@@ -2046,6 +2623,69 @@ const ProfileSchema: Record<string, unknown> = {
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
                     }
                   }
                 }
@@ -2074,8 +2714,15 @@ const ProfileSchema: Record<string, unknown> = {
           "profiles"
         ],
         "operationId": "getProfileConnections",
+        "x-mcp": {
+          "expose": true,
+          "title": "List the accounts a profile posts through",
+          "scope": "profiles:read",
+          "outputSchema": "#/components/schemas/ProfileConnectionSummaryPage",
+          "description": "Read-only. Returns a page of the connections (platform accounts) linked to a publishing profile the caller can see: as its owner, or with View Profiles as an organization admin or a member of a workspace it is assigned to. Each connection is a summary only: `id`, `name`, `kind`, `type`, `subType` and `status`. Its URL, description, metadata and credential never reach this tool, whoever registered the connection. `kind` narrows the page to connections of the given kinds; `search` matches the name. A profile the caller cannot see answers 404. The call acts in the organization `X-Current-Orgid` (the `organizationId` argument) names, or the caller's selected organization; a profile outside that organization answers the same 404 as one the caller cannot see. When the caller named no organization and several qualify, the call answers 409 with `choices`: repeat it with one `choices[].id` as the `organizationId` argument. A `profileId` or `X-Current-Orgid` that is not a UUID answers 400."
+        },
         "summary": "Get profile connections",
-        "description": "Gets the connections linked to a profile visible to the caller: its owner (whether or not the profile is assigned to any workspace), an organization admin, or a member of a workspace it is assigned to. The owner needs no permission key; organization admins and workspace members also need View Profiles. Provider admins are not granted visibility automatically. A profile the caller cannot see returns 404. Seeing the profile does not grant access to its linked connections, which follow their own access rules. `kind` narrows the page to connections of the given kinds.",
+        "description": "Gets the connections linked to a profile visible to the caller: its owner (whether or not the profile is assigned to any workspace), an organization admin, or a member of a workspace it is assigned to. The owner needs no permission key; organization admins and workspace members also need View Profiles. Provider admins are not granted visibility automatically. A profile the caller cannot see returns 404. Seeing the profile does not grant access to its linked connections, which follow their own access rules. `kind` narrows the page to connections of the given kinds. With `X-Current-Orgid`, a profile outside the named organization answers the same 404.",
         "parameters": [
           {
             "name": "profileId",
@@ -2090,6 +2737,18 @@ const ProfileSchema: Record<string, unknown> = {
               "x-go-type-import": {
                 "path": "github.com/gofrs/uuid"
               }
+            }
+          },
+          {
+            "name": "X-Current-Orgid",
+            "in": "header",
+            "required": false,
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "schema": {
+              "type": "string",
+              "minLength": 36,
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
             }
           },
           {
@@ -3316,6 +3975,72 @@ const ProfileSchema: Record<string, unknown> = {
               }
             }
           },
+          "409": {
+            "description": "Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
+                  "required": [
+                    "code",
+                    "message",
+                    "choices"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
+                      "enum": [
+                        "organization_selection_required"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "choices": {
+                      "type": "array",
+                      "minItems": 2,
+                      "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
+                      "items": {
+                        "type": "object",
+                        "description": "An organization the call could act in. Same fields as AvailableOrganization.",
+                        "required": [
+                          "id",
+                          "name",
+                          "description"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "x-go-type": "uuid.UUID",
+                            "x-go-type-import": {
+                              "path": "github.com/gofrs/uuid"
+                            },
+                            "description": "Organization ID.",
+                            "x-go-name": "ID"
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "Name of the organization."
+                          },
+                          "description": {
+                            "type": "string",
+                            "description": "Description of the organization."
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
           "429": {
             "description": "Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying.",
             "headers": {
@@ -3370,6 +4095,69 @@ const ProfileSchema: Record<string, unknown> = {
                       "description": "MeshKit's suggested remediations for the error.",
                       "items": {
                         "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
                       }
                     }
                   }
@@ -3628,6 +4416,69 @@ const ProfileSchema: Record<string, unknown> = {
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
                     }
                   }
                 }
@@ -3787,6 +4638,69 @@ const ProfileSchema: Record<string, unknown> = {
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
                     }
                   }
                 }
@@ -3859,6 +4773,72 @@ const ProfileSchema: Record<string, unknown> = {
           }
         }
       },
+      "OrganizationSelectionRequired": {
+        "description": "Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
+              "required": [
+                "code",
+                "message",
+                "choices"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
+                  "enum": [
+                    "organization_selection_required"
+                  ]
+                },
+                "message": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The sentence the caller is shown."
+                },
+                "choices": {
+                  "type": "array",
+                  "minItems": 2,
+                  "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
+                  "items": {
+                    "type": "object",
+                    "description": "An organization the call could act in. Same fields as AvailableOrganization.",
+                    "required": [
+                      "id",
+                      "name",
+                      "description"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "x-go-type": "uuid.UUID",
+                        "x-go-type-import": {
+                          "path": "github.com/gofrs/uuid"
+                        },
+                        "description": "Organization ID.",
+                        "x-go-name": "ID"
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "Name of the organization."
+                      },
+                      "description": {
+                        "type": "string",
+                        "description": "Description of the organization."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "MeshkitError429": {
         "description": "Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying.",
         "headers": {
@@ -3914,6 +4894,69 @@ const ProfileSchema: Record<string, unknown> = {
                   "items": {
                     "type": "string"
                   }
+                },
+                "planRequirement": {
+                  "type": "object",
+                  "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                  "required": [
+                    "organizationId",
+                    "currentPlans",
+                    "eligiblePlans",
+                    "upgradeRoles"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "organizationId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
+                      "x-go-name": "OrganizationID",
+                      "description": "The organization whose plan was checked, the acting organization of the call."
+                    },
+                    "feature": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                    },
+                    "featureTitle": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                    },
+                    "currentPlans": {
+                      "type": "array",
+                      "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "eligiblePlans": {
+                      "type": "array",
+                      "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "upgradeUrl": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                    },
+                    "upgradeRoles": {
+                      "type": "array",
+                      "minItems": 1,
+                      "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -3931,6 +4974,18 @@ const ProfileSchema: Record<string, unknown> = {
       }
     },
     "parameters": {
+      "currentOrgId": {
+        "name": "X-Current-Orgid",
+        "in": "header",
+        "required": false,
+        "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+        "schema": {
+          "type": "string",
+          "minLength": 36,
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        }
+      },
       "ifMatch": {
         "name": "If-Match",
         "in": "header",
@@ -4770,6 +5825,140 @@ const ProfileSchema: Record<string, unknown> = {
                 }
               }
             }
+          }
+        }
+      },
+      "ProfileConnectionSummary": {
+        "type": "object",
+        "description": "The summary of a connection linked to a profile that a hosted MCP tool returns (the `outputSchema` of getProfileConnections): a projection of Connection that keeps what a model needs to name the account and drops the URL, description, metadata and credential reference, which stay readable only under the connection's own access rules.",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "type",
+          "subType",
+          "kind",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+            "x-go-type": "uuid.UUID",
+            "x-go-type-import": {
+              "path": "github.com/gofrs/uuid"
+            },
+            "x-go-name": "ID"
+          },
+          "name": {
+            "type": "string",
+            "description": "Connection name, typically the account's handle.",
+            "maxLength": 255
+          },
+          "type": {
+            "type": "string",
+            "description": "Connection type, for example `platform`.",
+            "maxLength": 255
+          },
+          "subType": {
+            "type": "string",
+            "description": "Connection subtype.",
+            "maxLength": 255
+          },
+          "kind": {
+            "type": "string",
+            "description": "Connection kind, for example `desktop` or `gdrive`.",
+            "maxLength": 255
+          },
+          "status": {
+            "type": "string",
+            "description": "Connection status as read, for example `connected` or `disconnected`.",
+            "maxLength": 255
+          }
+        }
+      },
+      "ProfileConnectionSummaryPage": {
+        "type": "object",
+        "description": "A page of the connections linked to a profile, each as a ProfileConnectionSummary: the projection a hosted MCP tool returns for getProfileConnections.",
+        "additionalProperties": false,
+        "required": [
+          "connections",
+          "totalCount",
+          "page",
+          "pageSize"
+        ],
+        "properties": {
+          "connections": {
+            "type": "array",
+            "description": "Connections linked to the profile, in this page.",
+            "x-go-type-skip-optional-pointer": true,
+            "items": {
+              "x-go-type": "ProfileConnectionSummary",
+              "type": "object",
+              "description": "The summary of a connection linked to a profile that a hosted MCP tool returns (the `outputSchema` of getProfileConnections): a projection of Connection that keeps what a model needs to name the account and drops the URL, description, metadata and credential reference, which stay readable only under the connection's own access rules.",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name",
+                "type",
+                "subType",
+                "kind",
+                "status"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                  "x-go-type": "uuid.UUID",
+                  "x-go-type-import": {
+                    "path": "github.com/gofrs/uuid"
+                  },
+                  "x-go-name": "ID"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Connection name, typically the account's handle.",
+                  "maxLength": 255
+                },
+                "type": {
+                  "type": "string",
+                  "description": "Connection type, for example `platform`.",
+                  "maxLength": 255
+                },
+                "subType": {
+                  "type": "string",
+                  "description": "Connection subtype.",
+                  "maxLength": 255
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "Connection kind, for example `desktop` or `gdrive`.",
+                  "maxLength": 255
+                },
+                "status": {
+                  "type": "string",
+                  "description": "Connection status as read, for example `connected` or `disconnected`.",
+                  "maxLength": 255
+                }
+              }
+            }
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "Total number of linked connections across all pages.",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "description": "Zero-based page index returned in this response.",
+            "minimum": 0
+          },
+          "pageSize": {
+            "type": "integer",
+            "description": "Maximum number of items returned on each page.",
+            "minimum": 1
           }
         }
       }

@@ -1957,6 +1957,279 @@ const CoreSchema: Record<string, unknown> = {
             "items": {
               "type": "string"
             }
+          },
+          "planRequirement": {
+            "type": "object",
+            "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+            "required": [
+              "organizationId",
+              "currentPlans",
+              "eligiblePlans",
+              "upgradeRoles"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "organizationId": {
+                "type": "string",
+                "format": "uuid",
+                "x-go-type": "uuid.UUID",
+                "x-go-type-import": {
+                  "path": "github.com/gofrs/uuid"
+                },
+                "x-go-name": "OrganizationID",
+                "description": "The organization whose plan was checked, the acting organization of the call."
+              },
+              "feature": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+              },
+              "featureTitle": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+              },
+              "currentPlans": {
+                "type": "array",
+                "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "eligiblePlans": {
+                "type": "array",
+                "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "upgradeUrl": {
+                "type": "string",
+                "format": "uri",
+                "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+              },
+              "upgradeRoles": {
+                "type": "array",
+                "minItems": 1,
+                "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "PlanRequirement": {
+        "type": "object",
+        "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+        "required": [
+          "organizationId",
+          "currentPlans",
+          "eligiblePlans",
+          "upgradeRoles"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "x-go-type": "uuid.UUID",
+            "x-go-type-import": {
+              "path": "github.com/gofrs/uuid"
+            },
+            "x-go-name": "OrganizationID",
+            "description": "The organization whose plan was checked, the acting organization of the call."
+          },
+          "feature": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+          },
+          "featureTitle": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+          },
+          "currentPlans": {
+            "type": "array",
+            "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "eligiblePlans": {
+            "type": "array",
+            "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "upgradeUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+          },
+          "upgradeRoles": {
+            "type": "array",
+            "minItems": 1,
+            "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      },
+      "McpToolError": {
+        "type": "object",
+        "description": "A hosted MCP tool error (isError true): why the call failed and how to recover. `code` is what a model branches on; `message` is the same failure as the text content.",
+        "required": [
+          "code",
+          "message"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What failed, for example `rate_limited`, `cap_reached`, `plan_required`, `insufficient_scope`, `forbidden`, `not_found`, `conflict`, `invalid_request`, `unauthorized`, `organization_selection_required`, `invalid_arguments` or `timeout`. A server may add codes; a client treats an unknown one as a failure it cannot recover from by itself."
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The same failure as the text content."
+          },
+          "httpStatus": {
+            "type": "integer",
+            "description": "The status the provider's route answered, when the call reached one."
+          },
+          "errorCode": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The provider's MeshKit error code, when the route named one. Component-scoped, not a stable part of this contract; branch on `code`."
+          },
+          "retryAfterSeconds": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Seconds to wait before retrying, when known."
+          },
+          "retryAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When a retry may succeed, when known."
+          },
+          "scope": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The OAuth scope the call needs (an `McpScope` value), on `insufficient_scope`."
+          },
+          "remedy": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The next step."
+          },
+          "choices": {
+            "type": "array",
+            "description": "On `organization_selection_required`: the organizations to choose from. Retry with `organizationId` set to one `id`.",
+            "items": {
+              "type": "object",
+              "description": "An organization the call could act in. Same fields as AvailableOrganization.",
+              "required": [
+                "id",
+                "name",
+                "description"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "x-go-type": "uuid.UUID",
+                  "x-go-type-import": {
+                    "path": "github.com/gofrs/uuid"
+                  },
+                  "description": "Organization ID.",
+                  "x-go-name": "ID"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Name of the organization."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "Description of the organization."
+                }
+              }
+            }
+          },
+          "planRequirement": {
+            "type": "object",
+            "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+            "required": [
+              "organizationId",
+              "currentPlans",
+              "eligiblePlans",
+              "upgradeRoles"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "organizationId": {
+                "type": "string",
+                "format": "uuid",
+                "x-go-type": "uuid.UUID",
+                "x-go-type-import": {
+                  "path": "github.com/gofrs/uuid"
+                },
+                "x-go-name": "OrganizationID",
+                "description": "The organization whose plan was checked, the acting organization of the call."
+              },
+              "feature": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+              },
+              "featureTitle": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+              },
+              "currentPlans": {
+                "type": "array",
+                "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "eligiblePlans": {
+                "type": "array",
+                "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "upgradeUrl": {
+                "type": "string",
+                "format": "uri",
+                "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+              },
+              "upgradeRoles": {
+                "type": "array",
+                "minItems": 1,
+                "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
           }
         }
       }
@@ -2049,6 +2322,29 @@ const CoreSchema: Record<string, unknown> = {
         "description": "Get ordered responses",
         "schema": {
           "type": "string"
+        }
+      },
+      "cursor": {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging).",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "limit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500,
+          "default": 100
         }
       },
       "visibility": {
@@ -2465,6 +2761,69 @@ const CoreSchema: Record<string, unknown> = {
                   "items": {
                     "type": "string"
                   }
+                },
+                "planRequirement": {
+                  "type": "object",
+                  "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                  "required": [
+                    "organizationId",
+                    "currentPlans",
+                    "eligiblePlans",
+                    "upgradeRoles"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "organizationId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
+                      "x-go-name": "OrganizationID",
+                      "description": "The organization whose plan was checked, the acting organization of the call."
+                    },
+                    "feature": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                    },
+                    "featureTitle": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                    },
+                    "currentPlans": {
+                      "type": "array",
+                      "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "eligiblePlans": {
+                      "type": "array",
+                      "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "upgradeUrl": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                    },
+                    "upgradeRoles": {
+                      "type": "array",
+                      "minItems": 1,
+                      "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -2515,6 +2874,69 @@ const CoreSchema: Record<string, unknown> = {
                   "description": "MeshKit's suggested remediations for the error.",
                   "items": {
                     "type": "string"
+                  }
+                },
+                "planRequirement": {
+                  "type": "object",
+                  "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                  "required": [
+                    "organizationId",
+                    "currentPlans",
+                    "eligiblePlans",
+                    "upgradeRoles"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "organizationId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
+                      "x-go-name": "OrganizationID",
+                      "description": "The organization whose plan was checked, the acting organization of the call."
+                    },
+                    "feature": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                    },
+                    "featureTitle": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                    },
+                    "currentPlans": {
+                      "type": "array",
+                      "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "eligiblePlans": {
+                      "type": "array",
+                      "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "upgradeUrl": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                    },
+                    "upgradeRoles": {
+                      "type": "array",
+                      "minItems": 1,
+                      "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
                   }
                 }
               }
@@ -2567,6 +2989,69 @@ const CoreSchema: Record<string, unknown> = {
                   "items": {
                     "type": "string"
                   }
+                },
+                "planRequirement": {
+                  "type": "object",
+                  "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                  "required": [
+                    "organizationId",
+                    "currentPlans",
+                    "eligiblePlans",
+                    "upgradeRoles"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "organizationId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
+                      "x-go-name": "OrganizationID",
+                      "description": "The organization whose plan was checked, the acting organization of the call."
+                    },
+                    "feature": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                    },
+                    "featureTitle": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                    },
+                    "currentPlans": {
+                      "type": "array",
+                      "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "eligiblePlans": {
+                      "type": "array",
+                      "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "upgradeUrl": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                    },
+                    "upgradeRoles": {
+                      "type": "array",
+                      "minItems": 1,
+                      "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -2618,6 +3103,69 @@ const CoreSchema: Record<string, unknown> = {
                   "items": {
                     "type": "string"
                   }
+                },
+                "planRequirement": {
+                  "type": "object",
+                  "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                  "required": [
+                    "organizationId",
+                    "currentPlans",
+                    "eligiblePlans",
+                    "upgradeRoles"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "organizationId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
+                      "x-go-name": "OrganizationID",
+                      "description": "The organization whose plan was checked, the acting organization of the call."
+                    },
+                    "feature": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                    },
+                    "featureTitle": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                    },
+                    "currentPlans": {
+                      "type": "array",
+                      "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "eligiblePlans": {
+                      "type": "array",
+                      "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "upgradeUrl": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                    },
+                    "upgradeRoles": {
+                      "type": "array",
+                      "minItems": 1,
+                      "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -2668,6 +3216,69 @@ const CoreSchema: Record<string, unknown> = {
                   "description": "MeshKit's suggested remediations for the error.",
                   "items": {
                     "type": "string"
+                  }
+                },
+                "planRequirement": {
+                  "type": "object",
+                  "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                  "required": [
+                    "organizationId",
+                    "currentPlans",
+                    "eligiblePlans",
+                    "upgradeRoles"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "organizationId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
+                      "x-go-name": "OrganizationID",
+                      "description": "The organization whose plan was checked, the acting organization of the call."
+                    },
+                    "feature": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                    },
+                    "featureTitle": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                    },
+                    "currentPlans": {
+                      "type": "array",
+                      "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "eligiblePlans": {
+                      "type": "array",
+                      "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "upgradeUrl": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                    },
+                    "upgradeRoles": {
+                      "type": "array",
+                      "minItems": 1,
+                      "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
                   }
                 }
               }
@@ -2730,6 +3341,69 @@ const CoreSchema: Record<string, unknown> = {
                   "items": {
                     "type": "string"
                   }
+                },
+                "planRequirement": {
+                  "type": "object",
+                  "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                  "required": [
+                    "organizationId",
+                    "currentPlans",
+                    "eligiblePlans",
+                    "upgradeRoles"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "organizationId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
+                      "x-go-name": "OrganizationID",
+                      "description": "The organization whose plan was checked, the acting organization of the call."
+                    },
+                    "feature": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                    },
+                    "featureTitle": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                    },
+                    "currentPlans": {
+                      "type": "array",
+                      "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "eligiblePlans": {
+                      "type": "array",
+                      "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "upgradeUrl": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                    },
+                    "upgradeRoles": {
+                      "type": "array",
+                      "minItems": 1,
+                      "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -2780,6 +3454,69 @@ const CoreSchema: Record<string, unknown> = {
                   "description": "MeshKit's suggested remediations for the error.",
                   "items": {
                     "type": "string"
+                  }
+                },
+                "planRequirement": {
+                  "type": "object",
+                  "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                  "required": [
+                    "organizationId",
+                    "currentPlans",
+                    "eligiblePlans",
+                    "upgradeRoles"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "organizationId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
+                      "x-go-name": "OrganizationID",
+                      "description": "The organization whose plan was checked, the acting organization of the call."
+                    },
+                    "feature": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                    },
+                    "featureTitle": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                    },
+                    "currentPlans": {
+                      "type": "array",
+                      "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "eligiblePlans": {
+                      "type": "array",
+                      "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "upgradeUrl": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                    },
+                    "upgradeRoles": {
+                      "type": "array",
+                      "minItems": 1,
+                      "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
                   }
                 }
               }

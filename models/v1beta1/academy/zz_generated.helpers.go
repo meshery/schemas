@@ -17,7 +17,15 @@ func (value *QuizEvaluationResult) Scan(src interface{}) error {
 		return err
 	}
 
-	return core.MapToStruct(mapVal, value)
+	// Decode into a fresh value so fields absent from this row don't keep
+	// what a previous Scan left in the receiver.
+	var decoded QuizEvaluationResult
+	if err := core.MapToStruct(mapVal, &decoded); err != nil {
+		return err
+	}
+
+	*value = decoded
+	return nil
 }
 
 func (value QuizEvaluationResult) Value() (driver.Value, error) {
@@ -40,7 +48,15 @@ func (value *QuizSubmission) Scan(src interface{}) error {
 		return err
 	}
 
-	return core.MapToStruct(mapVal, value)
+	// Decode into a fresh value so fields absent from this row don't keep
+	// what a previous Scan left in the receiver.
+	var decoded QuizSubmission
+	if err := core.MapToStruct(mapVal, &decoded); err != nil {
+		return err
+	}
+
+	*value = decoded
+	return nil
 }
 
 func (value QuizSubmission) Value() (driver.Value, error) {
@@ -63,7 +79,15 @@ func (value *Quiz) Scan(src interface{}) error {
 		return err
 	}
 
-	return core.MapToStruct(mapVal, value)
+	// Decode into a fresh value so fields absent from this row don't keep
+	// what a previous Scan left in the receiver.
+	var decoded Quiz
+	if err := core.MapToStruct(mapVal, &decoded); err != nil {
+		return err
+	}
+
+	*value = decoded
+	return nil
 }
 
 func (value Quiz) Value() (driver.Value, error) {

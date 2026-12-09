@@ -160,12 +160,13 @@ func TestTokenKeychainScopedIsReadOnlyOnTheEntity(t *testing.T) {
 	})
 }
 
-// TokenStanding is the lookup-by-jti read shape: exactly id, revoked, expired
-// and keychainScoped, all required, each mapped to its result column.
+// TokenStanding is the lookup-by-jti read shape: id, revoked, expired and
+// keychainScoped (all required) and the optional organizationId binding, each
+// mapped to its result column.
 func TestTokenStandingShape(t *testing.T) {
 	doc := loadSpec(t, tokenSpec)
 	standing := schemaOf(t, doc, "TokenStanding")
-	want := map[string]string{"id": "id", "revoked": "revoked", "expired": "expired", "keychainScoped": "keychain_scoped"}
+	want := map[string]string{"id": "id", "revoked": "revoked", "expired": "expired", "keychainScoped": "keychain_scoped", "organizationId": "organization_id"}
 	if len(standing.Properties) != len(want) {
 		t.Errorf("TokenStanding has %d properties, want %d", len(standing.Properties), len(want))
 	}
@@ -195,8 +196,14 @@ func TestTokenStandingShape(t *testing.T) {
 			t.Errorf("TokenStanding.%s db tag = %q, want %s", name, got, column)
 		}
 	}
-	if len(standing.Required) != len(want) {
-		t.Errorf("TokenStanding required = %v, want every field", standing.Required)
+	// organizationId is the only optional field: an unbound token has none.
+	if len(standing.Required) != len(want)-1 {
+		t.Errorf("TokenStanding required = %v, want every field but organizationId", standing.Required)
+	}
+	for _, r := range standing.Required {
+		if r == "organizationId" {
+			t.Error("TokenStanding.organizationId must be optional: a token that is not bound has none")
+		}
 	}
 	checkCases(t, standing, nil, []struct {
 		name    string
@@ -205,6 +212,8 @@ func TestTokenStandingShape(t *testing.T) {
 	}{
 		{"matched live token", map[string]any{"id": sampleUUID, "revoked": false, "expired": false, "keychainScoped": true}, false},
 		{"no match", map[string]any{"id": "00000000-0000-0000-0000-000000000000", "revoked": false, "expired": false, "keychainScoped": false}, false},
+		{"bound token", map[string]any{"id": sampleUUID, "revoked": false, "expired": false, "keychainScoped": true, "organizationId": sampleUUID2}, false},
+		{"organizationId is not a uuid", map[string]any{"id": sampleUUID, "revoked": false, "expired": false, "keychainScoped": true, "organizationId": "org"}, true},
 		{"missing keychainScoped", map[string]any{"id": sampleUUID, "revoked": false, "expired": false}, true},
 		{"unknown field", map[string]any{"id": sampleUUID, "revoked": false, "expired": false, "keychainScoped": false, "owner": sampleUUID2}, true},
 	})
@@ -232,8 +241,8 @@ func TestTokenCreatePayloadCarriesTheScopingFields(t *testing.T) {
 	for name := range payload.Properties {
 		got[name] = true
 	}
-	if len(got) != 2 || !got["keychainIds"] || !got["expiresAt"] {
-		t.Errorf("TokenCreatePayload properties = %v, want exactly keychainIds and expiresAt", got)
+	if len(got) != 3 || !got["keychainIds"] || !got["expiresAt"] || !got["organizationId"] {
+		t.Errorf("TokenCreatePayload properties = %v, want exactly keychainIds, expiresAt and organizationId", got)
 	}
 	if len(payload.Required) != 0 {
 		t.Errorf("TokenCreatePayload required = %v, want none: an empty body is an unrestricted token", payload.Required)
@@ -252,6 +261,9 @@ func TestTokenCreatePayloadCarriesTheScopingFields(t *testing.T) {
 		{"empty body is unrestricted", map[string]any{}, false},
 		{"expiresAt null never expires", map[string]any{"expiresAt": nil}, false},
 		{"expiresAt is not a date-time", map[string]any{"expiresAt": "tomorrow"}, true},
+		{"organization binding with keychains", map[string]any{"keychainIds": []any{sampleUUID}, "organizationId": sampleUUID2}, false},
+		{"organizationId is not a uuid", map[string]any{"keychainIds": []any{sampleUUID}, "organizationId": "org"}, true},
+		{"unknown field", map[string]any{"keychainIds": []any{sampleUUID}, "organization": sampleUUID2}, true},
 	})
 
 	item := doc.Paths.Find("/api/identity/tokens")
@@ -487,7 +499,7 @@ func TestAgentsActWithoutApprovalPreference(t *testing.T) {
 	}
 	// Nullable alone makes the generated Go field serialize as null when unset,
 	// which would clear the stored value. The json tag must be omitempty, as on
-	// ContentItemPayload.rulesOfEngagement.
+	// ContentItemPayload.approvalPolicy.
 	raw := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), userV1beta3Spec))
 	if got := mustLookup(t, raw, "components", "schemas", "PreferencePayload", "properties", "agentsActWithoutApproval", "x-oapi-codegen-extra-tags", "json"); got != "agentsActWithoutApproval,omitempty" {
 		t.Errorf("PreferencePayload.agentsActWithoutApproval json tag = %v, want agentsActWithoutApproval,omitempty", got)

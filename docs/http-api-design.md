@@ -107,7 +107,7 @@ wait before retrying. Reference it, through a `MeshkitError429` alias under the 
 `components/responses`, from every operation whose server applies a per-user rate limit. Layer5
 Cloud rate-limits the posting-client route families per user, so every operation of the v1beta3
 `claim`, `schedule`, `ledger`, `content_item`, `media_asset`, `mention_alias`, `event`, `profile`,
-`provider_capability` and `blowhorn_health` constructs declares it, as do the desktop `registerConnection`,
+`provider_capability` constructs declare it, as do the desktop `registerConnection`,
 `recordConnectionHeartbeat` and `deregisterDesktopConnection` connection operations. A client
 that receives `429` waits `Retry-After` seconds and retries; it does not treat the response as a
 refusal of the request itself. `validation/rate_limit_contract_test.go` pins the response and its
@@ -405,7 +405,10 @@ a typed target (`targetType`, `targetId`) and `params`, a due time, an optional 
 IANA `timezone`, an owner (`createdBy`), a retry budget and a `status` (`pending`,
 `scheduled`, `assigned`, `claimed`, `running`, `retrying`, `completed`, `failed`, `cancelled`).
 The per-user `/user/schedules` routes of `v1beta2/schedule` remain as a deprecated alias for
-Meshery Server's persist-schedules capability.
+Meshery Server's persist-schedules capability. The `action` is one of the schedulable commands
+(`ScheduleAction`), `params` has a typed layout whose `rowNumber` the server assigns, `dryRun`
+rehearses every run, and a client cancels with `status` `cancelled` (Cancel schedule key), never
+with a delete. Full contract: [`schedule-contract.md`](schedule-contract.md).
 
 Workers take a schedule through a **claim**, the generic `v1beta3/claim` construct: a time-bound
 hold by one connection (`claimantConnectionId`, on behalf of the session user
@@ -433,15 +436,18 @@ The rules a consumer must enforce:
   (and optionally `pauseReason`) on `PUT /api/schedules/{scheduleId}`, and the organization-wide
   pause is set or lifted by updating the organization's preferences, or alone through the
   sub-resource `PUT /api/identity/orgs/{orgId}/schedule-pause` (`updateOrgSchedulePause`, gated by
-  its own permission key so an OAuth scope can carry it; see
-  [`schedule-pause-contract.md`](schedule-pause-contract.md)). There are no `/pause` or
-  `/resume` routes.
+  its own permission key so an OAuth scope can carry it). The organization-wide stop is the
+  sub-resource `PUT /api/identity/orgs/{orgId}/schedule-stop` (`updateOrgScheduleStop`); both
+  have a matching GET (see [`schedule-pause-contract.md`](schedule-pause-contract.md)). There
+  are no `/pause`, `/resume` or `/stop` routes.
 - To change one preference member without resending the others, use
   `PATCH /api/identity/orgs/{orgId}/preferences` (`PreferencesPatchPayload`): a present member
   replaces that member, an omitted one stays unchanged. Send the `ETag` from the preferences read
   back as `If-Match` to make the write conditional (412 when the preferences changed since).
-- On schedule payloads, the claim, `pausedAt`, `pausedBy`, `retryCount`, `lastRunAt`, `lastError`,
-  `organizationId` and the timestamps are server-managed and ignored on input, not refused. A
+- On schedule payloads, the claim, `pausedAt`, `pausedBy`, `lastRunAt`, `lastError`,
+  `lastOutcome`, `lastOutcomeEventId`, `createdByClient`, `params.rowNumber`,
+  `organizationId` and the timestamps are server-managed and refused as unknown fields
+  (`SchedulePayload` is closed). A
   schedule payload accepts `status` only as `pending`, `scheduled` or `cancelled`, so the
   claim-set statuses are rejected. Organization preference writes use the closed
   `PreferencesPayload` (or the closed `PreferencesPatchPayload` on PATCH), whose `schedulePause` is
@@ -489,18 +495,31 @@ does not use a separate health endpoint.
 ## Hosted MCP tools, requests and idempotent creates
 
 An operation becomes a tool of the hosted MCP server with the operation-level
-`x-mcp` extension (`expose`, optional `title` and `description`, required OAuth
-`scope`). The tool
-name is the `operationId` and the hints derive from the method, so nothing is
-hand-written. Rule 48 of `make validate-schemas` enforces the contract, and a
+`x-mcp` extension (`expose` and the OAuth `scope`, plus an optional `title`,
+`description`, `outputSchema` projection and the `destructive`, `idempotent`
+and `openWorld` hints where the method's default is wrong). The tool name is
+the `operationId`. Rule 48 of `make validate-schemas` enforces the contract, and a
 scope is a keychain. Full contract:
 [`mcp-operation-contract.md`](mcp-operation-contract.md).
 
 - Every `x-mcp` operation accepts the optional `X-Current-Orgid` header, the
   shared `currentOrgId` parameter in `v1beta2/core/api.yml`.
-- `insertContentItem` and `updateContentItem` are the only `x-mcp` writes
-  (`content:write`). They queue content for a person's approval (barring an item whose stored policy is `not_required`) and never
-  approve; see [`mcp-operation-contract.md`](mcp-operation-contract.md).
+- The content item tools (`insertContentItem`, `updateContentItem`,
+  `updateContentItemFields`, `retractContentItem`) and the media asset uploads
+  (`createMediaAsset`, `completeMediaAsset`) are the `x-mcp` writes
+  (`content:write`). The content writes follow the two-gate rule (an item
+  posts once marked ready and not held; whether an AI app's write is held
+  follows the plan), never approve, and retract instead of deleting; see
+  [`mcp-operation-contract.md`](mcp-operation-contract.md) and
+  [`content-item-contract.md`](content-item-contract.md).
+- A merge that changes some fields of a resource and keeps the rest is a `PUT`
+  on a `fields` sub-resource (`PUT /api/content-items/{contentItemId}/fields`)
+  when the resource's main `PUT` replaces, so no operation means two things
+  and no hosted tool is a `PATCH`.
+- A read whose HTTP response carries fields a model must not see (personal
+  data, an invitation id, owner details) names an `outputSchema`: a component
+  schema of its own `api.yml` that the hosted server projects the result onto.
+  The HTTP response is unchanged.
 - A create that is safe to retry takes the optional `Idempotency-Key` header
   (the shared `idempotencyKey` parameter): within 24 hours the same key and the
   same request hash return the stored response, a different hash answers
@@ -518,7 +537,8 @@ scope is a keychain. Full contract:
 - `v1beta3/request` is the one generic request-for-a-decision construct:
   `listRequests`, `getRequest`, `approveRequest`, `denyRequest`, with
   `approve` and `deny` as POST action sub-resources like the claim routes.
-  Deciding is a human act and never a tool. Full contract:
+  Reading them is a tool (`approvals:read`); deciding is a human act and
+  never a tool. Full contract:
   [`request-contract.md`](request-contract.md).
 
 ## Media assets
@@ -544,6 +564,25 @@ list conventions plus repeatable `entity` and `platform` filters, `upsertMention
 all or nothing (`POST`, `200`, an upsert by the natural key, so its payload has no `id`), and
 `deleteMentionAlias` removes one. The organization is the session's. Full contract:
 [mention-alias-contract.md](mention-alias-contract.md).
+
+## Cursor paging
+
+Most lists page by number (`page`, `pageSize`, `totalCount`). A list over an
+append-only series that grows while a client reads it pages by cursor
+instead, so a row recorded meanwhile is never skipped or read twice: the
+analytics reads and `listRuns` ([analytics-contract.md](analytics-contract.md)).
+
+- Parameters: `cursor` and `limit`, defined once in `v1beta2/core` and
+  aliased by `$ref`. `limit` is 1 to 500, 100 by default. A cursor list
+  never takes `page` or `pageSize` too.
+- Response: the rows and `nextCursor`, a nullable string. The client sends
+  `nextCursor` back as `cursor` with the same filters; null ends the list. A
+  page may hold fewer rows than `limit` and still have a `nextCursor`.
+- A cursor is opaque. A server encodes in it what it needs (the last row's
+  sort key and a hash of the filters) and answers `400` for a cursor it did
+  not issue or one sent with other filters. Clients never build or parse one.
+- There is no `totalCount`: counting a growing series is a second full scan
+  and is stale by the time it is read.
 
 ## Ledgers
 
@@ -591,4 +630,11 @@ Ledgers are organization-shared bookkeeping: any member of the session
 organization may record, claim, list, read, update and delete. A claim is
 bound to a connection the caller owns, so one member cannot claim on behalf
 of another member's machine; a delete or an update is not checked against
-who holds the key.
+who holds the key. The two reads are to also check View Ledger Entries
+(Workflow Management / Ledgers), which every member role holds, so an OAuth
+token without `analytics:read` gets `403` (planned with the typed analytics
+reads in Cloud; until then they check membership only). The analytics ledgers have typed,
+cursor-paged reads under `/api/analytics/` that filter by subject and day;
+the ledger reads carry no `x-mcp`, because their free `ledger` argument
+would also reach ledgers holding other people's contact details
+([analytics-contract.md](analytics-contract.md)).

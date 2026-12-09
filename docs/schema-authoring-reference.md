@@ -50,22 +50,27 @@ properties:
     $ref: ../../v1alpha1/core/api.yml#/components/schemas/nullTime
 ```
 
-### Event-metadata constructs have no server-generated fields
+### Record-value constructs have no server-generated fields
 
-Some constructs name the shape of an `Event`'s `metadata` rather than a table
-row the server owns: `follower_metrics`, `follower_demographics`,
-`content_metrics`, `activity_metrics`. They have no endpoints (`paths: {}`).
-A producer records a row with a create-event call, and the events service
-stores and returns `metadata` verbatim. The `Event` envelope carries `id`,
-`created_at` and the actor; the metadata itself has no server-generated
-fields. So, for this class only:
+Some constructs name the shape of a value a generic store keeps as sent,
+rather than a table row the server owns: a ledger entry's `value`
+(`analytics_history`, `follower_metrics`, `follower_demographics`,
+`content_metrics`, `activity_metrics`) or an event's `metadata`
+(`run_record`). A producer records a row through the store's own routes
+(`recordLedgerEntry` and `updateLedgerEntry`, or `createEvent`), and the
+store owns the envelope: the ledger entry's `id`, `createdAt` and
+`updatedAt`, or the event's `id`, `created_at` and actor. The value itself
+has no server-generated fields. Such a construct may declare typed reads over
+its store (the analytics reads in
+[analytics-contract.md](analytics-contract.md)); it declares no writes. So,
+for this class only:
 
 - The entity `.yaml` declares no `id`, `created_at`, `updated_at` or
   `deleted_at`. Adding them would invent fields no server ever writes.
 - The `{Construct}Payload` carries the same field set, the same `required`
   list and the same `x-go-name` per property as the entity, because nothing
   is server-owned. It is still a separate schema, so the two can diverge if
-  the construct ever gains endpoints.
+  the construct ever gains writes of its own.
 - A field the producer writes on every row belongs in `required` on both:
   a `boolean` such as `matched`, a string whose empty value is itself
   meaningful (`sourceFile`), and the row's key. The key fields are the only
@@ -73,14 +78,18 @@ fields. So, for this class only:
   [Common Mistake 29](schema-review-checklist.md) (like its
   `testSessionId`): keep them required. Make a field optional and nullable
   when the producer can legitimately lack it.
-- `required` binds producers through their generated types. The events
-  service does not validate `metadata`, so a hand-built producer can still
-  omit a required field, and a Go reader then sees the zero value. State
-  this in the construct's description when it matters.
+- `required` binds producers through their generated types. Neither store
+  validates the value, so a hand-built producer can still omit a required
+  field; a typed read leaves out a value it cannot read as the construct.
+  State this in the construct's description when it matters.
+- A store may keep the value in its own column spelling (the posting client
+  writes snake_case); the construct's camelCase is the wire, and a typed
+  read maps the stored names to it. State the mapping in the description.
 - The row's natural key (for example organization, platform, subject and
   reading date) is what makes readings a time series, so state it in the
-  description. The events service appends and enforces no uniqueness, so
-  also state how a reader resolves two events with the same key.
+  description, with how the store resolves a second write of the same key
+  (a ledger keeps one entry per key; the events service keeps the first
+  event per idempotency key).
 - The template uses `null` for every nullable property. A blank source cell
   is `null`, never `0` or `""`, and the template is the example instance
   producers copy.
@@ -96,10 +105,10 @@ fields. So, for this class only:
   the source does not honour refuses real readings rather than catching
   bad ones. The advisory Rule 39 warning such a figure raises is expected.
 
-`validation/event_metadata_constructs_test.go` pins the payload-entity
+`validation/record_value_constructs_test.go` pins the payload-entity
 agreement (field names, required list, and each property's type and
 bounds) and the template nulls for every construct in this class. Add a
-new event-metadata construct to its list. It also validates which
+new record-value construct to its list. It also validates which
 follower and content figures accept a negative value.
 
 A metadata shape that is a sub-shape of `Event.metadata` inside the event
@@ -107,8 +116,9 @@ construct itself, rather than a construct with its own directory, is declared
 once with no `*Payload` twin: the design event metadata shapes are the worked
 example (see [design-event-metadata-contract.md](design-event-metadata-contract.md)).
 
-A construct with its own endpoints is not in this class, even if its rows
-are also mirrored into events. It follows Rule 1 as written.
+A construct whose rows the server owns and writes through its own endpoints
+is not in this class, even if its rows are also mirrored into events. It
+follows Rule 1 as written.
 
 ### Read-through constructs have no stored row
 
@@ -399,6 +409,12 @@ models/v1beta1/<construct>/
 
 Always add `// This is not autogenerated.` at the top of helper files.
 
+A helper's `GenerateID()` must not hash the JSON of its struct: the JSON changes
+with every schema version, so the same entity would get a different ID in each.
+Hash a fixed list of identity fields instead. Model definitions do this through
+`core.ModelIdentityID` and store rows under `core.ModelRowID(identity, hostID)`;
+see [`model-identity-contract.md`](model-identity-contract.md).
+
 Use `x-generate-db-helpers: true` on a schema component to auto-generate `Scan`/`Value` SQL driver methods for types stored as JSON blobs in a single DB column. Do NOT use this for types mapped to full DB tables.
 
 ## x-internal annotation
@@ -508,4 +524,21 @@ case nil:
 // WRONG - leaves stale data
 case nil:
     return nil
+```
+
+### Preferred rule: decode a non-nil `src` into a fresh value in `Scan()`
+
+The same reuse applies when `src` is not nil. `json.Unmarshal` and `core.MapToStruct` fill the target they are given: keys absent from the new row leave the old values in place, and map fields gain the new keys on top of the old ones. Decode into a fresh value and assign it to the receiver only on success. The generated helpers (`x-generate-db-helpers: true`) follow this rule.
+
+```go
+// CORRECT
+var decoded Preference
+if err := core.MapToStruct(mapVal, &decoded); err != nil {
+    return err
+}
+*p = decoded
+return nil
+
+// WRONG - fields missing from this row keep the previous row's values
+return core.MapToStruct(mapVal, p)
 ```

@@ -200,7 +200,7 @@ func TestOauthConsentRequestResponseShapes(t *testing.T) {
 	}
 	// verified is the only trust mark: no self-asserted home page, no second
 	// flag about how the client registered, and logoUri is optional.
-	if got := slices.Sorted(maps.Keys(client.Properties)); !reflect.DeepEqual(got, []string{"appSchemes", "clientId", "clientName", "logoUri", "redirectHosts", "verified"}) {
+	if got := slices.Sorted(maps.Keys(client.Properties)); !reflect.DeepEqual(got, []string{"appSchemes", "clientId", "clientName", "logoUri", "redirectHosts", "verified", "verifiedName"}) {
 		t.Errorf("OauthConsentClient properties = %v", got)
 	}
 	if got, want := slices.Sorted(slices.Values(client.Required)), []string{"appSchemes", "clientId", "clientName", "redirectHosts", "verified"}; !reflect.DeepEqual(got, want) {
@@ -235,6 +235,13 @@ func TestOauthConsentRequestResponseShapes(t *testing.T) {
 	}{
 		{"unverified client", consentRequest, request(nil), false},
 		{"verified client", consentRequest, request(func(b map[string]any) { client0(b)["verified"] = true }), false},
+		{"verified client with its list name", consentRequest, request(func(b map[string]any) {
+			client0(b)["verified"] = true
+			client0(b)["verifiedName"] = "VS Code"
+		}), false},
+		{"empty verifiedName", consentRequest, request(func(b map[string]any) { client0(b)["verifiedName"] = "" }), true},
+		{"over-long verifiedName", consentRequest, request(func(b map[string]any) { client0(b)["verifiedName"] = strings.Repeat("a", 65) }), true},
+		{"verifiedName at maxLength", consentRequest, request(func(b map[string]any) { client0(b)["verifiedName"] = strings.Repeat("a", 64) }), false},
 		{"asks for no scopes", consentRequest, request(func(b map[string]any) { b["requestedScopes"] = []any{} }), false},
 		// Either list may be empty. That both are never empty at once is the
 		// server's guarantee; the schema cannot say it without a combinator

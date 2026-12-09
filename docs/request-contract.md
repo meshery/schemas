@@ -36,9 +36,16 @@ no create operation and no create payload. The only payload is
 | `approveRequest` | `POST /api/requests/{requestId}/approve` | Optional note. `409` when the request is not pending, whatever its subject (decided, or superseded by a content edit or a soft delete of the subject); `404` when the request is pending and its subject is hard-deleted, or the request is unknown. |
 | `denyRequest` | `POST /api/requests/{requestId}/deny` | Optional note. `409` when the request is not pending, whatever its subject (decided, or superseded by a content edit or a soft delete of the subject); `404` when the request is pending and its subject is hard-deleted, or the request is unknown. |
 
-All four are `x-internal: ["cloud"]` and carry no `x-mcp`. The schema lint
-(Rule 48) refuses `x-mcp` on `approveRequest` and `denyRequest`: deciding is a
-human act in the app, so no AI app tool can approve or deny.
+All four are `x-internal: ["cloud"]`. The schema lint (Rule 48) refuses
+`x-mcp` on `approveRequest` and `denyRequest`: deciding is a human act in the
+app, so no AI app tool can approve or deny. `listRequests` and `getRequest`
+are hosted MCP read tools under the `approvals:read` scope (keychain Request
+View, which carries View Requests and no deciding key), so an AI app can see
+that its write waits for a person and what the person decided. Their tool
+descriptions say that no tool approves or denies and that the app should tell
+the person a pending item needs their decision in the app. Both accept the
+optional `X-Current-Orgid` and declare the shared `409`
+`OrganizationSelectionRequired`.
 
 ## Kinds name the key that decides them
 
@@ -80,13 +87,21 @@ key.
    opens a pending request unless one is pending. Under either result, an
    unapproved item with no open request gets one
    ([the open-request invariant](content-item-contract.md#the-open-request-invariant)).
+   A retraction (`retractContentItem`) holds the item whatever its policy and
+   opens a pending request unless one is open, with the retracting caller as
+   `requesterId` and `createdByClient`
+   ([Retract](content-item-contract.md#retract)); approving that request is
+   how a person undoes the retraction.
 2. A person with the deciding key calls `approveRequest`. In one transaction the
    request becomes `approved` and the item's `approved` becomes true. `denyRequest`
    makes the request `denied` and leaves the item unapproved.
 3. The client that runs the queue reads the item's typed `approved` field, never
    the request.
 
-`approveRequest` is the only way an item's `approved` becomes true. No content
+After insert, `approveRequest` is the only way an item's `approved` becomes
+true (an insert whose effective approval is not required lands `approved` true
+with no request; see
+[`content-item-contract.md`](content-item-contract.md#approval-policy)). No content
 item request body carries it, and the free-form `data["Approved?"]` column never
 sets it (see
 [`content-item-contract.md`](content-item-contract.md#migrating-from-the-approved-column)).
@@ -142,12 +157,15 @@ Neither case approves anything: `approved` is set only on a live subject.
 - **Cloud** creates a request for each inserted content item whose effective
   approval is required, for each content edit that leaves the item unapproved
   (after superseding the open request), for each policy change whose result is
-  required on an approved item, and for each content edit or policy
-  change that leaves an unapproved item with no open request. A write that
+  required on an approved item, for each content edit or policy
+  change that leaves an unapproved item with no open request, and for each
+  retraction of an item with no open request. A write that
   changes nothing opens none. It supersedes the open request on each
   content edit and on each delete, and decides requests in a transaction with the subject,
   answers `404` and `409` as in the table above, checks the kind's deciding key
   in the session organization, and serves the four routes.
 - **Desktop and web apps** list pending requests and call approve or deny. A
   superseded request is shown as closed, with no decider.
-- **The hosted MCP server** never exposes these operations.
+- **The hosted MCP server** exposes `listRequests` and `getRequest` as read
+  tools (`approvals:read`, keyed by View Requests) and never exposes approve
+  or deny.

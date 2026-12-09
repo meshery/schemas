@@ -100,6 +100,8 @@ generate-rtk: bundle-openapi
 
 ## Run RTK Query generation regression tests (requires bundle-openapi)
 test-rtk: bundle-openapi
+	# RTK error handling imports types from this generated core package.
+	SCHEMA_PACKAGE=v1beta2/core npm run generate:types
 	node --test tests/generate-rtk.test.js
 	node --test tests/readonly-request-body.test.js
 	node --test tests/environment-connections-response.test.js
@@ -139,7 +141,7 @@ golang-generate: generate-golang
 #-----------------------------------------------------------------------------
 # Permissions
 #-----------------------------------------------------------------------------
-.PHONY: generate-permissions generate-permissions-go generate-permissions-ts test-oauth-scopes test-golang
+.PHONY: generate-permissions generate-permissions-go generate-permissions-ts test-oauth-scopes test-oauth-verified-clients test-golang
 
 ## Generate Go permission key constants from permissions.csv
 generate-permissions-go:
@@ -152,10 +154,15 @@ generate-permissions-ts:
 ## Generate both Go and TypeScript permission key constants
 generate-permissions: generate-permissions-go generate-permissions-ts
 	$(MAKE) --no-print-directory test-oauth-scopes
+	$(MAKE) --no-print-directory test-oauth-verified-clients
 
 ## Run OAuth scope map regression tests (scope -> keychain -> permission keys)
 test-oauth-scopes:
 	node --test tests/oauth-scopes.test.js
+
+## Run verified-client list regression tests (entry rules, generated Go/TS equal the JSON)
+test-oauth-verified-clients:
+	node --test tests/oauth-verified-clients.test.js
 
 ## Run Go tests
 test-golang:

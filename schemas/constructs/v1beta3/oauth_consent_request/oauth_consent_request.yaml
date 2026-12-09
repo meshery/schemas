@@ -10,8 +10,16 @@ description: |
   user may read it or decide it, and a challenge is single use: once accepted
   or rejected it can no longer be read or decided. `client.verified` marks
   trust and never blocks. For a dynamically registered client it is true only
-  when every redirect URI matches one operator-listed known-client entry; for
-  an operator-managed client it is true when the operator set the verified
+  when every redirect URI exactly matches an https redirect URI of one entry of
+  the canonical verified-client list (build/oauth-verified-clients.json), and
+  `client.verifiedName` then carries that entry's name. A client that
+  registers any loopback or custom-scheme redirect URI is not verified, even
+  beside listed URIs, and a client with no redirect URI is not verified. A
+  listed URI is the vendor's final server-side callback, never a relay page
+  that forwards to a destination taken from request parameters, and the mark
+  attests only that the code returns to that vendor's platform, not which
+  connector or server on it uses the token. For an operator-managed client it
+  is true when the operator set the verified
   mark in the client's identity-provider metadata (admin-only; a client can
   never set or clear it). It is never derived from a self-asserted name or
   from the client ID. An unverified client is shown as such, and the user may

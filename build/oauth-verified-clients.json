@@ -1,0 +1,23 @@
+{
+  "$comment": "Canonical verified-client list for the OAuth consent page. A dynamically registered (RFC 7591) client is verified only when every one of its registered redirect URIs exactly equals (byte-for-byte string equality: no normalisation, no case folding, no trailing-slash tolerance, no prefix or wildcard match) one of the redirectUris of ONE entry below. Loopback addresses (localhost, *.localhost, 127.0.0.0/8, [::1]) and custom or private-use schemes (cursor://, vscode://) never count. The consent page shows the matched entry's name, never the client's own client_name. The list marks trust and never blocks a client: it adds no redirect, scheme or host restriction. Operator-managed (pre-registered) clients are verified by their operator record instead, never by this list. A listed URI must be the vendor's final server-side callback, never a relay or redirect page that forwards to a destination taken from request parameters. A client that registers any loopback or custom-scheme redirect URI is not verified, even beside listed URIs, and a client with no redirect URI is not verified. The mark attests only that the code returns to that vendor's platform, not which connector or server on that platform uses the token. Every entry cites, in sources, the vendor documentation or published client metadata that verified each redirect URI. build/generate-permission-golang.js and build/generate-permissions-ts.js read this file and emit OAuthVerifiedClients (Go) and OAuthVerifiedClients (TypeScript); tests/oauth-verified-clients.test.js and validation/oauth_verified_clients_test.go keep them in step.",
+  "clients": [
+    {
+      "name": "Cursor",
+      "redirectUris": [
+        "https://www.cursor.com/agents/mcp/oauth/callback",
+        "https://www.cursor.com/bot/mcp/oauth/callback"
+      ],
+      "sources": ["https://cursor.com/oauth/mcp-client.json"]
+    },
+    {
+      "name": "Claude",
+      "redirectUris": ["https://claude.ai/api/mcp/auth_callback"],
+      "sources": ["https://claude.com/docs/connectors/building/authentication"]
+    },
+    {
+      "name": "ChatGPT",
+      "redirectUris": ["https://chatgpt.com/connector_platform_oauth_redirect"],
+      "sources": ["https://developers.openai.com/plugins/changelog"]
+    }
+  ]
+}
