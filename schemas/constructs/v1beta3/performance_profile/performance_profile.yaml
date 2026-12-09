@@ -43,7 +43,7 @@ properties:
       json: owner
   schedule:
     $ref: ../../v1alpha1/core/api.yml#/components/schemas/uuid
-    description: Optional schedule ID associated with this performance profile. Null when the profile is not bound to a recurring schedule.
+    description: 'Optional schedule ID associated with this performance profile. Null when the profile is not bound to a recurring schedule. See the Performance Management guide: https://docs.meshery.io/guides/performance-management/performance-management/'
     nullable: true
     x-order: 4
     x-oapi-codegen-extra-tags:
