@@ -1031,3 +1031,40 @@ func TestFormSchemasIndexExportsExist(t *testing.T) {
 		}
 	}
 }
+
+// TestFormExportsReachPackageRoot guards meshery/schemas#1207: a form
+// exported from typescript/forms/index.ts but not re-exported by
+// typescript/index.ts is unreachable by consumers, because the package's
+// exports map publishes only the root barrel.
+func TestFormExportsReachPackageRoot(t *testing.T) {
+	repoRoot := repoRootDir(t)
+	formsRaw, err := os.ReadFile(filepath.Join(repoRoot, "typescript", "forms", "index.ts"))
+	if err != nil {
+		t.Fatalf("read forms index: %v", err)
+	}
+	rootRaw, err := os.ReadFile(filepath.Join(repoRoot, "typescript", "index.ts"))
+	if err != nil {
+		t.Fatalf("read root index: %v", err)
+	}
+	// Restrict the root search to the `export { ... } from "./forms"` block.
+	rootSrc := string(rootRaw)
+	end := strings.Index(rootSrc, `} from "./forms";`)
+	if end < 0 {
+		t.Fatalf(`typescript/index.ts has no export block ending in } from "./forms";`)
+	}
+	start := strings.LastIndex(rootSrc[:end], "export {")
+	if start < 0 {
+		t.Fatalf("typescript/index.ts: no `export {` opens the ./forms block")
+	}
+	block := rootSrc[start:end]
+
+	names := regexp.MustCompile(`(?m)^export const (\w+)`).FindAllStringSubmatch(string(formsRaw), -1)
+	if len(names) == 0 {
+		t.Fatal("typescript/forms/index.ts exports no constants")
+	}
+	for _, m := range names {
+		if !regexp.MustCompile(`\b` + m[1] + `\b`).MatchString(block) {
+			t.Errorf("typescript/index.ts does not re-export %s from ./forms; add it to the form-schema export block", m[1])
+		}
+	}
+}
