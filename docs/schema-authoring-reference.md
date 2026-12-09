@@ -327,11 +327,9 @@ import {
 } from "@meshery/schemas";
 ```
 
-The package's `exports` map publishes only the root barrel, so a form that
-`typescript/forms/index.ts` exports but `typescript/index.ts` does not
-re-export is unreachable by consumers. `TestFormExportsReachPackageRoot`
-fails until every `export const` of `typescript/forms/index.ts` appears in the
-root `export { … } from "./forms"` block.
+No `exports` entry reaches `typescript/forms`, so a form is published only
+through the root barrel; `typescript/index.ts` re-exports the whole module
+with `export * from "./forms"`, so a new form needs no edit there.
 
 #### Credential forms: lookup by type
 
