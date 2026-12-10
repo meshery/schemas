@@ -67,7 +67,9 @@ func readScheduleActionMaps(t *testing.T) scheduleActionMaps {
 
 // validateScheduleWrite applies the checks a server makes on a schedule
 // write: the payload schema, then the action's own args schema and platform
-// list, then the profile rule. It returns the first refusal, or nil.
+// list, then the profile rules (required unless the action is report, and a
+// list or all only for an action in x-multi-profile). It returns the first
+// refusal, or nil.
 func validateScheduleWrite(t *testing.T, doc *openapi3.T, maps scheduleActionMaps, body map[string]any) error {
 	t.Helper()
 	request := []openapi3.SchemaValidationOption{openapi3.VisitAsRequest()}
@@ -96,8 +98,12 @@ func validateScheduleWrite(t *testing.T, doc *openapi3.T, maps scheduleActionMap
 	if platform, ok := params["platform"].(string); ok && !slices.Contains(maps.platforms[action], platform) {
 		return fmt.Errorf("platform %s is not one action %s runs on", platform, action)
 	}
-	if profile, _ := params["profile"].(string); action != "report" && profile == "" {
+	profile, _ := params["profile"].(string)
+	if action != "report" && profile == "" {
 		return fmt.Errorf("action %s requires params.profile", action)
+	}
+	if (strings.Contains(profile, ",") || profile == "all") && !slices.Contains(maps.multiProfile, action) {
+		return fmt.Errorf("action %s acts as one profile, not %q", action, profile)
 	}
 	return nil
 }
@@ -131,6 +137,13 @@ func TestSchedulePayloadExamples(t *testing.T) {
 		{"multi-profile post", base("post", map[string]any{"profile": "alice,bob", "driverMode": "extension"}), false},
 		{"re-arm with a precondition", with(with(with(base("report", nil), "status", "scheduled"), "retryCount", 0), "expectedUpdatedAt", "2026-12-06T11:59:00Z"), false},
 		{"cancel", with(base("report", nil), "status", "cancelled"), false},
+		// Blowhorn's keyword watch (docs/schedule-contract.md, The keyword watch):
+		// the writes its scheduler builds for a watch, on each platform it runs on.
+		{"watch a subreddit with reddit consent", with(base("watch", map[string]any{"profile": "kate", "platform": "reddit", "driverMode": "default", "args": map[string]any{"query": "retry storm", "subreddit": "kubernetes", "sort": "top", "window": "week", "limit": 25, "redditConsent": true}}), "recurrence", "daily"), false},
+		{"watch github with a query alone", base("watch", map[string]any{"profile": "kate", "platform": "github", "args": map[string]any{"query": "\"service mesh\" retries"}}), false},
+		{"watch bluesky by latest", base("watch", map[string]any{"profile": "kate", "platform": "bluesky", "args": map[string]any{"query": "meshery", "sort": "latest", "headless": false, "verbose": true}}), false},
+		{"watch every platform without reddit consent", base("watch", map[string]any{"profile": "kate", "platform": "all", "args": map[string]any{"query": "kanvas", "redditConsent": false}}), false},
+		{"dry-run watch with platform omitted", with(base("watch", map[string]any{"profile": "kate", "args": map[string]any{"query": "kanvas"}}), "dryRun", true), false},
 
 		{"disallowed action unfollow", base("unfollow", map[string]any{"profile": "alice"}), true},
 		{"disallowed action find", base("find", map[string]any{"profile": "alice"}), true},
@@ -158,6 +171,19 @@ func TestSchedulePayloadExamples(t *testing.T) {
 		{"createdByClient is server-managed", with(base("report", nil), "createdByClient", "app"), true},
 		{"lastOutcome is server-managed", with(base("report", nil), "lastOutcome", "completed"), true},
 		{"lastOutcomeEventId is server-managed", with(base("report", nil), "lastOutcomeEventId", "00000000-0000-0000-0000-000000000001"), true},
+		{"watch without args", base("watch", map[string]any{"profile": "kate", "platform": "github"}), true},
+		{"watch without its query", base("watch", map[string]any{"profile": "kate", "platform": "reddit", "args": map[string]any{"subreddit": "kubernetes", "redditConsent": true}}), true},
+		{"watch with an empty query", base("watch", map[string]any{"profile": "kate", "args": map[string]any{"query": ""}}), true},
+		{"watch does not run on linkedin", base("watch", map[string]any{"profile": "kate", "platform": "linkedin", "args": map[string]any{"query": "kanvas"}}), true},
+		{"watch does not run on x", base("watch", map[string]any{"profile": "kate", "platform": "x", "args": map[string]any{"query": "kanvas"}}), true},
+		{"watch takes no target", base("watch", map[string]any{"profile": "kate", "args": map[string]any{"query": "kanvas", "target": "#general"}}), true},
+		{"watch takes no exclude", base("watch", map[string]any{"profile": "kate", "args": map[string]any{"query": "kanvas", "exclude": "bob"}}), true},
+		{"watch consent in snake_case", base("watch", map[string]any{"profile": "kate", "platform": "reddit", "args": map[string]any{"query": "kanvas", "reddit_consent": true}}), true},
+		{"watch consent as text", base("watch", map[string]any{"profile": "kate", "platform": "reddit", "args": map[string]any{"query": "kanvas", "redditConsent": "yes"}}), true},
+		{"watch for a profile list", base("watch", map[string]any{"profile": "kate,bob", "args": map[string]any{"query": "kanvas"}}), true},
+		{"watch for every profile", base("watch", map[string]any{"profile": "all", "args": map[string]any{"query": "kanvas"}}), true},
+		{"query is not a post argument", base("post", map[string]any{"profile": "alice", "args": map[string]any{"query": "kanvas"}}), true},
+		{"reddit consent is not a comment argument", base("comment", map[string]any{"profile": "alice", "platform": "reddit", "args": map[string]any{"redditConsent": true}}), true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

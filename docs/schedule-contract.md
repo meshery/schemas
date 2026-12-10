@@ -11,9 +11,9 @@ client hold in common. The organization-wide pause and stop are in
 
 `action` is one of the schedulable commands, the enum `ScheduleAction`:
 `post`, `invite`, `connect`, `accept`, `withdraw`, `reconcile`, `follow`,
-`comment`, `analytics`, `report`. Anything else (unfollow, find, star, send,
-session checks, sign-in) cannot be scheduled. A write with another action is
-refused with `400`.
+`comment`, `analytics`, `report`, `watch`. Anything else (unfollow, find, star,
+send, session checks, sign-in) cannot be scheduled. A write with another action
+is refused with `400`.
 
 `params` has a typed layout. A write sends `ScheduleParamsPayload` (closed); a
 read returns `ScheduleParams`:
@@ -45,7 +45,7 @@ carries `x-decision-key`:
 - `x-args-schema` names the component schema of the action's `args`
   (`ScheduleArgsPost`, `ScheduleArgsInvite`, ...). Each is closed and lists
   the keys the action accepts, their types and the ones it requires (`invite`
-  requires `page`, `follow` requires `target`).
+  requires `page`, `follow` requires `target`, `watch` requires `query`).
 - `x-platforms` lists the platforms the action runs on, `all` among them.
 - `x-multi-profile` lists the actions whose `profile` may be a list or `all`.
 - `x-ad-hoc` marks the ad-hoc engagement schedules (approval, below).
@@ -60,6 +60,25 @@ browser without a window and false with one; omitted lets the app choose.
 `connections` is a file name in the app's own data folder, never a path, so
 a write cannot point the app at another file on the computer. `dry_run` is
 not an argument: a rehearsal is the schedule's `dryRun`.
+
+### The keyword watch
+
+`watch` searches Bluesky, GitHub and Reddit for `args.query` as one profile and
+keeps what each run finds on the computer that runs it, so the next run shows
+only what is new. It reads and sends nothing, so it is not an ad-hoc engagement
+schedule and the approval rule below never holds it. Its arguments are `query`
+(required), `subreddit` (Reddit only, without the `r/` prefix), `sort` (`top`
+or `latest`), `window` (Reddit only, with `sort` `top`: `hour`, `day`, `week`,
+`month`, `year` or `all`), `limit` (the most results each platform reads per
+run), `redditConsent`, `headless` and `verbose`. The contract types `sort` and
+`window` as strings; the posting client checks their values when it runs.
+
+`redditConsent` is the schedule's permission to read Reddit when it runs
+unattended. Without it the posting client holds the Reddit leg and reads
+nothing there, while the other platforms of a `platform` `all` watch run as
+usual. A watch the person starts by hand needs no consent, and is not a
+schedule. The schedule's `posture` sets the pace of the watch's reads; no
+action cap counts a read.
 
 `validation/schedule_hosted_contract_test.go` keeps the maps and the schemas in
 step and runs valid and invalid write examples through the same checks a
