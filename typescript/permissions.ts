@@ -24,7 +24,7 @@ export interface Key {
 /**
  * Permissions Index ID used for this generated file.
  */
-export const PERMISSIONS_INDEX_ID = "a658e6f0e27e83236cb5946d06eea9d5b9c799a40fe280a20ffb6d1e5a925617" as const;
+export const PERMISSIONS_INDEX_ID = "8753155555f3ce23851d1c78b48cf0a7641ee3b08caa04a58a72689ee694ba81" as const;
 
 /**
  * Creates a PermissionKey from a UUID string.
@@ -5155,6 +5155,17 @@ export const Keys = {
   },
 
   /**
+   * Create and run keyword watches in Blowhorn: scheduled keyword searches of Reddit, Bluesky and GitHub whose findings are kept for review.
+   */
+  BlowhornWatchKeywords: {
+    id: "fe969818-3638-4f11-a821-2586bb396d95" as PermissionKey,
+    category: "Blowhorn",
+    subcategory: "Watches",
+    function: "Watch Keywords",
+    description: "Create and run keyword watches in Blowhorn: scheduled keyword searches of Reddit, Bluesky and GitHub whose findings are kept for review."
+  },
+
+  /**
    * Set or lift the organization-wide schedule pause, and nothing else about the organization
    */
   WorkflowManagementPauseSchedules: {
@@ -7583,6 +7594,11 @@ export const PermissionKeys = {
    * Access the Diagnostics area in the Blowhorn desktop app: the Tells harness, diagnostics report viewer and doctor surfaces.
    */
   BlowhornAccessDiagnostics: "afb597fc-a027-4ade-b5f9-c5f82b67b053" as PermissionKey,
+
+  /**
+   * Create and run keyword watches in Blowhorn: scheduled keyword searches of Reddit, Bluesky and GitHub whose findings are kept for review.
+   */
+  BlowhornWatchKeywords: "fe969818-3638-4f11-a821-2586bb396d95" as PermissionKey,
 
   /**
    * Set or lift the organization-wide schedule pause, and nothing else about the organization

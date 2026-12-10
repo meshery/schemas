@@ -6,7 +6,7 @@ package permissions
 import "github.com/gofrs/uuid"
 
 // Index ID used to generate this file
-const IndexID = "a658e6f0e27e83236cb5946d06eea9d5b9c799a40fe280a20ffb6d1e5a925617"
+const IndexID = "8753155555f3ce23851d1c78b48cf0a7641ee3b08caa04a58a72689ee694ba81"
 
 // PermissionKey represents a permission key identifier.
 type PermissionKey uuid.UUID
@@ -1421,6 +1421,9 @@ var (
 
 	// BlowhornAccessDiagnostics - Access the Diagnostics area in the Blowhorn desktop app: the Tells harness, diagnostics report viewer and doctor surfaces.
 	BlowhornAccessDiagnostics = PermissionKey(uuid.Must(uuid.FromString("afb597fc-a027-4ade-b5f9-c5f82b67b053")))
+
+	// BlowhornWatchKeywords - Create and run keyword watches in Blowhorn: scheduled keyword searches of Reddit, Bluesky and GitHub whose findings are kept for review.
+	BlowhornWatchKeywords = PermissionKey(uuid.Must(uuid.FromString("fe969818-3638-4f11-a821-2586bb396d95")))
 
 	// WorkflowManagementPauseSchedules - Set or lift the organization-wide schedule pause, and nothing else about the organization
 	WorkflowManagementPauseSchedules = PermissionKey(uuid.Must(uuid.FromString("652c24f7-7fce-47c8-8bef-785ea4e788c4")))
