@@ -1035,7 +1035,7 @@ components:
           maxLength: 2048
         subreddit:
           type: string
-          description: For `watch` on Reddit, the one subreddit to search, named without the `r/` prefix.
+          description: For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. The posting client refuses it on a Bluesky or GitHub leg.
           minLength: 1
           maxLength: 255
         sort:
@@ -1045,7 +1045,7 @@ components:
           maxLength: 255
         window:
           type: string
-          description: For `watch` on Reddit with `sort` `top`, the time window, one of `hour`, `day`, `week`, `month`, `year` or `all`.
+          description: For `watch` with `platform` `reddit` and `sort` `top`, the time window, one of `hour`, `day`, `week`, `month`, `year` or `all`. The posting client refuses it on a Bluesky or GitHub leg.
           minLength: 1
           maxLength: 255
         redditConsent:
@@ -1180,9 +1180,9 @@ components:
         - query
       properties:
         query: {type: string, minLength: 1, maxLength: 2048, description: The words to search for; the posting client accepts Lucene syntax.}
-        subreddit: {type: string, minLength: 1, maxLength: 255, description: "Reddit only: the one subreddit to search, named without the `r/` prefix."}
+        subreddit: {type: string, minLength: 1, maxLength: 255, description: "With `platform` `reddit`: the one subreddit to search, named without the `r/` prefix. Refused on a Bluesky or GitHub leg."}
         sort: {type: string, minLength: 1, maxLength: 255, description: "The ranking order, `top` or `latest`; the posting client's default is `latest`."}
-        window: {type: string, minLength: 1, maxLength: 255, description: "Reddit only, with `sort` `top`: `hour`, `day`, `week`, `month`, `year` or `all`."}
+        window: {type: string, minLength: 1, maxLength: 255, description: "With `platform` `reddit` and `sort` `top`: `hour`, `day`, `week`, `month`, `year` or `all`. Refused on a Bluesky or GitHub leg."}
         limit: {type: integer, minimum: 0, description: The most results each platform reads per run.}
         redditConsent: {type: boolean, description: "Permission to read Reddit when the schedule runs; without it the Reddit leg is held."}
         headless: {type: boolean, description: Run the browser without a window (true) or with one (false); omitted lets the app choose.}
