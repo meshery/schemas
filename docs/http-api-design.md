@@ -401,7 +401,7 @@ outcome is unknown: a retry that answers `404` means the challenge was already d
 `v1beta3/schedule` serves organization schedules at `/api/schedules`, linked to workspaces through
 `/api/workspaces/{workspaceId}/schedules[/{scheduleId}]`. A schedule is a job: an `action` with
 a typed target (`targetType`, `targetId`) and `params`, a due time, an optional `recurrence`
-(empty, `once`, `none`, `hourly`, `daily`, `weekly`, `monthly` or `every:<minutes>`) kept in an
+(empty, `once`, `none`, `hourly`, `daily`, `weekdays`, `weekly`, `monthly` or `every:<minutes>`) kept in an
 IANA `timezone`, an owner (`createdBy`), a retry budget and a `status` (`pending`,
 `scheduled`, `assigned`, `claimed`, `running`, `retrying`, `completed`, `failed`, `cancelled`).
 The per-user `/user/schedules` routes of `v1beta2/schedule` remain as a deprecated alias for
