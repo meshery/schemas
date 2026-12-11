@@ -32,7 +32,7 @@ make baseline-consumer-graph  MESHERY_REPO=../meshery CLOUD_REPO=../meshery-clou
 To refresh the baseline after migrating a resource:
 
 ```bash
-go run ./cmd/validate-schemas --warn \
+go run ./cmd/validate-schemas --warn 2>&1 \
   | awk '/^  schemas\// { f=$1; next } /^    → / { sub(/^    → /, "", $0); if (f) print f "\t" $0 }' \
   | sort -u > build/validate-schemas.advisory-baseline.txt
 ```
