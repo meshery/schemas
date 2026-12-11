@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
+	"gorm.io/gorm/schema"
 )
 
 // --- Rule 11: x-generate-db-helpers at component level only ---
@@ -26,10 +27,12 @@ func checkRule11(filePath string, doc *openapi3.T, _ AuditOptions) []Violation {
 			// Only flag if the property itself has the extension (not if it
 			// was inherited from a resolved $ref target — those are valid
 			// schema-component-level annotations on the referenced schema).
+			// A $ref property's own extensions are kept on the SchemaRef.
+			ext := propRef.Value.Extensions
 			if propRef.Ref != "" {
-				continue
+				ext = propRef.Extensions
 			}
-			if _, ok := propRef.Value.Extensions["x-generate-db-helpers"]; ok {
+			if _, ok := ext["x-generate-db-helpers"]; ok {
 				out = append(out, Violation{
 					File: filePath,
 					Message: fmt.Sprintf(
@@ -274,7 +277,7 @@ func checkCoreMapInSchema(filePath, schemaName string, s *openapi3.Schema) []Vio
 	if s.Properties != nil {
 		for propName, propRef := range s.Properties {
 			if propRef != nil && propRef.Value != nil {
-				check(propRef.Value.Extensions, fmt.Sprintf("property %q", propName))
+				check(mergeExtensions(propRef.Value.Extensions, propRef.Extensions), fmt.Sprintf("property %q", propName))
 			}
 		}
 	}
@@ -296,12 +299,8 @@ func checkRule27(filePath string, doc *openapi3.T, opts AuditOptions) []Violatio
 			if propRef == nil || propRef.Value == nil {
 				continue
 			}
-			raw, ok := propRef.Value.Extensions["x-oapi-codegen-extra-tags"]
-			if !ok {
-				continue
-			}
-			tags, ok := raw.(map[string]any)
-			if !ok {
+			tags := propExtraTags(propRef, propName)
+			if tags == nil {
 				continue
 			}
 			// db tag must be snake_case.
@@ -326,6 +325,9 @@ func checkRule27(filePath string, doc *openapi3.T, opts AuditOptions) []Violatio
 					}
 					gormVal, _ := tags["gorm"].(string)
 					gormExcluded := gormVal == "-"
+					if dbCol == "" {
+						dbCol = schema.ParseTagSetting(gormVal, ";")["COLUMN"]
+					}
 					if (dbCol == "" || base != dbCol) && !gormExcluded {
 						out = append(out, Violation{File: filePath,
 							Message:  fmt.Sprintf(`Schema %q — property %q has json: %q but base name %q does not match the schema property name.`, name, propName, jsonVal, base),
@@ -342,6 +344,34 @@ func checkRule27(filePath string, doc *openapi3.T, opts AuditOptions) []Violatio
 		}
 	}
 	return out
+}
+
+// propExtraTags returns the x-oapi-codegen-extra-tags of a property. Tags
+// written next to a $ref are kept on the SchemaRef and override the
+// referenced schema's tags, as they do in the generated struct. The generator
+// finds the field by its json name, so it skips them when the referenced
+// schema sets a json name that matches neither the property nor the override.
+func propExtraTags(ref *openapi3.SchemaRef, propName string) map[string]any {
+	targetJSON := getExtraTag(ref.Value.Extensions, "json")
+	if targetJSON != "" && targetJSON != propName && targetJSON != getExtraTag(ref.Extensions, "json") {
+		return extraTagsOf(ref.Value.Extensions)
+	}
+	return mergeExtensions(extraTagsOf(ref.Value.Extensions), extraTagsOf(ref.Extensions))
+}
+
+// mergeExtensions returns base with the entries of override set on top.
+func mergeExtensions(base, override map[string]any) map[string]any {
+	if len(override) == 0 {
+		return base
+	}
+	merged := make(map[string]any, len(base)+len(override))
+	for k, v := range base {
+		merged[k] = v
+	}
+	for k, v := range override {
+		merged[k] = v
+	}
+	return merged
 }
 
 // --- Rule 35: x-go-type/x-go-type-import consistency ---
