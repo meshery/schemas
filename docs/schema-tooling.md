@@ -27,7 +27,7 @@ make baseline-consumer-graph  MESHERY_REPO=../meshery CLOUD_REPO=../meshery-clou
 
 ## Advisory baseline
 
-`make audit-schemas` prints every advisory issue (style, design, and contract) and exits 0. Pass `--baseline` to hide issues listed in `build/validate-schemas.advisory-baseline.txt` (one `file\tmessage` per line, `#` comments allowed). The `advisory-audit` job runs `make audit-schemas`, so CI shows the full advisory backlog.
+`make audit-schemas` prints every advisory issue (style, design, and contract) and exits 0. Hide known issues with `go run ./cmd/validate-schemas --warn --baseline`. The baseline file is `build/validate-schemas.advisory-baseline.txt` (one `file\tmessage` per line, `#` comments allowed). The `advisory-audit` job runs `make audit-schemas`, so CI shows the full advisory backlog.
 
 To refresh the baseline after migrating a resource:
 

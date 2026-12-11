@@ -7,6 +7,8 @@
 //	go run ./cmd/validate-schemas --warn          # print advisory warnings, exit 0
 //	go run ./cmd/validate-schemas --warn --baseline  # hide baselined advisories
 //	go run ./cmd/validate-schemas --strict        # fail on every advisory issue
+//
+// --strict cannot be combined with --warn. --baseline requires --warn.
 package main
 
 import (
@@ -24,6 +26,15 @@ func main() {
 	strict := flag.Bool("strict", false, "Promote every advisory issue to a blocking error")
 
 	flag.Parse()
+
+	if *strict && *warn {
+		fmt.Fprintln(os.Stderr, "error: --strict and --warn cannot be used together")
+		os.Exit(2)
+	}
+	if *baseline && !*warn {
+		fmt.Fprintln(os.Stderr, "error: --baseline requires --warn")
+		os.Exit(2)
+	}
 
 	// Resolve repository root by walking up from the current working
 	// directory looking for go.mod. This means validate-schemas must be

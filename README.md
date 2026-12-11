@@ -1013,7 +1013,7 @@ The **property name is the single source of truth** for the json wire format. oa
 | Generate TS types + schemas  | `make generate-ts`               |
 | Schema validation (blocking) | `make validate-schemas`          |
 | Schema audit (advisory)      | `make audit-schemas`             |
-| Full schema debt report      | `make audit-schemas-debt-full`   |
+| Full schema debt report      | `make audit-schemas`             |
 | Validation unit tests        | `npm run test:validate-schemas`  |
 
 ### Importing Schemas

@@ -286,7 +286,10 @@ func checkRule7(filePath string, doc *openapi3.T, opts AuditOptions) []Violation
 	var out []Violation
 	for name := range doc.Components.Schemas {
 		if !IsPascalCase(name) {
-			suggestion := strings.ToUpper(name[:1]) + name[1:]
+			suggestion := name
+			if name != "" {
+				suggestion = strings.ToUpper(name[:1]) + name[1:]
+			}
 			out = append(out, Violation{
 				File:       filePath,
 				Message:    fmt.Sprintf(`Schema component name %q must be PascalCase. Suggested: %q. See docs/casing-rules.md.`, name, suggestion),
