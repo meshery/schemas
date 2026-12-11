@@ -187,7 +187,7 @@ validate-schemas-strict:
 	go run ./cmd/validate-schemas --strict
 
 ## Report advisory schema issues (style, design, and contract) without failing the build.
-## Pass --baseline to hide issues listed in build/validate-schemas.advisory-baseline.txt.
+## Hide known issues with: go run ./cmd/validate-schemas --warn --baseline
 audit-schemas:
 	go run ./cmd/validate-schemas --warn
 
