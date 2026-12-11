@@ -71,7 +71,7 @@ func TestCheckRule46_AllSiblingsDeclare(t *testing.T) {
 	})
 	collectParityEndpoints("v1beta1/view/api.yml", "v1beta1", viewDoc, acc)
 
-	vs := reportParityViolations(acc, AuditOptions{StyleDebt: true})
+	vs := reportParityViolations(acc, AuditOptions{})
 	if len(vs) != 0 {
 		t.Errorf("all siblings declare orgIdQuery; expected 0 violations, got %d: %+v", len(vs), vs)
 	}
@@ -95,7 +95,7 @@ func TestCheckRule46_OneSiblingOmits(t *testing.T) {
 	})
 	collectParityEndpoints("v1beta1/workspace/api.yml", "v1beta1", wsDoc, acc)
 
-	vs := reportParityViolations(acc, AuditOptions{StyleDebt: true})
+	vs := reportParityViolations(acc, AuditOptions{})
 	if len(vs) != 1 {
 		t.Fatalf("workspace should fire Rule 46; got %d: %+v", len(vs), vs)
 	}
@@ -123,7 +123,7 @@ func TestCheckRule46_NoSiblingEstablishesPattern(t *testing.T) {
 	})
 	collectParityEndpoints("v1beta1/plan/api.yml", "v1beta1", doc, acc)
 
-	vs := reportParityViolations(acc, AuditOptions{StyleDebt: true})
+	vs := reportParityViolations(acc, AuditOptions{})
 	if len(vs) != 0 {
 		t.Errorf("no sibling declared orgIdQuery; rule should stay silent, got %d: %+v", len(vs), vs)
 	}
@@ -148,7 +148,7 @@ func TestCheckRule46_InlineOrgIDQueryCounts(t *testing.T) {
 	})
 	collectParityEndpoints("v1beta1/workspace/api.yml", "v1beta1", wsDoc, acc)
 
-	vs := reportParityViolations(acc, AuditOptions{StyleDebt: true})
+	vs := reportParityViolations(acc, AuditOptions{})
 	if len(vs) != 0 {
 		t.Errorf("inline orgId query should satisfy parity; got %d: %+v", len(vs), vs)
 	}
@@ -170,7 +170,7 @@ func TestCheckRule46_VersionIsolation(t *testing.T) {
 				"#/components/schemas/DesignPage"), // no orgIdQuery, but different version
 		}), acc)
 
-	vs := reportParityViolations(acc, AuditOptions{StyleDebt: true})
+	vs := reportParityViolations(acc, AuditOptions{})
 	if len(vs) != 0 {
 		t.Errorf("cross-version endpoints should not be compared; got %d: %+v", len(vs), vs)
 	}
@@ -192,7 +192,7 @@ func TestCheckRule46_OnlyListEndpointsChecked(t *testing.T) {
 				"#/components/schemas/VersionInfo"), // not Page-shaped
 		}), acc)
 
-	vs := reportParityViolations(acc, AuditOptions{StyleDebt: true})
+	vs := reportParityViolations(acc, AuditOptions{})
 	if len(vs) != 0 {
 		t.Errorf("non-Page response should exclude endpoint from Rule 46; got %d: %+v", len(vs), vs)
 	}
@@ -214,14 +214,14 @@ func TestCheckRule46_PathWithParamSkipped(t *testing.T) {
 				"#/components/schemas/Workspace"), // by-id endpoint, should be ignored
 		}), acc)
 
-	vs := reportParityViolations(acc, AuditOptions{StyleDebt: true})
+	vs := reportParityViolations(acc, AuditOptions{})
 	if len(vs) != 0 {
 		t.Errorf("by-id endpoint (path has {param}) should be excluded; got %d: %+v", len(vs), vs)
 	}
 }
 
-// TestCheckRule46_SuppressedWithoutStyleDebt — the rule is flag-gated.
-func TestCheckRule46_SuppressedWithoutStyleDebt(t *testing.T) {
+// TestCheckRule46_AdvisoryByDefault — the mismatch is a warning unless --strict.
+func TestCheckRule46_AdvisoryByDefault(t *testing.T) {
 	acc := &parityAccumulator{}
 	collectParityEndpoints("v1beta1/environment/api.yml", "v1beta1",
 		mkDocWithGETs(map[string]*openapi3.Operation{
@@ -235,12 +235,15 @@ func TestCheckRule46_SuppressedWithoutStyleDebt(t *testing.T) {
 		}), acc)
 
 	vs := reportParityViolations(acc, AuditOptions{})
-	if len(vs) != 0 {
-		t.Errorf("Rule 46 should be suppressed without --style-debt; got %d", len(vs))
+	if len(vs) != 1 {
+		t.Fatalf("expected 1 advisory Rule 46 violation; got %d", len(vs))
+	}
+	if vs[0].Severity != SeverityAdvisory {
+		t.Errorf("expected SeverityAdvisory, got %v", vs[0].Severity)
 	}
 }
 
-// TestCheckRule46_StrictBlocks — under --strict-consistency Rule 46
+// TestCheckRule46_StrictBlocks — under --strict Rule 46
 // emits at SeverityBlocking.
 func TestCheckRule46_StrictBlocks(t *testing.T) {
 	acc := &parityAccumulator{}

@@ -579,8 +579,8 @@ func TestCheckRule6ForAPI_DBBackedSnakeFails(t *testing.T) {
 		},
 	}
 
-	// --style-debt surfaces Rule 6 violations as advisory.
-	vs := checkRule6ForAPI("test.yml", doc, AuditOptions{StyleDebt: true})
+	// Rule 6 violations are advisory by default.
+	vs := checkRule6ForAPI("test.yml", doc, AuditOptions{})
 	if len(vs) != 1 {
 		t.Fatalf("expected 1 Rule 6 violation for user_id, got %d: %+v", len(vs), vs)
 	}
@@ -618,7 +618,7 @@ func TestCheckRule6ForAPI_DBBackedCamelPasses(t *testing.T) {
 		},
 	}
 
-	vs := checkRule6ForAPI("test.yml", doc, AuditOptions{StyleDebt: true})
+	vs := checkRule6ForAPI("test.yml", doc, AuditOptions{})
 	if len(vs) != 0 {
 		t.Errorf("expected no Rule 6 violations for camelCase DB-backed field, got %d: %+v", len(vs), vs)
 	}
@@ -648,7 +648,7 @@ func TestCheckRule6ForAPI_NonDBSnakeFails(t *testing.T) {
 		},
 	}
 
-	vs := checkRule6ForAPI("test.yml", doc, AuditOptions{StyleDebt: true})
+	vs := checkRule6ForAPI("test.yml", doc, AuditOptions{})
 	if len(vs) != 1 {
 		t.Fatalf("expected 1 Rule 6 violation for non-DB snake property, got %d: %+v", len(vs), vs)
 	}
@@ -683,7 +683,7 @@ func TestCheckRule6ForAPI_LegacyMirroredFieldAnnotated(t *testing.T) {
 		},
 	}
 
-	vs := checkRule6ForAPI("test.yml", doc, AuditOptions{StyleDebt: true})
+	vs := checkRule6ForAPI("test.yml", doc, AuditOptions{})
 	if len(vs) != 1 {
 		t.Fatalf("expected 1 Rule 6 violation for created_at, got %d: %+v", len(vs), vs)
 	}
@@ -771,7 +771,7 @@ func TestCheckRule6ForAPI_WalksCompositionAndItems(t *testing.T) {
 		},
 	}
 
-	vs := checkRule6ForAPI("test.yml", doc, AuditOptions{StyleDebt: true})
+	vs := checkRule6ForAPI("test.yml", doc, AuditOptions{})
 	seen := map[string]bool{}
 	for _, v := range vs {
 		if contains(v.Message, "nested_snake") {
@@ -817,9 +817,9 @@ func TestCheckRule6ForAPI_PropertyOrderDeterministic(t *testing.T) {
 	}
 
 	// Run many times; every run should produce identical output.
-	first := checkRule6ForAPI("test.yml", mk(), AuditOptions{StyleDebt: true})
+	first := checkRule6ForAPI("test.yml", mk(), AuditOptions{})
 	for i := 0; i < 10; i++ {
-		again := checkRule6ForAPI("test.yml", mk(), AuditOptions{StyleDebt: true})
+		again := checkRule6ForAPI("test.yml", mk(), AuditOptions{})
 		if len(first) != len(again) {
 			t.Fatalf("violation count changed between runs: %d vs %d", len(first), len(again))
 		}

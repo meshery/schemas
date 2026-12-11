@@ -35,10 +35,9 @@ import (
 // check fires from Audit() after every api.yml has been scanned — mirror-
 // ing the Rule 29 cross-construct fingerprint pattern.
 //
-// Severity is flag-gated via classifyStyleIssue — advisory under
-// `--style-debt`, blocking under `--strict-consistency`, suppressed
-// otherwise. Agent 1.G baselines the surface; after Phase 3 per-resource
-// migrations, Rule 46 should run clean.
+// Severity comes from classifyStyleIssue: advisory by default, blocking
+// under `--strict`. After Phase 3 per-resource migrations, Rule 46 should
+// run clean.
 
 // parityEndpoint is one top-level collection-list GET endpoint captured
 // from an api.yml.
