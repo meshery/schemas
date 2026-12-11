@@ -4,7 +4,9 @@
  *
  * DESCRIPTION:
  *   Generates TypeScript type definitions from each construct's api.yml,
- *   dereferenced in memory by the bundler's own bundleConstructSpec, and the
+ *   read in memory by the bundler's own bundleConstructSpec (dereferenced,
+ *   except v1alpha1/controllers_config, which keeps its component
+ *   references), and the
  *   *Schema.ts JSON exports from the bundled specs bundle-openapi.js writes to
  *   _openapi_build/. Editing a file under _openapi_build/ changes the JSON
  *   export only, never the types.

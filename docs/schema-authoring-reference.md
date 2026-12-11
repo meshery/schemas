@@ -264,10 +264,13 @@ Full worked contract, including the uniqueness invariant and the migration path:
 A property with a `default` that its object does not list in `required` reads two
 ways, and the generated TypeScript types follow the side of the wire it is on:
 
-- **In a write it is optional.** A client may leave it out and the server applies
-  the default. Every component schema a `requestBody` reaches - the `*Payload`
-  and each schema beneath it - emits the property with `?`, so a strict
-  TypeScript client can send `SchedulePayload` with only `name` and `action`.
+- **In a write it is optional.** A client may leave it out. What omission means
+  is the operation's to say: a create applies the default, while an update such
+  as `updateSchedule` keeps the stored value. Every component schema a
+  `requestBody` reaches - the `*Payload` and each schema beneath it - emits the
+  property with `?`, so a strict TypeScript client can send `SchedulePayload`
+  with only `name` and `action`. A name listed in `required` above an inline
+  `allOf` member counts as required inside it, as openapi-typescript renders it.
 - **In a response it is present.** openapi-typescript's `defaultNonNullable`
   reads the default as a promise that the server sends the field, and emits it
   non-optional. Response-only schemas, and the response copies a bundled spec
@@ -282,7 +285,8 @@ response types keep the response reading.
 `transformProperty` hook; `tests/generate-typescript.test.js` pins both readings.
 The RTK clients and the Go structs need nothing: oazapfts already types request
 bodies this way, and oapi-codegen emits a property outside `required` as a
-pointer with `omitempty` unless an `x-go-type` says otherwise.
+pointer with `omitempty` unless an `x-go-type` or
+`x-go-type-skip-optional-pointer: true` says otherwise.
 
 Two consequences for authoring:
 

@@ -4,6 +4,7 @@ const ts = require("typescript");
 
 const config = require("../build/lib/config");
 const { renderTypescriptTypes } = require("../build/generate-typescript");
+const { markRequestDefaults, optionalRequestDefault } = require("../build/lib/request-defaults");
 
 // A property with a `default` that its object does not list as `required` may be
 // left out of a write: the server applies the default. openapi-typescript's
@@ -40,8 +41,12 @@ function optionality(source, component, nested = []) {
   }
   let type = node.type;
   if (ts.isArrayTypeNode(type)) type = type.elementType;
+  // An `allOf` renders as an intersection of type literals.
+  const literals = ts.isIntersectionTypeNode(type) ? type.types : [type];
   return new Map(
-    type.members.filter(ts.isPropertySignature).map((m) => [m.name.getText(), Boolean(m.questionToken)]),
+    literals
+      .flatMap((literal) => literal.members.filter(ts.isPropertySignature))
+      .map((m) => [m.name.getText(), Boolean(m.questionToken)]),
   );
 }
 
@@ -77,4 +82,47 @@ test("a schema shared by a request and a response changes only where a write use
   assert.equal(optionality(source, "TenantEmailTemplateVariable").get("required"), true);
   assert.equal(optionality(source, "TenantEmailTemplatePayload", ["variables"]).get("required"), true);
   assert.equal(optionality(source, "TenantEmailTemplate", ["variables"]).get("required"), false);
+});
+
+test("a field required above an inline allOf member stays required inside it", async () => {
+  // openapi-typescript adds the enclosing `required` to each inline `allOf`
+  // member, so `enabled` below renders required even though its own member
+  // lists no `required`. No construct uses this shape yet; the spec is built
+  // here so a future one cannot lose a required field to the request hook.
+  const payload = {
+    required: ["name", "enabled"],
+    allOf: [
+      { type: "object", properties: { name: { type: "string" } } },
+      {
+        type: "object",
+        properties: {
+          enabled: { type: "boolean", default: true },
+          maxRetries: { type: "integer", default: 3 },
+        },
+      },
+    ],
+  };
+  const spec = {
+    openapi: "3.0.3",
+    info: { title: "allOf required", version: "v1" },
+    paths: {
+      "/api/widgets": {
+        post: {
+          operationId: "createWidget",
+          requestBody: { content: { "application/json": { schema: payload } } },
+          responses: { 201: { description: "created" } },
+        },
+      },
+    },
+    components: { schemas: { WidgetPayload: payload } },
+  };
+
+  const { default: openapiTS, astToString } = await import("openapi-typescript");
+  const { spec: marked } = markRequestDefaults(spec);
+  const source = astToString(await openapiTS(marked, { transformProperty: optionalRequestDefault }));
+  const widget = optionality(source, "WidgetPayload");
+
+  assert.equal(widget.get("enabled"), false, "enabled is in the enclosing required list");
+  assert.equal(widget.get("name"), false);
+  assert.equal(widget.get("maxRetries"), true, "maxRetries has a default and is required nowhere");
 });

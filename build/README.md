@@ -257,8 +257,10 @@ make generate-rtk  # Auto-runs bundle-openapi first
 **TypeScript Type Definition Generator**
 
 Generates TypeScript type definitions and schema exports. The type definitions come from each
-construct's `api.yml`, dereferenced in memory by the bundler's own `bundleConstructSpec`, and
-`openapi-typescript` turns them into `.d.ts` files. The `*Schema.ts` files export the bundled
+construct's `api.yml`, read in memory by the bundler's own `bundleConstructSpec`, and
+`openapi-typescript` turns them into `.d.ts` files. `bundleConstructSpec` dereferences every
+construct except `v1alpha1/controllers_config`, which keeps its `#/components` references, so
+its types refer to named components instead of inlining them. The `*Schema.ts` files export the bundled
 spec from `_openapi_build/constructs/` as a const JavaScript object for runtime use. Editing a
 file under `_openapi_build/` changes that export only, never the types.
 

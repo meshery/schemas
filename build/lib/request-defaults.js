@@ -138,13 +138,17 @@ function collectRequestSchemas(spec) {
 // A `$ref` left by $RefParser.bundle() is not followed; its target is a
 // component of its own and is marked there if a request body reaches it.
 function markSubtree(root, marked, componentName) {
-  const stack = [root];
+  const stack = [{ node: root, inheritedRequired: [] }];
   while (stack.length) {
-    const node = stack.pop();
+    const { node, inheritedRequired } = stack.pop();
     if (!isObject(node)) continue;
 
+    // openapi-typescript renders each inline `allOf` member with the enclosing
+    // schema's `required` added to its own, so a name required above an
+    // `allOf` member is required inside it too.
+    const required = [...inheritedRequired, ...(Array.isArray(node.required) ? node.required : [])];
+
     if (isObject(node.properties)) {
-      const required = Array.isArray(node.required) ? node.required : [];
       for (const [name, property] of Object.entries(node.properties)) {
         // Mirrors openapi-typescript's own test for dropping the `?`: an own
         // `default` that is not undefined, and the name not in `required`.
@@ -155,7 +159,10 @@ function markSubtree(root, marked, componentName) {
       }
     }
 
-    stack.push(...childSchemas(node));
+    const allOf = Array.isArray(node.allOf) ? node.allOf : [];
+    for (const child of childSchemas(node)) {
+      stack.push({ node: child, inheritedRequired: allOf.includes(child) ? required : [] });
+    }
   }
 }
 
