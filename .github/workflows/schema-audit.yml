@@ -80,6 +80,11 @@ jobs:
       - name: Run generated-output guard tests
         run: make test-generated-outputs
 
+      # Renders constructs through build/generate-typescript.js from schema
+      # source, so it needs no bundle step.
+      - name: Run TypeScript type generation tests
+        run: make test-generate-ts
+
       # The OAuth scope map and verified-client list tests read the committed
       # permissions outputs, so a stale permissions.go or permissions.ts fails
       # here instead of passing until the post-merge regeneration.
