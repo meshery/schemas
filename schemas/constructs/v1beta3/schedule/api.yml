@@ -150,10 +150,11 @@ paths:
         commands (`ScheduleAction` and the `x-args-schema` and `x-platforms`
         maps on it): an unknown action, an argument the action does not
         accept, a missing required argument, a platform the action does not
-        run on, a missing `params.profile` (unless the action is `report`)
-        and a profile list or `all` for an action that acts as one profile
-        are each refused with 400, so a schedule the posting client would
-        skip as invalid is never stored.
+        run on, a missing `params.profile` (unless the action is `report`),
+        a profile list or `all` for an action that acts as one profile, and
+        `args.subreddit` or `args.window` with `platform` `bluesky` or
+        `github` are each refused with 400, so a schedule the posting
+        client would skip as invalid is never stored.
         Approval: when the organization's plan has publish approval, a write
         by an AI app (an OAuth client) that stores an ad-hoc engagement
         schedule (`ScheduleAction` `x-ad-hoc`) with `dryRun` false is refused
@@ -876,6 +877,20 @@ components:
         `rowNumber` is refused with 400, as is any other key not listed here.
         `profile` is required unless the action is `report`, and the server
         checks `platform` and `args` against the action (`ScheduleAction`).
+        `args.subreddit` and `args.window` are refused with 400 when
+        `platform` is `bluesky` or `github`: the posting client refuses them
+        there, so such a watch would never run.
+      not:
+        required:
+          - platform
+          - args
+        properties:
+          platform:
+            enum: [bluesky, github]
+          args:
+            anyOf:
+              - required: [subreddit]
+              - required: [window]
       properties:
         profile:
           type: string
@@ -1035,7 +1050,7 @@ components:
           maxLength: 2048
         subreddit:
           type: string
-          description: For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. The posting client refuses it on a Bluesky or GitHub leg.
+          description: For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. The posting client refuses it on a Bluesky or GitHub leg, so a write that sets it with `platform` `bluesky` or `github` is refused with 400.
           minLength: 1
           maxLength: 255
         sort:
@@ -1045,7 +1060,7 @@ components:
           maxLength: 255
         window:
           type: string
-          description: For `watch` with `platform` `reddit` and `sort` `top`, the time window, one of `hour`, `day`, `week`, `month`, `year` or `all`. The posting client refuses it on a Bluesky or GitHub leg.
+          description: For `watch` with `platform` `reddit` and `sort` `top`, the time window, one of `hour`, `day`, `week`, `month`, `year` or `all`. The posting client refuses it on a Bluesky or GitHub leg, so a write that sets it with `platform` `bluesky` or `github` is refused with 400.
           minLength: 1
           maxLength: 255
         redditConsent:
@@ -1180,9 +1195,9 @@ components:
         - query
       properties:
         query: {type: string, minLength: 1, maxLength: 2048, description: The words to search for; the posting client accepts Lucene syntax.}
-        subreddit: {type: string, minLength: 1, maxLength: 255, description: "With `platform` `reddit`: the one subreddit to search, named without the `r/` prefix. Refused on a Bluesky or GitHub leg."}
+        subreddit: {type: string, minLength: 1, maxLength: 255, description: "With `platform` `reddit`: the one subreddit to search, named without the `r/` prefix. Refused on a Bluesky or GitHub leg, and with 400 when `platform` is `bluesky` or `github`."}
         sort: {type: string, minLength: 1, maxLength: 255, description: "The ranking order, `top` or `latest`; the posting client's default is `latest`."}
-        window: {type: string, minLength: 1, maxLength: 255, description: "With `platform` `reddit` and `sort` `top`: `hour`, `day`, `week`, `month`, `year` or `all`. Refused on a Bluesky or GitHub leg."}
+        window: {type: string, minLength: 1, maxLength: 255, description: "With `platform` `reddit` and `sort` `top`: `hour`, `day`, `week`, `month`, `year` or `all`. Refused on a Bluesky or GitHub leg, and with 400 when `platform` is `bluesky` or `github`."}
         limit: {type: integer, minimum: 0, description: The most results each platform reads per run.}
         redditConsent: {type: boolean, description: "Permission to read Reddit when the schedule runs; without it the Reddit leg is held."}
         headless: {type: boolean, description: Run the browser without a window (true) or with one (false); omitted lets the app choose.}

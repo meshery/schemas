@@ -82,8 +82,10 @@ run), `redditConsent`, `headless` and `verbose`. The contract types `sort` and
 `window` as strings; the posting client checks their values when it runs.
 
 `subreddit` and `window` go with `platform` `reddit`. The posting client
-refuses them on a Bluesky or GitHub leg, so a watch on `all`, or with no
-platform, that sets either one fails those legs on every run.
+refuses them on a Bluesky or GitHub leg, so a write that sets either one with
+`platform` `bluesky` or `github` is refused with `400`: that watch would never
+run. A watch on `all`, or with no platform, that sets either one is stored; its
+Reddit leg uses them and its Bluesky and GitHub legs fail on every run.
 
 `redditConsent` is the schedule's permission to read Reddit when it runs
 unattended. Without it the posting client holds the Reddit leg and reads

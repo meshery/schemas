@@ -144,6 +144,9 @@ func TestSchedulePayloadExamples(t *testing.T) {
 		{"watch bluesky by latest", base("watch", map[string]any{"profile": "kate", "platform": "bluesky", "args": map[string]any{"query": "meshery", "sort": "latest", "headless": false, "verbose": true}}), false},
 		{"watch every platform without reddit consent", base("watch", map[string]any{"profile": "kate", "platform": "all", "args": map[string]any{"query": "kanvas", "redditConsent": false}}), false},
 		{"dry-run watch with platform omitted", with(base("watch", map[string]any{"profile": "kate", "args": map[string]any{"query": "kanvas"}}), "dryRun", true), false},
+		// subreddit and window still reach the Reddit leg of a watch on every platform.
+		{"watch every platform in one subreddit", base("watch", map[string]any{"profile": "kate", "platform": "all", "args": map[string]any{"query": "kanvas", "subreddit": "kubernetes", "redditConsent": true}}), false},
+		{"watch with platform omitted and a window", base("watch", map[string]any{"profile": "kate", "args": map[string]any{"query": "kanvas", "sort": "top", "window": "day"}}), false},
 
 		{"disallowed action unfollow", base("unfollow", map[string]any{"profile": "alice"}), true},
 		{"disallowed action find", base("find", map[string]any{"profile": "alice"}), true},
@@ -182,6 +185,10 @@ func TestSchedulePayloadExamples(t *testing.T) {
 		{"watch consent as text", base("watch", map[string]any{"profile": "kate", "platform": "reddit", "args": map[string]any{"query": "kanvas", "redditConsent": "yes"}}), true},
 		{"watch for a profile list", base("watch", map[string]any{"profile": "kate,bob", "args": map[string]any{"query": "kanvas"}}), true},
 		{"watch for every profile", base("watch", map[string]any{"profile": "all", "args": map[string]any{"query": "kanvas"}}), true},
+		// createSchedule: a schedule the posting client would skip as invalid is
+		// never stored, and it refuses subreddit and window on Bluesky and GitHub.
+		{"subreddit on a bluesky watch", base("watch", map[string]any{"profile": "kate", "platform": "bluesky", "args": map[string]any{"query": "kanvas", "subreddit": "kubernetes"}}), true},
+		{"window on a github watch", base("watch", map[string]any{"profile": "kate", "platform": "github", "args": map[string]any{"query": "kanvas", "sort": "top", "window": "week"}}), true},
 		{"query is not a post argument", base("post", map[string]any{"profile": "alice", "args": map[string]any{"query": "kanvas"}}), true},
 		{"reddit consent is not a comment argument", base("comment", map[string]any{"profile": "alice", "platform": "reddit", "args": map[string]any{"redditConsent": true}}), true},
 	}
