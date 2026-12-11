@@ -80,14 +80,18 @@ Always run `make build`, `go test ./...`, and `npm run build` before committing 
   another branch), work there, and release it with `treehouse return <path>` once the change
   has merged. `treehouse status` lists the pool. Never make one with `git worktree add` or a
   second clone.
-- **Land every change through no-mistakes, at most three runs per pull request.** Commit in
+- **Land every change through no-mistakes.** Commit in
   the worktree, then run `no-mistakes axi run --intent "<goal>"` (a clone without a
   `no-mistakes` remote needs `no-mistakes init` once). `no-mistakes axi status` shows the step
   and its findings, and `no-mistakes axi respond` answers a review gate. The pipeline reviews,
   tests, pushes and opens the pull request. Drive it with the vendored skill at
-  `.agents/skills/no-mistakes/SKILL.md`. After the third run, open an issue for anything
-  still flagged and hand the pull request to a human. A run that stopped on a usage limit
-  counts; one cancelled before it did anything does not. Three runs do not waive the merge gate.
+  `.agents/skills/no-mistakes/SKILL.md`. As a repository convention, aim for at most three runs
+  per pull request: after the third run, open an issue for anything still flagged and hand the
+  pull request to a human. This is a convention of this repository, not a limit of the
+  No Mistakes tool itself - its documentation sets no fixed maximum number of runs, so
+  further runs are possible when the pipeline's rerun, retry, or recovery guidance calls
+  for them. A run that stopped on a usage limit counts; one cancelled before it did anything
+  does not. Three runs do not waive the merge gate.
 - **A pull request that changes any path outside documentation, the website, and CI merges only with a green no-mistakes run on its current head.** Documentation is `docs/**`. The website (`schemas.meshery.io`) is `site/**`, root `CNAME`, `_config.yml`, `Gemfile`, and `Gemfile.lock`. CI is `.github/workflows/**`. The check is `PR must be raised via no-mistakes`: `review`, `test`, and `document` must each be `completed` in a head-bound attestation.
 
 ### Where skills live
