@@ -47,7 +47,7 @@ generate-site-index: site-data-generate
 #-----------------------------------------------------------------------------
 # OpenAPI spec
 #-----------------------------------------------------------------------------
-.PHONY: setup generate-ts generate-enums-ts test-enums-ts test-generated-outputs publish-ts bundle-openapi generate-golang test-gofmt generate-rtk test-rtk generate-python test-python generate-rust test-rust test-ts golangci validate-schemas validate-schemas-strict audit-schemas audit-schemas-full audit-schemas-style-full audit-schemas-debt-full
+.PHONY: setup generate-ts test-generate-ts generate-enums-ts test-enums-ts test-generated-outputs publish-ts bundle-openapi generate-golang test-gofmt generate-rtk test-rtk generate-python test-python generate-rust test-rust test-ts golangci validate-schemas validate-schemas-strict audit-schemas audit-schemas-full audit-schemas-style-full audit-schemas-debt-full
 
 ## (Re)Initialize Golang (go.mod) and Node (package.json) manifests
 setup:
@@ -57,6 +57,11 @@ setup:
 ## Generate typescript library, json templates, yaml templates
 generate-ts:
 	npm run generate:types
+	$(MAKE) --no-print-directory test-generate-ts
+
+## Run TypeScript type generation regression tests (reads schema sources, needs no bundle)
+test-generate-ts:
+	node --test tests/generate-typescript.test.js
 
 ## Generate TypeScript runtime constants for `x-ts-const` OpenAPI enums (requires bundle-openapi)
 generate-enums-ts:

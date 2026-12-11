@@ -259,6 +259,44 @@ schema is doing the work.
 Full worked contract, including the uniqueness invariant and the migration path:
 [`environment-purpose-contract.md`](environment-purpose-contract.md).
 
+## Defaults and optional fields in the generated TypeScript
+
+A property with a `default` that its object does not list in `required` reads two
+ways, and the generated TypeScript types follow the side of the wire it is on:
+
+- **In a write it is optional.** A client may leave it out. What omission means
+  is the operation's to say: a create applies the default, while an update such
+  as `updateSchedule` keeps the stored value. Every component schema a
+  `requestBody` reaches - the `*Payload` and each schema beneath it - emits the
+  property with `?`, so a strict TypeScript client can send `SchedulePayload`
+  with only `name` and `action`. A name listed in `required` above an inline
+  `allOf` member counts as required inside it, as openapi-typescript renders it.
+- **In a response it is present.** openapi-typescript's `defaultNonNullable`
+  reads the default as a promise that the server sends the field, and emits it
+  non-optional. Response-only schemas, and the response copies a bundled spec
+  inlines, keep that reading.
+
+A schema that a request and a response share is one component type, and it takes
+the request reading, because a write has to fit it. Its inlined copies in
+response types keep the response reading.
+
+`build/lib/request-defaults.js` marks the request side and
+`build/generate-typescript.js` passes the mark to openapi-typescript through its
+`transformProperty` hook; `tests/generate-typescript.test.js` pins both readings.
+The RTK clients and the Go structs need nothing: oazapfts already types request
+bodies this way, and oapi-codegen emits a property outside `required` as a
+pointer with `omitempty` unless an `x-go-type` or
+`x-go-type-skip-optional-pointer: true` says otherwise.
+
+Two consequences for authoring:
+
+1. **A field the server always returns belongs in the entity's `required`**
+   (Rule 1), not only behind a `default`. The default is what a write may omit;
+   `required` is what a reader may rely on.
+2. **A default on a response property is a promise.** If old rows can come back
+   without the field, state the default in the `description` instead; see the
+   [`default: user` note](environment-purpose-contract.md#default-user).
+
 ## Per-Property Validation Constraints
 
 The schema validator (`validation/` Go package, invoked via `go run ./cmd/validate-schemas`) enforces per-property constraints as advisory rules (Rules 37–42). These do not block CI but are reported on `--warn` runs and should be resolved in new schemas.

@@ -239,7 +239,7 @@ export interface components {
              * @description Values for the template's variables, by name. Each value is at most 2048 characters and no longer than the variable's declared `maxLength`. Omitted means no variables.
              * @default {}
              */
-            variables: {
+            variables?: {
                 [key: string]: string;
             };
             /** @description Caller-chosen key that makes a retry safe. Printable ASCII with no space, 1 to 255 characters. Unique per organization for 24 hours. A realistic key is `<slug>:<rowId>:<RFC3339 timestamp>`, which can run past 200 characters. */

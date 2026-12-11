@@ -1697,7 +1697,7 @@ export interface components {
                  * @description Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it.
                  * @default true
                  */
-                showAuthCarousel: boolean;
+                showAuthCarousel?: boolean;
                 /** @description Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
                 schedulePause?: {
                     /** @description Whether every schedule in the organization is paused. */

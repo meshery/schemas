@@ -194,7 +194,7 @@ export interface components {
              * @description On accept, true asks the identity provider to remember the grant, so a later request from the same client for the same scopes is not shown again while the grant is remembered. False or omitted grants this request only. Ignored on reject.
              * @default false
              */
-            remember: boolean;
+            remember?: boolean;
         };
         /** @description Where the browser goes after a consent decision. The consent page must navigate the browser to `redirectTo`; the authorization does not finish until it does. */
         OauthConsentRedirect: {

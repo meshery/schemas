@@ -3019,7 +3019,7 @@ export interface components {
              * @description Provide a name for your design. This name will help you identify the design later. You can also change the name of your design after importing it.
              * @default Untitled Design
              */
-            name: string;
+            name?: string;
         } | {
             /**
              * Format: uri
@@ -3030,7 +3030,7 @@ export interface components {
              * @description Provide a name for your design. This name will help you identify the design later. You can also change the name of your design after importing it.
              * @default Untitled Design
              */
-            name: string;
+            name?: string;
         };
         /**
          * File Import
@@ -3048,7 +3048,7 @@ export interface components {
              * @description Provide a name for your design. This name will help you identify the design later. You can also change the name of your design after importing it.
              * @default Untitled Design
              */
-            name: string;
+            name?: string;
         };
         /**
          * URL Import
@@ -3064,7 +3064,7 @@ export interface components {
              * @description Provide a name for your design. This name will help you identify the design later. You can also change the name of your design after importing it.
              * @default Untitled Design
              */
-            name: string;
+            name?: string;
         };
         /** @description Flat canonical representation of the design import form that combines the discriminator field with the union of properties from MesheryPatternImportFilePayload and MesheryPatternImportURLPayload. This schema is the authoritative source for the canonical RJSF form schema at schemas/constructs/v1beta3/design/forms/import.json. The server receives either a File-import payload or a URL-import payload (as defined by MesheryPatternImportRequestBody); this form schema captures the superset of user-facing fields so the form schema can be validated as a subset of this canonical type. */
         MesheryPatternImportFormPayload: {
@@ -3114,7 +3114,7 @@ export interface components {
              * @default skip
              * @enum {string}
              */
-            onExisting: "update" | "skip" | "new";
+            onExisting?: "update" | "skip" | "new";
         };
         /** @description One selected file or directory in the repository tree. */
         GithubImportPath: {

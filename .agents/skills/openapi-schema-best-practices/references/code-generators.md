@@ -95,14 +95,14 @@ Avoid central manifests that enumerate packages or types just to tell the genera
 ## TypeScript Generator
 
 **Script**: `build/generate-typescript.js`
-**Dependency**: `openapi-typescript` (via npx)
+**Dependency**: `openapi-typescript` (devDependency, called through its Node API)
 **Prerequisite**: `bundle-openapi.js` must run first
 
 ### TypeScript generator flow
 
-1. Reads bundled JSON from `_openapi_build/constructs/`
-2. Generates TypeScript type definitions via `openapi-typescript`
-3. Also exports the raw JSON schema as a TypeScript const
+1. Reads each construct's `api.yml` the way the bundler does: dereferenced, except `v1alpha1/controllers_config`, which keeps its component references
+2. Generates TypeScript type definitions via `openapi-typescript`, keeping a defaulted property optional in every component schema a request body uses (`build/lib/request-defaults.js`). Response types keep the property non-optional, except that a component schema shared by a request and a response takes the request reading; its copies inlined in responses keep the response reading
+3. Also exports the raw JSON schema from `_openapi_build/constructs/` as a TypeScript const
 
 ### Output files
 

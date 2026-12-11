@@ -47,6 +47,7 @@ const (
 	ScheduleActionPost      ScheduleAction = "post"
 	ScheduleActionReconcile ScheduleAction = "reconcile"
 	ScheduleActionReport    ScheduleAction = "report"
+	ScheduleActionWatch     ScheduleAction = "watch"
 	ScheduleActionWithdraw  ScheduleAction = "withdraw"
 )
 
@@ -94,6 +95,22 @@ const (
 	ScheduleVisibilityOrg     ScheduleVisibility = "org"
 	ScheduleVisibilityPrivate ScheduleVisibility = "private"
 	ScheduleVisibilityPublic  ScheduleVisibility = "public"
+)
+
+// Defines values for ScheduleWatchSort.
+const (
+	ScheduleWatchSortLatest ScheduleWatchSort = "latest"
+	ScheduleWatchSortTop    ScheduleWatchSort = "top"
+)
+
+// Defines values for ScheduleWatchWindow.
+const (
+	ScheduleWatchWindowAll   ScheduleWatchWindow = "all"
+	ScheduleWatchWindowDay   ScheduleWatchWindow = "day"
+	ScheduleWatchWindowHour  ScheduleWatchWindow = "hour"
+	ScheduleWatchWindowMonth ScheduleWatchWindow = "month"
+	ScheduleWatchWindowWeek  ScheduleWatchWindow = "week"
+	ScheduleWatchWindowYear  ScheduleWatchWindow = "year"
 )
 
 // Defines values for ScheduleWritableStatus.
@@ -377,7 +394,7 @@ type ScheduleArgs struct {
 	// Headless Run the browser without a window (true) or with one (false). Omitted lets the app choose.
 	Headless *bool `json:"headless,omitempty" yaml:"headless,omitempty"`
 
-	// Limit The most people or accounts one run acts on. For `follow`, 0 follows the target alone.
+	// Limit The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100.
 	Limit *int `json:"limit,omitempty" yaml:"limit,omitempty"`
 
 	// Lookback For `analytics`, how many days back to collect.
@@ -392,20 +409,41 @@ type ScheduleArgs struct {
 	// Page The page `invite` invites connections to follow.
 	Page *string `json:"page,omitempty" yaml:"page,omitempty"`
 
+	// Query The words `watch` searches for. The posting client accepts Lucene syntax.
+	Query *string `json:"query,omitempty" yaml:"query,omitempty"`
+
 	// Reconcile For `connect`, reconcile the roster first.
 	Reconcile *bool `json:"reconcile,omitempty" yaml:"reconcile,omitempty"`
+
+	// RedditConsent For `watch`, permission to read Reddit when the schedule runs.
+	// Without it the posting client holds the Reddit leg and reads
+	// nothing there; the other platforms run as usual.
+	RedditConsent *bool `json:"redditConsent,omitempty" yaml:"redditConsent,omitempty"`
 
 	// Sample How many roster entries `connect` or `reconcile` samples.
 	Sample *int `json:"sample,omitempty" yaml:"sample,omitempty"`
 
+	// Sort The order a `watch` ranks results in. The posting client reads `top`
+	// or `latest` on every platform, and `latest` when it is left out; its
+	// Reddit and GitHub searches refuse any other value.
+	Sort *ScheduleWatchSort `json:"sort,omitempty" yaml:"sort,omitempty"`
+
 	// Source Where `invite` finds the people to invite. The client's default is `scrape`.
 	Source *string `json:"source,omitempty" yaml:"source,omitempty"`
+
+	// Subreddit For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400.
+	Subreddit *string `json:"subreddit,omitempty" yaml:"subreddit,omitempty"`
 
 	// Target What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.
 	Target *string `json:"target,omitempty" yaml:"target,omitempty"`
 
 	// Verbose Write a detailed run log.
 	Verbose *bool `json:"verbose,omitempty" yaml:"verbose,omitempty"`
+
+	// Window The time window of a `watch` on `platform` `reddit` that sorts by
+	// `top`. A write that sets it with any other platform, or without
+	// `sort` `top`, is refused with 400.
+	Window *ScheduleWatchWindow `json:"window,omitempty" yaml:"window,omitempty"`
 }
 
 // ScheduleArgsAccept The `args` `accept` accepts.
@@ -567,6 +605,41 @@ type ScheduleArgsReport struct {
 	Verbose *bool `json:"verbose,omitempty" yaml:"verbose,omitempty"`
 }
 
+// ScheduleArgsWatch The `args` `watch` accepts. `query` is required: an unattended watch
+// has nothing to search for without it. `window` is refused with 400
+// unless `sort` is `top`, the only order the posting client reads a
+// Reddit time window with. The schedule's `posture` sets the pace of
+// its reads.
+type ScheduleArgsWatch struct {
+	// Headless Run the browser without a window (true) or with one (false); omitted lets the app choose.
+	Headless *bool `json:"headless,omitempty" yaml:"headless,omitempty"`
+
+	// Limit The most results each platform reads per run, 1 to 100; the posting client reads 25 when it is left out.
+	Limit *int `json:"limit,omitempty" yaml:"limit,omitempty"`
+
+	// Query The words to search for; the posting client accepts Lucene syntax.
+	Query string `json:"query" yaml:"query"`
+
+	// RedditConsent Permission to read Reddit when the schedule runs; without it the Reddit leg is held.
+	RedditConsent *bool `json:"redditConsent,omitempty" yaml:"redditConsent,omitempty"`
+
+	// Sort The order a `watch` ranks results in. The posting client reads `top`
+	// or `latest` on every platform, and `latest` when it is left out; its
+	// Reddit and GitHub searches refuse any other value.
+	Sort *ScheduleWatchSort `json:"sort,omitempty" yaml:"sort,omitempty"`
+
+	// Subreddit With `platform` `reddit` only, refused with 400 otherwise: the one subreddit to search, named without the `r/` prefix.
+	Subreddit *string `json:"subreddit,omitempty" yaml:"subreddit,omitempty"`
+
+	// Verbose Write a detailed run log.
+	Verbose *bool `json:"verbose,omitempty" yaml:"verbose,omitempty"`
+
+	// Window The time window of a `watch` on `platform` `reddit` that sorts by
+	// `top`. A write that sets it with any other platform, or without
+	// `sort` `top`, is refused with 400.
+	Window *ScheduleWatchWindow `json:"window,omitempty" yaml:"window,omitempty"`
+}
+
 // ScheduleArgsWithdraw The `args` `withdraw` accepts. It takes no Posture.
 type ScheduleArgsWithdraw struct {
 	// Apply Withdraw instead of previewing.
@@ -651,6 +724,11 @@ type ScheduleParams struct {
 // `rowNumber` is refused with 400, as is any other key not listed here.
 // `profile` is required unless the action is `report`, and the server
 // checks `platform` and `args` against the action (`ScheduleAction`).
+// `args.subreddit` and `args.window` are refused with 400 unless
+// `platform` is `reddit`: the posting client refuses them on a Bluesky
+// or GitHub leg before it searches, so a watch on those platforms would
+// never run, and one on `all` (or with no platform) would read only
+// Reddit and fail its other legs on every run.
 type ScheduleParamsPayload struct {
 	// Profile Name of the publishing profile the action runs as. A
 	// comma-separated list or `all` is accepted only for the actions in
@@ -748,6 +826,11 @@ type SchedulePayload struct {
 	// `rowNumber` is refused with 400, as is any other key not listed here.
 	// `profile` is required unless the action is `report`, and the server
 	// checks `platform` and `args` against the action (`ScheduleAction`).
+	// `args.subreddit` and `args.window` are refused with 400 unless
+	// `platform` is `reddit`: the posting client refuses them on a Bluesky
+	// or GitHub leg before it searches, so a watch on those platforms would
+	// never run, and one on `all` (or with no platform) would read only
+	// Reddit and fail its other legs on every run.
 	Params *ScheduleParamsPayload `json:"params,omitempty" yaml:"params,omitempty"`
 
 	// PauseReason Reason for pausing; stored only while `paused` is true and cleared on resume.
@@ -875,6 +958,16 @@ type ScheduleTimezone = string
 // `org` restricts visibility to members of the owning organization, and
 // `private` restricts it to the schedule owner.
 type ScheduleVisibility string
+
+// ScheduleWatchSort The order a `watch` ranks results in. The posting client reads `top`
+// or `latest` on every platform, and `latest` when it is left out; its
+// Reddit and GitHub searches refuse any other value.
+type ScheduleWatchSort string
+
+// ScheduleWatchWindow The time window of a `watch` on `platform` `reddit` that sorts by
+// `top`. A write that sets it with any other platform, or without
+// `sort` `top`, is refused with 400.
+type ScheduleWatchWindow string
 
 // ScheduleWritableStatus The statuses a client may write. `pending` and `scheduled` arm the
 // schedule; `cancelled` ends it without deleting it (moving a schedule

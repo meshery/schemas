@@ -251,7 +251,7 @@ export interface components {
              * @default private
              * @enum {string}
              */
-            visibility: "private" | "public";
+            visibility?: "private" | "public";
             /** @description The action of the event. */
             action?: string;
             /** @description Description of the event. */
