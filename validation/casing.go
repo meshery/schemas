@@ -227,8 +227,7 @@ type CasingIssue struct {
 // (Rule 6 for schema/entity properties, Rule 9 for query/header
 // parameters, etc.) is responsible for adding any context-specific
 // guidance on top of the generic message. Severity is determined at the
-// caller via classifyStyleIssue / the --style-debt / --strict-consistency
-// flags.
+// caller via classifyStyleIssue (advisory by default, blocking under --strict).
 func GetCamelCaseIssues(name string) []CasingIssue {
 	var issues []CasingIssue
 

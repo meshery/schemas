@@ -1,14 +1,12 @@
 // Command validate-schemas runs schema design validation on the
-// meshery/schemas repository. It replaces the JavaScript validator
-// (build/validate-schemas.js) with a Go implementation using kin-openapi.
+// meshery/schemas repository.
 //
 // Usage:
 //
-//	go run ./cmd/validate-schemas                                    # blocking violations only
-//	go run ./cmd/validate-schemas --warn                             # include advisory warnings
-//	go run ./cmd/validate-schemas --warn --no-baseline               # full advisory backlog
-//	go run ./cmd/validate-schemas --warn --no-baseline --style-debt  # include legacy style debt
-//	go run ./cmd/validate-schemas --strict-consistency --style-debt --contract-debt  # fail on all debt
+//	go run ./cmd/validate-schemas                 # blocking violations only
+//	go run ./cmd/validate-schemas --warn          # print advisory warnings, exit 0
+//	go run ./cmd/validate-schemas --warn --baseline  # hide baselined advisories
+//	go run ./cmd/validate-schemas --strict        # fail on every advisory issue
 package main
 
 import (
@@ -21,16 +19,9 @@ import (
 )
 
 func main() {
-	warn := flag.Bool("warn", false, "Include advisory warnings in output (exit 0)")
-	noBaseline := flag.Bool("no-baseline", false, "Ignore advisory baseline file")
-	styleDebt := flag.Bool("style-debt", false, "Include legacy style debt")
-	contractDebt := flag.Bool("contract-debt", false, "Include legacy contract debt")
-	strict := flag.Bool("strict-consistency", false, "Fail on all style/design/contract debt")
-
-	// Accept legacy flag aliases — bound to the same variables as their canonical counterparts.
-	flag.BoolVar(styleDebt, "legacy-style", false, "Alias for --style-debt")
-	flag.BoolVar(contractDebt, "compat-debt", false, "Alias for --contract-debt")
-	flag.BoolVar(strict, "strict-debt", false, "Alias for --strict-consistency")
+	warn := flag.Bool("warn", false, "Print advisory warnings and exit 0")
+	baseline := flag.Bool("baseline", false, "Hide advisory issues listed in the baseline file")
+	strict := flag.Bool("strict", false, "Promote every advisory issue to a blocking error")
 
 	flag.Parse()
 
@@ -44,12 +35,10 @@ func main() {
 	}
 
 	opts := validation.AuditOptions{
-		RootDir:      rootDir,
-		Strict:       *strict,
-		Warn:         *warn,
-		NoBaseline:   *noBaseline,
-		StyleDebt:    *styleDebt,
-		ContractDebt: *contractDebt,
+		RootDir:  rootDir,
+		Strict:   *strict,
+		Warn:     *warn,
+		Baseline: *baseline,
 	}
 
 	result := validation.Audit(opts)
@@ -75,10 +64,10 @@ func main() {
 	// Success messages.
 	if !result.HasBlocking() {
 		if *warn && len(result.Advisory) == 0 {
-			if *noBaseline {
-				fmt.Println("✓ validate-schemas: no advisory issues found.")
-			} else {
+			if *baseline {
 				fmt.Println("✓ validate-schemas: no unbaselined advisory issues found.")
+			} else {
+				fmt.Println("✓ validate-schemas: no advisory issues found.")
 			}
 		} else if !*warn {
 			fmt.Println("✓ validate-schemas: no blocking violations found.")

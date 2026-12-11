@@ -157,7 +157,7 @@ jobs:
           go-version-file: go.mod
 
       - name: Run full schema audit
-        run: make audit-schemas-full
+        run: make audit-schemas
 
   # Read-only consumer audit: a non-zero exit from `make consumer-audit` fails
   # the build, while reported drift is surfaced in the PR comment/artifact for

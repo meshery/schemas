@@ -27,12 +27,12 @@ make baseline-consumer-graph  MESHERY_REPO=../meshery CLOUD_REPO=../meshery-clou
 
 ## Advisory baseline
 
-`make audit-schemas` suppresses violations listed in `build/validate-schemas.advisory-baseline.txt` (one `file\tmessage` per line, `#` comments allowed). This file holds the *pre-canonical* backlog, so a `make audit-schemas` run reports only what is not in it. Advisory violations do not block CI: `--warn` runs exit 0, and the `advisory-audit` job runs `make audit-schemas-full`, which ignores the baseline.
+`make audit-schemas` prints every advisory issue (style, design, and contract) and exits 0. Pass `--baseline` to hide issues listed in `build/validate-schemas.advisory-baseline.txt` (one `file\tmessage` per line, `#` comments allowed). The `advisory-audit` job runs `make audit-schemas`, so CI shows the full advisory backlog.
 
-To resolve a baselined violation, migrate the affected resource to the canonical-casing contract and then refresh the baseline:
+To refresh the baseline after migrating a resource:
 
 ```bash
-make audit-schemas-style-full \
+go run ./cmd/validate-schemas --warn \
   | awk '/^  schemas\// { f=$1; next } /^    → / { sub(/^    → /, "", $0); if (f) print f "\t" $0 }' \
   | sort -u > build/validate-schemas.advisory-baseline.txt
 ```
