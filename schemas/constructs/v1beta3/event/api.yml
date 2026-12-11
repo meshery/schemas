@@ -411,7 +411,8 @@ paths:
         answers 400.
       parameters:
       - $ref: '#/components/parameters/page'
-      - $ref: '#/components/parameters/pagesize'
+      - $ref: '#/components/parameters/pageSize'
+      - $ref: '#/components/parameters/pagesizeLegacy'
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/order'
       - $ref: '#/components/parameters/getEventsFilter'
@@ -490,7 +491,8 @@ paths:
       summary: Get event summary by user
       parameters:
       - $ref: '#/components/parameters/page'
-      - $ref: '#/components/parameters/pagesize'
+      - $ref: '#/components/parameters/pageSize'
+      - $ref: '#/components/parameters/pagesizeLegacy'
       - $ref: '#/components/parameters/search'
       - $ref: '#/components/parameters/order'
       - $ref: '#/components/parameters/filter'
@@ -1326,6 +1328,15 @@ components:
           minimum: 0
           x-oapi-codegen-extra-tags:
             json: "totalCount,omitempty"
+        readCount:
+          type: integer
+          x-go-type-skip-optional-pointer: true
+          description: >
+            Count of events with status `read` in the acting organization (or
+            the caller's own events), ignoring filters, search, and paging.
+          minimum: 0
+          x-oapi-codegen-extra-tags:
+            json: "readCount,omitempty"
         data:
           type: array
           items:
