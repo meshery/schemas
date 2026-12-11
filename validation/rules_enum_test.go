@@ -1,11 +1,18 @@
 package validation
 
 import (
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
 )
+
+func staticBaseline(m map[string]map[string]bool) func() map[string]map[string]bool {
+	return func() map[string]map[string]bool { return m }
+}
 
 // --- visitEnumsInSchema tests ---
 
@@ -14,10 +21,16 @@ func TestVisitEnumsInSchema_AllLowercaseNoViolation(t *testing.T) {
 		Enum: []any{"alpha", "beta", "gamma"},
 	}
 	var violations []Violation
-	visitEnumsInSchema(schema, `Schema "Status"`, map[string]map[string]bool{},
-		SeverityAdvisory, "test.yaml", &violations, map[*openapi3.Schema]bool{})
+	called := false
+	visitEnumsInSchema(schema, `Schema "Status"`, func() map[string]map[string]bool {
+		called = true
+		return map[string]map[string]bool{}
+	}, SeverityAdvisory, "test.yaml", &violations, map[*openapi3.Schema]bool{})
 	if len(violations) != 0 {
 		t.Errorf("expected 0 violations for all-lowercase enum, got %d", len(violations))
+	}
+	if called {
+		t.Errorf("expected baseline loader not to be called for all-lowercase enum")
 	}
 }
 
@@ -26,7 +39,7 @@ func TestVisitEnumsInSchema_NonLowercaseNewValue(t *testing.T) {
 		Enum: []any{"Active", "inactive"},
 	}
 	var violations []Violation
-	visitEnumsInSchema(schema, `Schema "Status"`, map[string]map[string]bool{},
+	visitEnumsInSchema(schema, `Schema "Status"`, staticBaseline(map[string]map[string]bool{}),
 		SeverityAdvisory, "test.yaml", &violations, map[*openapi3.Schema]bool{})
 	if len(violations) != 1 {
 		t.Errorf("expected 1 violation for non-lowercase new value, got %d", len(violations))
@@ -45,7 +58,7 @@ func TestVisitEnumsInSchema_BaselinedValueExempted(t *testing.T) {
 		`Schema "Status"`: {"Active": true},
 	}
 	var violations []Violation
-	visitEnumsInSchema(schema, `Schema "Status"`, baselineEnums,
+	visitEnumsInSchema(schema, `Schema "Status"`, staticBaseline(baselineEnums),
 		SeverityAdvisory, "test.yaml", &violations, map[*openapi3.Schema]bool{})
 	if len(violations) != 0 {
 		t.Errorf("expected 0 violations when non-lowercase value is in baseline, got %d", len(violations))
@@ -60,10 +73,16 @@ func TestVisitEnumsInSchema_EnumCasingExempt(t *testing.T) {
 		},
 	}
 	var violations []Violation
-	visitEnumsInSchema(schema, `Schema "Name"`, map[string]map[string]bool{},
-		SeverityAdvisory, "test.yaml", &violations, map[*openapi3.Schema]bool{})
+	called := false
+	visitEnumsInSchema(schema, `Schema "Name"`, func() map[string]map[string]bool {
+		called = true
+		return map[string]map[string]bool{}
+	}, SeverityAdvisory, "test.yaml", &violations, map[*openapi3.Schema]bool{})
 	if len(violations) != 0 {
 		t.Errorf("expected 0 violations for x-enum-casing-exempt schema, got %d", len(violations))
+	}
+	if called {
+		t.Errorf("expected baseline loader not to be called for exempt enum")
 	}
 }
 
@@ -80,7 +99,7 @@ func TestVisitEnumsInSchema_CombinerPaths(t *testing.T) {
 		},
 	}
 	var violations []Violation
-	visitEnumsInSchema(schema, `Schema "T"`, map[string]map[string]bool{},
+	visitEnumsInSchema(schema, `Schema "T"`, staticBaseline(map[string]map[string]bool{}),
 		SeverityAdvisory, "test.yaml", &violations, map[*openapi3.Schema]bool{})
 	if len(violations) != 3 {
 		t.Errorf("expected 3 violations (one per combiner), got %d", len(violations))
@@ -115,7 +134,7 @@ func TestVisitEnumsInSchema_PropertyRecurse(t *testing.T) {
 		},
 	}
 	var violations []Violation
-	visitEnumsInSchema(schema, `Schema "T"`, map[string]map[string]bool{},
+	visitEnumsInSchema(schema, `Schema "T"`, staticBaseline(map[string]map[string]bool{}),
 		SeverityAdvisory, "test.yaml", &violations, map[*openapi3.Schema]bool{})
 	if len(violations) != 1 {
 		t.Errorf("expected 1 violation from nested property enum, got %d", len(violations))
@@ -257,5 +276,89 @@ func TestCheckRule8_AdvisoryByDefault(t *testing.T) {
 	}
 	if violations[0].Severity != SeverityAdvisory {
 		t.Errorf("expected SeverityAdvisory, got %v", violations[0].Severity)
+	}
+}
+
+func TestCheckRule8_LoadsGitBaselineLazily(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX shell stub for git")
+	}
+
+	tmpDir := t.TempDir()
+	binDir := filepath.Join(tmpDir, "bin")
+	if err := os.MkdirAll(binDir, 0o755); err != nil {
+		t.Fatalf("mkdir bin: %v", err)
+	}
+	logFile := filepath.Join(tmpDir, "git-calls.log")
+	stub := `#!/bin/sh
+echo "$*" >> "` + logFile + `"
+cat <<'EOF'
+components:
+  schemas:
+    Status:
+      enum:
+        - LegacyValue
+EOF
+`
+	gitPath := filepath.Join(binDir, "git")
+	if err := os.WriteFile(gitPath, []byte(stub), 0o755); err != nil {
+		t.Fatalf("write git stub: %v", err)
+	}
+	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	readCalls := func() int {
+		data, err := os.ReadFile(logFile)
+		if os.IsNotExist(err) {
+			return 0
+		}
+		if err != nil {
+			t.Fatalf("read log: %v", err)
+		}
+		trimmed := strings.TrimSpace(string(data))
+		if trimmed == "" {
+			return 0
+		}
+		return len(strings.Split(trimmed, "\n"))
+	}
+
+	opts := AuditOptions{RootDir: tmpDir}
+
+	lowercaseDoc := &openapi3.T{
+		Components: &openapi3.Components{
+			Schemas: openapi3.Schemas{
+				"Status": &openapi3.SchemaRef{
+					Value: &openapi3.Schema{Enum: []any{"active", "inactive"}},
+				},
+				"Exempt": &openapi3.SchemaRef{
+					Value: &openapi3.Schema{
+						Enum:       []any{"UpperExempt"},
+						Extensions: map[string]any{"x-enum-casing-exempt": true},
+					},
+				},
+			},
+		},
+	}
+	if vs := checkRule8("/abs/api.yml", "schemas/constructs/v1beta1/item/api.yml", lowercaseDoc, opts, "master"); len(vs) != 0 {
+		t.Fatalf("expected 0 violations, got %d", len(vs))
+	}
+	if calls := readCalls(); calls != 0 {
+		t.Fatalf("expected 0 git calls when no non-lowercase non-exempt enum exists, got %d", calls)
+	}
+
+	mixedDoc := &openapi3.T{
+		Components: &openapi3.Components{
+			Schemas: openapi3.Schemas{
+				"Status": &openapi3.SchemaRef{
+					Value: &openapi3.Schema{Enum: []any{"LegacyValue", "BrandNewValue"}},
+				},
+			},
+		},
+	}
+	vs := checkRule8("/abs/api.yml", "schemas/constructs/v1beta1/item/api.yml", mixedDoc, opts, "master")
+	if calls := readCalls(); calls != 1 {
+		t.Fatalf("expected exactly 1 git call for multiple non-lowercase enums in one spec, got %d", calls)
+	}
+	if len(vs) != 1 || !strings.Contains(vs[0].Message, "BrandNewValue") {
+		t.Fatalf("expected 1 violation for BrandNewValue (LegacyValue exempted by baseline), got %+v", vs)
 	}
 }
