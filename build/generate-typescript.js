@@ -12,7 +12,9 @@
  *
  * WHAT IT DOES:
  *   1. Discovers all schema packages from _openapi_build/constructs/
- *   2. Generates TypeScript type definitions using openapi-typescript
+ *   2. Generates TypeScript type definitions using openapi-typescript, keeping
+ *      a defaulted property optional in every schema a request body uses
+ *      (see build/lib/request-defaults.js)
  *   3. Generates raw JSON schema exports for each construct
  *   4. Outputs files to typescript/<version>/<package>/
  *
@@ -24,7 +26,7 @@
  *   node build/bundle-openapi.js
  *
  * DEPENDENCIES:
- *   - openapi-typescript (via npx)
+ *   - openapi-typescript (devDependency; its Node API, for the transformProperty hook)
  *
  * OUTPUT:
  *   - typescript/<version>/<package>/<Package>.ts - TypeScript type definitions
@@ -32,11 +34,12 @@
  */
 
 const fs = require("fs");
-const { execSync } = require("child_process");
 const logger = require("./lib/logger");
 const config = require("./lib/config");
 const paths = require("./lib/paths");
 const generatedOutputs = require("./lib/generated-outputs");
+const { bundleConstructSpec } = require("./bundle-openapi");
+const { markRequestDefaults, optionalRequestDefault } = require("./lib/request-defaults");
 
 /**
  * Convert string to PascalCase
@@ -70,6 +73,27 @@ function getJsonOutputPath(pkg) {
 }
 
 /**
+ * Render a package's TypeScript type definitions.
+ *
+ * Types come from the same in-memory dereference the bundler writes to
+ * _openapi_build/, because only the in-memory result still knows, by object
+ * identity, which component schemas a request body uses.
+ *
+ * @param {Object} pkg - Package definition
+ * @returns {Promise<{source: string, marked: string[]}>} the file contents, and
+ *   each defaulted request property made optional
+ */
+async function renderTypescriptTypes(pkg) {
+  const { default: openapiTS, astToString, COMMENT_HEADER } = await import("openapi-typescript");
+  const spec = await bundleConstructSpec(paths.fromRoot(config.getInputSchemaPath(pkg)), pkg);
+  const { spec: typesSpec, marked } = markRequestDefaults(spec);
+  const ast = await openapiTS(typesSpec, {
+    transformProperty: optionalRequestDefault,
+  });
+  return { source: `${COMMENT_HEADER}${astToString(ast)}`, marked };
+}
+
+/**
  * Generate TypeScript types for a single package
  * @param {Object} pkg - Package definition
  * @returns {Promise<void>}
@@ -90,20 +114,20 @@ async function generateTypescriptTypes(pkg) {
 
   logger.step(`Generating TypeScript types: ${pkg.name} (${pkg.version})...`);
 
+  // A failure stops the build: a construct left with its previous types would
+  // publish stale declarations under a passing build.
   try {
-    // Generate TypeScript type definitions
-    execSync(
-      `npx --yes openapi-typescript "${inputPath}" --output "${tsOutputPath}"`,
-      { stdio: "pipe" },
-    );
+    const { source, marked } = await renderTypescriptTypes(pkg);
+    fs.writeFileSync(tsOutputPath, source, "utf-8");
 
     logger.success(`Generated: ${paths.relativePath(tsOutputPath)}`);
-  } catch (err) {
-    logger.warn(`Failed to generate TypeScript types for ${pkg.name}`);
-    if (err.stderr) {
-      logger.debug(err.stderr.toString());
+    if (marked.length) {
+      logger.debug(`Optional defaulted request properties: ${marked.join(", ")}`);
     }
-    return;
+  } catch (err) {
+    throw new Error(`Failed to generate TypeScript types for ${pkg.name} (${pkg.version}): ${err.message}`, {
+      cause: err,
+    });
   }
 
   // Generate the JSON schema as a TypeScript const export
@@ -121,10 +145,9 @@ async function generateTypescriptTypes(pkg) {
     fs.writeFileSync(jsonOutputPath, tsContent, "utf-8");
     logger.success(`Generated: ${jsonOutputPath}`);
   } catch (err) {
-    logger.warn(`Failed to copy JSON schema for ${pkg.name}`);
-    if (err.message) {
-      logger.debug(err.message);
-    }
+    throw new Error(`Failed to write the JSON schema export for ${pkg.name} (${pkg.version}): ${err.message}`, {
+      cause: err,
+    });
   }
 }
 
@@ -205,4 +228,8 @@ async function main() {
   }
 }
 
-main();
+if (require.main === module) {
+  main();
+}
+
+module.exports = { renderTypescriptTypes };

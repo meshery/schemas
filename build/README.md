@@ -260,6 +260,13 @@ Generates TypeScript type definitions and schema exports from bundled OpenAPI sp
 This script uses `openapi-typescript` to generate `.d.ts` files and creates `*Schema.ts` files
 that export the OpenAPI schema as a const JavaScript object for runtime use.
 
+It calls openapi-typescript's Node API (the pinned devDependency) rather than its CLI, so
+that a `transformProperty` hook can keep a defaulted property optional in every component
+schema a request body uses: a client may leave it out of a write, while a response still
+carries it. `lib/request-defaults.js` decides which properties those are; see
+[Defaults and optional fields in the generated TypeScript](../docs/schema-authoring-reference.md#defaults-and-optional-fields-in-the-generated-typescript).
+A construct whose types fail to generate stops the build.
+
 Schemas are discovered dynamically by walking the `_openapi_build/constructs/` directory
 and looking for `merged-openapi.json` files.
 
@@ -274,6 +281,7 @@ make generate-ts
 
 **Prerequisites:**
 - Requires `_openapi_build/` directory (run `bundle-openapi.js` first)
+- `npm install` (for `openapi-typescript`)
 
 **Output:**
 - `typescript/generated/<version>/<package>/<Package>.d.ts` - TypeScript type definitions
@@ -355,12 +363,12 @@ Install via `npm install`:
 - `@apidevtools/json-schema-ref-parser` - $ref resolution
 - `js-yaml` - YAML parsing
 - `lodash.merge` - Deep object merging
+- `openapi-typescript` - OpenAPI to TypeScript (Node API, used by `generate-typescript.js`)
 
 ### CLI Tools (via npx)
 
 - `@rtk-query/codegen-openapi` - RTK Query client generation
 - `json2ts` - JSON Schema to TypeScript
-- `openapi-typescript` - OpenAPI to TypeScript
 
 ### Go Tools
 
