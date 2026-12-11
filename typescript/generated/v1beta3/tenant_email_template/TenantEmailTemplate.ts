@@ -200,7 +200,7 @@ export interface components {
              * @description True when a send must supply a non-empty value. A required variable that is absent or empty is refused with 400.
              * @default false
              */
-            required: boolean;
+            required?: boolean;
             /** @description Longest accepted value, counted in characters (runes). */
             maxLength: number;
         };
@@ -212,7 +212,7 @@ export interface components {
              * @description True when a send must supply a non-empty value. A required variable that is absent or empty is refused with 400.
              * @default false
              */
-            required: boolean;
+            required?: boolean;
             /** @description Longest accepted value, counted in characters (runes). */
             maxLength: number;
         }[];
@@ -237,7 +237,7 @@ export interface components {
                  * @description True when a send must supply a non-empty value. A required variable that is absent or empty is refused with 400.
                  * @default false
                  */
-                required: boolean;
+                required?: boolean;
                 /** @description Longest accepted value, counted in characters (runes). */
                 maxLength: number;
             }[];
@@ -245,7 +245,7 @@ export interface components {
              * @description Opt-in to `List-Unsubscribe-Post: List-Unsubscribe=One-Click` on a send that supplies an `unsubscribeUrl`. Omitted means false.
              * @default false
              */
-            listUnsubscribePost: boolean;
+            listUnsubscribePost?: boolean;
         };
         /** @description Paginated collection of tenant email templates. */
         TenantEmailTemplatePage: {

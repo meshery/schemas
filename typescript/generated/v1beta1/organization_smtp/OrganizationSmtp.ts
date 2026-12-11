@@ -314,13 +314,13 @@ export interface components {
              * @default starttls
              * @enum {string}
              */
-            encryption: "starttls" | "tls" | "none";
+            encryption?: "starttls" | "tls" | "none";
             /**
              * @description SMTP authentication mechanism. Any mechanism other than `none` requires both a username and a password.
              * @default plain
              * @enum {string}
              */
-            authMechanism: "plain" | "cram-md5" | "none";
+            authMechanism?: "plain" | "cram-md5" | "none";
             /** @description Username presented to the organization's SMTP server. Required by the server, together with `password`, for every `authMechanism` other than `none`; see that property for why the pairing is a server-enforced contract rather than a schema constraint. */
             username?: string;
             /**
@@ -346,7 +346,7 @@ export interface components {
              * @description Whether a message this server fails to accept is re-sent through the provider's shared relay. Disabling it means a failure is a dropped message, account verification and password recovery included.
              * @default true
              */
-            fallbackToProvider: boolean;
+            fallbackToProvider?: boolean;
         };
         /** @description Client-settable settings of an organization's mail server, WITHOUT the password. The omission is deliberate and structural: because this schema forbids unknown properties, a client cannot send a credential through this operation at all, so the read-then-write round trip that would otherwise overwrite a stored password with the redaction sentinel is not expressible. Rotate the password through its own operation. */
         OrganizationSmtpSettingsPayload: {
@@ -362,13 +362,13 @@ export interface components {
              * @default starttls
              * @enum {string}
              */
-            encryption: "starttls" | "tls" | "none";
+            encryption?: "starttls" | "tls" | "none";
             /**
              * @description SMTP authentication mechanism. Changing this to a mechanism other than `none` while no password is stored is refused; rotate the credential first.
              * @default plain
              * @enum {string}
              */
-            authMechanism: "plain" | "cram-md5" | "none";
+            authMechanism?: "plain" | "cram-md5" | "none";
             /** @description Username presented to the organization's SMTP server. */
             username?: string;
             /**
@@ -387,7 +387,7 @@ export interface components {
              * @description Whether a message this server fails to accept is re-sent through the provider's shared relay.
              * @default true
              */
-            fallbackToProvider: boolean;
+            fallbackToProvider?: boolean;
         };
         /** @description The password presented to an organization's SMTP server. The only payload that carries it after creation. */
         OrganizationSmtpCredentialPayload: {

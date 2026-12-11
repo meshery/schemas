@@ -1357,7 +1357,7 @@ export interface components {
              * @description Whether the schedule is eligible to run.
              * @default true
              */
-            enabled: boolean;
+            enabled?: boolean;
             /**
              * Format: date-time
              * @description Time the schedule first becomes due.
@@ -1380,7 +1380,7 @@ export interface components {
              *     are not replayed.
              * @default
              */
-            recurrence: string;
+            recurrence?: string;
             /**
              * @description IANA time zone name (for example `UTC` or `America/Chicago`) in which
              *     `daily`, `weekly` and `monthly` recurrences keep their wall-clock
@@ -1388,7 +1388,7 @@ export interface components {
              *     refuses a name it does not know with 400.
              * @default UTC
              */
-            timezone: string;
+            timezone?: string;
             /**
              * @description The statuses a client may write. `pending` and `scheduled` arm the
              *     schedule; `cancelled` ends it without deleting it (moving a schedule
@@ -1404,12 +1404,12 @@ export interface components {
              * @description Maximum retries before the run is marked failed.
              * @default 0
              */
-            maxRetries: number;
+            maxRetries?: number;
             /**
              * @description Minutes to wait before a retry becomes due.
              * @default 0
              */
-            retryDelayMinutes: number;
+            retryDelayMinutes?: number;
             /**
              * @description `true` pauses the schedule so it is never claimed; `false`
              *     resumes it. Omit to leave the pause unchanged. The server records
