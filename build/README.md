@@ -256,9 +256,11 @@ make generate-rtk  # Auto-runs bundle-openapi first
 
 **TypeScript Type Definition Generator**
 
-Generates TypeScript type definitions and schema exports from bundled OpenAPI specifications.
-This script uses `openapi-typescript` to generate `.d.ts` files and creates `*Schema.ts` files
-that export the OpenAPI schema as a const JavaScript object for runtime use.
+Generates TypeScript type definitions and schema exports. The type definitions come from each
+construct's `api.yml`, dereferenced in memory by the bundler's own `bundleConstructSpec`, and
+`openapi-typescript` turns them into `.d.ts` files. The `*Schema.ts` files export the bundled
+spec from `_openapi_build/constructs/` as a const JavaScript object for runtime use. Editing a
+file under `_openapi_build/` changes that export only, never the types.
 
 It calls openapi-typescript's Node API (the pinned devDependency) rather than its CLI, so
 that a `transformProperty` hook can keep a defaulted property optional in every component
@@ -267,8 +269,8 @@ carries it. `lib/request-defaults.js` decides which properties those are; see
 [Defaults and optional fields in the generated TypeScript](../docs/schema-authoring-reference.md#defaults-and-optional-fields-in-the-generated-typescript).
 A construct whose types fail to generate stops the build.
 
-Schemas are discovered dynamically by walking the `_openapi_build/constructs/` directory
-and looking for `merged-openapi.json` files.
+Schemas are discovered dynamically by walking the `schemas/constructs/` directory and looking
+for directories containing an `api.yml` file.
 
 **Usage:**
 ```bash
@@ -280,7 +282,7 @@ make generate-ts
 ```
 
 **Prerequisites:**
-- Requires `_openapi_build/` directory (run `bundle-openapi.js` first)
+- Requires `_openapi_build/` directory for the `*Schema.ts` exports (run `bundle-openapi.js` first)
 - `npm install` (for `openapi-typescript`)
 
 **Output:**

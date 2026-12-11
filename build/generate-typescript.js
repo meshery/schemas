@@ -3,26 +3,30 @@
  * generate-typescript.js - TypeScript Type Definition Generator
  *
  * DESCRIPTION:
- *   Generates TypeScript type definitions from bundled OpenAPI specifications.
- *   This script focuses on TypeScript code generation and depends on the
- *   _openapi_build/ directory being populated by bundle-openapi.js.
+ *   Generates TypeScript type definitions from each construct's api.yml,
+ *   dereferenced in memory by the bundler's own bundleConstructSpec, and the
+ *   *Schema.ts JSON exports from the bundled specs bundle-openapi.js writes to
+ *   _openapi_build/. Editing a file under _openapi_build/ changes the JSON
+ *   export only, never the types.
  *
  *   Schemas are discovered dynamically by walking the schemas/constructs directory
  *   and looking for directories containing an api.yml file (the index file for each construct).
  *
  * WHAT IT DOES:
- *   1. Discovers all schema packages from _openapi_build/constructs/
+ *   1. Discovers all schema packages from schemas/constructs/
  *   2. Generates TypeScript type definitions using openapi-typescript, keeping
  *      a defaulted property optional in every schema a request body uses
  *      (see build/lib/request-defaults.js)
- *   3. Generates raw JSON schema exports for each construct
+ *   3. Generates raw JSON schema exports for each construct from
+ *      _openapi_build/constructs/
  *   4. Outputs files to typescript/<version>/<package>/
  *
  * USAGE:
  *   node build/generate-typescript.js
  *
  * PREREQUISITES:
- *   Run bundle-openapi.js first to generate the bundled OpenAPI specs:
+ *   Run bundle-openapi.js first to generate the bundled OpenAPI specs the
+ *   JSON schema exports read:
  *   node build/bundle-openapi.js
  *
  * DEPENDENCIES:
