@@ -36,10 +36,10 @@ func checkRule32ForAPI(_ string, _ *openapi3.T, _ AuditOptions) []Violation {
 // backward compatibility, but newly authored / canonical-casing API
 // versions must use the camelCase forms.
 //
-// This rule is non-blocking: it surfaces the legacy snake_case usage as
-// advisory output so it can be tracked and resolved per-resource via
-// the Phase 3 version-bump rollout. The camelCase forms are the
-// canonical shape and are never flagged.
+// This rule is advisory by default (blocking under --strict): it surfaces
+// the legacy snake_case usage as advisory output so it can be tracked and
+// resolved per-resource via the Phase 3 version-bump rollout. The
+// camelCase forms are the canonical shape and are never flagged.
 func checkRule33(filePath string, doc *openapi3.T, opts AuditOptions) []Violation {
 	if doc == nil || doc.Components == nil || doc.Components.Schemas == nil {
 		return nil
