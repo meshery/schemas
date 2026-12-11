@@ -246,8 +246,8 @@ func reportParityViolations(acc *parityAccumulator, opts AuditOptions) []Violati
 			// variable list of sibling paths (which grows as new
 			// endpoints adopt orgIdQuery, invalidating
 			// advisory-baseline hashes). Readers can run
-			// `make audit-schemas-style-full | grep orgIdQuery` to see
-			// the full sibling list, or look at violated-endpoint
+			// `make audit-schemas 2>&1 | grep orgIdQuery` to see
+			// matching findings, or look at violated-endpoint
 			// siblings in the same version directory.
 			out = append(out, Violation{
 				File: e.file,

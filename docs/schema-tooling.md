@@ -31,7 +31,7 @@ Each finding names its rule after the file path, as in `[Rule 37]`. To work thro
 
 Rule numbers must be positive whole numbers. Unknown numbers are accepted and match no findings; a success message names the selected rules. Omit `--rule` to report all enabled rules.
 
-`make audit-schemas` prints every advisory issue (style, design, and contract) and exits 0. Pass `--baseline` to hide issues listed in `build/validate-schemas.advisory-baseline.txt` (one `file\tmessage` per line, `#` comments allowed). The `advisory-audit` job runs `make audit-schemas`, so CI shows the full advisory backlog.
+`make audit-schemas` prints every advisory issue (style, design, and contract) and exits 0. Hide known issues with `go run ./cmd/validate-schemas --warn --baseline`. The baseline file is `build/validate-schemas.advisory-baseline.txt` (one `file\tmessage` per line, `#` comments allowed). The `advisory-audit` job runs `make audit-schemas`, so CI shows the full advisory backlog.
 
 To refresh the baseline after migrating a resource:
 
