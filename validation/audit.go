@@ -139,7 +139,7 @@ func Audit(opts AuditOptions) AuditResult {
 
 	// Load advisory baseline.
 	var baseline map[string]bool
-	if opts.Warn && !opts.NoBaseline {
+	if opts.Baseline {
 		baseline = loadAdvisoryBaseline(baselinePath)
 	} else {
 		baseline = make(map[string]bool)

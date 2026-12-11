@@ -54,14 +54,8 @@ type AuditOptions struct {
 	// Warn includes advisory violations in the output (exit 0).
 	Warn bool
 
-	// NoBaseline disables advisory baseline filtering.
-	NoBaseline bool
-
-	// StyleDebt includes legacy style debt in advisory output.
-	StyleDebt bool
-
-	// ContractDebt includes legacy contract debt in advisory output.
-	ContractDebt bool
+	// Baseline hides advisory issues listed in the advisory baseline file.
+	Baseline bool
 }
 
 // AuditResult holds the outcome of a full schema audit.

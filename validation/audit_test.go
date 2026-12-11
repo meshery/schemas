@@ -522,7 +522,7 @@ func TestAuditRule22ValidatesDeprecatedVersionHelper(t *testing.T) {
 		t.Fatalf("write helper: %v", err)
 	}
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 	wantFile := relativeToRoot(helperPath, root)
 	for _, v := range result.Blocking {
 		if v.File == wantFile && v.RuleNumber == 22 && v.Severity == SeverityBlocking {
@@ -645,7 +645,7 @@ func TestAuditEntitySchemas_NonDeprecatedFullValidation(t *testing.T) {
 	}
 
 	result := &AuditResult{}
-	auditEntitySchemas(dir, AuditOptions{StyleDebt: true}, make(map[string]bool), result, false)
+	auditEntitySchemas(dir, AuditOptions{}, make(map[string]bool), result, false)
 
 	var rule6 bool
 	for _, v := range result.Advisory {
@@ -777,7 +777,7 @@ properties:
 
 	// Audit the fixture root, exercising walkAuditConstructSpecs and the same
 	// callback/rule dispatch used for a repository audit.
-	result := Audit(AuditOptions{RootDir: root, StyleDebt: true, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 	violationsByFile := make(map[string][]Violation)
 	for _, v := range append(result.Blocking, result.Advisory...) {
 		violationsByFile[v.File] = append(violationsByFile[v.File], v)
@@ -866,8 +866,7 @@ components:
 
 	// Run Audit
 	result := Audit(AuditOptions{
-		RootDir:   root,
-		StyleDebt: true,
+		RootDir: root,
 	})
 
 	// The Rule 12 diagnostic must carry the underlying load error, not just a
@@ -947,7 +946,7 @@ func TestAuditMalformedAPIAppliesOnlyScopedBlockingRules(t *testing.T) {
 				}
 			}
 
-			result := Audit(AuditOptions{RootDir: root, NoBaseline: true, StyleDebt: true})
+			result := Audit(AuditOptions{RootDir: root})
 			apiFile := relativeToRoot(apiPath, root)
 			entityFile := relativeToRoot(entityPath, root)
 			var rule12, rule1, rule20 bool
@@ -1006,7 +1005,7 @@ func TestAuditMalformedNewerAPIDoesNotHideOlderActive(t *testing.T) {
 		t.Fatalf("write malformed api.yml: %v", err)
 	}
 
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	result := Audit(AuditOptions{RootDir: root})
 
 	var malformedRule12, activeRule1, activeRule20, deprecatedRule1, deprecatedRule20 bool
 	for _, v := range result.Blocking {
