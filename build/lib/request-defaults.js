@@ -40,6 +40,11 @@ const HTTP_METHODS = ["get", "put", "post", "delete", "options", "head", "patch"
 // Keywords whose values are schemas openapi-typescript turns into types.
 // Walking only these keeps a `properties` map (whose keys are field names,
 // possibly "properties" or "items") from being mistaken for a schema.
+// These are exactly the subschema keywords openapi-typescript 7 reads. It
+// renders no type from `not`, `contains`, `if`/`then`/`else`,
+// `dependentSchemas`, `unevaluatedProperties` or `propertyNames`, so a
+// property under one of them has no `?` to add. Extend these lists when an
+// openapi-typescript upgrade starts rendering another keyword.
 const SCHEMA_KEYWORDS = ["items", "additionalProperties"];
 const SCHEMA_LIST_KEYWORDS = ["allOf", "anyOf", "oneOf", "prefixItems"];
 const SCHEMA_MAP_KEYWORDS = ["properties", "patternProperties", "$defs"];
@@ -162,6 +167,10 @@ function markSubtree(root, marked, componentName) {
  */
 function markRequestDefaults(spec) {
   const reached = collectRequestSchemas(spec);
+  // A recursive schema dereferences to a cycle that JSON cannot hold. The
+  // bundle step, which runs first, already serializes this same dereferenced
+  // spec with JSON.stringify, so a recursive construct fails there before it
+  // reaches this copy.
   const copy = JSON.parse(JSON.stringify(spec));
   const marked = [];
 
