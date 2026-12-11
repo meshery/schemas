@@ -152,9 +152,10 @@ paths:
         accept, a missing required argument, a platform the action does not
         run on, a missing `params.profile` (unless the action is `report`),
         a profile list or `all` for an action that acts as one profile, and
-        `args.subreddit` or `args.window` with `platform` `bluesky` or
-        `github` are each refused with 400, so a schedule the posting
-        client would skip as invalid is never stored.
+        `args.subreddit` or `args.window` unless `platform` is `reddit`, and
+        `args.window` unless `args.sort` is `top` are each refused with 400,
+        so a schedule the posting client would skip as invalid is never
+        stored.
         Approval: when the organization's plan has publish approval, a write
         by an AI app (an OAuth client) that stores an ad-hoc engagement
         schedule (`ScheduleAction` `x-ad-hoc`) with `dryRun` false is refused
@@ -877,16 +878,18 @@ components:
         `rowNumber` is refused with 400, as is any other key not listed here.
         `profile` is required unless the action is `report`, and the server
         checks `platform` and `args` against the action (`ScheduleAction`).
-        `args.subreddit` and `args.window` are refused with 400 when
-        `platform` is `bluesky` or `github`: the posting client refuses them
-        there, so such a watch would never run.
+        `args.subreddit` and `args.window` are refused with 400 unless
+        `platform` is `reddit`: the posting client refuses them on a Bluesky
+        or GitHub leg before it searches, so a watch on those platforms would
+        never run, and one on `all` (or with no platform) would read only
+        Reddit and fail its other legs on every run.
       not:
         required:
-          - platform
           - args
         properties:
           platform:
-            enum: [bluesky, github]
+            not:
+              enum: [reddit]
           args:
             anyOf:
               - required: [subreddit]
@@ -1002,7 +1005,7 @@ components:
           maxLength: 255
         limit:
           type: integer
-          description: The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads.
+          description: The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100.
           minimum: 0
         olderThan:
           type: integer
@@ -1050,19 +1053,13 @@ components:
           maxLength: 2048
         subreddit:
           type: string
-          description: For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. The posting client refuses it on a Bluesky or GitHub leg, so a write that sets it with `platform` `bluesky` or `github` is refused with 400.
+          description: For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400.
           minLength: 1
           maxLength: 255
         sort:
-          type: string
-          description: For `watch`, the ranking order, `top` or `latest`. The posting client's default is `latest`.
-          minLength: 1
-          maxLength: 255
+          $ref: "#/components/schemas/ScheduleWatchSort"
         window:
-          type: string
-          description: For `watch` with `platform` `reddit` and `sort` `top`, the time window, one of `hour`, `day`, `week`, `month`, `year` or `all`. The posting client refuses it on a Bluesky or GitHub leg, so a write that sets it with `platform` `bluesky` or `github` is refused with 400.
-          minLength: 1
-          maxLength: 255
+          $ref: "#/components/schemas/ScheduleWatchWindow"
         redditConsent:
           type: boolean
           description: |
@@ -1189,19 +1186,61 @@ components:
       additionalProperties: false
       description: |
         The `args` `watch` accepts. `query` is required: an unattended watch
-        has nothing to search for without it. The schedule's `posture` sets
-        the pace of its reads.
+        has nothing to search for without it. `window` is refused with 400
+        unless `sort` is `top`, the only order the posting client reads a
+        Reddit time window with. The schedule's `posture` sets the pace of
+        its reads.
       required:
         - query
+      not:
+        required: [window]
+        properties:
+          sort:
+            not:
+              enum: [top]
       properties:
         query: {type: string, minLength: 1, maxLength: 2048, description: The words to search for; the posting client accepts Lucene syntax.}
-        subreddit: {type: string, minLength: 1, maxLength: 255, description: "With `platform` `reddit`: the one subreddit to search, named without the `r/` prefix. Refused on a Bluesky or GitHub leg, and with 400 when `platform` is `bluesky` or `github`."}
-        sort: {type: string, minLength: 1, maxLength: 255, description: "The ranking order, `top` or `latest`; the posting client's default is `latest`."}
-        window: {type: string, minLength: 1, maxLength: 255, description: "With `platform` `reddit` and `sort` `top`: `hour`, `day`, `week`, `month`, `year` or `all`. Refused on a Bluesky or GitHub leg, and with 400 when `platform` is `bluesky` or `github`."}
-        limit: {type: integer, minimum: 0, description: The most results each platform reads per run.}
+        subreddit: {type: string, minLength: 1, maxLength: 255, description: "With `platform` `reddit` only, refused with 400 otherwise: the one subreddit to search, named without the `r/` prefix."}
+        sort: {$ref: "#/components/schemas/ScheduleWatchSort"}
+        window: {$ref: "#/components/schemas/ScheduleWatchWindow"}
+        limit: {type: integer, minimum: 1, maximum: 100, description: "The most results each platform reads per run, 1 to 100; the posting client reads 25 when it is left out."}
         redditConsent: {type: boolean, description: "Permission to read Reddit when the schedule runs; without it the Reddit leg is held."}
         headless: {type: boolean, description: Run the browser without a window (true) or with one (false); omitted lets the app choose.}
         verbose: {type: boolean, description: Write a detailed run log.}
+
+    ScheduleWatchSort:
+      type: string
+      description: |
+        The order a `watch` ranks results in. The posting client reads `top`
+        or `latest` on every platform, and `latest` when it is left out; its
+        Reddit and GitHub searches refuse any other value.
+      enum:
+        - top
+        - latest
+      x-enum-varnames:
+        - ScheduleWatchSortTop
+        - ScheduleWatchSortLatest
+
+    ScheduleWatchWindow:
+      type: string
+      description: |
+        The time window of a `watch` on `platform` `reddit` that sorts by
+        `top`. A write that sets it with any other platform, or without
+        `sort` `top`, is refused with 400.
+      enum:
+        - hour
+        - day
+        - week
+        - month
+        - year
+        - all
+      x-enum-varnames:
+        - ScheduleWatchWindowHour
+        - ScheduleWatchWindowDay
+        - ScheduleWatchWindowWeek
+        - ScheduleWatchWindowMonth
+        - ScheduleWatchWindowYear
+        - ScheduleWatchWindowAll
 
     SchedulePayload:
       type: object

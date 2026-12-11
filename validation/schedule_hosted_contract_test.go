@@ -144,9 +144,9 @@ func TestSchedulePayloadExamples(t *testing.T) {
 		{"watch bluesky by latest", base("watch", map[string]any{"profile": "kate", "platform": "bluesky", "args": map[string]any{"query": "meshery", "sort": "latest", "headless": false, "verbose": true}}), false},
 		{"watch every platform without reddit consent", base("watch", map[string]any{"profile": "kate", "platform": "all", "args": map[string]any{"query": "kanvas", "redditConsent": false}}), false},
 		{"dry-run watch with platform omitted", with(base("watch", map[string]any{"profile": "kate", "args": map[string]any{"query": "kanvas"}}), "dryRun", true), false},
-		// subreddit and window still reach the Reddit leg of a watch on every platform.
-		{"watch every platform in one subreddit", base("watch", map[string]any{"profile": "kate", "platform": "all", "args": map[string]any{"query": "kanvas", "subreddit": "kubernetes", "redditConsent": true}}), false},
-		{"watch with platform omitted and a window", base("watch", map[string]any{"profile": "kate", "args": map[string]any{"query": "kanvas", "sort": "top", "window": "day"}}), false},
+		// limit runs 1 to 100 on a watch: Blowhorn's watch reads 1-100 results per platform.
+		{"watch reading one result per platform", base("watch", map[string]any{"profile": "kate", "platform": "github", "args": map[string]any{"query": "kanvas", "limit": 1}}), false},
+		{"watch reading a hundred results per platform", base("watch", map[string]any{"profile": "kate", "platform": "bluesky", "args": map[string]any{"query": "kanvas", "limit": 100}}), false},
 
 		{"disallowed action unfollow", base("unfollow", map[string]any{"profile": "alice"}), true},
 		{"disallowed action find", base("find", map[string]any{"profile": "alice"}), true},
@@ -186,9 +186,20 @@ func TestSchedulePayloadExamples(t *testing.T) {
 		{"watch for a profile list", base("watch", map[string]any{"profile": "kate,bob", "args": map[string]any{"query": "kanvas"}}), true},
 		{"watch for every profile", base("watch", map[string]any{"profile": "all", "args": map[string]any{"query": "kanvas"}}), true},
 		// createSchedule: a schedule the posting client would skip as invalid is
-		// never stored, and it refuses subreddit and window on Bluesky and GitHub.
+		// never stored. Blowhorn refuses subreddit and window on a Bluesky or GitHub
+		// leg before it searches, reads a Reddit window only with sort top, and
+		// refuses sort and window values outside their lists.
 		{"subreddit on a bluesky watch", base("watch", map[string]any{"profile": "kate", "platform": "bluesky", "args": map[string]any{"query": "kanvas", "subreddit": "kubernetes"}}), true},
 		{"window on a github watch", base("watch", map[string]any{"profile": "kate", "platform": "github", "args": map[string]any{"query": "kanvas", "sort": "top", "window": "week"}}), true},
+		{"subreddit on an every-platform watch", base("watch", map[string]any{"profile": "kate", "platform": "all", "args": map[string]any{"query": "kanvas", "subreddit": "kubernetes", "redditConsent": true}}), true},
+		{"window with platform omitted", base("watch", map[string]any{"profile": "kate", "args": map[string]any{"query": "kanvas", "sort": "top", "window": "day"}}), true},
+		{"window without a sort", base("watch", map[string]any{"profile": "kate", "platform": "reddit", "args": map[string]any{"query": "kanvas", "window": "week"}}), true},
+		{"window with sort latest", base("watch", map[string]any{"profile": "kate", "platform": "reddit", "args": map[string]any{"query": "kanvas", "sort": "latest", "window": "week"}}), true},
+		{"misspelled sort", base("watch", map[string]any{"profile": "kate", "platform": "github", "args": map[string]any{"query": "kanvas", "sort": "latset"}}), true},
+		{"sort reddit does not read", base("watch", map[string]any{"profile": "kate", "platform": "reddit", "args": map[string]any{"query": "kanvas", "sort": "hot"}}), true},
+		{"window reddit does not read", base("watch", map[string]any{"profile": "kate", "platform": "reddit", "args": map[string]any{"query": "kanvas", "sort": "top", "window": "decade"}}), true},
+		{"watch reading no results", base("watch", map[string]any{"profile": "kate", "platform": "github", "args": map[string]any{"query": "kanvas", "limit": 0}}), true},
+		{"watch reading past the posting client's cap", base("watch", map[string]any{"profile": "kate", "platform": "github", "args": map[string]any{"query": "kanvas", "limit": 101}}), true},
 		{"query is not a post argument", base("post", map[string]any{"profile": "alice", "args": map[string]any{"query": "kanvas"}}), true},
 		{"reddit consent is not a comment argument", base("comment", map[string]any{"profile": "alice", "platform": "reddit", "args": map[string]any{"redditConsent": true}}), true},
 	}
