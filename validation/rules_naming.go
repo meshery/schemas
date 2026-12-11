@@ -157,8 +157,7 @@ func checkRule4(filePath string, doc *openapi3.T, opts AuditOptions) []Violation
 // Identifier-naming migration, docs/casing-rules.md), every schema
 // property name / JSON tag is camelCase regardless of DB backing. Rule 6 is
 // therefore unconditional - DB-mirrored fields are no longer exempt and are
-// flagged through the same `--style-debt` severity path as any other
-// legacy snake_case wire identifier. Whether a property is DB-backed is
+// flagged as an advisory, or as a blocking error under `--strict`. Whether a property is DB-backed is
 // determined from its x-oapi-codegen-extra-tags annotations via
 // IsDBBackedProperty (see casing.go), never from a hardcoded name list.
 func checkRule6ForAPI(filePath string, doc *openapi3.T, opts AuditOptions) []Violation {
@@ -287,7 +286,10 @@ func checkRule7(filePath string, doc *openapi3.T, opts AuditOptions) []Violation
 	var out []Violation
 	for name := range doc.Components.Schemas {
 		if !IsPascalCase(name) {
-			suggestion := strings.ToUpper(name[:1]) + name[1:]
+			suggestion := name
+			if name != "" {
+				suggestion = strings.ToUpper(name[:1]) + name[1:]
+			}
 			out = append(out, Violation{
 				File:       filePath,
 				Message:    fmt.Sprintf(`Schema component name %q must be PascalCase. Suggested: %q. See docs/casing-rules.md.`, name, suggestion),
@@ -505,10 +507,9 @@ func getExtraTag(extensions map[string]any, tagName string) string {
 // the same family set). `$ref` pointers are not followed - referenced
 // components are walked as their own schemas by the outer loop.
 //
-// Severity is flag-gated via classifyStyleIssue - advisory under
-// `--style-debt`, blocking under `--strict-consistency`, suppressed
-// otherwise. The current repo has many legacy mixed structs; Agent 1.G
-// will baseline them. Post-Phase-3, the rule should run clean.
+// Severity comes from classifyStyleIssue: advisory by default, blocking
+// under `--strict`. The current repo has many legacy mixed structs.
+// Post-Phase-3, the rule should run clean.
 func checkRule45ForAPI(filePath string, doc *openapi3.T, opts AuditOptions) []Violation {
 	sev := classifyStyleIssue(opts)
 	if sev == nil {

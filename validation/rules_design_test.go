@@ -148,6 +148,46 @@ func TestCheckRule2_NoPaths(t *testing.T) {
 	}
 }
 
+func TestCheckRule2_NonPayloadRefStrictPromotion(t *testing.T) {
+	mediaType := &openapi3.MediaType{
+		Schema: &openapi3.SchemaRef{
+			Ref:   "#/components/schemas/Item",
+			Value: &openapi3.Schema{Type: &openapi3.Types{"object"}},
+		},
+	}
+	reqBody := &openapi3.RequestBody{
+		Content: openapi3.Content{"application/json": mediaType},
+	}
+	pathItem := &openapi3.PathItem{
+		Post: &openapi3.Operation{
+			RequestBody: &openapi3.RequestBodyRef{Value: reqBody},
+			Responses:   openapi3.NewResponses(),
+		},
+	}
+	doc := &openapi3.T{
+		OpenAPI: "3.0.0",
+		Info:    &openapi3.Info{Title: "Test", Version: "v1"},
+		Paths:   openapi3.NewPaths(),
+	}
+	doc.Paths.Set("/api/items", pathItem)
+
+	advisory := checkRule2("api.yml", doc, AuditOptions{})
+	if len(advisory) != 1 {
+		t.Fatalf("expected 1 advisory violation, got %d", len(advisory))
+	}
+	if advisory[0].RuleNumber != 2 || advisory[0].Severity != SeverityAdvisory {
+		t.Errorf("expected Rule 2 SeverityAdvisory, got rule %d severity %v", advisory[0].RuleNumber, advisory[0].Severity)
+	}
+
+	strict := checkRule2("api.yml", doc, AuditOptions{Strict: true})
+	if len(strict) != 1 {
+		t.Fatalf("expected 1 blocking violation under strict, got %d", len(strict))
+	}
+	if strict[0].RuleNumber != 2 || strict[0].Severity != SeverityBlocking {
+		t.Errorf("expected Rule 2 SeverityBlocking under strict, got rule %d severity %v", strict[0].RuleNumber, strict[0].Severity)
+	}
+}
+
 // ---------------------------------------------------------------------------
 // Rule 5: DELETE must not have a requestBody
 // ---------------------------------------------------------------------------

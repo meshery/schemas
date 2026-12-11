@@ -47,7 +47,7 @@ generate-site-index: site-data-generate
 #-----------------------------------------------------------------------------
 # OpenAPI spec
 #-----------------------------------------------------------------------------
-.PHONY: setup generate-ts test-generate-ts generate-enums-ts test-enums-ts test-generated-outputs publish-ts bundle-openapi generate-golang test-gofmt generate-rtk test-rtk generate-python test-python generate-rust test-rust test-ts golangci validate-schemas validate-schemas-strict audit-schemas audit-schemas-full audit-schemas-style-full audit-schemas-debt-full
+.PHONY: setup generate-ts test-generate-ts generate-enums-ts test-enums-ts test-generated-outputs publish-ts bundle-openapi generate-golang test-gofmt generate-rtk test-rtk generate-python test-python generate-rust test-rust test-ts golangci validate-schemas validate-schemas-strict audit-schemas
 
 ## (Re)Initialize Golang (go.mod) and Node (package.json) manifests
 setup:
@@ -182,25 +182,14 @@ golangci: dep-check
 validate-schemas:
 	go run ./cmd/validate-schemas
 
-## Fail on all schema design, style, and contract debt across validated APIs
+## Fail on every advisory schema issue
 validate-schemas-strict:
-	go run ./cmd/validate-schemas --strict-consistency --style-debt --contract-debt
+	go run ./cmd/validate-schemas --strict
 
-## Report new advisory schema issues without failing the build (uses advisory baseline)
+## Report advisory schema issues (style, design, and contract) without failing the build.
+## Hide known issues with: go run ./cmd/validate-schemas --warn --baseline
 audit-schemas:
 	go run ./cmd/validate-schemas --warn
-
-## Report the full actionable advisory schema backlog without failing the build
-audit-schemas-full:
-	go run ./cmd/validate-schemas --warn --no-baseline
-
-## Report the full advisory backlog including legacy style debt without failing the build
-audit-schemas-style-full:
-	go run ./cmd/validate-schemas --warn --no-baseline --style-debt
-
-## Report the full advisory backlog including legacy style and contract debt without failing the build
-audit-schemas-debt-full:
-	go run ./cmd/validate-schemas --warn --no-baseline --style-debt --contract-debt
 
 ## Regenerate the Phase 0 field-count baseline artifact
 .PHONY: baseline-field-count

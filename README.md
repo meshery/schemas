@@ -926,21 +926,20 @@ make validate-schemas
 
 ### Schema Validation Modes
 
-The `validation/` Go package (invoked via `go run ./cmd/validate-schemas`) enforces 41 rules organized into four issue tiers. Different `make` targets control which tiers are visible and whether violations block the build.
+The `validation/` Go package (invoked via `go run ./cmd/validate-schemas`) enforces the schema rules in two severities. Blocking issues fail the build. Style, design, and contract issues are warnings unless `--strict` promotes them.
 
-| Mode | Command | Blocking | Style | Design | Contract |
-| --- | --- | --- | --- | --- | --- |
-| Build default | `make validate-schemas` | Exit 1 | Silent | Silent | Silent |
-| Advisory audit | `make audit-schemas` | Exit 0 | Silent | Visible | Visible |
-| Full advisory backlog | `make audit-schemas-full` | Exit 0 | Silent | Visible | Visible |
-| Style debt report | `make audit-schemas-style-full` | Exit 0 | Visible | Visible | Visible |
-| Full debt report | `make audit-schemas-debt-full` | Exit 0 | Visible | Visible | Visible |
-| Strict CI gate | `make validate-schemas-strict` | Exit 1 | Error | Error | Error |
+| Mode | Command | Blocking | Style, design, contract |
+| --- | --- | --- | --- |
+| Build default | `make validate-schemas` | Exit 1 | Not printed |
+| Advisory audit | `make audit-schemas` | Exit 0 | Printed |
+| Strict | `make validate-schemas-strict` | Exit 1 | Exit 1 |
+
+`go run ./cmd/validate-schemas --warn --baseline` hides advisory issues already listed in `build/validate-schemas.advisory-baseline.txt`.
 
 - **Blocking** (Rules 1-2, 5, 11-22, 27): Always enforced for active constructs. Break code generation or violate structural contracts. Deprecated constructs are audited with a narrower blocking-only rule set; see the [schema review checklist](docs/schema-review-checklist.md) for its scope.
-- **Style** (Rules 3-4, 6-10): Naming conventions. Silent by default; visible with `--style-debt`; blocking with `--strict-consistency`.
-- **Design** (Rules 23-26, 30-31): API design patterns. Visible as advisories in `--warn` mode.
-- **Contract** (Rules 28-29): Published API contract checks (response codes, duplicate schemas). Visible as advisories in `--warn` mode.
+- **Style** (Rules 3-4, 6-10): Naming conventions. Advisory by default; blocking with `--strict`.
+- **Design** (Rules 23-26, 30-31): API design patterns. Advisory by default; blocking with `--strict`.
+- **Contract** (Rules 28-29): Published API contract checks (response codes, duplicate schemas). Advisory by default; blocking with `--strict`.
 
 Run unit tests for the validation logic:
 
@@ -1014,7 +1013,6 @@ The **property name is the single source of truth** for the json wire format. oa
 | Generate TS types + schemas  | `make generate-ts`               |
 | Schema validation (blocking) | `make validate-schemas`          |
 | Schema audit (advisory)      | `make audit-schemas`             |
-| Full schema debt report      | `make audit-schemas-debt-full`   |
 | Validation unit tests        | `npm run test:validate-schemas`  |
 
 ### Importing Schemas

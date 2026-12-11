@@ -40,9 +40,6 @@ node --test tests/validate-schemas-generate-golang.test.js
 
 # Advisory and strict validation modes
 make audit-schemas
-make audit-schemas-full
-make audit-schemas-style-full
-make audit-schemas-debt-full
 make validate-schemas-strict
 
 # Cross-repo drift audit (optional sibling checkouts)
