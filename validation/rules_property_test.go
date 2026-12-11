@@ -831,3 +831,42 @@ func TestCheckRule6ForAPI_PropertyOrderDeterministic(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckRule33_StrictPromotesPaginationAdvisories(t *testing.T) {
+	doc := &openapi3.T{
+		Components: &openapi3.Components{
+			Schemas: openapi3.Schemas{
+				"LegacyPage": &openapi3.SchemaRef{
+					Value: &openapi3.Schema{
+						Type: &openapi3.Types{"object"},
+						Properties: openapi3.Schemas{
+							"page":        {Value: &openapi3.Schema{Type: &openapi3.Types{"integer"}}},
+							"page_size":   {Value: &openapi3.Schema{Type: &openapi3.Types{"integer"}}},
+							"total_count": {Value: &openapi3.Schema{Type: &openapi3.Types{"integer"}}},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	advisory := checkRule33("api.yml", doc, AuditOptions{})
+	if len(advisory) != 2 {
+		t.Fatalf("expected 2 Rule 33 advisories, got %d", len(advisory))
+	}
+	for _, v := range advisory {
+		if v.RuleNumber != 33 || v.Severity != SeverityAdvisory {
+			t.Errorf("expected Rule 33 SeverityAdvisory, got rule %d severity %v", v.RuleNumber, v.Severity)
+		}
+	}
+
+	strict := checkRule33("api.yml", doc, AuditOptions{Strict: true})
+	if len(strict) != 2 {
+		t.Fatalf("expected 2 Rule 33 blocking violations under strict, got %d", len(strict))
+	}
+	for _, v := range strict {
+		if v.RuleNumber != 33 || v.Severity != SeverityBlocking {
+			t.Errorf("expected Rule 33 SeverityBlocking under strict, got rule %d severity %v", v.RuleNumber, v.Severity)
+		}
+	}
+}

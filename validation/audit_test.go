@@ -1036,3 +1036,78 @@ func TestAuditMalformedNewerAPIDoesNotHideOlderActive(t *testing.T) {
 		t.Error("expected valid deprecated version to remain audited for Rules 1 and 20")
 	}
 }
+
+func TestAudit_StrictPromotesRule2AndRule33ToBlocking(t *testing.T) {
+	root := t.TempDir()
+	constructDir := filepath.Join(root, "schemas", "constructs", "v1beta1", "widget")
+	if err := os.MkdirAll(filepath.Join(constructDir, "templates"), 0o755); err != nil {
+		t.Fatalf("mkdir templates: %v", err)
+	}
+	apiContent := `openapi: "3.0.0"
+info:
+  title: Widget API
+  version: "1.0.0"
+paths:
+  /api/widgets:
+    post:
+      operationId: createWidget
+      x-internal: ["cloud"]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Widget"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WidgetPage"
+components:
+  schemas:
+    Widget:
+      type: object
+      properties:
+        name:
+          type: string
+    WidgetPage:
+      type: object
+      properties:
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total_count:
+          type: integer
+`
+	if err := os.WriteFile(filepath.Join(constructDir, "api.yml"), []byte(apiContent), 0o644); err != nil {
+		t.Fatalf("write api.yml: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(constructDir, "templates", "widget_template.json"), []byte(`{"name":"demo"}`), 0o644); err != nil {
+		t.Fatalf("write template: %v", err)
+	}
+
+	normal := Audit(AuditOptions{RootDir: root})
+	if !hasRule(normal.Advisory, 2, SeverityAdvisory) {
+		t.Errorf("expected Rule 2 in Advisory under normal mode; advisory=%+v", normal.Advisory)
+	}
+	if !hasRule(normal.Advisory, 33, SeverityAdvisory) {
+		t.Errorf("expected Rule 33 in Advisory under normal mode; advisory=%+v", normal.Advisory)
+	}
+	if hasRule(normal.Blocking, 2, SeverityBlocking) || hasRule(normal.Blocking, 33, SeverityBlocking) {
+		t.Errorf("did not expect Rule 2 or Rule 33 in Blocking under normal mode; blocking=%+v", normal.Blocking)
+	}
+
+	strict := Audit(AuditOptions{RootDir: root, Strict: true})
+	if !hasRule(strict.Blocking, 2, SeverityBlocking) {
+		t.Errorf("expected Rule 2 promoted to Blocking under strict mode; blocking=%+v", strict.Blocking)
+	}
+	if !hasRule(strict.Blocking, 33, SeverityBlocking) {
+		t.Errorf("expected Rule 33 promoted to Blocking under strict mode; blocking=%+v", strict.Blocking)
+	}
+	if len(strict.Advisory) != 0 {
+		t.Errorf("expected no remaining Advisory violations under strict mode; advisory=%+v", strict.Advisory)
+	}
+}

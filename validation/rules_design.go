@@ -58,7 +58,7 @@ func checkRule2(filePath string, doc *openapi3.T, opts AuditOptions) []Violation
 									`POST/PUT requestBody should reference a dedicated *Payload schema with only client-settable fields. `+
 									`See AGENTS.md § "The Dual-Schema Pattern".`,
 								pair.method, path, name),
-							Severity:   SeverityAdvisory,
+							Severity:   classifyDesignIssue(opts),
 							RuleNumber: 2,
 						})
 					}

@@ -35,7 +35,7 @@ To refresh the baseline after migrating a resource:
 set -o pipefail
 tmp=$(mktemp build/validate-schemas.advisory-baseline.txt.XXXXXX) || exit 1
 trap 'rm -f "$tmp"' EXIT
-go run ./cmd/validate-schemas --warn \
+go run ./cmd/validate-schemas --warn 2>&1 \
   | awk '/^  schemas\// { f=$1; next } /^    → / { sub(/^    → /, "", $0); if (f) print f "\t" $0 }' \
   | sort -u > "$tmp"
 if [ $? -eq 0 ] && [ -s "$tmp" ]; then
