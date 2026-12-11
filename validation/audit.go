@@ -421,9 +421,10 @@ func auditAPISpec(apiYmlPath, constructDir string, opts AuditOptions,
 		// contract and is not called.
 		//
 		// Strict mode: the filter below keeps every SeverityBlocking finding,
-		// so under Strict the manual `yaml:` tag finding in Rule 27 (advisory
-		// in normal mode) is promoted to blocking and is retained here by
-		// design. The db/json tag findings are always blocking.
+		// so under Strict the non-*Payload $ref finding in Rule 2 and the
+		// manual `yaml:` tag finding in Rule 27 (both advisory in normal mode)
+		// are promoted to blocking and retained here by design. The server-
+		// generated required-field and db/json tag findings are always blocking.
 		blockingOnly := func(vs []Violation) {
 			for _, v := range vs {
 				if v.Severity == SeverityBlocking {
