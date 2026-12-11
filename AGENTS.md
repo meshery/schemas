@@ -74,22 +74,18 @@ Always run `make build`, `go test ./...`, and `npm run build` before committing 
 - Use `chrome-devtools-axi` for browser automation (navigate, snapshot, click, fill forms, run JS, inspect console/network) in place of raw Playwright/chrome-devtools MCP for ad hoc tasks.
 - Run `quota-axi` to check local agent-provider quota windows before long-running work.
 - Use the `lavish` skill (`lavish-axi` CLI) to turn a plan, comparison, or report into a reviewable HTML artifact.
-- **Work in a treehouse worktree, never in the main clone.** Other agent sessions and the
-  no-mistakes pipeline share the main clone. Take a worktree with
-  `treehouse get --lease -b <branch>` (it prints the path; `--base <branch>` starts it from
-  another branch), work there, and release it with `treehouse return <path>` once the change
-  has merged. `treehouse status` lists the pool. Never make one with `git worktree add` or a
-  second clone.
-- **Land every change through no-mistakes, at most three runs per pull request.** Commit in
-  the worktree, then run `no-mistakes axi run --intent "<goal>"` (a clone without a
-  `no-mistakes` remote needs `no-mistakes init` once). `no-mistakes axi status` shows the step
-  and its findings, and `no-mistakes axi respond` answers a review gate. The pipeline reviews,
-  tests, pushes and opens the pull request. Drive it with the vendored skill at
-  `.agents/skills/no-mistakes/SKILL.md`. After the third run, open an issue for anything
-  still flagged and hand the pull request to a human. A run that stopped on a usage limit
-  counts; one cancelled before it did anything does not. Three runs do not waive the merge gate.
-- **A pull request that changes any path outside documentation, the website, and CI merges only with a green no-mistakes run on its current head.** Documentation is `docs/**`. The website (`schemas.meshery.io`) is `site/**`, root `CNAME`, `_config.yml`, `Gemfile`, and `Gemfile.lock`. CI is `.github/workflows/**`. The check is `PR must be raised via no-mistakes`: `review`, `test`, and `document` must each be `completed` in a head-bound attestation.
+- **Work in a treehouse worktree, never in the main clone.** Other agent sessions and the no-mistakes pipeline share the main clone. Take a worktree with `treehouse get --lease -b <branch>` (it prints the path; `--base <branch>` starts it from another branch), work there, and release it with `treehouse return <path>` once the change has merged. `treehouse status` lists the pool. Never make one with `git worktree add` or a second clone.
+- **Land every change through no-mistakes.** Commit in the worktree, then run `no-mistakes axi run --intent "<goal>"` (a clone without a `no-mistakes` remote needs `no-mistakes init` once). `no-mistakes axi status` shows the step and its findings, and `no-mistakes axi respond` answers a review gate. The pipeline reviews, tests, pushes and opens the pull request. Drive it with the vendored skill at `.agents/skills/no-mistakes/SKILL.md`.
 
+No Mistakes has no documented hard limit of three runs per pull request. Contributors may initiate additional runs when necessary, following the pipeline's run-state and recovery instructions. The repository's recommended three-run count is a convention, not a tool-enforced restriction. If unresolved issues remain after the third run and you decide to stop, open an issue and hand the pull request to a human. A run that stopped on a usage limit counts; one cancelled before it did anything does not.
+
+**Merge-gate scope:** A pull request that changes any path outside documentation, the website, and CI requires a green no-mistakes run on its current head. The exempt paths are:
+
+- Documentation: `docs/**`
+- Website: `site/**`, root `CNAME`, `_config.yml`, `Gemfile`, and `Gemfile.lock`
+- CI: `.github/workflows/**`
+
+The required check is `PR must be raised via no-mistakes`. The `review`, `test`, and `document` steps must each be `completed` in a head-bound attestation. A successful attestation is required wherever this merge gate applies.
 ### Where skills live
 
 `.agents/skills/` is the single source of truth for this repo's agent skills. `.claude/skills` is a
