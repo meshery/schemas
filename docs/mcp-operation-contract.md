@@ -394,6 +394,7 @@ too: a token without a read scope cannot call that read.
 | `approvals:read` | Request View | View Requests |
 | `analytics:read` | Analytics View | View Ledger Entries (Workflow Management / Ledgers) |
 | `controls:write` | Control Edit | Pause schedules, Stop schedules |
+| `platforms:read` | Platform Read | Read Reddit (Workflow Management / Platforms) |
 
 Keys added for these scopes, all in `build/permissions.csv` and pinned by ID in
 `validation/oauth_scope_grants_test.go`:
@@ -404,12 +405,26 @@ Keys added for these scopes, all in `build/permissions.csv` and pinned by ID in
 | Cancel schedule (Workflow Management / Schedules) | `WorkflowManagementCancelSchedule` | members | Schedule Edit |
 | Stop schedules (Workflow Management / Schedules) | `WorkflowManagementStopSchedules` | Org Admin | Control Edit |
 | View Ledger Entries (Workflow Management / Ledgers) | `WorkflowManagementViewLedgerEntries` | members | Analytics View |
+| Read Reddit (Workflow Management / Platforms) | `WorkflowManagementReadReddit` | members | Platform Read |
 
 Retract and cancel are state changes, never deletes: a retracted item leaves
 the posting queue and stays readable, and a cancelled schedule never runs
 again and stays readable. Pause schedules moved from `schedule:write` to
 `controls:write`, so a token that may edit one schedule cannot halt every
 schedule of the organization; no route checked it before the move.
+
+**Reading Reddit is one key.** Read Reddit decides whether Reddit is read,
+for an AI app and a person alike, attended or not: there is no other rule and
+no per-schedule flag. The key sits in the Platform Read keychain, the scope
+`platforms:read`, whose consent line says it lets the holder read Reddit
+through the person's signed-in browser. Platform Read is the home of later
+platform read keys. Every member role holds the key as shipped; an
+organization changes that by editing the roles' keychains, and a connection
+narrows it by the scopes it was granted, like any other key. Creating or
+arming a `watch` schedule whose `platform` is `reddit` or `all`, and claiming
+one, needs Read Reddit (`docs/schedule-contract.md`, "The keyword watch").
+No operation is annotated with `platforms:read` yet: Cloud checks the key on
+the schedule writes and the claim, and a token holds it through the scope.
 
 Each scope's description is the consent line a person reads before granting
 it. It is written once per scope, the same text in `build/oauth-scopes.json`

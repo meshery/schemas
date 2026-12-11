@@ -78,7 +78,7 @@ not an ad-hoc engagement schedule and the approval rule below never holds it.
 Its arguments are `query` (required), `subreddit` (without the `r/` prefix),
 `sort` (`top` or `latest`), `window` (`hour`, `day`, `week`, `month`, `year` or
 `all`), `limit` (the most results each platform reads per run, 1 to 100),
-`redditConsent`, `headless` and `verbose`. `sort` and `window` are strings from
+`headless` and `verbose` (and the deprecated `redditConsent`). `sort` and `window` are strings from
 closed lists, `ScheduleWatchSort` and `ScheduleWatchWindow`: the posting
 client's Reddit and GitHub searches refuse any other value, so a write with one
 is refused with `400` instead of failing on every run. The posting client reads
@@ -93,12 +93,22 @@ platform, would read only Reddit and fail its other legs on every run;
 `platform` `reddit` reads the same results. Reddit reads a time window only
 with `sort` `top`, so a watch with any other order would fail on every run.
 
-`redditConsent` is the schedule's permission to read Reddit when it runs
-unattended. Without it the posting client holds the Reddit leg and reads
-nothing there, while the other platforms of a `platform` `all` watch run as
-usual. A watch the person starts by hand needs no consent, and is not a
-schedule. The schedule's `posture` sets the pace of the watch's reads; no
-action cap counts a read.
+One permission key decides whether Reddit is read: Read Reddit (Workflow
+Management / Platforms), carried by the Platform Read keychain, the OAuth scope
+`platforms:read`, and held by every member role as shipped. It makes no
+distinction between an AI app and a person, or between an attended and an
+unattended run. Creating a `watch` schedule, or arming one (setting it to run
+again), whose `platform` is `reddit` or `all` needs Read Reddit, and so does
+claiming one to run it; a write or a claim without the key is refused with
+`403`. A token's scopes narrow the key like any other: a token without
+`platforms:read` does not hold it. Nothing else decides, so taking the key away
+stops such a watch at its next run. A watch on `bluesky` or `github`, and any
+other action, never needs it. The schedule's `posture` sets the pace of the
+watch's reads; no action cap counts a read.
+
+`redditConsent` is deprecated. It is still accepted, so a client that sends it
+is not refused, and it is ignored: it grants nothing and withholds nothing. It
+will be removed in a later API version.
 
 ## The row number is the server's
 

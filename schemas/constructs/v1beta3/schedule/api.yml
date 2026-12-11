@@ -1062,10 +1062,13 @@ components:
           $ref: "#/components/schemas/ScheduleWatchWindow"
         redditConsent:
           type: boolean
+          deprecated: true
           description: |
-            For `watch`, permission to read Reddit when the schedule runs.
-            Without it the posting client holds the Reddit leg and reads
-            nothing there; the other platforms run as usual.
+            Deprecated and ignored: it grants nothing and withholds nothing.
+            Still accepted so existing clients are not refused, and slated
+            for removal in a later API version. Whether Reddit is read is
+            decided by the Read Reddit permission key (scope `platforms:read`)
+            alone; see docs/schedule-contract.md.
 
     ScheduleArgsPost:
       type: object
@@ -1204,7 +1207,7 @@ components:
         sort: {$ref: "#/components/schemas/ScheduleWatchSort"}
         window: {$ref: "#/components/schemas/ScheduleWatchWindow"}
         limit: {type: integer, minimum: 1, maximum: 100, description: "The most results each platform reads per run, 1 to 100; the posting client reads 25 when it is left out."}
-        redditConsent: {type: boolean, description: "Permission to read Reddit when the schedule runs; without it the Reddit leg is held."}
+        redditConsent: {type: boolean, deprecated: true, description: "Deprecated and ignored; still accepted, slated for removal. The Read Reddit key (scope `platforms:read`) alone decides whether Reddit is read."}
         headless: {type: boolean, description: Run the browser without a window (true) or with one (false); omitted lets the app choose.}
         verbose: {type: boolean, description: Write a detailed run log.}
 
