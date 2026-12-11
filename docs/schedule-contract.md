@@ -11,9 +11,9 @@ client hold in common. The organization-wide pause and stop are in
 
 `action` is one of the schedulable commands, the enum `ScheduleAction`:
 `post`, `invite`, `connect`, `accept`, `withdraw`, `reconcile`, `follow`,
-`comment`, `analytics`, `report`. Anything else (unfollow, find, star, send,
-session checks, sign-in) cannot be scheduled. A write with another action is
-refused with `400`.
+`comment`, `analytics`, `report`, `watch`. Anything else (unfollow, find, star,
+send, session checks, sign-in) cannot be scheduled. A write with another action
+is refused with `400`.
 
 `params` has a typed layout. A write sends `ScheduleParamsPayload` (closed); a
 read returns `ScheduleParams`:
@@ -45,7 +45,7 @@ carries `x-decision-key`:
 - `x-args-schema` names the component schema of the action's `args`
   (`ScheduleArgsPost`, `ScheduleArgsInvite`, ...). Each is closed and lists
   the keys the action accepts, their types and the ones it requires (`invite`
-  requires `page`, `follow` requires `target`).
+  requires `page`, `follow` requires `target`, `watch` requires `query`).
 - `x-platforms` lists the platforms the action runs on, `all` among them.
 - `x-multi-profile` lists the actions whose `profile` may be a list or `all`.
 - `x-ad-hoc` marks the ad-hoc engagement schedules (approval, below).
@@ -68,6 +68,37 @@ server makes.
 The schedulable set and each action's arguments mirror the worker's activity
 catalog (`ALLOWED_COMMANDS` in the posting client). A command or argument the
 worker gains is added here first, then served.
+
+### The keyword watch
+
+`watch` searches Bluesky, GitHub and Reddit for `args.query` as one profile and
+keeps what each run finds on the computer that runs it, so the next run shows
+only what is new. It only reads: it posts, follows and sends nothing, so it is
+not an ad-hoc engagement schedule and the approval rule below never holds it.
+Its arguments are `query` (required), `subreddit` (without the `r/` prefix),
+`sort` (`top` or `latest`), `window` (`hour`, `day`, `week`, `month`, `year` or
+`all`), `limit` (the most results each platform reads per run, 1 to 100),
+`redditConsent`, `headless` and `verbose`. `sort` and `window` are strings from
+closed lists, `ScheduleWatchSort` and `ScheduleWatchWindow`: the posting
+client's Reddit and GitHub searches refuse any other value, so a write with one
+is refused with `400` instead of failing on every run. The posting client reads
+1 to 100 results per platform, and 25 when `limit` is left out, so a `limit` of
+0 or above 100 is refused.
+
+`subreddit` and `window` go with `platform` `reddit`, and `window` with `sort`
+`top`; a write that breaks either rule is refused with `400`. The posting
+client refuses both filters on a Bluesky or GitHub leg before it searches, so a
+watch on those platforms would never run, and one on `all`, or with no
+platform, would read only Reddit and fail its other legs on every run;
+`platform` `reddit` reads the same results. Reddit reads a time window only
+with `sort` `top`, so a watch with any other order would fail on every run.
+
+`redditConsent` is the schedule's permission to read Reddit when it runs
+unattended. Without it the posting client holds the Reddit leg and reads
+nothing there, while the other platforms of a `platform` `all` watch run as
+usual. A watch the person starts by hand needs no consent, and is not a
+schedule. The schedule's `posture` sets the pace of the watch's reads; no
+action cap counts a read.
 
 ## The row number is the server's
 

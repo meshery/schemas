@@ -127,7 +127,7 @@ paths:
         title: Create a schedule
         scope: schedule:write
         description: >-
-          Creates a schedule: one action that a signed-in desktop app of the organization runs when it is due. Send `name`, `action` (`post`, `invite`, `connect`, `accept`, `withdraw`, `reconcile`, `follow`, `comment`, `analytics` or `report`) and `params`: `profile` (required unless the action is `report`), `platform` (omit for every platform the action supports) and `args`, the action's own options; a key the action does not accept, a platform it does not run on, or `params.rowNumber` answers 400 (the server assigns the row number). For a one-time run leave `recurrence` empty and set `runAt`; a `runAt` of now runs as soon as a desktop app of the organization picks it up, usually within about a minute, while one is online and the organization is not paused or stopped. For a recurring run set `recurrence` (`hourly`, `daily`, `weekly`, `monthly` or `every:<minutes>`) and `timezone`. Set `dryRun` to true to rehearse the action without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. A `post` schedule posts every approved, due queue item of its profile and platform; `targetType` and `targetId` are stored but not acted on until the desktop app supports a `content_item` target. When the organization's plan has publish approval, an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 for an AI app: a person creates it in the app. Send an `Idempotency-Key` so a retry is safe: the same key with the same request returns the first result, and with a different request answers 422. A per-organization daily limit on schedules created by AI apps answers 429. Follow a run with `getScheduleById`: `status`, `lastOutcome`, `lastError` and `lastOutcomeEventId` (the event with the run's detail). An `X-Current-Orgid` that is not a UUID answers 400.
+          Creates a schedule: one action that a signed-in desktop app of the organization runs when it is due. Send `name`, `action` (`post`, `invite`, `connect`, `accept`, `withdraw`, `reconcile`, `follow`, `comment`, `analytics`, `report` or `watch`) and `params`: `profile` (required unless the action is `report`), `platform` (omit for every platform the action supports) and `args`, the action's own options; a key the action does not accept, a platform it does not run on, or `params.rowNumber` answers 400 (the server assigns the row number). For a one-time run leave `recurrence` empty and set `runAt`; a `runAt` of now runs as soon as a desktop app of the organization picks it up, usually within about a minute, while one is online and the organization is not paused or stopped. For a recurring run set `recurrence` (`hourly`, `daily`, `weekly`, `monthly` or `every:<minutes>`) and `timezone`. Set `dryRun` to true to rehearse the action without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. A `post` schedule posts every approved, due queue item of its profile and platform; `targetType` and `targetId` are stored but not acted on until the desktop app supports a `content_item` target. When the organization's plan has publish approval, an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 for an AI app: a person creates it in the app. Send an `Idempotency-Key` so a retry is safe: the same key with the same request returns the first result, and with a different request answers 422. A per-organization daily limit on schedules created by AI apps answers 429. Follow a run with `getScheduleById`: `status`, `lastOutcome`, `lastError` and `lastOutcomeEventId` (the event with the run's detail). An `X-Current-Orgid` that is not a UUID answers 400.
       parameters:
         - $ref: "#/components/parameters/idempotencyKey"
         - $ref: "#/components/parameters/currentOrgId"
@@ -150,10 +150,12 @@ paths:
         commands (`ScheduleAction` and the `x-args-schema` and `x-platforms`
         maps on it): an unknown action, an argument the action does not
         accept, a missing required argument, a platform the action does not
-        run on, a missing `params.profile` (unless the action is `report`)
-        and a profile list or `all` for an action that acts as one profile
-        are each refused with 400, so a schedule the posting client would
-        skip as invalid is never stored.
+        run on, a missing `params.profile` (unless the action is `report`),
+        a profile list or `all` for an action that acts as one profile, and
+        `args.subreddit` or `args.window` unless `platform` is `reddit`, and
+        `args.window` unless `args.sort` is `top` are each refused with 400,
+        so a schedule the posting client would skip as invalid is never
+        stored.
         Approval: when the organization's plan has publish approval, a write
         by an AI app (an OAuth client) that stores an ad-hoc engagement
         schedule (`ScheduleAction` `x-ad-hoc`) with `dryRun` false is refused
@@ -754,6 +756,7 @@ components:
         - comment
         - analytics
         - report
+        - watch
       x-enum-varnames:
         - ScheduleActionPost
         - ScheduleActionInvite
@@ -765,6 +768,7 @@ components:
         - ScheduleActionComment
         - ScheduleActionAnalytics
         - ScheduleActionReport
+        - ScheduleActionWatch
       x-enumDescriptions:
         post: Post the queue - every approved, due content item of the profile and platform - or, with `args.amplify`, amplify one URL.
         invite: Invite connections to follow a page (`args.page`).
@@ -776,6 +780,7 @@ components:
         comment: Comment on a post - the queued comment item, or `args.message` on `args.target`.
         analytics: Collect analytics for the profile.
         report: Build the activity report.
+        watch: Search for the keywords `args.query` as one profile and keep what each run finds; on a schedule it reads Reddit only with `args.redditConsent`.
       x-args-schema:
         post: ScheduleArgsPost
         invite: ScheduleArgsInvite
@@ -787,6 +792,7 @@ components:
         comment: ScheduleArgsComment
         analytics: ScheduleArgsAnalytics
         report: ScheduleArgsReport
+        watch: ScheduleArgsWatch
       x-platforms:
         post: [all, bluesky, github, hn, layer5, linkedin, meshery, reddit, slack, x, youtube, tiktok]
         invite: [all, linkedin]
@@ -798,6 +804,7 @@ components:
         comment: [all, bluesky, linkedin, reddit]
         analytics: [all, bluesky, linkedin, x, youtube]
         report: [all]
+        watch: [all, bluesky, github, reddit]
       x-multi-profile: [post, invite, accept, follow, comment, analytics, report]
       x-ad-hoc:
         follow: []
@@ -871,6 +878,22 @@ components:
         `rowNumber` is refused with 400, as is any other key not listed here.
         `profile` is required unless the action is `report`, and the server
         checks `platform` and `args` against the action (`ScheduleAction`).
+        `args.subreddit` and `args.window` are refused with 400 unless
+        `platform` is `reddit`: the posting client refuses them on a Bluesky
+        or GitHub leg before it searches, so a watch on those platforms would
+        never run, and one on `all` (or with no platform) would read only
+        Reddit and fail its other legs on every run.
+      not:
+        required:
+          - args
+        properties:
+          platform:
+            not:
+              enum: [reddit]
+          args:
+            anyOf:
+              - required: [subreddit]
+              - required: [window]
       properties:
         profile:
           type: string
@@ -982,7 +1005,7 @@ components:
           maxLength: 255
         limit:
           type: integer
-          description: The most people or accounts one run acts on. For `follow`, 0 follows the target alone.
+          description: The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100.
           minimum: 0
         olderThan:
           type: integer
@@ -1023,6 +1046,26 @@ components:
         verbose:
           type: boolean
           description: Write a detailed run log.
+        query:
+          type: string
+          description: The words `watch` searches for. The posting client accepts Lucene syntax.
+          minLength: 1
+          maxLength: 2048
+        subreddit:
+          type: string
+          description: For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400.
+          minLength: 1
+          maxLength: 255
+        sort:
+          $ref: "#/components/schemas/ScheduleWatchSort"
+        window:
+          $ref: "#/components/schemas/ScheduleWatchWindow"
+        redditConsent:
+          type: boolean
+          description: |
+            For `watch`, permission to read Reddit when the schedule runs.
+            Without it the posting client holds the Reddit leg and reads
+            nothing there; the other platforms run as usual.
 
     ScheduleArgsPost:
       type: object
@@ -1137,6 +1180,67 @@ components:
       properties:
         exclude: {type: string, minLength: 1, maxLength: 2048, description: Items the report leaves out.}
         verbose: {type: boolean, description: Write a detailed run log.}
+
+    ScheduleArgsWatch:
+      type: object
+      additionalProperties: false
+      description: |
+        The `args` `watch` accepts. `query` is required: an unattended watch
+        has nothing to search for without it. `window` is refused with 400
+        unless `sort` is `top`, the only order the posting client reads a
+        Reddit time window with. The schedule's `posture` sets the pace of
+        its reads.
+      required:
+        - query
+      not:
+        required: [window]
+        properties:
+          sort:
+            not:
+              enum: [top]
+      properties:
+        query: {type: string, minLength: 1, maxLength: 2048, description: The words to search for; the posting client accepts Lucene syntax.}
+        subreddit: {type: string, minLength: 1, maxLength: 255, description: "With `platform` `reddit` only, refused with 400 otherwise: the one subreddit to search, named without the `r/` prefix."}
+        sort: {$ref: "#/components/schemas/ScheduleWatchSort"}
+        window: {$ref: "#/components/schemas/ScheduleWatchWindow"}
+        limit: {type: integer, minimum: 1, maximum: 100, description: "The most results each platform reads per run, 1 to 100; the posting client reads 25 when it is left out."}
+        redditConsent: {type: boolean, description: "Permission to read Reddit when the schedule runs; without it the Reddit leg is held."}
+        headless: {type: boolean, description: Run the browser without a window (true) or with one (false); omitted lets the app choose.}
+        verbose: {type: boolean, description: Write a detailed run log.}
+
+    ScheduleWatchSort:
+      type: string
+      description: |
+        The order a `watch` ranks results in. The posting client reads `top`
+        or `latest` on every platform, and `latest` when it is left out; its
+        Reddit and GitHub searches refuse any other value.
+      enum:
+        - top
+        - latest
+      x-enum-varnames:
+        - ScheduleWatchSortTop
+        - ScheduleWatchSortLatest
+
+    ScheduleWatchWindow:
+      type: string
+      description: |
+        The time window of a `watch` on `platform` `reddit` that sorts by
+        `top`. A write that sets it with any other platform, or without
+        `sort` `top`, is refused with 400.
+      enum:
+        - hour
+        - day
+        - week
+        - month
+        - year
+        - all
+      x-enum-varnames:
+        - ScheduleWatchWindowHour
+        - ScheduleWatchWindowDay
+        - ScheduleWatchWindowWeek
+        - ScheduleWatchWindowMonth
+        - ScheduleWatchWindowYear
+        - ScheduleWatchWindowAll
 
     SchedulePayload:
       type: object
