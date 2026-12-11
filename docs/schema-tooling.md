@@ -67,6 +67,8 @@ bundled specs built first.
 
 The pull-request run happens before any build, so a test reads schema YAML from source and imports generated output only with `import type`, which is erased at runtime. A test that needs runtime generated code would read the committed output, which is stale on a schema change until `master` regenerates it. Keep that kind of test in `generate-artifacts-from-schemas.yml`.
 
+`typescript/index.test.ts` checks that each construct document exported from the package root names its version (`BadgeDefinitionV1Beta2OpenApiSchema`, not `BadgeSchema`). It bundles and loads `typescript/index.ts` with a marker in place of each generated document and an empty module in place of the generated constants, so it needs no generated output. `BadgeSchema` and `InvitationSchema` are the only exceptions: deprecated aliases that must keep resolving to `v1beta1` until they are removed. Do not add exceptions. Put `@deprecated` on a `const` declaration, because tsup drops JSDoc attached to an export specifier from `dist/index.d.ts`.
+
 ## Consumer audit
 
 The consumer audit joins the schemas endpoint index against the routers and RTK Query clients of the downstream repos, producing a per-endpoint coverage and drift report. Three parsers are registered:
