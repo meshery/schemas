@@ -24204,7 +24204,7 @@ export type ListSchedulesApiResponse = /** status 200 Schedules page */ {
         page?: string;
         /** Where `invite` finds the people to invite. The client's default is `scrape`. */
         source?: string;
-        /** The most people or accounts one run acts on. For `follow`, 0 follows the target alone. */
+        /** The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
         limit?: number;
         /** For `withdraw`, the age in days an invitation must exceed. */
         olderThan?: number;
@@ -24228,6 +24228,25 @@ export type ListSchedulesApiResponse = /** status 200 Schedules page */ {
         headless?: boolean;
         /** Write a detailed run log. */
         verbose?: boolean;
+        /** The words `watch` searches for. The posting client accepts Lucene syntax. */
+        query?: string;
+        /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+        subreddit?: string;
+        /** The order a `watch` ranks results in. The posting client reads `top`
+                or `latest` on every platform, and `latest` when it is left out; its
+                Reddit and GitHub searches refuse any other value.
+                 */
+        sort?: "top" | "latest";
+        /** The time window of a `watch` on `platform` `reddit` that sorts by
+                `top`. A write that sets it with any other platform, or without
+                `sort` `top`, is refused with 400.
+                 */
+        window?: "hour" | "day" | "week" | "month" | "year" | "all";
+        /** For `watch`, permission to read Reddit when the schedule runs.
+                Without it the posting client holds the Reddit leg and reads
+                nothing there; the other platforms run as usual.
+                 */
+        redditConsent?: boolean;
       };
       /** Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
       heldMaxRetries?: number;
@@ -24469,7 +24488,7 @@ export type CreateScheduleApiResponse = /** status 201 Schedule created */ {
       page?: string;
       /** Where `invite` finds the people to invite. The client's default is `scrape`. */
       source?: string;
-      /** The most people or accounts one run acts on. For `follow`, 0 follows the target alone. */
+      /** The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
       limit?: number;
       /** For `withdraw`, the age in days an invitation must exceed. */
       olderThan?: number;
@@ -24493,6 +24512,25 @@ export type CreateScheduleApiResponse = /** status 201 Schedule created */ {
       headless?: boolean;
       /** Write a detailed run log. */
       verbose?: boolean;
+      /** The words `watch` searches for. The posting client accepts Lucene syntax. */
+      query?: string;
+      /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+      subreddit?: string;
+      /** The order a `watch` ranks results in. The posting client reads `top`
+            or `latest` on every platform, and `latest` when it is left out; its
+            Reddit and GitHub searches refuse any other value.
+             */
+      sort?: "top" | "latest";
+      /** The time window of a `watch` on `platform` `reddit` that sorts by
+            `top`. A write that sets it with any other platform, or without
+            `sort` `top`, is refused with 400.
+             */
+      window?: "hour" | "day" | "week" | "month" | "year" | "all";
+      /** For `watch`, permission to read Reddit when the schedule runs.
+            Without it the posting client holds the Reddit leg and reads
+            nothing there; the other platforms run as usual.
+             */
+      redditConsent?: boolean;
     };
     /** Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
     heldMaxRetries?: number;
@@ -24670,7 +24708,8 @@ export type CreateScheduleApiArg = {
       | "follow"
       | "comment"
       | "analytics"
-      | "report";
+      | "report"
+      | "watch";
     /** Type of the resource the schedule acts on (`content_item` or
         `profile` where the server serves them). Stored and checked, but
         the posting client does not act on it yet: a `post` schedule
@@ -24686,6 +24725,11 @@ export type CreateScheduleApiArg = {
         `rowNumber` is refused with 400, as is any other key not listed here.
         `profile` is required unless the action is `report`, and the server
         checks `platform` and `args` against the action (`ScheduleAction`).
+        `args.subreddit` and `args.window` are refused with 400 unless
+        `platform` is `reddit`: the posting client refuses them on a Bluesky
+        or GitHub leg before it searches, so a watch on those platforms would
+        never run, and one on `all` (or with no platform) would read only
+        Reddit and fail its other legs on every run.
          */
     params?: {
       /** Name of the publishing profile the action runs as. A
@@ -24736,7 +24780,7 @@ export type CreateScheduleApiArg = {
         page?: string;
         /** Where `invite` finds the people to invite. The client's default is `scrape`. */
         source?: string;
-        /** The most people or accounts one run acts on. For `follow`, 0 follows the target alone. */
+        /** The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
         limit?: number;
         /** For `withdraw`, the age in days an invitation must exceed. */
         olderThan?: number;
@@ -24760,6 +24804,25 @@ export type CreateScheduleApiArg = {
         headless?: boolean;
         /** Write a detailed run log. */
         verbose?: boolean;
+        /** The words `watch` searches for. The posting client accepts Lucene syntax. */
+        query?: string;
+        /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+        subreddit?: string;
+        /** The order a `watch` ranks results in. The posting client reads `top`
+                or `latest` on every platform, and `latest` when it is left out; its
+                Reddit and GitHub searches refuse any other value.
+                 */
+        sort?: "top" | "latest";
+        /** The time window of a `watch` on `platform` `reddit` that sorts by
+                `top`. A write that sets it with any other platform, or without
+                `sort` `top`, is refused with 400.
+                 */
+        window?: "hour" | "day" | "week" | "month" | "year" | "all";
+        /** For `watch`, permission to read Reddit when the schedule runs.
+                Without it the posting client holds the Reddit leg and reads
+                nothing there; the other platforms run as usual.
+                 */
+        redditConsent?: boolean;
       };
       /** Bookkeeping of the posting client: the schedule's own
             `maxRetries` while the client raised it for one retry its Posture
@@ -24915,7 +24978,7 @@ export type GetScheduleByIdApiResponse = /** status 200 Schedule response */ {
       page?: string;
       /** Where `invite` finds the people to invite. The client's default is `scrape`. */
       source?: string;
-      /** The most people or accounts one run acts on. For `follow`, 0 follows the target alone. */
+      /** The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
       limit?: number;
       /** For `withdraw`, the age in days an invitation must exceed. */
       olderThan?: number;
@@ -24939,6 +25002,25 @@ export type GetScheduleByIdApiResponse = /** status 200 Schedule response */ {
       headless?: boolean;
       /** Write a detailed run log. */
       verbose?: boolean;
+      /** The words `watch` searches for. The posting client accepts Lucene syntax. */
+      query?: string;
+      /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+      subreddit?: string;
+      /** The order a `watch` ranks results in. The posting client reads `top`
+            or `latest` on every platform, and `latest` when it is left out; its
+            Reddit and GitHub searches refuse any other value.
+             */
+      sort?: "top" | "latest";
+      /** The time window of a `watch` on `platform` `reddit` that sorts by
+            `top`. A write that sets it with any other platform, or without
+            `sort` `top`, is refused with 400.
+             */
+      window?: "hour" | "day" | "week" | "month" | "year" | "all";
+      /** For `watch`, permission to read Reddit when the schedule runs.
+            Without it the posting client holds the Reddit leg and reads
+            nothing there; the other platforms run as usual.
+             */
+      redditConsent?: boolean;
     };
     /** Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
     heldMaxRetries?: number;
@@ -25160,7 +25242,7 @@ export type UpdateScheduleApiResponse = /** status 200 Schedule updated */ {
       page?: string;
       /** Where `invite` finds the people to invite. The client's default is `scrape`. */
       source?: string;
-      /** The most people or accounts one run acts on. For `follow`, 0 follows the target alone. */
+      /** The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
       limit?: number;
       /** For `withdraw`, the age in days an invitation must exceed. */
       olderThan?: number;
@@ -25184,6 +25266,25 @@ export type UpdateScheduleApiResponse = /** status 200 Schedule updated */ {
       headless?: boolean;
       /** Write a detailed run log. */
       verbose?: boolean;
+      /** The words `watch` searches for. The posting client accepts Lucene syntax. */
+      query?: string;
+      /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+      subreddit?: string;
+      /** The order a `watch` ranks results in. The posting client reads `top`
+            or `latest` on every platform, and `latest` when it is left out; its
+            Reddit and GitHub searches refuse any other value.
+             */
+      sort?: "top" | "latest";
+      /** The time window of a `watch` on `platform` `reddit` that sorts by
+            `top`. A write that sets it with any other platform, or without
+            `sort` `top`, is refused with 400.
+             */
+      window?: "hour" | "day" | "week" | "month" | "year" | "all";
+      /** For `watch`, permission to read Reddit when the schedule runs.
+            Without it the posting client holds the Reddit leg and reads
+            nothing there; the other platforms run as usual.
+             */
+      redditConsent?: boolean;
     };
     /** Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
     heldMaxRetries?: number;
@@ -25363,7 +25464,8 @@ export type UpdateScheduleApiArg = {
       | "follow"
       | "comment"
       | "analytics"
-      | "report";
+      | "report"
+      | "watch";
     /** Type of the resource the schedule acts on (`content_item` or
         `profile` where the server serves them). Stored and checked, but
         the posting client does not act on it yet: a `post` schedule
@@ -25379,6 +25481,11 @@ export type UpdateScheduleApiArg = {
         `rowNumber` is refused with 400, as is any other key not listed here.
         `profile` is required unless the action is `report`, and the server
         checks `platform` and `args` against the action (`ScheduleAction`).
+        `args.subreddit` and `args.window` are refused with 400 unless
+        `platform` is `reddit`: the posting client refuses them on a Bluesky
+        or GitHub leg before it searches, so a watch on those platforms would
+        never run, and one on `all` (or with no platform) would read only
+        Reddit and fail its other legs on every run.
          */
     params?: {
       /** Name of the publishing profile the action runs as. A
@@ -25429,7 +25536,7 @@ export type UpdateScheduleApiArg = {
         page?: string;
         /** Where `invite` finds the people to invite. The client's default is `scrape`. */
         source?: string;
-        /** The most people or accounts one run acts on. For `follow`, 0 follows the target alone. */
+        /** The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
         limit?: number;
         /** For `withdraw`, the age in days an invitation must exceed. */
         olderThan?: number;
@@ -25453,6 +25560,25 @@ export type UpdateScheduleApiArg = {
         headless?: boolean;
         /** Write a detailed run log. */
         verbose?: boolean;
+        /** The words `watch` searches for. The posting client accepts Lucene syntax. */
+        query?: string;
+        /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+        subreddit?: string;
+        /** The order a `watch` ranks results in. The posting client reads `top`
+                or `latest` on every platform, and `latest` when it is left out; its
+                Reddit and GitHub searches refuse any other value.
+                 */
+        sort?: "top" | "latest";
+        /** The time window of a `watch` on `platform` `reddit` that sorts by
+                `top`. A write that sets it with any other platform, or without
+                `sort` `top`, is refused with 400.
+                 */
+        window?: "hour" | "day" | "week" | "month" | "year" | "all";
+        /** For `watch`, permission to read Reddit when the schedule runs.
+                Without it the posting client holds the Reddit leg and reads
+                nothing there; the other platforms run as usual.
+                 */
+        redditConsent?: boolean;
       };
       /** Bookkeeping of the posting client: the schedule's own
             `maxRetries` while the client raised it for one retry its Posture
@@ -25621,7 +25747,7 @@ export type GetSchedulesOfWorkspaceApiResponse = /** status 200 Schedules page *
         page?: string;
         /** Where `invite` finds the people to invite. The client's default is `scrape`. */
         source?: string;
-        /** The most people or accounts one run acts on. For `follow`, 0 follows the target alone. */
+        /** The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
         limit?: number;
         /** For `withdraw`, the age in days an invitation must exceed. */
         olderThan?: number;
@@ -25645,6 +25771,25 @@ export type GetSchedulesOfWorkspaceApiResponse = /** status 200 Schedules page *
         headless?: boolean;
         /** Write a detailed run log. */
         verbose?: boolean;
+        /** The words `watch` searches for. The posting client accepts Lucene syntax. */
+        query?: string;
+        /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+        subreddit?: string;
+        /** The order a `watch` ranks results in. The posting client reads `top`
+                or `latest` on every platform, and `latest` when it is left out; its
+                Reddit and GitHub searches refuse any other value.
+                 */
+        sort?: "top" | "latest";
+        /** The time window of a `watch` on `platform` `reddit` that sorts by
+                `top`. A write that sets it with any other platform, or without
+                `sort` `top`, is refused with 400.
+                 */
+        window?: "hour" | "day" | "week" | "month" | "year" | "all";
+        /** For `watch`, permission to read Reddit when the schedule runs.
+                Without it the posting client holds the Reddit leg and reads
+                nothing there; the other platforms run as usual.
+                 */
+        redditConsent?: boolean;
       };
       /** Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
       heldMaxRetries?: number;
@@ -25884,7 +26029,7 @@ export type AssignScheduleToWorkspaceApiResponse = /** status 200 The linked sch
       page?: string;
       /** Where `invite` finds the people to invite. The client's default is `scrape`. */
       source?: string;
-      /** The most people or accounts one run acts on. For `follow`, 0 follows the target alone. */
+      /** The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
       limit?: number;
       /** For `withdraw`, the age in days an invitation must exceed. */
       olderThan?: number;
@@ -25908,6 +26053,25 @@ export type AssignScheduleToWorkspaceApiResponse = /** status 200 The linked sch
       headless?: boolean;
       /** Write a detailed run log. */
       verbose?: boolean;
+      /** The words `watch` searches for. The posting client accepts Lucene syntax. */
+      query?: string;
+      /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+      subreddit?: string;
+      /** The order a `watch` ranks results in. The posting client reads `top`
+            or `latest` on every platform, and `latest` when it is left out; its
+            Reddit and GitHub searches refuse any other value.
+             */
+      sort?: "top" | "latest";
+      /** The time window of a `watch` on `platform` `reddit` that sorts by
+            `top`. A write that sets it with any other platform, or without
+            `sort` `top`, is refused with 400.
+             */
+      window?: "hour" | "day" | "week" | "month" | "year" | "all";
+      /** For `watch`, permission to read Reddit when the schedule runs.
+            Without it the posting client holds the Reddit leg and reads
+            nothing there; the other platforms run as usual.
+             */
+      redditConsent?: boolean;
     };
     /** Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
     heldMaxRetries?: number;

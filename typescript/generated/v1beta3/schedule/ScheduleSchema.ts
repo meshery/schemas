@@ -422,7 +422,7 @@ const ScheduleSchema: Record<string, unknown> = {
                                   },
                                   "limit": {
                                     "type": "integer",
-                                    "description": "The most people or accounts one run acts on. For `follow`, 0 follows the target alone.",
+                                    "description": "The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100.",
                                     "minimum": 0
                                   },
                                   "olderThan": {
@@ -468,6 +468,54 @@ const ScheduleSchema: Record<string, unknown> = {
                                   "verbose": {
                                     "type": "boolean",
                                     "description": "Write a detailed run log."
+                                  },
+                                  "query": {
+                                    "type": "string",
+                                    "description": "The words `watch` searches for. The posting client accepts Lucene syntax.",
+                                    "minLength": 1,
+                                    "maxLength": 2048
+                                  },
+                                  "subreddit": {
+                                    "type": "string",
+                                    "description": "For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400.",
+                                    "minLength": 1,
+                                    "maxLength": 255
+                                  },
+                                  "sort": {
+                                    "type": "string",
+                                    "description": "The order a `watch` ranks results in. The posting client reads `top`\nor `latest` on every platform, and `latest` when it is left out; its\nReddit and GitHub searches refuse any other value.\n",
+                                    "enum": [
+                                      "top",
+                                      "latest"
+                                    ],
+                                    "x-enum-varnames": [
+                                      "ScheduleWatchSortTop",
+                                      "ScheduleWatchSortLatest"
+                                    ]
+                                  },
+                                  "window": {
+                                    "type": "string",
+                                    "description": "The time window of a `watch` on `platform` `reddit` that sorts by\n`top`. A write that sets it with any other platform, or without\n`sort` `top`, is refused with 400.\n",
+                                    "enum": [
+                                      "hour",
+                                      "day",
+                                      "week",
+                                      "month",
+                                      "year",
+                                      "all"
+                                    ],
+                                    "x-enum-varnames": [
+                                      "ScheduleWatchWindowHour",
+                                      "ScheduleWatchWindowDay",
+                                      "ScheduleWatchWindowWeek",
+                                      "ScheduleWatchWindowMonth",
+                                      "ScheduleWatchWindowYear",
+                                      "ScheduleWatchWindowAll"
+                                    ]
+                                  },
+                                  "redditConsent": {
+                                    "type": "boolean",
+                                    "description": "For `watch`, permission to read Reddit when the schedule runs.\nWithout it the posting client holds the Reddit leg and reads\nnothing there; the other platforms run as usual.\n"
                                   }
                                 }
                               },
@@ -1297,7 +1345,7 @@ const ScheduleSchema: Record<string, unknown> = {
           "expose": true,
           "title": "Create a schedule",
           "scope": "schedule:write",
-          "description": "Creates a schedule: one action that a signed-in desktop app of the organization runs when it is due. Send `name`, `action` (`post`, `invite`, `connect`, `accept`, `withdraw`, `reconcile`, `follow`, `comment`, `analytics` or `report`) and `params`: `profile` (required unless the action is `report`), `platform` (omit for every platform the action supports) and `args`, the action's own options; a key the action does not accept, a platform it does not run on, or `params.rowNumber` answers 400 (the server assigns the row number). For a one-time run leave `recurrence` empty and set `runAt`; a `runAt` of now runs as soon as a desktop app of the organization picks it up, usually within about a minute, while one is online and the organization is not paused or stopped. For a recurring run set `recurrence` (`hourly`, `daily`, `weekly`, `monthly` or `every:<minutes>`) and `timezone`. Set `dryRun` to true to rehearse the action without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. A `post` schedule posts every approved, due queue item of its profile and platform; `targetType` and `targetId` are stored but not acted on until the desktop app supports a `content_item` target. When the organization's plan has publish approval, an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 for an AI app: a person creates it in the app. Send an `Idempotency-Key` so a retry is safe: the same key with the same request returns the first result, and with a different request answers 422. A per-organization daily limit on schedules created by AI apps answers 429. Follow a run with `getScheduleById`: `status`, `lastOutcome`, `lastError` and `lastOutcomeEventId` (the event with the run's detail). An `X-Current-Orgid` that is not a UUID answers 400."
+          "description": "Creates a schedule: one action that a signed-in desktop app of the organization runs when it is due. Send `name`, `action` (`post`, `invite`, `connect`, `accept`, `withdraw`, `reconcile`, `follow`, `comment`, `analytics`, `report` or `watch`) and `params`: `profile` (required unless the action is `report`), `platform` (omit for every platform the action supports) and `args`, the action's own options; a key the action does not accept, a platform it does not run on, or `params.rowNumber` answers 400 (the server assigns the row number). For a one-time run leave `recurrence` empty and set `runAt`; a `runAt` of now runs as soon as a desktop app of the organization picks it up, usually within about a minute, while one is online and the organization is not paused or stopped. For a recurring run set `recurrence` (`hourly`, `daily`, `weekly`, `monthly` or `every:<minutes>`) and `timezone`. Set `dryRun` to true to rehearse the action without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. A `post` schedule posts every approved, due queue item of its profile and platform; `targetType` and `targetId` are stored but not acted on until the desktop app supports a `content_item` target. When the organization's plan has publish approval, an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 for an AI app: a person creates it in the app. Send an `Idempotency-Key` so a retry is safe: the same key with the same request returns the first result, and with a different request answers 422. A per-organization daily limit on schedules created by AI apps answers 429. Follow a run with `getScheduleById`: `status`, `lastOutcome`, `lastError` and `lastOutcomeEventId` (the event with the run's detail). An `X-Current-Orgid` that is not a UUID answers 400."
         },
         "parameters": [
           {
@@ -1324,7 +1372,7 @@ const ScheduleSchema: Record<string, unknown> = {
             }
           }
         ],
-        "description": "Creates a schedule in the organization of the authenticated session,\nowned by the session user (`createdBy`). `status` accepts only\n`pending`, `scheduled` and `cancelled`; omitted, the server picks\n`scheduled` when the schedule has a due time and `pending` otherwise.\n`nextRunAt` defaults to `runAt`. A `targetId` must name a live\nresource of `targetType` in the organization, else 400. Send\n`paused: true` to create the schedule already paused. `visibility`\ndefaults to `public`. `createdByClient` is set from the access\ntoken's OAuth client.\n`params.rowNumber` is assigned by the server in the same transaction\nas the insert: one more than the highest row number the\norganization's schedules have used, counting soft-deleted schedules,\nso concurrent creates never receive the same number. A payload that\ncarries `params.rowNumber` is refused with 400. `action`, `params`\nand the action's `args` are validated against the schedulable\ncommands (`ScheduleAction` and the `x-args-schema` and `x-platforms`\nmaps on it): an unknown action, an argument the action does not\naccept, a missing required argument, a platform the action does not\nrun on, a missing `params.profile` (unless the action is `report`)\nand a profile list or `all` for an action that acts as one profile\nare each refused with 400, so a schedule the posting client would\nskip as invalid is never stored.\nApproval: when the organization's plan has publish approval, a write\nby an AI app (an OAuth client) that stores an ad-hoc engagement\nschedule (`ScheduleAction` `x-ad-hoc`) with `dryRun` false is refused\nwith 403 and nothing is stored; a person's write, and any write when\nthe plan has no publish approval, is stored. A per-organization daily\nlimit on the schedules created by AI apps (counted by\n`createdByClient`) answers 429.\nThe optional `Idempotency-Key` header makes the create safe to\nretry: within 24 hours the same key with the same request hash\nreturns the first response without creating another schedule, and\nthe same key with a different request hash answers 422 and creates\nnothing. A retry with the same key that arrives while the first request\nwith that key is still being processed answers 409 and creates nothing.\nOnce the first request has finished without a 5xx, a retry receives the\nstored response; after a 5xx, a retry is processed as new.\n",
+        "description": "Creates a schedule in the organization of the authenticated session,\nowned by the session user (`createdBy`). `status` accepts only\n`pending`, `scheduled` and `cancelled`; omitted, the server picks\n`scheduled` when the schedule has a due time and `pending` otherwise.\n`nextRunAt` defaults to `runAt`. A `targetId` must name a live\nresource of `targetType` in the organization, else 400. Send\n`paused: true` to create the schedule already paused. `visibility`\ndefaults to `public`. `createdByClient` is set from the access\ntoken's OAuth client.\n`params.rowNumber` is assigned by the server in the same transaction\nas the insert: one more than the highest row number the\norganization's schedules have used, counting soft-deleted schedules,\nso concurrent creates never receive the same number. A payload that\ncarries `params.rowNumber` is refused with 400. `action`, `params`\nand the action's `args` are validated against the schedulable\ncommands (`ScheduleAction` and the `x-args-schema` and `x-platforms`\nmaps on it): an unknown action, an argument the action does not\naccept, a missing required argument, a platform the action does not\nrun on, a missing `params.profile` (unless the action is `report`),\na profile list or `all` for an action that acts as one profile, and\n`args.subreddit` or `args.window` unless `platform` is `reddit`, and\n`args.window` unless `args.sort` is `top` are each refused with 400,\nso a schedule the posting client would skip as invalid is never\nstored.\nApproval: when the organization's plan has publish approval, a write\nby an AI app (an OAuth client) that stores an ad-hoc engagement\nschedule (`ScheduleAction` `x-ad-hoc`) with `dryRun` false is refused\nwith 403 and nothing is stored; a person's write, and any write when\nthe plan has no publish approval, is stored. A per-organization daily\nlimit on the schedules created by AI apps (counted by\n`createdByClient`) answers 429.\nThe optional `Idempotency-Key` header makes the create safe to\nretry: within 24 hours the same key with the same request hash\nreturns the first response without creating another schedule, and\nthe same key with a different request hash answers 422 and creates\nnothing. A retry with the same key that arrives while the first request\nwith that key is still being processed answers 409 and creates nothing.\nOnce the first request has finished without a 5xx, a retry receives the\nstored response; after a 5xx, a retry is processed as new.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -1381,7 +1429,8 @@ const ScheduleSchema: Record<string, unknown> = {
                       "follow",
                       "comment",
                       "analytics",
-                      "report"
+                      "report",
+                      "watch"
                     ],
                     "x-enum-varnames": [
                       "ScheduleActionPost",
@@ -1393,7 +1442,8 @@ const ScheduleSchema: Record<string, unknown> = {
                       "ScheduleActionFollow",
                       "ScheduleActionComment",
                       "ScheduleActionAnalytics",
-                      "ScheduleActionReport"
+                      "ScheduleActionReport",
+                      "ScheduleActionWatch"
                     ],
                     "x-enumDescriptions": {
                       "post": "Post the queue - every approved, due content item of the profile and platform - or, with `args.amplify`, amplify one URL.",
@@ -1405,7 +1455,8 @@ const ScheduleSchema: Record<string, unknown> = {
                       "follow": "Follow the accounts `args.target` names.",
                       "comment": "Comment on a post - the queued comment item, or `args.message` on `args.target`.",
                       "analytics": "Collect analytics for the profile.",
-                      "report": "Build the activity report."
+                      "report": "Build the activity report.",
+                      "watch": "Search for the keywords `args.query` as one profile and keep what each run finds; on a schedule it reads Reddit only with `args.redditConsent`."
                     },
                     "x-args-schema": {
                       "post": "ScheduleArgsPost",
@@ -1417,7 +1468,8 @@ const ScheduleSchema: Record<string, unknown> = {
                       "follow": "ScheduleArgsFollow",
                       "comment": "ScheduleArgsComment",
                       "analytics": "ScheduleArgsAnalytics",
-                      "report": "ScheduleArgsReport"
+                      "report": "ScheduleArgsReport",
+                      "watch": "ScheduleArgsWatch"
                     },
                     "x-platforms": {
                       "post": [
@@ -1475,6 +1527,12 @@ const ScheduleSchema: Record<string, unknown> = {
                       ],
                       "report": [
                         "all"
+                      ],
+                      "watch": [
+                        "all",
+                        "bluesky",
+                        "github",
+                        "reddit"
                       ]
                     },
                     "x-multi-profile": [
@@ -1525,7 +1583,35 @@ const ScheduleSchema: Record<string, unknown> = {
                   "params": {
                     "type": "object",
                     "additionalProperties": false,
-                    "description": "Client-settable schedule parameters. Sent on a write, it replaces the\nstored parameters as a whole, except `rowNumber`, which the server\nassigns on create and keeps on every update; a payload that carries\n`rowNumber` is refused with 400, as is any other key not listed here.\n`profile` is required unless the action is `report`, and the server\nchecks `platform` and `args` against the action (`ScheduleAction`).\n",
+                    "description": "Client-settable schedule parameters. Sent on a write, it replaces the\nstored parameters as a whole, except `rowNumber`, which the server\nassigns on create and keeps on every update; a payload that carries\n`rowNumber` is refused with 400, as is any other key not listed here.\n`profile` is required unless the action is `report`, and the server\nchecks `platform` and `args` against the action (`ScheduleAction`).\n`args.subreddit` and `args.window` are refused with 400 unless\n`platform` is `reddit`: the posting client refuses them on a Bluesky\nor GitHub leg before it searches, so a watch on those platforms would\nnever run, and one on `all` (or with no platform) would read only\nReddit and fail its other legs on every run.\n",
+                    "not": {
+                      "required": [
+                        "args"
+                      ],
+                      "properties": {
+                        "platform": {
+                          "not": {
+                            "enum": [
+                              "reddit"
+                            ]
+                          }
+                        },
+                        "args": {
+                          "anyOf": [
+                            {
+                              "required": [
+                                "subreddit"
+                              ]
+                            },
+                            {
+                              "required": [
+                                "window"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    },
                     "properties": {
                       "profile": {
                         "type": "string",
@@ -1626,7 +1712,7 @@ const ScheduleSchema: Record<string, unknown> = {
                           },
                           "limit": {
                             "type": "integer",
-                            "description": "The most people or accounts one run acts on. For `follow`, 0 follows the target alone.",
+                            "description": "The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100.",
                             "minimum": 0
                           },
                           "olderThan": {
@@ -1672,6 +1758,54 @@ const ScheduleSchema: Record<string, unknown> = {
                           "verbose": {
                             "type": "boolean",
                             "description": "Write a detailed run log."
+                          },
+                          "query": {
+                            "type": "string",
+                            "description": "The words `watch` searches for. The posting client accepts Lucene syntax.",
+                            "minLength": 1,
+                            "maxLength": 2048
+                          },
+                          "subreddit": {
+                            "type": "string",
+                            "description": "For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400.",
+                            "minLength": 1,
+                            "maxLength": 255
+                          },
+                          "sort": {
+                            "type": "string",
+                            "description": "The order a `watch` ranks results in. The posting client reads `top`\nor `latest` on every platform, and `latest` when it is left out; its\nReddit and GitHub searches refuse any other value.\n",
+                            "enum": [
+                              "top",
+                              "latest"
+                            ],
+                            "x-enum-varnames": [
+                              "ScheduleWatchSortTop",
+                              "ScheduleWatchSortLatest"
+                            ]
+                          },
+                          "window": {
+                            "type": "string",
+                            "description": "The time window of a `watch` on `platform` `reddit` that sorts by\n`top`. A write that sets it with any other platform, or without\n`sort` `top`, is refused with 400.\n",
+                            "enum": [
+                              "hour",
+                              "day",
+                              "week",
+                              "month",
+                              "year",
+                              "all"
+                            ],
+                            "x-enum-varnames": [
+                              "ScheduleWatchWindowHour",
+                              "ScheduleWatchWindowDay",
+                              "ScheduleWatchWindowWeek",
+                              "ScheduleWatchWindowMonth",
+                              "ScheduleWatchWindowYear",
+                              "ScheduleWatchWindowAll"
+                            ]
+                          },
+                          "redditConsent": {
+                            "type": "boolean",
+                            "description": "For `watch`, permission to read Reddit when the schedule runs.\nWithout it the posting client holds the Reddit leg and reads\nnothing there; the other platforms run as usual.\n"
                           }
                         }
                       },
@@ -2080,7 +2214,7 @@ const ScheduleSchema: Record<string, unknown> = {
                             },
                             "limit": {
                               "type": "integer",
-                              "description": "The most people or accounts one run acts on. For `follow`, 0 follows the target alone.",
+                              "description": "The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100.",
                               "minimum": 0
                             },
                             "olderThan": {
@@ -2126,6 +2260,54 @@ const ScheduleSchema: Record<string, unknown> = {
                             "verbose": {
                               "type": "boolean",
                               "description": "Write a detailed run log."
+                            },
+                            "query": {
+                              "type": "string",
+                              "description": "The words `watch` searches for. The posting client accepts Lucene syntax.",
+                              "minLength": 1,
+                              "maxLength": 2048
+                            },
+                            "subreddit": {
+                              "type": "string",
+                              "description": "For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400.",
+                              "minLength": 1,
+                              "maxLength": 255
+                            },
+                            "sort": {
+                              "type": "string",
+                              "description": "The order a `watch` ranks results in. The posting client reads `top`\nor `latest` on every platform, and `latest` when it is left out; its\nReddit and GitHub searches refuse any other value.\n",
+                              "enum": [
+                                "top",
+                                "latest"
+                              ],
+                              "x-enum-varnames": [
+                                "ScheduleWatchSortTop",
+                                "ScheduleWatchSortLatest"
+                              ]
+                            },
+                            "window": {
+                              "type": "string",
+                              "description": "The time window of a `watch` on `platform` `reddit` that sorts by\n`top`. A write that sets it with any other platform, or without\n`sort` `top`, is refused with 400.\n",
+                              "enum": [
+                                "hour",
+                                "day",
+                                "week",
+                                "month",
+                                "year",
+                                "all"
+                              ],
+                              "x-enum-varnames": [
+                                "ScheduleWatchWindowHour",
+                                "ScheduleWatchWindowDay",
+                                "ScheduleWatchWindowWeek",
+                                "ScheduleWatchWindowMonth",
+                                "ScheduleWatchWindowYear",
+                                "ScheduleWatchWindowAll"
+                              ]
+                            },
+                            "redditConsent": {
+                              "type": "boolean",
+                              "description": "For `watch`, permission to read Reddit when the schedule runs.\nWithout it the posting client holds the Reddit leg and reads\nnothing there; the other platforms run as usual.\n"
                             }
                           }
                         },
@@ -3291,7 +3473,7 @@ const ScheduleSchema: Record<string, unknown> = {
                             },
                             "limit": {
                               "type": "integer",
-                              "description": "The most people or accounts one run acts on. For `follow`, 0 follows the target alone.",
+                              "description": "The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100.",
                               "minimum": 0
                             },
                             "olderThan": {
@@ -3337,6 +3519,54 @@ const ScheduleSchema: Record<string, unknown> = {
                             "verbose": {
                               "type": "boolean",
                               "description": "Write a detailed run log."
+                            },
+                            "query": {
+                              "type": "string",
+                              "description": "The words `watch` searches for. The posting client accepts Lucene syntax.",
+                              "minLength": 1,
+                              "maxLength": 2048
+                            },
+                            "subreddit": {
+                              "type": "string",
+                              "description": "For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400.",
+                              "minLength": 1,
+                              "maxLength": 255
+                            },
+                            "sort": {
+                              "type": "string",
+                              "description": "The order a `watch` ranks results in. The posting client reads `top`\nor `latest` on every platform, and `latest` when it is left out; its\nReddit and GitHub searches refuse any other value.\n",
+                              "enum": [
+                                "top",
+                                "latest"
+                              ],
+                              "x-enum-varnames": [
+                                "ScheduleWatchSortTop",
+                                "ScheduleWatchSortLatest"
+                              ]
+                            },
+                            "window": {
+                              "type": "string",
+                              "description": "The time window of a `watch` on `platform` `reddit` that sorts by\n`top`. A write that sets it with any other platform, or without\n`sort` `top`, is refused with 400.\n",
+                              "enum": [
+                                "hour",
+                                "day",
+                                "week",
+                                "month",
+                                "year",
+                                "all"
+                              ],
+                              "x-enum-varnames": [
+                                "ScheduleWatchWindowHour",
+                                "ScheduleWatchWindowDay",
+                                "ScheduleWatchWindowWeek",
+                                "ScheduleWatchWindowMonth",
+                                "ScheduleWatchWindowYear",
+                                "ScheduleWatchWindowAll"
+                              ]
+                            },
+                            "redditConsent": {
+                              "type": "boolean",
+                              "description": "For `watch`, permission to read Reddit when the schedule runs.\nWithout it the posting client holds the Reddit leg and reads\nnothing there; the other platforms run as usual.\n"
                             }
                           }
                         },
@@ -4261,7 +4491,8 @@ const ScheduleSchema: Record<string, unknown> = {
                       "follow",
                       "comment",
                       "analytics",
-                      "report"
+                      "report",
+                      "watch"
                     ],
                     "x-enum-varnames": [
                       "ScheduleActionPost",
@@ -4273,7 +4504,8 @@ const ScheduleSchema: Record<string, unknown> = {
                       "ScheduleActionFollow",
                       "ScheduleActionComment",
                       "ScheduleActionAnalytics",
-                      "ScheduleActionReport"
+                      "ScheduleActionReport",
+                      "ScheduleActionWatch"
                     ],
                     "x-enumDescriptions": {
                       "post": "Post the queue - every approved, due content item of the profile and platform - or, with `args.amplify`, amplify one URL.",
@@ -4285,7 +4517,8 @@ const ScheduleSchema: Record<string, unknown> = {
                       "follow": "Follow the accounts `args.target` names.",
                       "comment": "Comment on a post - the queued comment item, or `args.message` on `args.target`.",
                       "analytics": "Collect analytics for the profile.",
-                      "report": "Build the activity report."
+                      "report": "Build the activity report.",
+                      "watch": "Search for the keywords `args.query` as one profile and keep what each run finds; on a schedule it reads Reddit only with `args.redditConsent`."
                     },
                     "x-args-schema": {
                       "post": "ScheduleArgsPost",
@@ -4297,7 +4530,8 @@ const ScheduleSchema: Record<string, unknown> = {
                       "follow": "ScheduleArgsFollow",
                       "comment": "ScheduleArgsComment",
                       "analytics": "ScheduleArgsAnalytics",
-                      "report": "ScheduleArgsReport"
+                      "report": "ScheduleArgsReport",
+                      "watch": "ScheduleArgsWatch"
                     },
                     "x-platforms": {
                       "post": [
@@ -4355,6 +4589,12 @@ const ScheduleSchema: Record<string, unknown> = {
                       ],
                       "report": [
                         "all"
+                      ],
+                      "watch": [
+                        "all",
+                        "bluesky",
+                        "github",
+                        "reddit"
                       ]
                     },
                     "x-multi-profile": [
@@ -4405,7 +4645,35 @@ const ScheduleSchema: Record<string, unknown> = {
                   "params": {
                     "type": "object",
                     "additionalProperties": false,
-                    "description": "Client-settable schedule parameters. Sent on a write, it replaces the\nstored parameters as a whole, except `rowNumber`, which the server\nassigns on create and keeps on every update; a payload that carries\n`rowNumber` is refused with 400, as is any other key not listed here.\n`profile` is required unless the action is `report`, and the server\nchecks `platform` and `args` against the action (`ScheduleAction`).\n",
+                    "description": "Client-settable schedule parameters. Sent on a write, it replaces the\nstored parameters as a whole, except `rowNumber`, which the server\nassigns on create and keeps on every update; a payload that carries\n`rowNumber` is refused with 400, as is any other key not listed here.\n`profile` is required unless the action is `report`, and the server\nchecks `platform` and `args` against the action (`ScheduleAction`).\n`args.subreddit` and `args.window` are refused with 400 unless\n`platform` is `reddit`: the posting client refuses them on a Bluesky\nor GitHub leg before it searches, so a watch on those platforms would\nnever run, and one on `all` (or with no platform) would read only\nReddit and fail its other legs on every run.\n",
+                    "not": {
+                      "required": [
+                        "args"
+                      ],
+                      "properties": {
+                        "platform": {
+                          "not": {
+                            "enum": [
+                              "reddit"
+                            ]
+                          }
+                        },
+                        "args": {
+                          "anyOf": [
+                            {
+                              "required": [
+                                "subreddit"
+                              ]
+                            },
+                            {
+                              "required": [
+                                "window"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    },
                     "properties": {
                       "profile": {
                         "type": "string",
@@ -4506,7 +4774,7 @@ const ScheduleSchema: Record<string, unknown> = {
                           },
                           "limit": {
                             "type": "integer",
-                            "description": "The most people or accounts one run acts on. For `follow`, 0 follows the target alone.",
+                            "description": "The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100.",
                             "minimum": 0
                           },
                           "olderThan": {
@@ -4552,6 +4820,54 @@ const ScheduleSchema: Record<string, unknown> = {
                           "verbose": {
                             "type": "boolean",
                             "description": "Write a detailed run log."
+                          },
+                          "query": {
+                            "type": "string",
+                            "description": "The words `watch` searches for. The posting client accepts Lucene syntax.",
+                            "minLength": 1,
+                            "maxLength": 2048
+                          },
+                          "subreddit": {
+                            "type": "string",
+                            "description": "For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400.",
+                            "minLength": 1,
+                            "maxLength": 255
+                          },
+                          "sort": {
+                            "type": "string",
+                            "description": "The order a `watch` ranks results in. The posting client reads `top`\nor `latest` on every platform, and `latest` when it is left out; its\nReddit and GitHub searches refuse any other value.\n",
+                            "enum": [
+                              "top",
+                              "latest"
+                            ],
+                            "x-enum-varnames": [
+                              "ScheduleWatchSortTop",
+                              "ScheduleWatchSortLatest"
+                            ]
+                          },
+                          "window": {
+                            "type": "string",
+                            "description": "The time window of a `watch` on `platform` `reddit` that sorts by\n`top`. A write that sets it with any other platform, or without\n`sort` `top`, is refused with 400.\n",
+                            "enum": [
+                              "hour",
+                              "day",
+                              "week",
+                              "month",
+                              "year",
+                              "all"
+                            ],
+                            "x-enum-varnames": [
+                              "ScheduleWatchWindowHour",
+                              "ScheduleWatchWindowDay",
+                              "ScheduleWatchWindowWeek",
+                              "ScheduleWatchWindowMonth",
+                              "ScheduleWatchWindowYear",
+                              "ScheduleWatchWindowAll"
+                            ]
+                          },
+                          "redditConsent": {
+                            "type": "boolean",
+                            "description": "For `watch`, permission to read Reddit when the schedule runs.\nWithout it the posting client holds the Reddit leg and reads\nnothing there; the other platforms run as usual.\n"
                           }
                         }
                       },
@@ -4960,7 +5276,7 @@ const ScheduleSchema: Record<string, unknown> = {
                             },
                             "limit": {
                               "type": "integer",
-                              "description": "The most people or accounts one run acts on. For `follow`, 0 follows the target alone.",
+                              "description": "The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100.",
                               "minimum": 0
                             },
                             "olderThan": {
@@ -5006,6 +5322,54 @@ const ScheduleSchema: Record<string, unknown> = {
                             "verbose": {
                               "type": "boolean",
                               "description": "Write a detailed run log."
+                            },
+                            "query": {
+                              "type": "string",
+                              "description": "The words `watch` searches for. The posting client accepts Lucene syntax.",
+                              "minLength": 1,
+                              "maxLength": 2048
+                            },
+                            "subreddit": {
+                              "type": "string",
+                              "description": "For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400.",
+                              "minLength": 1,
+                              "maxLength": 255
+                            },
+                            "sort": {
+                              "type": "string",
+                              "description": "The order a `watch` ranks results in. The posting client reads `top`\nor `latest` on every platform, and `latest` when it is left out; its\nReddit and GitHub searches refuse any other value.\n",
+                              "enum": [
+                                "top",
+                                "latest"
+                              ],
+                              "x-enum-varnames": [
+                                "ScheduleWatchSortTop",
+                                "ScheduleWatchSortLatest"
+                              ]
+                            },
+                            "window": {
+                              "type": "string",
+                              "description": "The time window of a `watch` on `platform` `reddit` that sorts by\n`top`. A write that sets it with any other platform, or without\n`sort` `top`, is refused with 400.\n",
+                              "enum": [
+                                "hour",
+                                "day",
+                                "week",
+                                "month",
+                                "year",
+                                "all"
+                              ],
+                              "x-enum-varnames": [
+                                "ScheduleWatchWindowHour",
+                                "ScheduleWatchWindowDay",
+                                "ScheduleWatchWindowWeek",
+                                "ScheduleWatchWindowMonth",
+                                "ScheduleWatchWindowYear",
+                                "ScheduleWatchWindowAll"
+                              ]
+                            },
+                            "redditConsent": {
+                              "type": "boolean",
+                              "description": "For `watch`, permission to read Reddit when the schedule runs.\nWithout it the posting client holds the Reddit leg and reads\nnothing there; the other platforms run as usual.\n"
                             }
                           }
                         },
@@ -6392,7 +6756,7 @@ const ScheduleSchema: Record<string, unknown> = {
                                   },
                                   "limit": {
                                     "type": "integer",
-                                    "description": "The most people or accounts one run acts on. For `follow`, 0 follows the target alone.",
+                                    "description": "The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100.",
                                     "minimum": 0
                                   },
                                   "olderThan": {
@@ -6438,6 +6802,54 @@ const ScheduleSchema: Record<string, unknown> = {
                                   "verbose": {
                                     "type": "boolean",
                                     "description": "Write a detailed run log."
+                                  },
+                                  "query": {
+                                    "type": "string",
+                                    "description": "The words `watch` searches for. The posting client accepts Lucene syntax.",
+                                    "minLength": 1,
+                                    "maxLength": 2048
+                                  },
+                                  "subreddit": {
+                                    "type": "string",
+                                    "description": "For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400.",
+                                    "minLength": 1,
+                                    "maxLength": 255
+                                  },
+                                  "sort": {
+                                    "type": "string",
+                                    "description": "The order a `watch` ranks results in. The posting client reads `top`\nor `latest` on every platform, and `latest` when it is left out; its\nReddit and GitHub searches refuse any other value.\n",
+                                    "enum": [
+                                      "top",
+                                      "latest"
+                                    ],
+                                    "x-enum-varnames": [
+                                      "ScheduleWatchSortTop",
+                                      "ScheduleWatchSortLatest"
+                                    ]
+                                  },
+                                  "window": {
+                                    "type": "string",
+                                    "description": "The time window of a `watch` on `platform` `reddit` that sorts by\n`top`. A write that sets it with any other platform, or without\n`sort` `top`, is refused with 400.\n",
+                                    "enum": [
+                                      "hour",
+                                      "day",
+                                      "week",
+                                      "month",
+                                      "year",
+                                      "all"
+                                    ],
+                                    "x-enum-varnames": [
+                                      "ScheduleWatchWindowHour",
+                                      "ScheduleWatchWindowDay",
+                                      "ScheduleWatchWindowWeek",
+                                      "ScheduleWatchWindowMonth",
+                                      "ScheduleWatchWindowYear",
+                                      "ScheduleWatchWindowAll"
+                                    ]
+                                  },
+                                  "redditConsent": {
+                                    "type": "boolean",
+                                    "description": "For `watch`, permission to read Reddit when the schedule runs.\nWithout it the posting client holds the Reddit leg and reads\nnothing there; the other platforms run as usual.\n"
                                   }
                                 }
                               },
@@ -7483,7 +7895,7 @@ const ScheduleSchema: Record<string, unknown> = {
                             },
                             "limit": {
                               "type": "integer",
-                              "description": "The most people or accounts one run acts on. For `follow`, 0 follows the target alone.",
+                              "description": "The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100.",
                               "minimum": 0
                             },
                             "olderThan": {
@@ -7529,6 +7941,54 @@ const ScheduleSchema: Record<string, unknown> = {
                             "verbose": {
                               "type": "boolean",
                               "description": "Write a detailed run log."
+                            },
+                            "query": {
+                              "type": "string",
+                              "description": "The words `watch` searches for. The posting client accepts Lucene syntax.",
+                              "minLength": 1,
+                              "maxLength": 2048
+                            },
+                            "subreddit": {
+                              "type": "string",
+                              "description": "For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400.",
+                              "minLength": 1,
+                              "maxLength": 255
+                            },
+                            "sort": {
+                              "type": "string",
+                              "description": "The order a `watch` ranks results in. The posting client reads `top`\nor `latest` on every platform, and `latest` when it is left out; its\nReddit and GitHub searches refuse any other value.\n",
+                              "enum": [
+                                "top",
+                                "latest"
+                              ],
+                              "x-enum-varnames": [
+                                "ScheduleWatchSortTop",
+                                "ScheduleWatchSortLatest"
+                              ]
+                            },
+                            "window": {
+                              "type": "string",
+                              "description": "The time window of a `watch` on `platform` `reddit` that sorts by\n`top`. A write that sets it with any other platform, or without\n`sort` `top`, is refused with 400.\n",
+                              "enum": [
+                                "hour",
+                                "day",
+                                "week",
+                                "month",
+                                "year",
+                                "all"
+                              ],
+                              "x-enum-varnames": [
+                                "ScheduleWatchWindowHour",
+                                "ScheduleWatchWindowDay",
+                                "ScheduleWatchWindowWeek",
+                                "ScheduleWatchWindowMonth",
+                                "ScheduleWatchWindowYear",
+                                "ScheduleWatchWindowAll"
+                              ]
+                            },
+                            "redditConsent": {
+                              "type": "boolean",
+                              "description": "For `watch`, permission to read Reddit when the schedule runs.\nWithout it the posting client holds the Reddit leg and reads\nnothing there; the other platforms run as usual.\n"
                             }
                           }
                         },
@@ -9599,7 +10059,7 @@ const ScheduleSchema: Record<string, unknown> = {
                   },
                   "limit": {
                     "type": "integer",
-                    "description": "The most people or accounts one run acts on. For `follow`, 0 follows the target alone.",
+                    "description": "The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100.",
                     "minimum": 0
                   },
                   "olderThan": {
@@ -9645,6 +10105,54 @@ const ScheduleSchema: Record<string, unknown> = {
                   "verbose": {
                     "type": "boolean",
                     "description": "Write a detailed run log."
+                  },
+                  "query": {
+                    "type": "string",
+                    "description": "The words `watch` searches for. The posting client accepts Lucene syntax.",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "subreddit": {
+                    "type": "string",
+                    "description": "For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400.",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "sort": {
+                    "type": "string",
+                    "description": "The order a `watch` ranks results in. The posting client reads `top`\nor `latest` on every platform, and `latest` when it is left out; its\nReddit and GitHub searches refuse any other value.\n",
+                    "enum": [
+                      "top",
+                      "latest"
+                    ],
+                    "x-enum-varnames": [
+                      "ScheduleWatchSortTop",
+                      "ScheduleWatchSortLatest"
+                    ]
+                  },
+                  "window": {
+                    "type": "string",
+                    "description": "The time window of a `watch` on `platform` `reddit` that sorts by\n`top`. A write that sets it with any other platform, or without\n`sort` `top`, is refused with 400.\n",
+                    "enum": [
+                      "hour",
+                      "day",
+                      "week",
+                      "month",
+                      "year",
+                      "all"
+                    ],
+                    "x-enum-varnames": [
+                      "ScheduleWatchWindowHour",
+                      "ScheduleWatchWindowDay",
+                      "ScheduleWatchWindowWeek",
+                      "ScheduleWatchWindowMonth",
+                      "ScheduleWatchWindowYear",
+                      "ScheduleWatchWindowAll"
+                    ]
+                  },
+                  "redditConsent": {
+                    "type": "boolean",
+                    "description": "For `watch`, permission to read Reddit when the schedule runs.\nWithout it the posting client holds the Reddit leg and reads\nnothing there; the other platforms run as usual.\n"
                   }
                 }
               },
@@ -10311,7 +10819,8 @@ const ScheduleSchema: Record<string, unknown> = {
           "follow",
           "comment",
           "analytics",
-          "report"
+          "report",
+          "watch"
         ],
         "x-enum-varnames": [
           "ScheduleActionPost",
@@ -10323,7 +10832,8 @@ const ScheduleSchema: Record<string, unknown> = {
           "ScheduleActionFollow",
           "ScheduleActionComment",
           "ScheduleActionAnalytics",
-          "ScheduleActionReport"
+          "ScheduleActionReport",
+          "ScheduleActionWatch"
         ],
         "x-enumDescriptions": {
           "post": "Post the queue - every approved, due content item of the profile and platform - or, with `args.amplify`, amplify one URL.",
@@ -10335,7 +10845,8 @@ const ScheduleSchema: Record<string, unknown> = {
           "follow": "Follow the accounts `args.target` names.",
           "comment": "Comment on a post - the queued comment item, or `args.message` on `args.target`.",
           "analytics": "Collect analytics for the profile.",
-          "report": "Build the activity report."
+          "report": "Build the activity report.",
+          "watch": "Search for the keywords `args.query` as one profile and keep what each run finds; on a schedule it reads Reddit only with `args.redditConsent`."
         },
         "x-args-schema": {
           "post": "ScheduleArgsPost",
@@ -10347,7 +10858,8 @@ const ScheduleSchema: Record<string, unknown> = {
           "follow": "ScheduleArgsFollow",
           "comment": "ScheduleArgsComment",
           "analytics": "ScheduleArgsAnalytics",
-          "report": "ScheduleArgsReport"
+          "report": "ScheduleArgsReport",
+          "watch": "ScheduleArgsWatch"
         },
         "x-platforms": {
           "post": [
@@ -10405,6 +10917,12 @@ const ScheduleSchema: Record<string, unknown> = {
           ],
           "report": [
             "all"
+          ],
+          "watch": [
+            "all",
+            "bluesky",
+            "github",
+            "reddit"
           ]
         },
         "x-multi-profile": [
@@ -10484,7 +11002,35 @@ const ScheduleSchema: Record<string, unknown> = {
       "ScheduleParamsPayload": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Client-settable schedule parameters. Sent on a write, it replaces the\nstored parameters as a whole, except `rowNumber`, which the server\nassigns on create and keeps on every update; a payload that carries\n`rowNumber` is refused with 400, as is any other key not listed here.\n`profile` is required unless the action is `report`, and the server\nchecks `platform` and `args` against the action (`ScheduleAction`).\n",
+        "description": "Client-settable schedule parameters. Sent on a write, it replaces the\nstored parameters as a whole, except `rowNumber`, which the server\nassigns on create and keeps on every update; a payload that carries\n`rowNumber` is refused with 400, as is any other key not listed here.\n`profile` is required unless the action is `report`, and the server\nchecks `platform` and `args` against the action (`ScheduleAction`).\n`args.subreddit` and `args.window` are refused with 400 unless\n`platform` is `reddit`: the posting client refuses them on a Bluesky\nor GitHub leg before it searches, so a watch on those platforms would\nnever run, and one on `all` (or with no platform) would read only\nReddit and fail its other legs on every run.\n",
+        "not": {
+          "required": [
+            "args"
+          ],
+          "properties": {
+            "platform": {
+              "not": {
+                "enum": [
+                  "reddit"
+                ]
+              }
+            },
+            "args": {
+              "anyOf": [
+                {
+                  "required": [
+                    "subreddit"
+                  ]
+                },
+                {
+                  "required": [
+                    "window"
+                  ]
+                }
+              ]
+            }
+          }
+        },
         "properties": {
           "profile": {
             "type": "string",
@@ -10585,7 +11131,7 @@ const ScheduleSchema: Record<string, unknown> = {
               },
               "limit": {
                 "type": "integer",
-                "description": "The most people or accounts one run acts on. For `follow`, 0 follows the target alone.",
+                "description": "The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100.",
                 "minimum": 0
               },
               "olderThan": {
@@ -10631,6 +11177,54 @@ const ScheduleSchema: Record<string, unknown> = {
               "verbose": {
                 "type": "boolean",
                 "description": "Write a detailed run log."
+              },
+              "query": {
+                "type": "string",
+                "description": "The words `watch` searches for. The posting client accepts Lucene syntax.",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "subreddit": {
+                "type": "string",
+                "description": "For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400.",
+                "minLength": 1,
+                "maxLength": 255
+              },
+              "sort": {
+                "type": "string",
+                "description": "The order a `watch` ranks results in. The posting client reads `top`\nor `latest` on every platform, and `latest` when it is left out; its\nReddit and GitHub searches refuse any other value.\n",
+                "enum": [
+                  "top",
+                  "latest"
+                ],
+                "x-enum-varnames": [
+                  "ScheduleWatchSortTop",
+                  "ScheduleWatchSortLatest"
+                ]
+              },
+              "window": {
+                "type": "string",
+                "description": "The time window of a `watch` on `platform` `reddit` that sorts by\n`top`. A write that sets it with any other platform, or without\n`sort` `top`, is refused with 400.\n",
+                "enum": [
+                  "hour",
+                  "day",
+                  "week",
+                  "month",
+                  "year",
+                  "all"
+                ],
+                "x-enum-varnames": [
+                  "ScheduleWatchWindowHour",
+                  "ScheduleWatchWindowDay",
+                  "ScheduleWatchWindowWeek",
+                  "ScheduleWatchWindowMonth",
+                  "ScheduleWatchWindowYear",
+                  "ScheduleWatchWindowAll"
+                ]
+              },
+              "redditConsent": {
+                "type": "boolean",
+                "description": "For `watch`, permission to read Reddit when the schedule runs.\nWithout it the posting client holds the Reddit leg and reads\nnothing there; the other platforms run as usual.\n"
               }
             }
           },
@@ -10755,7 +11349,7 @@ const ScheduleSchema: Record<string, unknown> = {
               },
               "limit": {
                 "type": "integer",
-                "description": "The most people or accounts one run acts on. For `follow`, 0 follows the target alone.",
+                "description": "The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100.",
                 "minimum": 0
               },
               "olderThan": {
@@ -10801,6 +11395,54 @@ const ScheduleSchema: Record<string, unknown> = {
               "verbose": {
                 "type": "boolean",
                 "description": "Write a detailed run log."
+              },
+              "query": {
+                "type": "string",
+                "description": "The words `watch` searches for. The posting client accepts Lucene syntax.",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "subreddit": {
+                "type": "string",
+                "description": "For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400.",
+                "minLength": 1,
+                "maxLength": 255
+              },
+              "sort": {
+                "type": "string",
+                "description": "The order a `watch` ranks results in. The posting client reads `top`\nor `latest` on every platform, and `latest` when it is left out; its\nReddit and GitHub searches refuse any other value.\n",
+                "enum": [
+                  "top",
+                  "latest"
+                ],
+                "x-enum-varnames": [
+                  "ScheduleWatchSortTop",
+                  "ScheduleWatchSortLatest"
+                ]
+              },
+              "window": {
+                "type": "string",
+                "description": "The time window of a `watch` on `platform` `reddit` that sorts by\n`top`. A write that sets it with any other platform, or without\n`sort` `top`, is refused with 400.\n",
+                "enum": [
+                  "hour",
+                  "day",
+                  "week",
+                  "month",
+                  "year",
+                  "all"
+                ],
+                "x-enum-varnames": [
+                  "ScheduleWatchWindowHour",
+                  "ScheduleWatchWindowDay",
+                  "ScheduleWatchWindowWeek",
+                  "ScheduleWatchWindowMonth",
+                  "ScheduleWatchWindowYear",
+                  "ScheduleWatchWindowAll"
+                ]
+              },
+              "redditConsent": {
+                "type": "boolean",
+                "description": "For `watch`, permission to read Reddit when the schedule runs.\nWithout it the posting client holds the Reddit leg and reads\nnothing there; the other platforms run as usual.\n"
               }
             }
           },
@@ -10849,7 +11491,7 @@ const ScheduleSchema: Record<string, unknown> = {
           },
           "limit": {
             "type": "integer",
-            "description": "The most people or accounts one run acts on. For `follow`, 0 follows the target alone.",
+            "description": "The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100.",
             "minimum": 0
           },
           "olderThan": {
@@ -10895,6 +11537,54 @@ const ScheduleSchema: Record<string, unknown> = {
           "verbose": {
             "type": "boolean",
             "description": "Write a detailed run log."
+          },
+          "query": {
+            "type": "string",
+            "description": "The words `watch` searches for. The posting client accepts Lucene syntax.",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "subreddit": {
+            "type": "string",
+            "description": "For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400.",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "sort": {
+            "type": "string",
+            "description": "The order a `watch` ranks results in. The posting client reads `top`\nor `latest` on every platform, and `latest` when it is left out; its\nReddit and GitHub searches refuse any other value.\n",
+            "enum": [
+              "top",
+              "latest"
+            ],
+            "x-enum-varnames": [
+              "ScheduleWatchSortTop",
+              "ScheduleWatchSortLatest"
+            ]
+          },
+          "window": {
+            "type": "string",
+            "description": "The time window of a `watch` on `platform` `reddit` that sorts by\n`top`. A write that sets it with any other platform, or without\n`sort` `top`, is refused with 400.\n",
+            "enum": [
+              "hour",
+              "day",
+              "week",
+              "month",
+              "year",
+              "all"
+            ],
+            "x-enum-varnames": [
+              "ScheduleWatchWindowHour",
+              "ScheduleWatchWindowDay",
+              "ScheduleWatchWindowWeek",
+              "ScheduleWatchWindowMonth",
+              "ScheduleWatchWindowYear",
+              "ScheduleWatchWindowAll"
+            ]
+          },
+          "redditConsent": {
+            "type": "boolean",
+            "description": "For `watch`, permission to read Reddit when the schedule runs.\nWithout it the posting client holds the Reddit leg and reads\nnothing there; the other platforms run as usual.\n"
           }
         }
       },
@@ -11223,6 +11913,124 @@ const ScheduleSchema: Record<string, unknown> = {
           }
         }
       },
+      "ScheduleArgsWatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The `args` `watch` accepts. `query` is required: an unattended watch\nhas nothing to search for without it. `window` is refused with 400\nunless `sort` is `top`, the only order the posting client reads a\nReddit time window with. The schedule's `posture` sets the pace of\nits reads.\n",
+        "required": [
+          "query"
+        ],
+        "not": {
+          "required": [
+            "window"
+          ],
+          "properties": {
+            "sort": {
+              "not": {
+                "enum": [
+                  "top"
+                ]
+              }
+            }
+          }
+        },
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "The words to search for; the posting client accepts Lucene syntax."
+          },
+          "subreddit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "With `platform` `reddit` only, refused with 400 otherwise: the one subreddit to search, named without the `r/` prefix."
+          },
+          "sort": {
+            "type": "string",
+            "description": "The order a `watch` ranks results in. The posting client reads `top`\nor `latest` on every platform, and `latest` when it is left out; its\nReddit and GitHub searches refuse any other value.\n",
+            "enum": [
+              "top",
+              "latest"
+            ],
+            "x-enum-varnames": [
+              "ScheduleWatchSortTop",
+              "ScheduleWatchSortLatest"
+            ]
+          },
+          "window": {
+            "type": "string",
+            "description": "The time window of a `watch` on `platform` `reddit` that sorts by\n`top`. A write that sets it with any other platform, or without\n`sort` `top`, is refused with 400.\n",
+            "enum": [
+              "hour",
+              "day",
+              "week",
+              "month",
+              "year",
+              "all"
+            ],
+            "x-enum-varnames": [
+              "ScheduleWatchWindowHour",
+              "ScheduleWatchWindowDay",
+              "ScheduleWatchWindowWeek",
+              "ScheduleWatchWindowMonth",
+              "ScheduleWatchWindowYear",
+              "ScheduleWatchWindowAll"
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "The most results each platform reads per run, 1 to 100; the posting client reads 25 when it is left out."
+          },
+          "redditConsent": {
+            "type": "boolean",
+            "description": "Permission to read Reddit when the schedule runs; without it the Reddit leg is held."
+          },
+          "headless": {
+            "type": "boolean",
+            "description": "Run the browser without a window (true) or with one (false); omitted lets the app choose."
+          },
+          "verbose": {
+            "type": "boolean",
+            "description": "Write a detailed run log."
+          }
+        }
+      },
+      "ScheduleWatchSort": {
+        "type": "string",
+        "description": "The order a `watch` ranks results in. The posting client reads `top`\nor `latest` on every platform, and `latest` when it is left out; its\nReddit and GitHub searches refuse any other value.\n",
+        "enum": [
+          "top",
+          "latest"
+        ],
+        "x-enum-varnames": [
+          "ScheduleWatchSortTop",
+          "ScheduleWatchSortLatest"
+        ]
+      },
+      "ScheduleWatchWindow": {
+        "type": "string",
+        "description": "The time window of a `watch` on `platform` `reddit` that sorts by\n`top`. A write that sets it with any other platform, or without\n`sort` `top`, is refused with 400.\n",
+        "enum": [
+          "hour",
+          "day",
+          "week",
+          "month",
+          "year",
+          "all"
+        ],
+        "x-enum-varnames": [
+          "ScheduleWatchWindowHour",
+          "ScheduleWatchWindowDay",
+          "ScheduleWatchWindowWeek",
+          "ScheduleWatchWindowMonth",
+          "ScheduleWatchWindowYear",
+          "ScheduleWatchWindowAll"
+        ]
+      },
       "SchedulePayload": {
         "type": "object",
         "additionalProperties": false,
@@ -11275,7 +12083,8 @@ const ScheduleSchema: Record<string, unknown> = {
               "follow",
               "comment",
               "analytics",
-              "report"
+              "report",
+              "watch"
             ],
             "x-enum-varnames": [
               "ScheduleActionPost",
@@ -11287,7 +12096,8 @@ const ScheduleSchema: Record<string, unknown> = {
               "ScheduleActionFollow",
               "ScheduleActionComment",
               "ScheduleActionAnalytics",
-              "ScheduleActionReport"
+              "ScheduleActionReport",
+              "ScheduleActionWatch"
             ],
             "x-enumDescriptions": {
               "post": "Post the queue - every approved, due content item of the profile and platform - or, with `args.amplify`, amplify one URL.",
@@ -11299,7 +12109,8 @@ const ScheduleSchema: Record<string, unknown> = {
               "follow": "Follow the accounts `args.target` names.",
               "comment": "Comment on a post - the queued comment item, or `args.message` on `args.target`.",
               "analytics": "Collect analytics for the profile.",
-              "report": "Build the activity report."
+              "report": "Build the activity report.",
+              "watch": "Search for the keywords `args.query` as one profile and keep what each run finds; on a schedule it reads Reddit only with `args.redditConsent`."
             },
             "x-args-schema": {
               "post": "ScheduleArgsPost",
@@ -11311,7 +12122,8 @@ const ScheduleSchema: Record<string, unknown> = {
               "follow": "ScheduleArgsFollow",
               "comment": "ScheduleArgsComment",
               "analytics": "ScheduleArgsAnalytics",
-              "report": "ScheduleArgsReport"
+              "report": "ScheduleArgsReport",
+              "watch": "ScheduleArgsWatch"
             },
             "x-platforms": {
               "post": [
@@ -11369,6 +12181,12 @@ const ScheduleSchema: Record<string, unknown> = {
               ],
               "report": [
                 "all"
+              ],
+              "watch": [
+                "all",
+                "bluesky",
+                "github",
+                "reddit"
               ]
             },
             "x-multi-profile": [
@@ -11419,7 +12237,35 @@ const ScheduleSchema: Record<string, unknown> = {
           "params": {
             "type": "object",
             "additionalProperties": false,
-            "description": "Client-settable schedule parameters. Sent on a write, it replaces the\nstored parameters as a whole, except `rowNumber`, which the server\nassigns on create and keeps on every update; a payload that carries\n`rowNumber` is refused with 400, as is any other key not listed here.\n`profile` is required unless the action is `report`, and the server\nchecks `platform` and `args` against the action (`ScheduleAction`).\n",
+            "description": "Client-settable schedule parameters. Sent on a write, it replaces the\nstored parameters as a whole, except `rowNumber`, which the server\nassigns on create and keeps on every update; a payload that carries\n`rowNumber` is refused with 400, as is any other key not listed here.\n`profile` is required unless the action is `report`, and the server\nchecks `platform` and `args` against the action (`ScheduleAction`).\n`args.subreddit` and `args.window` are refused with 400 unless\n`platform` is `reddit`: the posting client refuses them on a Bluesky\nor GitHub leg before it searches, so a watch on those platforms would\nnever run, and one on `all` (or with no platform) would read only\nReddit and fail its other legs on every run.\n",
+            "not": {
+              "required": [
+                "args"
+              ],
+              "properties": {
+                "platform": {
+                  "not": {
+                    "enum": [
+                      "reddit"
+                    ]
+                  }
+                },
+                "args": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "subreddit"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "window"
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
             "properties": {
               "profile": {
                 "type": "string",
@@ -11520,7 +12366,7 @@ const ScheduleSchema: Record<string, unknown> = {
                   },
                   "limit": {
                     "type": "integer",
-                    "description": "The most people or accounts one run acts on. For `follow`, 0 follows the target alone.",
+                    "description": "The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100.",
                     "minimum": 0
                   },
                   "olderThan": {
@@ -11566,6 +12412,54 @@ const ScheduleSchema: Record<string, unknown> = {
                   "verbose": {
                     "type": "boolean",
                     "description": "Write a detailed run log."
+                  },
+                  "query": {
+                    "type": "string",
+                    "description": "The words `watch` searches for. The posting client accepts Lucene syntax.",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "subreddit": {
+                    "type": "string",
+                    "description": "For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400.",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "sort": {
+                    "type": "string",
+                    "description": "The order a `watch` ranks results in. The posting client reads `top`\nor `latest` on every platform, and `latest` when it is left out; its\nReddit and GitHub searches refuse any other value.\n",
+                    "enum": [
+                      "top",
+                      "latest"
+                    ],
+                    "x-enum-varnames": [
+                      "ScheduleWatchSortTop",
+                      "ScheduleWatchSortLatest"
+                    ]
+                  },
+                  "window": {
+                    "type": "string",
+                    "description": "The time window of a `watch` on `platform` `reddit` that sorts by\n`top`. A write that sets it with any other platform, or without\n`sort` `top`, is refused with 400.\n",
+                    "enum": [
+                      "hour",
+                      "day",
+                      "week",
+                      "month",
+                      "year",
+                      "all"
+                    ],
+                    "x-enum-varnames": [
+                      "ScheduleWatchWindowHour",
+                      "ScheduleWatchWindowDay",
+                      "ScheduleWatchWindowWeek",
+                      "ScheduleWatchWindowMonth",
+                      "ScheduleWatchWindowYear",
+                      "ScheduleWatchWindowAll"
+                    ]
+                  },
+                  "redditConsent": {
+                    "type": "boolean",
+                    "description": "For `watch`, permission to read Reddit when the schedule runs.\nWithout it the posting client holds the Reddit leg and reads\nnothing there; the other platforms run as usual.\n"
                   }
                 }
               },
@@ -11986,7 +12880,7 @@ const ScheduleSchema: Record<string, unknown> = {
                         },
                         "limit": {
                           "type": "integer",
-                          "description": "The most people or accounts one run acts on. For `follow`, 0 follows the target alone.",
+                          "description": "The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100.",
                           "minimum": 0
                         },
                         "olderThan": {
@@ -12032,6 +12926,54 @@ const ScheduleSchema: Record<string, unknown> = {
                         "verbose": {
                           "type": "boolean",
                           "description": "Write a detailed run log."
+                        },
+                        "query": {
+                          "type": "string",
+                          "description": "The words `watch` searches for. The posting client accepts Lucene syntax.",
+                          "minLength": 1,
+                          "maxLength": 2048
+                        },
+                        "subreddit": {
+                          "type": "string",
+                          "description": "For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400.",
+                          "minLength": 1,
+                          "maxLength": 255
+                        },
+                        "sort": {
+                          "type": "string",
+                          "description": "The order a `watch` ranks results in. The posting client reads `top`\nor `latest` on every platform, and `latest` when it is left out; its\nReddit and GitHub searches refuse any other value.\n",
+                          "enum": [
+                            "top",
+                            "latest"
+                          ],
+                          "x-enum-varnames": [
+                            "ScheduleWatchSortTop",
+                            "ScheduleWatchSortLatest"
+                          ]
+                        },
+                        "window": {
+                          "type": "string",
+                          "description": "The time window of a `watch` on `platform` `reddit` that sorts by\n`top`. A write that sets it with any other platform, or without\n`sort` `top`, is refused with 400.\n",
+                          "enum": [
+                            "hour",
+                            "day",
+                            "week",
+                            "month",
+                            "year",
+                            "all"
+                          ],
+                          "x-enum-varnames": [
+                            "ScheduleWatchWindowHour",
+                            "ScheduleWatchWindowDay",
+                            "ScheduleWatchWindowWeek",
+                            "ScheduleWatchWindowMonth",
+                            "ScheduleWatchWindowYear",
+                            "ScheduleWatchWindowAll"
+                          ]
+                        },
+                        "redditConsent": {
+                          "type": "boolean",
+                          "description": "For `watch`, permission to read Reddit when the schedule runs.\nWithout it the posting client holds the Reddit leg and reads\nnothing there; the other platforms run as usual.\n"
                         }
                       }
                     },
