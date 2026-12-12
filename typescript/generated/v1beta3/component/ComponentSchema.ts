@@ -33,7 +33,6 @@ const ComponentSchema: Record<string, unknown> = {
             "description": "Uniquely identifies the entity (i.e. component) as defined in a declaration (i.e. design).",
             "x-order": 1,
             "x-oapi-codegen-extra-tags": {
-              "yaml": "id",
               "json": "id"
             },
             "type": "string",
@@ -47,7 +46,6 @@ const ComponentSchema: Record<string, unknown> = {
             "x-order": 2,
             "description": "Specifies the version of the schema to which the component definition conforms.",
             "x-oapi-codegen-extra-tags": {
-              "yaml": "schemaVersion",
               "json": "schemaVersion"
             },
             "default": "components.meshery.io/v1beta3",
@@ -70,7 +68,6 @@ const ComponentSchema: Record<string, unknown> = {
             "minLength": 1,
             "maxLength": 50,
             "x-oapi-codegen-extra-tags": {
-              "yaml": "version",
               "json": "version"
             },
             "type": "string",
@@ -80,7 +77,6 @@ const ComponentSchema: Record<string, unknown> = {
             "x-order": 4,
             "description": "Name of the component in human-readable format.",
             "x-oapi-codegen-extra-tags": {
-              "yaml": "displayName",
               "json": "displayName"
             },
             "type": "string",
@@ -120,8 +116,7 @@ const ComponentSchema: Record<string, unknown> = {
             "description": "Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models",
             "x-oapi-codegen-extra-tags": {
               "gorm": "foreignKey:ModelID;references:ID",
-              "json": "model",
-              "yaml": "model"
+              "json": "model"
             },
             "$id": "https://schemas.meshery.io/model.yaml",
             "$schema": "http://json-schema.org/draft-07/schema#",
@@ -2796,8 +2791,7 @@ const ComponentSchema: Record<string, unknown> = {
             "description": "Timestamp when the component was soft-deleted. Null while the component is active.",
             "x-oapi-codegen-extra-tags": {
               "db": "deleted_at",
-              "json": "deletedAt,omitempty",
-              "yaml": "deletedAt,omitempty"
+              "json": "deletedAt,omitempty"
             },
             "x-order": 16,
             "x-go-type": "NullTime",
