@@ -98,8 +98,8 @@ Management / Platforms), carried by the Platform Read keychain, the OAuth scope
 `platforms:read`, and held by every member role as shipped. It makes no
 distinction between an AI app and a person, or between an attended and an
 unattended run. A write that leaves a `watch` on `platform` `reddit` or `all`
-and creates or arms it needs the writer's Read Reddit key at write time, and
-claiming one to run it needs the claimant's key at claim time; either without
+(an omitted `platform` reads as `all`) and creates or arms it needs the
+writer's Read Reddit key at write time, and claiming one to run it needs the claimant's key at claim time; either without
 the key is refused with `403` and nothing is written or claimed. The writes are
 the approval rule's set: a create, or an update that changes `action`, `params`,
 `dryRun`, `runAt` or `nextRunAt`, or sets `status` `scheduled` or `pending`,
