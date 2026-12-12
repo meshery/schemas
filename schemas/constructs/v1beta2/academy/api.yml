@@ -1246,7 +1246,7 @@ components:
           type: array
           description: List of child nodes (sub-courses or modules)
           items:
-            $ref: '#/components/schemas/ChildNode'
+            type: object
             x-go-type: ChildNode
       required:
       - title

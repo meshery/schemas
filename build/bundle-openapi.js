@@ -409,7 +409,7 @@ function mergeOpenapiSpecs(baseSpec, specs) {
 }
 
 async function dereferenceOpenapiSpec(inputPath) {
-  return $RefParser.dereference(inputPath, { dereference: { circular: inputPath.includes("academy") ? "ignore" : false } });
+  return $RefParser.dereference(inputPath);
 }
 
 async function bundleConstructSpec(inputPath, pkg) {
