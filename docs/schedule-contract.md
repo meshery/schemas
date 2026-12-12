@@ -78,7 +78,7 @@ not an ad-hoc engagement schedule and the approval rule below never holds it.
 Its arguments are `query` (required), `subreddit` (without the `r/` prefix),
 `sort` (`top` or `latest`), `window` (`hour`, `day`, `week`, `month`, `year` or
 `all`), `limit` (the most results each platform reads per run, 1 to 100),
-`redditConsent`, `headless` and `verbose`. `sort` and `window` are strings from
+`headless` and `verbose` (and the deprecated `redditConsent`). `sort` and `window` are strings from
 closed lists, `ScheduleWatchSort` and `ScheduleWatchWindow`: the posting
 client's Reddit and GitHub searches refuse any other value, so a write with one
 is refused with `400` instead of failing on every run. The posting client reads
@@ -93,12 +93,29 @@ platform, would read only Reddit and fail its other legs on every run;
 `platform` `reddit` reads the same results. Reddit reads a time window only
 with `sort` `top`, so a watch with any other order would fail on every run.
 
-`redditConsent` is the schedule's permission to read Reddit when it runs
-unattended. Without it the posting client holds the Reddit leg and reads
-nothing there, while the other platforms of a `platform` `all` watch run as
-usual. A watch the person starts by hand needs no consent, and is not a
-schedule. The schedule's `posture` sets the pace of the watch's reads; no
-action cap counts a read.
+One permission key decides whether Reddit is read: Read Reddit (Workflow
+Management / Platforms), carried by the Platform Read keychain, the OAuth scope
+`platforms:read`, and held by every member role as shipped. It makes no
+distinction between an AI app and a person, or between an attended and an
+unattended run. A write that leaves a `watch` on `platform` `reddit` or `all`
+(an omitted `platform` reads as `all`) and creates or arms it needs the
+writer's Read Reddit key at write time, and claiming one to run it needs the claimant's key at claim time; either without
+the key is refused with `403` and nothing is written or claimed. The writes are
+the approval rule's set: a create, or an update that changes `action`, `params`,
+`dryRun`, `runAt` or `nextRunAt`, or sets `status` `scheduled` or `pending`,
+`paused` false or `enabled` true, so switching an armed watch to `reddit` is
+one. A write that only cancels, pauses or disables never needs it. A dry run is
+not exempt. A token's scopes narrow the key like any other: a token without
+`platforms:read` does not hold it. Nothing else decides. The claimant's key is
+checked at every claim, so taking the key from the person whose desktop app
+runs the watch stops it at its next run; another member's app still claims it
+while that member holds the key. A watch on `bluesky` or `github`, and any
+other action, never needs it. The schedule's `posture` sets the pace of the
+watch's reads; no action cap counts a read.
+
+`redditConsent` is deprecated. It is still accepted, so a client that sends it
+is not refused, and it is ignored: it grants nothing and withholds nothing. It
+will be removed in a later API version.
 
 ## The row number is the server's
 

@@ -115,6 +115,7 @@ definitions:
       - approvals:read
       - analytics:read
       - controls:write
+      - platforms:read
     x-enumDescriptions:
       content:read: Read the content items and media assets of the organization.
       content:write: Create and edit content items and media assets of the organization, including uploading files to the person's connected Google Drive, and take a queued item back out of the queue. Never approves or deletes them.
@@ -128,3 +129,4 @@ definitions:
       approvals:read: "Read the approval requests of the organization: which items wait for a person's decision, and who decided each. Never approves or denies."
       analytics:read: "Read the analytics the organization recorded in its ledgers: follower history, post reception and page metrics."
       controls:write: Pause or stop all scheduled work of the organization at once, and lift the pause or stop.
+      platforms:read: Read Reddit through the signed-in browser of the person.

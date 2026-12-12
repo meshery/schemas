@@ -642,6 +642,7 @@ func TestScopeKeychainKeyMap(t *testing.T) {
 		"approvals:read":   {"WorkflowManagementViewRequests"},
 		"analytics:read":   {"WorkflowManagementViewLedgerEntries"},
 		"controls:write":   {"WorkflowManagementPauseSchedules", "WorkflowManagementStopSchedules"},
+		"platforms:read":   {"WorkflowManagementReadReddit"},
 	}
 	if len(want) != len(sf.Scopes) {
 		t.Errorf("the seed table names %d scopes, build/oauth-scopes.json %d", len(want), len(sf.Scopes))
@@ -702,6 +703,9 @@ func TestNewPermissionKeys(t *testing.T) {
 	check("WorkflowManagementPauseSchedules", "Control Edit", colOrgAdmin)
 	check("WorkflowManagementStopSchedules", "Control Edit", colOrgAdmin)
 	check("WorkflowManagementViewRequests", "Organization Management", members...)
+	// Reddit reading is decided by this one key for every caller; every member
+	// role holds it as shipped, and an organization removes it per role.
+	check("WorkflowManagementReadReddit", "Platform Read", members...)
 	check("CatalogManagementDecideContentItemApprovals", "Catalog Management", colOrgAdmin, colProviderAdmin)
 	check("CatalogManagementRetractContentItem", "Content Edit", members...)
 	check("WorkflowManagementCancelSchedule", "Schedule Edit", members...)
