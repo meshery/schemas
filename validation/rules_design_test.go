@@ -602,10 +602,19 @@ func TestCheckRule28_PostClassificationUsesOperationID(t *testing.T) {
 		{"upsertItem", "/api/items", "Item created or updated", 0},
 		{"", "/api/items", "New state", 0},
 		{"createItem", "/api/items", "Success", 1},
+		{"CreateItem", "/api/items", "Success", 1},
+		{"createOrUpdateBadge", "/api/organizations/badges", "Badge upserted", 1},
+		{"addressBook", "/api/contacts", "Success", 1},
+		{"additionalItems", "/api/items", "Success", 1},
+		{"creatorProfile", "/api/profile", "Success", 0},
 		{"addWebhook", "/api/webhooks", "Success", 1},
 		{"registerUser", "/api/users/register", "Success", 1},
 	} {
-		t.Run(tc.id, func(t *testing.T) {
+		name := tc.id
+		if name == "" {
+			name = "missing operationId"
+		}
+		t.Run(name, func(t *testing.T) {
 			responses := openapi3.NewResponses()
 			responses.Set("200", &openapi3.ResponseRef{Value: &openapi3.Response{Description: &tc.description}})
 			doc := &openapi3.T{Paths: openapi3.NewPaths()}
