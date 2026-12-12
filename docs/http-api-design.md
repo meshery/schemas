@@ -52,6 +52,10 @@ required, so `build/generate-rtk.js` (`markOptionalRequestBodies`) rewrites the 
 
 ## HTTP response codes
 
+Rule 28 identifies a create `POST` by an `operationId` starting with `create`, `add`, or
+`register` (case-insensitive). Give upserts and actions distinct verbs such as `upsertItem`
+or `renewClaim`. Path suffixes and response descriptions do not affect classification.
+
 | Code | Meaning | When to use |
 |---|---|---|
 | 200 | OK | Request succeeded; body contains the result (queries, upserts, actions) |
