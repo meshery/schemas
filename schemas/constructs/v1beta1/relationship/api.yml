@@ -50,4 +50,3 @@ components:
 
     RelationshipDefinitionMetadataStyles:
       $ref: "./relationship.yaml#/components/schemas/RelationshipDefinitionMetadataStyles"
-

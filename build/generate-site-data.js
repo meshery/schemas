@@ -112,14 +112,12 @@ function collectXInternalTags(repoRoot, version, construct) {
   const tags = new Set();
   const pathItems = (doc && doc.paths) || {};
 
-  // Check top-level x-internal and info.x-internal
+  // Check info.x-internal
   const addTags = (val) => {
     if (Array.isArray(val)) {
       for (const tag of val) {
         tags.add(tag);
       }
-    } else if (typeof val === "string") {
-      tags.add(val);
     }
   };
 

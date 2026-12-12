@@ -463,6 +463,8 @@ Use `x-generate-db-helpers: true` on a schema component to auto-generate `Scan`/
 - `x-internal: ["meshery"]` - Meshery-only (`_openapi_build/meshery_openapi.yml`)
 - `x-internal: ["cloud", "meshery"]` - both bundled outputs
 
+A schema-only construct (an `api.yml` with no operations) declares the same array under `info` instead. `build/generate-site-data.js` reads `info.x-internal` together with the operation-level tags to set the construct's Core (`meshery`) and Extension (`cloud`) classification on schemas.meshery.io.
+
 ## x-ts-const annotation (runtime constants for string enums)
 
 oapi-codegen already emits real Go constants for every string `enum`. `openapi-typescript`
