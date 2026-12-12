@@ -97,12 +97,19 @@ One permission key decides whether Reddit is read: Read Reddit (Workflow
 Management / Platforms), carried by the Platform Read keychain, the OAuth scope
 `platforms:read`, and held by every member role as shipped. It makes no
 distinction between an AI app and a person, or between an attended and an
-unattended run. Creating a `watch` schedule, or arming one (setting it to run
-again), whose `platform` is `reddit` or `all` needs Read Reddit, and so does
-claiming one to run it; a write or a claim without the key is refused with
-`403`. A token's scopes narrow the key like any other: a token without
-`platforms:read` does not hold it. Nothing else decides, so taking the key away
-stops such a watch at its next run. A watch on `bluesky` or `github`, and any
+unattended run. A write that leaves a `watch` on `platform` `reddit` or `all`
+and creates or arms it needs the writer's Read Reddit key at write time, and
+claiming one to run it needs the claimant's key at claim time; either without
+the key is refused with `403` and nothing is written or claimed. The writes are
+the approval rule's set: a create, or an update that changes `action`, `params`,
+`dryRun`, `runAt` or `nextRunAt`, or sets `status` `scheduled` or `pending`,
+`paused` false or `enabled` true, so switching an armed watch to `reddit` is
+one. A write that only cancels, pauses or disables never needs it. A dry run is
+not exempt. A token's scopes narrow the key like any other: a token without
+`platforms:read` does not hold it. Nothing else decides. The claimant's key is
+checked at every claim, so taking the key from the person whose desktop app
+runs the watch stops it at its next run; another member's app still claims it
+while that member holds the key. A watch on `bluesky` or `github`, and any
 other action, never needs it. The schedule's `posture` sets the pace of the
 watch's reads; no action cap counts a read.
 

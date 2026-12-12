@@ -52,8 +52,8 @@ test("every scope in build/oauth-scopes.json resolves to one keychain and existi
   assert.equal(keysOf("schedule:write").includes("WorkflowManagementPauseSchedules"), false);
   assert.ok(keysOf("schedule:write").includes("WorkflowManagementCancelSchedule"));
   assert.ok(keysOf("content:write").includes("CatalogManagementRetractContentItem"));
-  // One key decides whether Reddit is read, for every caller; later platform
-  // read keys join this keychain.
+  // One key decides whether Reddit is read, for every caller. A key added to
+  // this keychain widens every existing grant, so it needs its own decision.
   assert.deepEqual(keysOf("platforms:read"), ["WorkflowManagementReadReddit"]);
   const platformRead = scopes.find((s) => s.scope === "platforms:read");
   assert.equal(platformRead.keychain, "Platform Read");

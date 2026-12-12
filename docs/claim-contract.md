@@ -63,7 +63,9 @@ refuse a claim because of a resource's own domain state, with one exception the
 schedule contract makes: a schedule that is disabled, paused (itself or by the
 organization pause) or `cancelled` is refused with `409`, so those controls hold
 even against a worker that never reads them
-([schedule-contract.md](schedule-contract.md)). Taking a schedule's claim also
+([schedule-contract.md](schedule-contract.md)). A `watch` schedule on `reddit` or
+`all` also needs the claimant's Read Reddit key and is refused with `403`
+without it. Taking a schedule's claim also
 sets its `status` to `running`, and its release records `lastOutcome` and
 `lastOutcomeEventId` on the schedule.
 Readiness belongs to the resource's construct or to the client that acts. For

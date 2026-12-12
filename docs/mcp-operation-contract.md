@@ -417,8 +417,9 @@ schedule of the organization; no route checked it before the move.
 for an AI app and a person alike, attended or not: there is no other rule and
 no per-schedule flag. The key sits in the Platform Read keychain, the scope
 `platforms:read`, whose consent line says it lets the holder read Reddit
-through the person's signed-in browser. Platform Read is the home of later
-platform read keys. Every member role holds the key as shipped; an
+through the person's signed-in browser. Adding a key to Platform Read later
+would widen every existing `platforms:read` grant beyond the consent line, so
+it needs its own decision. Every member role holds the key as shipped; an
 organization changes that by editing the roles' keychains, and a connection
 narrows it by the scopes it was granted, like any other key. Creating or
 arming a `watch` schedule whose `platform` is `reddit` or `all`, and claiming
@@ -646,7 +647,7 @@ content; `remedy` is the next step. The other fields appear when they apply:
 | --- | --- |
 | `httpStatus`, `errorCode` | The call reached a route: its status, and its MeshKit code when it named one (component-scoped; branch on `code`). |
 | `retryAfterSeconds`, `retryAt` | `rate_limited` or `cap_reached`, when the route said when to retry. |
-| `scope` | `insufficient_scope`: the scope the token lacks. |
+| `scope` | `insufficient_scope`: the scope the token lacks. A `reddit` or `all` watch write refused for want of Read Reddit names `platforms:read`. |
 | `choices` | `organization_selection_required`: the organizations to choose from, each an `OrganizationSelectionChoice` (the 409 body's). |
 | `planRequirement` | `plan_required`: the organization's plan does not include what the call needs. The same `PlanRequirement` as the 403 body's `planRequirement` ([feature entitlement contract](feature-entitlement-contract.md#a-plan-miss-explains-itself)): the feature in human terms, the organization's current plans, the plans that include it, where the plan is changed and which roles may change it. A model tells its person exactly that, and that an organization admin makes the change, rather than retrying. |
 
