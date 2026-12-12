@@ -8,8 +8,8 @@ info:
     Phase 3 identifier-naming migration (camelCase-on-the-wire contract). All
     JSON tags and query/path parameters were snake_case in v1beta2; the
     replacement v1beta3 schema publishes them as canonical camelCase. v1beta2
-    remains served for one release cycle after all downstream consumers
-    migrate, then is retired per docs/identifier-naming-migration.md §9.1 row 5.
+    remains served indefinitely for consumers that pin it, per the Phase 4.A
+    non-deletion policy in docs/schema-tooling.md.
   version: v1beta2
   x-deprecated: true
   x-superseded-by: v1beta3/design
@@ -357,14 +357,21 @@ paths:
               $ref: "#/components/schemas/MesheryPatternImportRequestBody"
       responses:
         "200":
-          description: Successful Import
+          description: >-
+            Successful import. The response body is a JSON array of the saved
+            designs, not a message envelope. The import path saves exactly one
+            design, so the array carries a single element and consumers read the
+            imported design as the first element.
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  message:
-                    type: string
+                type: array
+                description: >-
+                  Designs persisted by the import, in the order they were saved.
+                  Always a single element on this path.
+                minItems: 1
+                items:
+                  $ref: "#/components/schemas/MesheryPattern"
         "400":
           description: Invalid request format
         "401":

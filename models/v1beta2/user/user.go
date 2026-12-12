@@ -6,10 +6,10 @@ package user
 import (
 	"time"
 
+	"github.com/gofrs/uuid"
 	"github.com/lib/pq"
 	"github.com/meshery/schemas/models/core"
 	openapi_types "github.com/oapi-codegen/runtime/types"
-	"github.com/gofrs/uuid"
 )
 
 // Defines values for UserStatus.
@@ -18,6 +18,14 @@ const (
 	Anonymous UserStatus = "anonymous"
 	Inactive  UserStatus = "inactive"
 	Pending   UserStatus = "pending"
+)
+
+// Defines values for UserEmailAddressSource.
+const (
+	Backfill      UserEmailAddressSource = "backfill"
+	Consolidation UserEmailAddressSource = "consolidation"
+	Manual        UserEmailAddressSource = "manual"
+	Signup        UserEmailAddressSource = "signup"
 )
 
 // AccountDeletionEligibility Pre-check result returned before an account self-deletion is confirmed. Describes whether deleting the caller's account would also require or permit hard-deleting their organization and quantifies the blast radius. All fields are always present so the client can render the confirmation state deterministically.
@@ -77,6 +85,18 @@ type AccountDeletionImpact struct {
 // Adapter Placeholder for Adapter struct definition.
 type Adapter = map[string]interface{}
 
+// AnonymousFlowResponse Response returned after minting an anonymous user session: the session access token, the ID of the synthetic anonymous user, and the capability document for the session.
+type AnonymousFlowResponse struct {
+	// AccessToken JWT access token for the anonymous session.
+	AccessToken string `json:"accessToken" yaml:"accessToken"`
+
+	// Capabilities Capability document for the anonymous session. Untyped pending the provider-capabilities schema tracked separately in the identifier-uniformity program.
+	Capabilities *map[string]interface{} `json:"capability,omitempty" yaml:"capability,omitempty"`
+
+	// UserId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	UserID core.Uuid `json:"userId" yaml:"userId"`
+}
+
 // Grafana defines model for Grafana.
 type Grafana struct {
 	// GrafanaApiKey Grafana API key for the user configuration.
@@ -105,6 +125,58 @@ type LoadTestPreferences struct {
 
 	// T Duration
 	T *string `json:"t,omitempty" yaml:"t,omitempty"`
+}
+
+// MentionMessage A single comment message included in a mention notification.
+type MentionMessage struct {
+	// AvatarURL URL to the comment author's avatar image.
+	AvatarURL *string `json:"avatarUrl,omitempty" yaml:"avatarUrl,omitempty"`
+
+	// FirstName First name of the comment author.
+	FirstName *string `json:"firstName,omitempty" yaml:"firstName,omitempty"`
+
+	// LastName Last name of the comment author.
+	LastName *string `json:"lastName,omitempty" yaml:"lastName,omitempty"`
+
+	// Message Text of the comment message.
+	Message   *string   `json:"message,omitempty" yaml:"message,omitempty"`
+	Timestamp core.Time `json:"timestamp,omitempty" yaml:"timestamp,omitempty"`
+
+	// UserId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	UserID *core.Uuid `json:"userId,omitempty" yaml:"userId,omitempty"`
+}
+
+// MentionNotificationPayload Request body for notifying users about a design comment: the users mentioned in the comment, the thread participants, and the comment messages to include in the notification email.
+type MentionNotificationPayload struct {
+	// DesignId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	DesignID core.Uuid `json:"designId" yaml:"designId"`
+
+	// MentionUsers IDs of the users explicitly mentioned in the comment.
+	MentionUsers *[]core.Uuid `json:"mentionUsers,omitempty" yaml:"mentionUsers,omitempty"`
+
+	// Messages The comment messages to include in the notification email.
+	Messages *[]MentionMessage `json:"messages,omitempty" yaml:"messages,omitempty"`
+
+	// Participants IDs of the users participating in the comment thread.
+	Participants *[]core.Uuid `json:"participants,omitempty" yaml:"participants,omitempty"`
+
+	// UsersOptedOutOfNotifications IDs of the users who opted out of mention notifications.
+	UsersOptedOutOfNotifications *[]core.Uuid `json:"usersOptedOutOfNotifications,omitempty" yaml:"usersOptedOutOfNotifications,omitempty"`
+}
+
+// OrganizationMembership One organization the user is a member of, with the names of the user's roles in it: a projection of OrganizationWithRoles that drops the location, owner and timestamps.
+type OrganizationMembership struct {
+	// Description Human readable description of the organization.
+	Description *string `json:"description,omitempty" yaml:"description,omitempty"`
+
+	// Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	ID core.Uuid `json:"id" yaml:"id"`
+
+	// Name Name of the organization.
+	Name string `json:"name" yaml:"name"`
+
+	// RoleNames Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration.
+	RoleNames []string `json:"roleNames" yaml:"roleNames"`
 }
 
 // OrganizationWithRoles An organization the user is a member of, together with the names of the roles assigned to that user within the organization. Returned as an item of User.organizations.organizationsWithRoles. The role names are dynamic, user-generated values (no fixed enumeration).
@@ -172,6 +244,45 @@ type Preference struct {
 	UsersExtensionPreferences map[string]interface{} `json:"usersExtensionPreferences" yaml:"usersExtensionPreferences"`
 }
 
+// PreferencePayload The client-settable fields of Preference for updateUserPreferences. Every field is optional: the server merges the ones present onto the stored preferences and keeps the rest. updatedAt is server-recorded and is not settable.
+type PreferencePayload struct {
+	// AnonymousPerfResults The anonymous perf results of the preference.
+	AnonymousPerfResults *bool `json:"anonymousPerfResults,omitempty" yaml:"anonymousPerfResults,omitempty"`
+
+	// AnonymousUsageStats The anonymous usage stats of the preference.
+	AnonymousUsageStats *bool `json:"anonymousUsageStats,omitempty" yaml:"anonymousUsageStats,omitempty"`
+
+	// DashboardPreferences The dashboard preferences of the preference.
+	DashboardPreferences *map[string]interface{} `json:"dashboardPreferences,omitempty" yaml:"dashboardPreferences,omitempty"`
+	Grafana              *Grafana                `json:"grafana,omitempty" yaml:"grafana,omitempty"`
+	LoadTestPrefs        *LoadTestPreferences    `json:"loadTestPrefs,omitempty" yaml:"loadTestPrefs,omitempty"`
+
+	// MeshAdapters The mesh adapters of the preference.
+	MeshAdapters *[]Adapter  `json:"meshAdapters,omitempty" yaml:"meshAdapters,omitempty"`
+	Prometheus   *Prometheus `json:"prometheus,omitempty" yaml:"prometheus,omitempty"`
+
+	// RemoteProviderPreferences The remote provider preferences of the preference.
+	RemoteProviderPreferences *map[string]interface{} `json:"remoteProviderPreferences,omitempty" yaml:"remoteProviderPreferences,omitempty"`
+
+	// SelectedOrganizationId ID of the organization to make the session's selected organization.
+	SelectedOrganizationId *uuid.UUID `json:"selectedOrganizationId,omitempty" yaml:"selectedOrganizationId,omitempty"`
+
+	// SelectedWorkspaceForOrganizations The selected workspace for organizations of the preference.
+	SelectedWorkspaceForOrganizations *map[string]string `json:"selectedWorkspaceForOrganizations,omitempty" yaml:"selectedWorkspaceForOrganizations,omitempty"`
+
+	// UsersExtensionPreferences The users extension preferences of the preference.
+	UsersExtensionPreferences *map[string]interface{} `json:"usersExtensionPreferences,omitempty" yaml:"usersExtensionPreferences,omitempty"`
+}
+
+// ProfileOverview Aggregate counts shown on the current user's profile overview.
+type ProfileOverview struct {
+	// KubernetesContexts Number of Kubernetes contexts owned by the user.
+	KubernetesContexts int `json:"k8sCount" yaml:"k8sCount"`
+
+	// PatternsCount Number of designs owned by the user.
+	PatternsCount int `json:"patternCount" yaml:"patternCount"`
+}
+
 // Prometheus defines model for Prometheus.
 type Prometheus struct {
 	// PrometheusUrl The prometheus URL of the prometheus.
@@ -179,6 +290,21 @@ type Prometheus struct {
 
 	// SelectedPrometheusBoardsConfigs The selected prometheus boards configs of the prometheus.
 	SelectedPrometheusBoardsConfigs *[]SelectedGrafanaConfig `json:"selectedPrometheusBoardsConfigs,omitempty" yaml:"selectedPrometheusBoardsConfigs,omitempty"`
+}
+
+// RecentActivityPage Paginated recent-activity feed for a user's public profile.
+type RecentActivityPage struct {
+	// Activities The activity entries on the current page.
+	Activities *[]UserActivity `json:"activities,omitempty" yaml:"activities,omitempty"`
+
+	// Page Current page number of the result set.
+	Page *int `json:"page,omitempty" yaml:"page,omitempty"`
+
+	// PageSize Number of items per page.
+	PageSize *int `json:"pageSize,omitempty" yaml:"pageSize,omitempty"`
+
+	// TotalCount Total number of items available.
+	TotalCount *int `json:"totalCount,omitempty" yaml:"totalCount,omitempty"`
 }
 
 // SelectedGrafanaConfig defines model for SelectedGrafanaConfig.
@@ -217,7 +343,7 @@ type TeamWithRoles struct {
 	Owner *core.Uuid `db:"owner" json:"owner,omitempty" yaml:"owner,omitempty"`
 
 	// Metadata Free-form metadata associated with the team.
-	Metadata  core.Map          `db:"metadata" json:"metadata,omitempty" yaml:"metadata,omitempty"`
+	Metadata  core.Map  `db:"metadata" json:"metadata,omitempty" yaml:"metadata,omitempty"`
 	CreatedAt core.Time `db:"created_at" json:"createdAt,omitempty" yaml:"createdAt,omitempty"`
 	UpdatedAt core.Time `db:"updated_at" json:"updatedAt,omitempty" yaml:"updatedAt,omitempty"`
 
@@ -239,7 +365,7 @@ type User struct {
 	Bio *string `db:"bio" json:"bio" yaml:"bio"`
 
 	// Country User's country information stored as JSONB
-	Country   core.Map          `db:"country" json:"country" yaml:"country"`
+	Country   core.Map  `db:"country" json:"country" yaml:"country"`
 	CreatedAt core.Time `db:"created_at" json:"createdAt" yaml:"createdAt"`
 
 	// DeletedAt Timestamp when the user record was soft-deleted (null if not deleted)
@@ -247,7 +373,7 @@ type User struct {
 
 	// Email User's email address
 	Email          openapi_types.Email `db:"email" json:"email" yaml:"email"`
-	FirstLoginTime core.Time   `db:"first_login_time" json:"firstLoginTime" yaml:"firstLoginTime,omitempty"`
+	FirstLoginTime core.Time           `db:"first_login_time" json:"firstLoginTime" yaml:"firstLoginTime,omitempty"`
 
 	// FirstName User's first name
 	FirstName string `db:"first_name" json:"firstName" yaml:"firstName"`
@@ -261,10 +387,10 @@ type User struct {
 
 	// Organizations Organizations the user belongs to with role information
 	Organizations *struct {
-		// OrganizationsWithRoles Organization memberships for the user with their assigned roles.
+		// OrganizationsWithRoles Organization memberships for the user with their assigned roles. null means the organization memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships.
 		OrganizationsWithRoles *[]OrganizationWithRoles `db:"organizations_with_roles" json:"organizationsWithRoles" yaml:"organizationsWithRoles"`
 
-		// TotalCount Total number of organization memberships returned for the user.
+		// TotalCount Total number of organization memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value.
 		TotalCount *int `db:"total_count" json:"totalCount" yaml:"totalCount"`
 	} `db:"organizations" json:"organizations" yaml:"organizations"`
 	Preferences *Preference `db:"preferences" json:"preferences" yaml:"preferences,omitempty"`
@@ -286,20 +412,104 @@ type User struct {
 
 	// Teams Teams the user belongs to with role information
 	Teams *struct {
-		// TeamsWithRoles Team memberships for the user with their assigned roles.
+		// TeamsWithRoles Team memberships for the user with their assigned roles. null means the team memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships.
 		TeamsWithRoles *[]TeamWithRoles `db:"teams_with_roles" json:"teamsWithRoles" yaml:"teamsWithRoles"`
 
-		// TotalCount Total number of team memberships returned for the user.
+		// TotalCount Total number of team memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value.
 		TotalCount *int `db:"total_count" json:"totalCount" yaml:"totalCount"`
 	} `db:"teams" json:"teams" yaml:"teams"`
 	UpdatedAt core.Time `db:"updated_at" json:"updatedAt" yaml:"updatedAt"`
 
-	// UserId User identifier (username or external ID)
+	// UserId Legacy IdP-derived identifier. Removed in v1beta3; resolve users by id or email.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	UserId string `db:"user_id" json:"userId" yaml:"userId"`
 }
 
 // UserStatus User account status
 type UserStatus string
+
+// UserActivity A single entry in a user's recent-activity feed. A narrow projection of the stored event record (id, category, action, description, owner and timestamps). The pre-migration meshery-cloud serialization emitted additional zero-valued event fields; those disappear once the server consumes this generated type.
+type UserActivity struct {
+	// Action Action recorded by the activity.
+	Action *string `db:"action" json:"action" yaml:"action"`
+
+	// Category Resource category on which the activity occurred.
+	Category  *string   `db:"category" json:"category" yaml:"category"`
+	CreatedAt core.Time `db:"created_at" json:"createdAt" yaml:"createdAt,omitempty"`
+
+	// Description Human-readable description of the activity. Email addresses are redacted for non-privileged viewers.
+	Description *string `db:"description" json:"description" yaml:"description"`
+
+	// Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	ID *core.Uuid `db:"id" json:"id" yaml:"id,omitempty"`
+
+	// Owner A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	Owner     *core.Uuid `db:"owner" json:"owner" yaml:"owner,omitempty"`
+	UpdatedAt core.Time  `db:"updated_at" json:"updatedAt" yaml:"updatedAt,omitempty"`
+}
+
+// UserEmailAddress One email address associated with a user account. A user has exactly one primary address (mirrored in users.email) and any number of secondary addresses accumulated from account consolidation or explicit addition. Uniqueness across live addresses is enforced case-insensitively.
+type UserEmailAddress struct {
+	CreatedAt core.Time `db:"created_at" json:"createdAt" yaml:"createdAt"`
+
+	// DeletedAt SQL null Timestamp to handle null values of time.
+	DeletedAt core.NullTime `db:"deleted_at" json:"deletedAt" yaml:"deletedAt"`
+
+	// Email The email address
+	Email openapi_types.Email `db:"email" json:"email" yaml:"email"`
+
+	// Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	ID core.Uuid `db:"id" json:"id" yaml:"id"`
+
+	// IsPrimary Exactly one live primary address per user; mirrors users.email
+	IsPrimary bool `db:"is_primary" json:"isPrimary" yaml:"isPrimary"`
+
+	// Source How this address became associated with the account
+	Source    UserEmailAddressSource `db:"source" json:"source" yaml:"source"`
+	UpdatedAt core.Time              `db:"updated_at" json:"updatedAt" yaml:"updatedAt"`
+
+	// UserId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	UserID core.Uuid `db:"owner" json:"userId" yaml:"userId"`
+
+	// Verified Whether the address was verified (per Kratos verifiable addresses) at record time
+	Verified bool `db:"verified" json:"verified" yaml:"verified"`
+}
+
+// UserEmailAddressSource How this address became associated with the account
+type UserEmailAddressSource string
+
+// UserIdentity The signed-in user as a hosted MCP tool returns them (the `outputSchema` of getUser): a projection of User that keeps the user's id and name, the selected organization and the organization memberships with role names, and drops every other personal detail (email, avatar, bio, location, socials, login and terms times, provider) and every other preference (dashboards, Grafana and Prometheus settings and their URLs, remote provider preferences).
+type UserIdentity struct {
+	// FirstName User's first name.
+	FirstName string `json:"firstName" yaml:"firstName"`
+
+	// Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	ID core.Uuid `json:"id" yaml:"id"`
+
+	// LastName User's last name.
+	LastName string `json:"lastName" yaml:"lastName"`
+
+	// Organizations The organizations the user is a live member of, each with the names of the user's roles in it.
+	Organizations *UserIdentityOrganizations `json:"organizations,omitempty" yaml:"organizations,omitempty"`
+
+	// Preferences The one preference UserIdentity carries: the organization the user last selected.
+	Preferences *UserIdentityPreferences `json:"preferences,omitempty" yaml:"preferences,omitempty"`
+}
+
+// UserIdentityOrganizations The organizations the user is a live member of, each with the names of the user's roles in it.
+type UserIdentityOrganizations struct {
+	// OrganizationsWithRoles Organization memberships with the user's role names. null means the memberships were not measured: the read failed, so the list is unknown. An empty array is a measured absence of memberships.
+	OrganizationsWithRoles *[]OrganizationMembership `json:"organizationsWithRoles" yaml:"organizationsWithRoles"`
+
+	// TotalCount Number of organization memberships. null means the count was not measured.
+	TotalCount *int `json:"totalCount" yaml:"totalCount"`
+}
+
+// UserIdentityPreferences The one preference UserIdentity carries: the organization the user last selected.
+type UserIdentityPreferences struct {
+	// SelectedOrganizationId The organization the user last selected; the call acts in it when no organization is named and the user is still a live member of it.
+	SelectedOrganizationId *uuid.UUID `json:"selectedOrganizationId,omitempty" yaml:"selectedOrganizationId,omitempty"`
+}
 
 // UsersPageForAdmin Paginated list of users with organization and team role context
 type UsersPageForAdmin struct {
@@ -316,7 +526,7 @@ type UsersPageForAdmin struct {
 	TotalCount *int `json:"totalCount,omitempty" yaml:"totalCount,omitempty"`
 }
 
-// UsersPageForNonAdmin Paginated list of public user records
+// UsersPageForNonAdmin Deprecated: the public users directory (/api/users, getUsers) is documented by the v1beta3 user construct's PublicUsersPage, which reflects the reduced projection actually served since the directory was hardened. This full-User page shape was never what the endpoint returned post-hardening and is retained only for compatibility with existing type imports.
 type UsersPageForNonAdmin struct {
 	// Data The data of the userspagefornonadmin.
 	Data *[]User `json:"data,omitempty" yaml:"data,omitempty"`
@@ -336,19 +546,28 @@ type Filter = string
 
 // Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 // Id defines model for id.
-type Id = uuid.UUID
+type Id = string
 
 // Order defines model for order.
 type Order = string
 
+// OrgId defines model for orgId.
+type OrgId = uuid.UUID
+
 // Page defines model for page.
-type Page = string
+type Page = int
 
 // PageSize defines model for pageSize.
-type PageSize = string
+type PageSize = int
 
 // Search defines model for search.
 type Search = string
 
 // TeamId defines model for teamId.
 type TeamId = uuid.UUID
+
+// UserId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+type UserId = core.Uuid
+
+// CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
+type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError

@@ -1,0 +1,474 @@
+[
+  {
+    "construct": "academy",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/academy/academy.yaml",
+    "docs_href": "https://docs.meshery.io/extensions/academies",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "account_signup",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/account_signup/account_signup.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "activity_metrics",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/activity_metrics/activity_metrics.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "activity_result",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/activity_result/activity_result.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "analytics_history",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/analytics_history/analytics_history.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "badge",
+    "version": "v1beta2",
+    "href": "/schemas/constructs/v1beta2/badge/api.yml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "capability",
+    "version": "v1beta1",
+    "href": "/schemas/constructs/v1beta1/capability/capability.yaml",
+    "core": false,
+    "extension": false
+  },
+  {
+    "construct": "catalog",
+    "version": "v1beta2",
+    "href": "/schemas/constructs/v1beta2/catalog/catalog.yaml",
+    "core": false,
+    "extension": false
+  },
+  {
+    "construct": "category",
+    "version": "v1beta1",
+    "href": "/schemas/constructs/v1beta1/category/category.yaml",
+    "core": false,
+    "extension": false
+  },
+  {
+    "construct": "claim",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/claim/claim.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "component",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/component/component.yaml",
+    "docs_href": "https://docs.meshery.io/concepts/logical/components",
+    "core": false,
+    "extension": false
+  },
+  {
+    "construct": "connection",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/connection/connection.yaml",
+    "docs_href": "https://docs.meshery.io/concepts/logical/connections",
+    "core": true,
+    "extension": true
+  },
+  {
+    "construct": "console",
+    "version": "v1beta1",
+    "href": "/schemas/constructs/v1beta1/console/api.yml",
+    "core": true,
+    "extension": false
+  },
+  {
+    "construct": "content_item",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/content_item/content_item.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "content_metrics",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/content_metrics/content_metrics.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "controllers_config",
+    "version": "v1alpha1",
+    "href": "/schemas/constructs/v1alpha1/controllers_config/controllers_config.yaml",
+    "core": true,
+    "extension": false
+  },
+  {
+    "construct": "core",
+    "version": "v1beta2",
+    "href": "/schemas/constructs/v1beta2/core/api.yml",
+    "core": false,
+    "extension": false
+  },
+  {
+    "construct": "credential",
+    "version": "v1beta2",
+    "href": "/schemas/constructs/v1beta2/credential/api.yml",
+    "docs_href": "https://docs.meshery.io/concepts/logical/credentials",
+    "core": true,
+    "extension": true
+  },
+  {
+    "construct": "design",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/design/design.yaml",
+    "docs_href": "https://docs.meshery.io/concepts/logical/designs",
+    "core": true,
+    "extension": true
+  },
+  {
+    "construct": "diagnostics",
+    "version": "v1beta1",
+    "href": "/schemas/constructs/v1beta1/diagnostics/api.yml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "discovered_resource",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/discovered_resource/discovered_resource.yaml",
+    "core": false,
+    "extension": false
+  },
+  {
+    "construct": "environment",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/environment/environment.yaml",
+    "docs_href": "https://docs.meshery.io/concepts/logical/environments",
+    "core": true,
+    "extension": true
+  },
+  {
+    "construct": "error",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/error/error.yaml",
+    "core": false,
+    "extension": false
+  },
+  {
+    "construct": "evaluation",
+    "version": "v1beta1",
+    "href": "/schemas/constructs/v1beta1/evaluation/api.yml",
+    "core": true,
+    "extension": false
+  },
+  {
+    "construct": "event",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/event/event.yaml",
+    "core": true,
+    "extension": true
+  },
+  {
+    "construct": "feature",
+    "version": "v1beta1",
+    "href": "/schemas/constructs/v1beta1/feature/feature.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "filter",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/filter/filter.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "follower_demographics",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/follower_demographics/follower_demographics.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "follower_metrics",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/follower_metrics/follower_metrics.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "github",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/github/api.yml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "invitation",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/invitation/invitation.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "key",
+    "version": "v1beta2",
+    "href": "/schemas/constructs/v1beta2/key/key.yaml",
+    "core": true,
+    "extension": true
+  },
+  {
+    "construct": "keychain",
+    "version": "v1beta2",
+    "href": "/schemas/constructs/v1beta2/keychain/keychain.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "ledger",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/ledger/ledger_entry.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "media_asset",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/media_asset/media_asset.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "mention_alias",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/mention_alias/mention_alias.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "model",
+    "version": "v1beta2",
+    "href": "/schemas/constructs/v1beta2/model/model.yaml",
+    "docs_href": "https://docs.meshery.io/concepts/logical/models",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "oauth_consent",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/oauth_consent/oauth_consent.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "oauth_consent_request",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/oauth_consent_request/oauth_consent_request.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "organization",
+    "version": "v1beta2",
+    "href": "/schemas/constructs/v1beta2/organization/organization.yaml",
+    "docs_href": "https://docs.meshery.io/concepts/logical/organizations",
+    "core": true,
+    "extension": true
+  },
+  {
+    "construct": "organization_smtp",
+    "version": "v1beta1",
+    "href": "/schemas/constructs/v1beta1/organization_smtp/organization_smtp.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "pattern_resource",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/pattern_resource/pattern_resource.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "performance_profile",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/performance_profile/performance_profile.yaml",
+    "core": true,
+    "extension": true
+  },
+  {
+    "construct": "plan",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/plan/plan.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "posture",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/posture/posture.yaml",
+    "core": false,
+    "extension": false
+  },
+  {
+    "construct": "profile",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/profile/profile.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "provider_capability",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/provider_capability/provider_capability.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "recognition",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/recognition/community_guide_candidate.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "registry",
+    "version": "v1beta1",
+    "href": "/schemas/constructs/v1beta1/registry/api.yml",
+    "core": true,
+    "extension": false
+  },
+  {
+    "construct": "relationship",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/relationship/relationship.yaml",
+    "docs_href": "https://docs.meshery.io/concepts/logical/relationships",
+    "core": false,
+    "extension": false
+  },
+  {
+    "construct": "request",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/request/request.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "role",
+    "version": "v1beta2",
+    "href": "/schemas/constructs/v1beta2/role/api.yml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "run_record",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/run_record/run_record.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "schedule",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/schedule/schedule.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "schedule_stop",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/schedule_stop/schedule_stop.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "subcategory",
+    "version": "v1beta1",
+    "href": "/schemas/constructs/v1beta1/subcategory/subcategory.yaml",
+    "core": false,
+    "extension": false
+  },
+  {
+    "construct": "subscription",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/subscription/subscription.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "support",
+    "version": "v1beta1",
+    "href": "/schemas/constructs/v1beta1/support/api.yml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "system",
+    "version": "v1beta1",
+    "href": "/schemas/constructs/v1beta1/system/api.yml",
+    "core": true,
+    "extension": true
+  },
+  {
+    "construct": "team",
+    "version": "v1beta2",
+    "href": "/schemas/constructs/v1beta2/team/team.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "tenant_email_message",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/tenant_email_message/tenant_email_message.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "tenant_email_template",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/tenant_email_template/tenant_email_template.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "token",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/token/token.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "user",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/user/api.yml",
+    "core": true,
+    "extension": true
+  },
+  {
+    "construct": "view",
+    "version": "v1beta2",
+    "href": "/schemas/constructs/v1beta2/view/view.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "workspace",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/workspace/workspace.yaml",
+    "docs_href": "https://docs.meshery.io/concepts/logical/workspaces",
+    "core": true,
+    "extension": true
+  }
+]

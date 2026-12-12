@@ -19,6 +19,7 @@ properties:
   id:
     $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
     description: Unique identifier for the invitation, also used as the invitation code.
+    readOnly: true
     x-go-name: ID
     x-oapi-codegen-extra-tags:
       db: id
@@ -27,6 +28,7 @@ properties:
     $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
     description: ID of the user who created the invitation. Tracks who created the
       invitation for auditing purposes.
+    readOnly: true
     x-go-name: Owner
     x-oapi-codegen-extra-tags:
       db: owner
@@ -52,11 +54,13 @@ properties:
     maxLength: 5000
   emails:
     type: array
+    nullable: true
     description: Email addresses or patterns for which the invitation is valid. Null
       means the invitation is valid for any email address.
     x-go-type: pq.StringArray
     x-go-type-import:
       path: github.com/lib/pq
+    x-go-type-skip-optional-pointer: true
     items:
       type: string
       pattern: ^([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-z]{2,}|@[a-zA-Z0-9.-]+\.[a-z]{2,})$
@@ -66,6 +70,7 @@ properties:
   orgId:
     $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
     description: ID of the organization to which the user is invited.
+    readOnly: true
     x-go-name: OrgID
     x-oapi-codegen-extra-tags:
       db: org_id
@@ -73,6 +78,7 @@ properties:
   expiresAt:
     type: string
     format: date-time
+    nullable: true
     description: Timestamp when the invitation expires, if applicable. Null or empty
       means the invitation does not expire.
     x-oapi-codegen-extra-tags:
@@ -85,11 +91,13 @@ properties:
     minimum: 0
   acceptedBy:
     type: array
+    readOnly: true
     description: List of user ids that have already accepted the invitation. Empty
       means the invitation has not been used yet.
     x-go-type: pq.StringArray
     x-go-type-import:
       path: github.com/lib/pq
+    x-go-type-skip-optional-pointer: true
     items:
       type: string
     x-oapi-codegen-extra-tags:
@@ -115,6 +123,27 @@ properties:
     items:
       type: string
       description: Team identifier the invited user is added to on acceptance.
+  acceptanceOutcome:
+    $ref: './api.yml#/components/schemas/InvitationAcceptanceOutcome'
+    description: "Determines what accepting this invitation does for the accepting user, for new and existing accounts alike. direct_membership (the default, and the behavior of every invitation that omits this property) adds the user to the inviting organization. child_organization creates a new child organization for the user whose parent is always the inviting organization; the child follows the standard organization-creation procedure (a My Team team, a My Workspace workspace, and the accepting user as its owner with organization administrator privileges). The child's display name is set by childOrganizationName when present and non-empty; otherwise it defaults to \"My Organization\". With child_organization the invitation's roles and teams apply in the child organization, not in the inviting organization."
+    x-go-type: InvitationAcceptanceOutcome
+    x-oapi-codegen-extra-tags:
+      db: acceptance_outcome
+      json: acceptanceOutcome
+  childOrganizationBranding:
+    $ref: './api.yml#/components/schemas/InvitationChildOrganizationBranding'
+    description: "Determines what branding a child organization created by accepting this invitation starts with. Applies only when acceptanceOutcome is child_organization; ignored otherwise. parent (the default, including every invitation that omits this property) copies the inviting organization's branding into the child at creation: theme (logos and colors), authentication-page branding, email branding (sender name, templates, and footer), links (including social profiles), and the authentication-page carousel setting. provider copies the provider organization's branding instead. none gives the child no branding of its own. Every copy is a snapshot: later changes to the source do not propagate, and the child's administrators can change its branding afterwards without affecting the source."
+    x-go-type: InvitationChildOrganizationBranding
+    x-oapi-codegen-extra-tags:
+      db: child_organization_branding
+      json: childOrganizationBranding
+  childOrganizationName:
+    type: string
+    maxLength: 255
+    description: "Display name for the child organization created when acceptanceOutcome is child_organization. Applies only when acceptanceOutcome is child_organization; ignored otherwise. When this property is omitted or empty, the child is named \"My Organization\". When present and non-empty, that string is the child organization's name at creation. Administrators can rename the child afterward."
+    x-oapi-codegen-extra-tags:
+      db: child_organization_name
+      json: childOrganizationName
   status:
     $ref: './api.yml#/components/schemas/InvitationStatus'
     description: Activation status of the invitation.
@@ -122,22 +151,29 @@ properties:
   createdAt:
     type: string
     format: date-time
+    readOnly: true
     description: Timestamp when the invitation was created.
+    x-go-type-skip-optional-pointer: true
     x-oapi-codegen-extra-tags:
       db: created_at
       json: createdAt
   updatedAt:
     type: string
     format: date-time
+    readOnly: true
     description: Timestamp when the invitation was last updated.
+    x-go-type-skip-optional-pointer: true
     x-oapi-codegen-extra-tags:
       db: updated_at
       json: updatedAt
   deletedAt:
     type: string
     format: date-time
+    readOnly: true
+    nullable: true
     description: Timestamp when the invitation was deleted, if applicable.
     x-go-type: core.NullTime
+    x-go-type-skip-optional-pointer: true
     x-go-type-import:
       path: github.com/meshery/schemas/models/core
     x-oapi-codegen-extra-tags:

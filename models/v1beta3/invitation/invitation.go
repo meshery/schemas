@@ -6,9 +6,23 @@ package invitation
 import (
 	"time"
 
+	"github.com/gofrs/uuid"
 	"github.com/lib/pq"
 	"github.com/meshery/schemas/models/core"
-	"github.com/gofrs/uuid"
+	openapi_types "github.com/oapi-codegen/runtime/types"
+)
+
+// Defines values for InvitationAcceptanceOutcome.
+const (
+	ChildOrganization InvitationAcceptanceOutcome = "child_organization"
+	DirectMembership  InvitationAcceptanceOutcome = "direct_membership"
+)
+
+// Defines values for InvitationChildOrganizationBranding.
+const (
+	None     InvitationChildOrganizationBranding = "none"
+	Parent   InvitationChildOrganizationBranding = "parent"
+	Provider InvitationChildOrganizationBranding = "provider"
 )
 
 // Defines values for InvitationStatus.
@@ -19,8 +33,17 @@ const (
 
 // Invitation Invitation entity schema.
 type Invitation struct {
+	// AcceptanceOutcome Outcome of accepting an invitation. direct_membership adds the accepting user to the inviting organization; child_organization creates a new child organization of the inviting organization for the accepting user.
+	AcceptanceOutcome *InvitationAcceptanceOutcome `db:"acceptance_outcome" json:"acceptanceOutcome" yaml:"acceptanceOutcome,omitempty"`
+
 	// AcceptedBy List of user ids that have already accepted the invitation. Empty means the invitation has not been used yet.
 	AcceptedBy pq.StringArray `db:"accepted_by" json:"acceptedBy" yaml:"acceptedBy"`
+
+	// ChildOrganizationBranding Branding a child organization created through an invitation starts with: parent (default) copies the inviting organization's branding, provider copies the provider organization's branding, none gives the child no branding of its own. A snapshot taken at creation.
+	ChildOrganizationBranding *InvitationChildOrganizationBranding `db:"child_organization_branding" json:"childOrganizationBranding" yaml:"childOrganizationBranding,omitempty"`
+
+	// ChildOrganizationName Display name for the child organization created when acceptanceOutcome is child_organization. Applies only when acceptanceOutcome is child_organization; ignored otherwise. When this property is omitted or empty, the child is named "My Organization". When present and non-empty, that string is the child organization's name at creation. Administrators can rename the child afterward.
+	ChildOrganizationName *string `db:"child_organization_name" json:"childOrganizationName" yaml:"childOrganizationName"`
 
 	// CreatedAt Timestamp when the invitation was created.
 	CreatedAt time.Time `db:"created_at" json:"createdAt" yaml:"createdAt"`
@@ -68,13 +91,28 @@ type Invitation struct {
 	UpdatedAt time.Time `db:"updated_at" json:"updatedAt" yaml:"updatedAt"`
 }
 
+// InvitationAcceptanceOutcome Outcome of accepting an invitation. direct_membership adds the accepting user to the inviting organization; child_organization creates a new child organization of the inviting organization for the accepting user.
+type InvitationAcceptanceOutcome string
+
+// InvitationChildOrganizationBranding Branding a child organization created through an invitation starts with: parent (default) copies the inviting organization's branding, provider copies the provider organization's branding, none gives the child no branding of its own. A snapshot taken at creation.
+type InvitationChildOrganizationBranding string
+
 // InvitationPayload Payload for creating or updating an invitation.
 type InvitationPayload struct {
-	// Description Description of the invitation.
-	Description string `json:"description" yaml:"description"`
+	// AcceptanceOutcome Outcome of accepting an invitation. direct_membership adds the accepting user to the inviting organization; child_organization creates a new child organization of the inviting organization for the accepting user.
+	AcceptanceOutcome *InvitationAcceptanceOutcome `db:"acceptance_outcome" json:"acceptanceOutcome,omitempty" yaml:"acceptanceOutcome,omitempty"`
 
-	// Emails Email addresses or patterns this invitation is valid for.
-	Emails pq.StringArray `json:"emails" yaml:"emails"`
+	// ChildOrganizationBranding Branding a child organization created through an invitation starts with: parent (default) copies the inviting organization's branding, provider copies the provider organization's branding, none gives the child no branding of its own. A snapshot taken at creation.
+	ChildOrganizationBranding *InvitationChildOrganizationBranding `db:"child_organization_branding" json:"childOrganizationBranding,omitempty" yaml:"childOrganizationBranding,omitempty"`
+
+	// ChildOrganizationName Display name for the child organization created when acceptanceOutcome is child_organization. Applies only when acceptanceOutcome is child_organization; ignored otherwise. When this property is omitted or empty, the child is named "My Organization". When present and non-empty, that string is the child organization's name at creation. Administrators can rename the child afterward.
+	ChildOrganizationName *string `db:"child_organization_name" json:"childOrganizationName,omitempty" yaml:"childOrganizationName,omitempty"`
+
+	// Description Description of the invitation. Optional; omitting it stores an empty description.
+	Description *string `json:"description,omitempty" yaml:"description,omitempty"`
+
+	// Emails Email addresses or patterns this invitation is valid for. Optional; omitting it or sending an empty list means any email address may accept the invitation.
+	Emails *pq.StringArray `json:"emails,omitempty" yaml:"emails,omitempty"`
 
 	// ExpiresAt Timestamp when the invitation expires, if applicable.
 	ExpiresAt *time.Time `db:"expires_at" json:"expiresAt,omitempty" yaml:"expiresAt,omitempty"`
@@ -97,14 +135,14 @@ type InvitationPayload struct {
 	// Quota Quota for the invitation; limits the number of users that can accept it.
 	Quota *int `json:"quota,omitempty" yaml:"quota,omitempty"`
 
-	// Roles Roles that the user will have when accepting the invitation.
-	Roles pq.StringArray `json:"roles" yaml:"roles"`
+	// Roles Roles that the user will have when accepting the invitation. Optional; omitting it or sending an empty list grants no roles.
+	Roles *pq.StringArray `json:"roles,omitempty" yaml:"roles,omitempty"`
 
 	// Status Status of the invitation, where enabled means the invitation is active and can be used, disabled means the invitation is no longer valid and is temporarily inactive. Disabled invitations can be re-enabled later.
 	Status InvitationStatus `json:"status" yaml:"status"`
 
-	// Teams Teams that the user will be added to when accepting the invitation.
-	Teams pq.StringArray `json:"teams" yaml:"teams"`
+	// Teams Teams that the user will be added to when accepting the invitation. Optional; omitting it or sending an empty list adds the user to no teams.
+	Teams *pq.StringArray `json:"teams,omitempty" yaml:"teams,omitempty"`
 }
 
 // InvitationStatus Status of the invitation, where enabled means the invitation is active and can be used, disabled means the invitation is no longer valid and is temporarily inactive. Disabled invitations can be re-enabled later.
@@ -125,8 +163,56 @@ type InvitationsPage struct {
 	TotalCount int `json:"totalCount" yaml:"totalCount"`
 }
 
+// SignupData A signup request record as persisted in the signup_data table. Captures the requester's identity, the product form the request originated from (for example playground, meshmap, docker-extension), the moderation status, and the tracking task created for the request. Also embedded in signup webhook and notification payloads, where only a subset of fields may be populated.
+type SignupData struct {
+	CreatedAt core.Time `db:"created_at" json:"createdAt,omitempty" yaml:"createdAt,omitempty"`
+
+	// Email Email address of the requester.
+	Email *openapi_types.Email `db:"email" json:"email,omitempty" yaml:"email,omitempty"`
+
+	// FirstName First name of the requester.
+	FirstName *string `db:"first_name" json:"firstName,omitempty" yaml:"firstName,omitempty"`
+
+	// FormType Product form the signup request originated from. Known values include playground, meshmap, docker-extension, epsma-book, content, contact and event; the set is open-ended.
+	FormType *string `db:"form_type" json:"formType,omitempty" yaml:"formType,omitempty"`
+
+	// Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	ID *core.Uuid `db:"id" json:"id,omitempty" yaml:"id,omitempty"`
+
+	// LastName Last name of the requester.
+	LastName *string `db:"last_name" json:"lastName,omitempty" yaml:"lastName,omitempty"`
+
+	// Occupation Occupation stated by the requester.
+	Occupation *string `db:"occupation" json:"occupation,omitempty" yaml:"occupation,omitempty"`
+
+	// Organization Organization stated by the requester.
+	Organization *string `db:"organization" json:"organization,omitempty" yaml:"organization,omitempty"`
+
+	// Role Role stated by the requester within their organization.
+	Role *string `db:"role" json:"role,omitempty" yaml:"role,omitempty"`
+
+	// Status Moderation status of the signup request.
+	Status *string `db:"status" json:"status,omitempty" yaml:"status,omitempty"`
+
+	// TaskID Identifier of the tracking task created for this request in the external task system.
+	TaskID *string `db:"task_id" json:"taskId,omitempty" yaml:"taskId,omitempty"`
+
+	// TaskLink Link to the tracking task created for this request.
+	TaskLink  *string   `db:"task_link" json:"taskLink,omitempty" yaml:"taskLink,omitempty"`
+	UpdatedAt core.Time `db:"updated_at" json:"updatedAt,omitempty" yaml:"updatedAt,omitempty"`
+}
+
 // SignupRequest A signup request submitted for organization access.
 type SignupRequest map[string]interface{}
+
+// SignupRequestNotification Notification about the most recent signup request awaiting moderator action, served by getSignupRequestNotification.
+type SignupRequestNotification struct {
+	// PreProcessed Whether the signup request was automatically processed before moderator review.
+	PreProcessed bool `json:"preProcessed" yaml:"preProcessed"`
+
+	// SignupData A signup request record as persisted in the signup_data table. Captures the requester's identity, the product form the request originated from (for example playground, meshmap, docker-extension), the moderation status, and the tracking task created for the request. Also embedded in signup webhook and notification payloads, where only a subset of fields may be populated.
+	SignupData SignupData `json:"signupData" yaml:"signupData"`
+}
 
 // SignupRequestsPage Paginated list of signup requests.
 type SignupRequestsPage struct {
@@ -143,6 +229,15 @@ type SignupRequestsPage struct {
 	TotalCount int `json:"totalCount" yaml:"totalCount"`
 }
 
+// SignupWebhookPayload Outbound webhook body that Cloud POSTs to the configured signup and entitlement webhooks (WEBHOOK_SIGNUP_REQUEST, WEBHOOK_KANVAS_ENTITLEMENT) when a signup request is processed. Emitted by Cloud; not served by any Cloud endpoint.
+type SignupWebhookPayload struct {
+	// NewUser Whether the requester is a newly created user.
+	NewUser bool `json:"newUser" yaml:"newUser"`
+
+	// SignupData A signup request record as persisted in the signup_data table. Captures the requester's identity, the product form the request originated from (for example playground, meshmap, docker-extension), the moderation status, and the tracking task created for the request. Also embedded in signup webhook and notification payloads, where only a subset of fields may be populated.
+	SignupData SignupData `json:"signupData" yaml:"signupData"`
+}
+
 // Uuid A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 type Uuid = core.Uuid
 
@@ -151,3 +246,48 @@ type InvitationId = uuid.UUID
 
 // OrgId defines model for orgId.
 type OrgId = uuid.UUID
+
+// SignupEmail defines model for signupEmail.
+type SignupEmail = openapi_types.Email
+
+// SignupFirstName defines model for signupFirstName.
+type SignupFirstName = string
+
+// SignupFormType defines model for signupFormType.
+type SignupFormType = string
+
+// SignupLastName defines model for signupLastName.
+type SignupLastName = string
+
+// SignupOccupation defines model for signupOccupation.
+type SignupOccupation = string
+
+// SignupOrganization defines model for signupOrganization.
+type SignupOrganization = string
+
+// SignupRequestId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+type SignupRequestId = Uuid
+
+// SignupRole defines model for signupRole.
+type SignupRole = string
+
+// SignupStatus defines model for signupStatus.
+type SignupStatus = string
+
+// SignupTaskId defines model for signupTaskId.
+type SignupTaskId = string
+
+// SignupTaskLink defines model for signupTaskLink.
+type SignupTaskLink = string
+
+// CoreMeshkitError400 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError400 = core.MeshkitError
+
+// CoreMeshkitError403 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError403 = core.MeshkitError
+
+// CoreMeshkitError404 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError404 = core.MeshkitError
+
+// CoreMeshkitError500 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError500 = core.MeshkitError

@@ -33,6 +33,8 @@ components:
       $ref: "../../v1alpha1/core/api.yml#/components/responses/400"
     401:
       $ref: "../../v1alpha1/core/api.yml#/components/responses/401"
+    403:
+      $ref: "../../v1alpha1/core/api.yml#/components/responses/403"
     404:
       $ref: "../../v1alpha1/core/api.yml#/components/responses/404"
     500:
@@ -65,7 +67,7 @@ components:
     order:
       $ref: ../../v1alpha1/core/api.yml#/components/parameters/order
     page:
-      $ref: ../../v1alpha1/core/api.yml#/components/parameters/page
+      $ref: ../core/api.yml#/components/parameters/page
     pageSize:
       $ref: ../core/api.yml#/components/parameters/pageSize
     pagesize:
@@ -74,7 +76,7 @@ components:
       description: Get responses by pagesize. Deprecated alias of pageSize.
       deprecated: true
       schema:
-        type: string
+        type: integer
 
   securitySchemes:
     jwt:
@@ -279,7 +281,7 @@ components:
 paths:
   /api/identity/orgs/{orgId}/teams:
     get:
-      x-internal: ["cloud", "meshery"]
+      x-internal: ["cloud"]
       tags:
         - teams
       operationId: getTeams
@@ -306,7 +308,7 @@ paths:
         "500":
           $ref: "#/components/responses/500"
     post:
-      x-internal: ["cloud", "meshery"]
+      x-internal: ["cloud"]
       tags:
         - teams
       operationId: createTeam
@@ -327,6 +329,8 @@ paths:
           $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -334,7 +338,7 @@ paths:
 
   /api/identity/orgs/{orgId}/teams/{teamId}:
     get:
-      x-internal: ["cloud", "meshery"]
+      x-internal: ["cloud"]
       tags:
         - teams
       operationId: getTeamById
@@ -354,12 +358,14 @@ paths:
           $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
         "500":
           $ref: "#/components/responses/500"
     put:
-      x-internal: ["cloud", "meshery"]
+      x-internal: ["cloud"]
       tags:
         - teams
       operationId: updateTeam
@@ -381,12 +387,14 @@ paths:
           $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
         "500":
           $ref: "#/components/responses/500"
     delete:
-      x-internal: ["cloud", "meshery"]
+      x-internal: ["cloud"]
       tags:
         - teams
       operationId: deleteTeam
@@ -402,6 +410,8 @@ paths:
           $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -409,7 +419,7 @@ paths:
 
   /api/identity/teams/{teamId}/users:
     get:
-      x-internal: ["cloud", "meshery"]
+      x-internal: ["cloud"]
       tags:
         - teams
       operationId: getTeamUsers
@@ -424,15 +434,21 @@ paths:
         - $ref: "#/components/parameters/pagesize"
       responses:
         "200":
-          description: Team users mapping
+          description: Team members with their roles
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/UsersTeamsMappingPage"
+                # The deployed handler (GetUsersOfTeam) serves the
+                # TeamMembersPage projection - user rows with role names
+                # under `data` - not raw users-teams mappings
+                # (schema/handler parity).
+                $ref: "#/components/schemas/TeamMembersPage"
         "400":
           $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -440,7 +456,7 @@ paths:
 
   /api/identity/orgs/{orgId}/teams/{teamId}/users/{userId}:
     post:
-      x-internal: ["cloud", "meshery"]
+      x-internal: ["cloud"]
       tags:
         - teams
       operationId: addUserToTeam
@@ -461,12 +477,14 @@ paths:
           $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
         "500":
           $ref: "#/components/responses/500"
     delete:
-      x-internal: ["cloud", "meshery"]
+      x-internal: ["cloud"]
       tags:
         - teams
       operationId: removeUserFromTeam
@@ -483,6 +501,8 @@ paths:
           $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -490,7 +510,7 @@ paths:
 
   /api/identity/orgs/{orgId}/teams/{teamId}/users:
     get:
-      x-internal: ["cloud", "meshery"]
+      x-internal: ["cloud"]
       tags:
         - teams
       operationId: listUsersNotInTeam
@@ -514,6 +534,8 @@ paths:
           $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
         "500":

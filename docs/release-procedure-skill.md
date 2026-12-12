@@ -16,13 +16,13 @@ The skill will guide you through the proper release procedure.
 
 Releasing meshery/schemas requires strict adherence to procedure:
 
-1. **Wait for `generate-artifacts-from-schemas.yml` to finish** — This workflow generates the repo's Go and TypeScript artifacts and normally self-commits them back to `master`. Releases without that completed artifact pass are incomplete.
+1. **Wait for `generate-artifacts-from-schemas.yml` to finish** - This workflow generates the repo's Go and TypeScript artifacts and normally self-commits them back to `master`. Releases without that completed artifact pass are incomplete.
 
-2. **Wait for `release-drafter.yml` after the artifact self-commit** — Release drafter must refresh the draft release from the final `master` head, not from the pre-artifact commit.
+2. **Wait for `release-drafter.yml` after the artifact self-commit** - Release drafter must refresh the draft release from the final `master` head, not from the pre-artifact commit.
 
-3. **Let `publish-schemas.yml` handle npm publication** — Publishing the GitHub release triggers the repo's publication workflow, which performs the npm publish through automation.
+3. **Let `publish-schemas.yml` handle npm publication** - Publishing the GitHub release triggers the repo's publication workflow, which performs the npm publish through automation.
 
-4. **Use release automation end-to-end** — Manual release creation or manual npm publishing bypasses required automation and can publish stale bundles.
+4. **Use release automation end-to-end** - Manual release creation or manual npm publishing bypasses required automation and can publish stale bundles.
 
 ## Procedure Overview
 
@@ -178,13 +178,23 @@ Common issues:
 - Dependency installation failures (Node/Go)
 - oapi-codegen not found (check PATH in workflow)
 - Git auth issues (check MESHERY_CI token)
+- `GH006: Protected branch update failed ... Required status check "PR must be raised via no-mistakes" is expected` on a workflow's commit-back step. `master` requires that check, so a workflow can push to it only with a token that bypasses branch protection (`MESHERY_CI` or `GH_ACCESS_TOKEN`). `stefanzweifel/git-auto-commit-action@v7` has no `token` input; it pushes with whatever credential `actions/checkout` persisted, so the token must be set on the checkout step, not on the commit step.
+
+If `publish-npm-package.yml` fails after its `npm publish` step succeeded, the package is already on npm and must not be republished. Re-running the failed run would attempt the same version again and fail. Instead, run the jobs that were skipped:
+
+```bash
+gh workflow run notify-dependents.yml -f release_version=<TAG>
+gh workflow run publish-openapi-docs.yml
+```
+
+The rejected commit-back also leaves `package.json` and `package-lock.json` on `master` at the previous version. Do not push that bump to `master` by hand. Every publish sets the version from the release tag (`npm version <TAG> --allow-same-version`) before it builds, so the stale value affects no published artifact, and the next release's commit-back brings `master` forward.
 
 Contact the team if the error is not obvious.
 
 ## References
 
-- **CLAUDE.md** - "Release Procedure" section with detailed guidelines
-- **AGENTS.md** - "Release Procedure" section with detailed guidelines
+- **[`release-procedure.md`](release-procedure.md)** - full release flow, What NOT to Do list, and versioning policy
+- **AGENTS.md** - "Release Procedure" summary in the top-level agent instructions (`CLAUDE.md` is a symlink to it)
 - **Workflows**:
   - `.github/workflows/generate-artifacts-from-schemas.yml` - Generates artifacts
   - `.github/workflows/release-drafter.yml` - Creates draft release

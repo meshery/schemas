@@ -6,10 +6,17 @@ package connection
 import (
 	"time"
 
+	"github.com/gofrs/uuid"
 	"github.com/meshery/schemas/models/core"
 	modelv1beta1 "github.com/meshery/schemas/models/v1beta1/model"
 	environmentv1beta3 "github.com/meshery/schemas/models/v1beta3/environment"
-	"github.com/gofrs/uuid"
+)
+
+// Defines values for ChromeProfileMappingReportState.
+const (
+	Cleared     ChromeProfileMappingReportState = "cleared"
+	NotReported ChromeProfileMappingReportState = "not_reported"
+	Reported    ChromeProfileMappingReportState = "reported"
 )
 
 // Defines values for ConnectionStatus.
@@ -24,17 +31,223 @@ const (
 	ConnectionStatusRegistered   ConnectionStatus = "registered"
 )
 
+// Defines values for ConnectionActionRequestAction.
+const (
+	SetMeshsyncMode ConnectionActionRequestAction = "setMeshsyncMode"
+)
+
+// Defines values for ConnectionActionRequestMode.
+const (
+	Embedded ConnectionActionRequestMode = "embedded"
+	Operator ConnectionActionRequestMode = "operator"
+)
+
+// Defines values for ConnectionRegistrationEventStatus.
+const (
+	ConnectionRegistrationEventStatusConnect    ConnectionRegistrationEventStatus = "connect"
+	ConnectionRegistrationEventStatusDelete     ConnectionRegistrationEventStatus = "delete"
+	ConnectionRegistrationEventStatusDisconnect ConnectionRegistrationEventStatus = "disconnect"
+	ConnectionRegistrationEventStatusDiscovery  ConnectionRegistrationEventStatus = "discovery"
+	ConnectionRegistrationEventStatusExit       ConnectionRegistrationEventStatus = "exit"
+	ConnectionRegistrationEventStatusIgnore     ConnectionRegistrationEventStatus = "ignore"
+	ConnectionRegistrationEventStatusInitialize ConnectionRegistrationEventStatus = "initialize"
+	ConnectionRegistrationEventStatusNoop       ConnectionRegistrationEventStatus = "noop"
+	ConnectionRegistrationEventStatusNotFound   ConnectionRegistrationEventStatus = "not found"
+	ConnectionRegistrationEventStatusRegister   ConnectionRegistrationEventStatus = "register"
+)
+
 // Defines values for ConnectionStatusValue.
 const (
-	ConnectionStatusValueConnected    ConnectionStatusValue = "connected"
-	ConnectionStatusValueDeleted      ConnectionStatusValue = "deleted"
-	ConnectionStatusValueDisconnected ConnectionStatusValue = "disconnected"
-	ConnectionStatusValueDiscovered   ConnectionStatusValue = "discovered"
-	ConnectionStatusValueIgnored      ConnectionStatusValue = "ignored"
-	ConnectionStatusValueMaintenance  ConnectionStatusValue = "maintenance"
-	ConnectionStatusValueNotFound     ConnectionStatusValue = "not found"
-	ConnectionStatusValueRegistered   ConnectionStatusValue = "registered"
+	Connected    ConnectionStatusValue = "connected"
+	Deleted      ConnectionStatusValue = "deleted"
+	Disconnected ConnectionStatusValue = "disconnected"
+	Discovered   ConnectionStatusValue = "discovered"
+	Ignored      ConnectionStatusValue = "ignored"
+	Maintenance  ConnectionStatusValue = "maintenance"
+	NotFound     ConnectionStatusValue = "not found"
+	Registered   ConnectionStatusValue = "registered"
 )
+
+// Defines values for CoreKind.
+const (
+	CoreKindGithub     CoreKind = "github"
+	CoreKindGrafana    CoreKind = "grafana"
+	CoreKindKubernetes CoreKind = "kubernetes"
+	CoreKindMeshery    CoreKind = "meshery"
+	CoreKindPrometheus CoreKind = "prometheus"
+)
+
+// Defines values for DestinationKind.
+const (
+	DestinationKindBlog      DestinationKind = "blog"
+	DestinationKindBluesky   DestinationKind = "bluesky"
+	DestinationKindFacebook  DestinationKind = "facebook"
+	DestinationKindGithub    DestinationKind = "github"
+	DestinationKindHn        DestinationKind = "hn"
+	DestinationKindInstagram DestinationKind = "instagram"
+	DestinationKindLinkedin  DestinationKind = "linkedin"
+	DestinationKindReddit    DestinationKind = "reddit"
+	DestinationKindSlack     DestinationKind = "slack"
+	DestinationKindTiktok    DestinationKind = "tiktok"
+	DestinationKindX         DestinationKind = "x"
+	DestinationKindYoutube   DestinationKind = "youtube"
+)
+
+// Defines values for GDriveCallbackError.
+const (
+	AccountIdentity          GDriveCallbackError = "account-identity"
+	AuthorizationFailed      GDriveCallbackError = "authorization-failed"
+	AuthorizationStale       GDriveCallbackError = "authorization-stale"
+	AuthorizationUnavailable GDriveCallbackError = "authorization-unavailable"
+	ConnectionFailed         GDriveCallbackError = "connection-failed"
+	DriveAccessNotGranted    GDriveCallbackError = "drive-access-not-granted"
+	OrganizationUnresolved   GDriveCallbackError = "organization-unresolved"
+)
+
+// Defines values for GDriveCallbackLandingGdriveConnected.
+const (
+	N1 GDriveCallbackLandingGdriveConnected = "1"
+)
+
+// Defines values for PlatformSessionIdentity.
+const (
+	PlatformSessionIdentityDrift   PlatformSessionIdentity = "drift"
+	PlatformSessionIdentityMissing PlatformSessionIdentity = "missing"
+	PlatformSessionIdentityOk      PlatformSessionIdentity = "ok"
+	PlatformSessionIdentityUnknown PlatformSessionIdentity = "unknown"
+)
+
+// Defines values for PlatformSessionState.
+const (
+	PlatformSessionStateSignedIn  PlatformSessionState = "signed_in"
+	PlatformSessionStateSignedOut PlatformSessionState = "signed_out"
+	PlatformSessionStateUnknown   PlatformSessionState = "unknown"
+)
+
+// ChromeProfileDirectory Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.
+type ChromeProfileDirectory = string
+
+// ChromeProfileMapping One Chrome profile the user registered and enabled for an app profile through the desktop app's mapping step (for example `chrome map`). A mapping record exists only for such a profile: a Chrome profile the app discovered but the user never registered is never sent or stored, and disabling or unmapping one drops it from the next full-replace report. Presence means registered and enabled; the shape has no "discovered", "unregistered", "enabled" or "disabled" state. Within one install a mapping is identified by (`appProfile.id`, `chromeProfile.directory`). Carries no cookie, token, credential or Google account email.
+type ChromeProfileMapping struct {
+	// AppProfile The desktop app's own profile that a Chrome profile is mapped to.
+	AppProfile ChromeProfileMappingAppProfile `json:"appProfile" yaml:"appProfile"`
+
+	// ChromeProfile The Chrome profile on the computer that was registered. The Google account email is never part of it.
+	ChromeProfile ChromeProfileMappingChromeProfile `json:"chromeProfile" yaml:"chromeProfile"`
+
+	// MappedAt When the user registered the mapping, as the install read its own clock.
+	MappedAt *time.Time `json:"mappedAt,omitempty" yaml:"mappedAt,omitempty"`
+
+	// MappedFor Which platforms a mapping serves. `isDefault` is `true` when the mapping applies to every platform that no other mapping of the same app profile names; then `platforms` is absent or empty. `isDefault` is `false` when the mapping serves only the listed platforms; then `platforms` lists at least one. Servers must refuse with `400` a `mappedFor` that breaks this rule, and store a default with `platforms` absent. Across the mappings of one app profile, overlap is legal and recorded as sent: two mappings may name the same platform and more than one may be `isDefault`; Cloud does not choose between them.
+	MappedFor ChromeProfileMappingScope `json:"mappedFor" yaml:"mappedFor"`
+
+	// UpdatedAt When the mapping last changed, as the install read its own clock.
+	UpdatedAt *time.Time `json:"updatedAt,omitempty" yaml:"updatedAt,omitempty"`
+}
+
+// ChromeProfileMappingAppProfile The desktop app's own profile that a Chrome profile is mapped to.
+type ChromeProfileMappingAppProfile struct {
+	// ID The id of the app profile, stable across renames and the same on every install of the user: when the app profile is a Cloud profile (the v1beta3 `profile` construct) it is that profile's id. Never an email address.
+	ID string `json:"id" yaml:"id"`
+
+	// Name The name the app profile has now. A rename changes only this. Never an email address.
+	Name *string `json:"name,omitempty" yaml:"name,omitempty"`
+}
+
+// ChromeProfileMappingChromeProfile The Chrome profile on the computer that was registered. The Google account email is never part of it.
+type ChromeProfileMappingChromeProfile struct {
+	// Directory Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.
+	Directory ChromeProfileDirectory `json:"directory" yaml:"directory"`
+
+	// DisplayName The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported.
+	DisplayName *string `json:"displayName,omitempty" yaml:"displayName,omitempty"`
+}
+
+// ChromeProfileMappingInstall One visible live desktop install and the Chrome profiles its user registered, one row per install even when it has no mappings. Nothing else of the desktop connection's metadata is shown here.
+type ChromeProfileMappingInstall struct {
+	// AppVersion Version of the desktop app, as the install registered it (`DesktopConnectionMetadata.appVersion`). Tells an install whose build predates the mappings report from one that has not reported yet.
+	AppVersion *string `json:"appVersion,omitempty" yaml:"appVersion,omitempty"`
+
+	// ClientName Identifier of the desktop app, as the install registered it (`DesktopConnectionMetadata.clientName`).
+	ClientName *string `json:"clientName,omitempty" yaml:"clientName,omitempty"`
+
+	// ComputerId The same digest as `DesktopConnectionMetadata.computerId`, shared by every install on one computer.
+	ComputerId *string `json:"computerId,omitempty" yaml:"computerId,omitempty"`
+
+	// ConnectionID The `desktop` connection of the install.
+	ConnectionID uuid.UUID `json:"connectionId" yaml:"connectionId"`
+	Hostname     *string   `json:"hostname,omitempty" yaml:"hostname,omitempty"`
+
+	// InstallationId Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.
+	InstallationID string `json:"installationId" yaml:"installationId"`
+
+	// LastSeenAt Server time of the connection's last registration or heartbeat.
+	LastSeenAt *time.Time `json:"lastSeenAt,omitempty" yaml:"lastSeenAt,omitempty"`
+
+	// Mappings Chrome profile mappings of one install, at most one per `appProfile.id` and `chromeProfile.directory`. Mappings with the same `appProfile.id` carry the same `appProfile.name`, and mappings with the same `chromeProfile.directory` carry the same `chromeProfile.displayName`; servers refuse a report that breaks either with `400`. Always an array, `[]` when empty, never `null`.
+	Mappings ChromeProfileMappingList `json:"mappings" yaml:"mappings"`
+
+	// OrganizationID The organization of the connection.
+	OrganizationID uuid.UUID `json:"organizationId" yaml:"organizationId"`
+	Os             *string   `json:"os,omitempty" yaml:"os,omitempty"`
+
+	// OwnerUserID The user who owns the install.
+	OwnerUserID uuid.UUID `json:"ownerUserId" yaml:"ownerUserId"`
+
+	// ReportState What the install last told Cloud about its mappings: `reported` (the last report listed at least one mapping), `cleared` (the last report was empty) or `not_reported` (the install never reported mappings). `not_reported` exactly when `chromeProfileMappingsReportedAt` is absent; otherwise `cleared` when the stored list is empty, else `reported`.
+	ReportState ChromeProfileMappingReportState `json:"reportState" yaml:"reportState"`
+
+	// ReportedAt Server time of the mappings report. Present exactly when `reportState` is `reported` or `cleared`, absent when it is `not_reported`.
+	ReportedAt *time.Time `json:"reportedAt,omitempty" yaml:"reportedAt,omitempty"`
+
+	// ConnectionStatusValue Connection Status Value
+	ConnectionStatusValue ConnectionStatusValue `json:"status" yaml:"status"`
+}
+
+// ChromeProfileMappingInstallPage Page of the visible desktop installs and their Chrome profile mappings.
+type ChromeProfileMappingInstallPage struct {
+	// Installs Installs on this page. Always an array, `[]` for an empty page, never `null`.
+	Installs []ChromeProfileMappingInstall `json:"installs" yaml:"installs"`
+
+	// Page Current page number.
+	Page int `json:"page" yaml:"page"`
+
+	// PageSize Number of elements per page.
+	PageSize int `json:"pageSize" yaml:"pageSize"`
+
+	// TotalCount Total number of installs on all pages.
+	TotalCount int `json:"totalCount" yaml:"totalCount"`
+}
+
+// ChromeProfileMappingList Chrome profile mappings of one install, at most one per `appProfile.id` and `chromeProfile.directory`. Mappings with the same `appProfile.id` carry the same `appProfile.name`, and mappings with the same `chromeProfile.directory` carry the same `chromeProfile.displayName`; servers refuse a report that breaks either with `400`. Always an array, `[]` when empty, never `null`.
+type ChromeProfileMappingList = []ChromeProfileMapping
+
+// ChromeProfileMappingRef Names one mapping of the same install by its identity. A reference that the install's current mappings do not hold reads as "no longer mapped": the sessions report and the mappings report are independent, so neither must precede the other, and the reference is stored as sent. The reader computes "no longer mapped" by looking up (`appProfileId`, `directory`) in the row of the same install in `getChromeProfileMappings`; no server field reports it.
+type ChromeProfileMappingRef struct {
+	// AppProfileID The `appProfile.id` of the mapping. Never an email address.
+	AppProfileID string `json:"appProfileId" yaml:"appProfileId"`
+
+	// Directory Chrome's profile directory name on the computer, for example `Default` or `Profile 3`. A bare folder name, never a path: it holds no `/`, `\`, `:` or `@` (a profile directory named for a Google account email is refused) and no control character, and is not `.` or `..` or only spaces. Servers must also refuse those values with `400`; the only-spaces rule is Cloud's check, as the pattern stays RE2- and ECMAScript-safe.
+	Directory ChromeProfileDirectory `json:"directory" yaml:"directory"`
+}
+
+// ChromeProfileMappingReportState What the install last told Cloud about its mappings: `reported` (the last report listed at least one mapping), `cleared` (the last report was empty) or `not_reported` (the install never reported mappings). `not_reported` exactly when `chromeProfileMappingsReportedAt` is absent; otherwise `cleared` when the stored list is empty, else `reported`.
+type ChromeProfileMappingReportState string
+
+// ChromeProfileMappingScope Which platforms a mapping serves. `isDefault` is `true` when the mapping applies to every platform that no other mapping of the same app profile names; then `platforms` is absent or empty. `isDefault` is `false` when the mapping serves only the listed platforms; then `platforms` lists at least one. Servers must refuse with `400` a `mappedFor` that breaks this rule, and store a default with `platforms` absent. Across the mappings of one app profile, overlap is legal and recorded as sent: two mappings may name the same platform and more than one may be `isDefault`; Cloud does not choose between them.
+type ChromeProfileMappingScope struct {
+	// IsDefault `true` for the default mapping of the app profile, which names no platform.
+	IsDefault bool `json:"isDefault" yaml:"isDefault"`
+
+	// Platforms The platforms this mapping serves. Absent or empty on the wire only when `isDefault` is `true` (stored and returned absent); at least one otherwise.
+	Platforms *[]PlatformSessionPlatform `json:"platforms,omitempty" yaml:"platforms,omitempty"`
+}
+
+// ChromeProfileMappingsReport The body a desktop install sends to report the Chrome profiles the user registered and enabled. It replaces the earlier report in full; an empty list clears it.
+type ChromeProfileMappingsReport struct {
+	// Mappings Chrome profile mappings of one install, at most one per `appProfile.id` and `chromeProfile.directory`. Mappings with the same `appProfile.id` carry the same `appProfile.name`, and mappings with the same `chromeProfile.directory` carry the same `chromeProfile.displayName`; servers refuse a report that breaks either with `400`. Always an array, `[]` when empty, never `null`.
+	Mappings ChromeProfileMappingList `json:"mappings" yaml:"mappings"`
+}
 
 // Connection Meshery Connections are managed and unmanaged resources that either through discovery or manual entry are tracked by Meshery. Learn more at https://docs.meshery.io/concepts/logical/connections
 type Connection struct {
@@ -45,21 +258,21 @@ type Connection struct {
 	Name string `db:"name" json:"name" yaml:"name"`
 
 	// Description Human-readable description of the connection and its purpose.
-	Description *string `db:"description" json:"description" yaml:"description"`
+	Description *string `db:"description" json:"description,omitempty" yaml:"description,omitempty"`
 
 	// Url URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL).
-	Url *string `db:"url" json:"url" yaml:"url"`
+	Url *string `db:"url" json:"url,omitempty" yaml:"url,omitempty"`
 
 	// CredentialId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	CredentialID *core.Uuid `db:"credential_id" json:"credentialId" yaml:"credentialId,omitempty"`
 
 	// ConnectionType Connection Type (platform, telemetry, collaboration)
-	ConnectionType string `db:"type" json:"type" yaml:"type"`
+	ConnectionType string `db:"type" gorm:"column:type" json:"type" yaml:"type"`
 
 	// SubType Connection Subtype (cloud, identity, metrics, chat, git, orchestration)
 	SubType string `db:"sub_type" json:"subType" yaml:"subType"`
 
-	// Kind Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github)
+	// Kind Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop)
 	Kind string `db:"kind" json:"kind" yaml:"kind"`
 
 	// ModelReference Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models
@@ -83,7 +296,7 @@ type Connection struct {
 	UpdatedAt core.Time  `db:"updated_at" json:"updatedAt" yaml:"updatedAt,omitempty"`
 
 	// DeletedAt SQL null Timestamp to handle null values of time.
-	DeletedAt core.NullTime `db:"deleted_at" json:"deletedAt" yaml:"deletedAt,omitempty"`
+	DeletedAt core.NullTime `db:"deleted_at" json:"deletedAt" yaml:"deletedAt"`
 
 	// Environments Associated environments for this connection
 	Environments []*environmentv1beta3.Environment `db:"-" gorm:"-" json:"environments,omitempty" yaml:"environments,omitempty"`
@@ -96,10 +309,28 @@ type Connection struct {
 
 	// TransitionMap Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition.
 	TransitionMap map[string][]ConnectionStateTransition `db:"-" gorm:"type:bytes;serializer:json" json:"transitionMap,omitempty" yaml:"transitionMap,omitempty"`
+
+	// OrganizationId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	OrganizationID core.Uuid `db:"organization_id" json:"organizationId" yaml:"organizationId"`
 }
 
 // ConnectionStatus Connection Status
 type ConnectionStatus string
+
+// ConnectionActionRequest A side-effecting operation to perform on a connection via POST /api/integrations/connections/{connectionId}/actions. The `action` field selects the operation; operation-specific fields carry its parameters. Unlike PUT (which updates resource fields), the server owns any resulting metadata merge and cluster-side effects.
+type ConnectionActionRequest struct {
+	// Action The operation to perform on the connection.
+	Action ConnectionActionRequestAction `json:"action" yaml:"action"`
+
+	// Mode Target MeshSync deployment mode. Required when `action` is `setMeshsyncMode`; the server redeploys MeshSync (operator vs embedded) for the connection's cluster.
+	Mode *ConnectionActionRequestMode `json:"mode,omitempty" yaml:"mode,omitempty"`
+}
+
+// ConnectionActionRequestAction The operation to perform on the connection.
+type ConnectionActionRequestAction string
+
+// ConnectionActionRequestMode Target MeshSync deployment mode. Required when `action` is `setMeshsyncMode`; the server redeploys MeshSync (operator vs embedded) for the connection's cluster.
+type ConnectionActionRequestMode string
 
 // ConnectionDefinition A connection definition is an uninitialized connection, authored per-model (in a model's `connections/` folder) and registered into the registry alongside components and relationships. It conforms to the connection schema; the dynamic, kind-specific shape is carried in `metadata`. The `model` association scopes the definition to its owning model.
 // type ConnectionDefinition — defined in manual helper file
@@ -184,7 +415,7 @@ type ConnectionPage struct {
 	StatusSummary *map[ConnectionStatusValue]int `json:"statusSummary,omitempty" yaml:"statusSummary,omitempty"`
 }
 
-// ConnectionPayload Payload for creating or updating a connection
+// ConnectionPayload Payload for creating or updating a connection. `organizationId` is not a client field. The server assigns it from the session organization.
 type ConnectionPayload struct {
 	// CredentialID Associated credential ID
 	CredentialID *uuid.UUID `json:"credentialId,omitempty" yaml:"credentialId,omitempty"`
@@ -217,6 +448,60 @@ type ConnectionPayload struct {
 	Type string `json:"type" yaml:"type"`
 }
 
+// ConnectionReachability Whether the system behind a connection answered an ad hoc connectivity probe. A probe is a point-in-time check of the connected system's endpoint; its result is never persisted with the connection. For example, probing a Kubernetes connection checks the cluster's API server.
+type ConnectionReachability = bool
+
+// ConnectionRegistrationBootstrap Response to an `initialize` registration event: the registry component definitions describing the kind's connection and credential, plus the tracker id for the registration process. Component definitions carry their RJSF form schema as a JSON-encoded string under `schema`.
+type ConnectionRegistrationBootstrap struct {
+	// Connection Registry component definition (`{Kind}Connection`) describing the connection, including its JSON-encoded `schema`.
+	Connection core.Map `json:"connection" yaml:"connection"`
+
+	// Credential Registry component definition (`{Kind}Credential`) describing the credential, including its JSON-encoded `schema`. Absent when the kind defines no credential component.
+	Credential core.Map `json:"credential,omitempty" yaml:"credential,omitempty"`
+
+	// Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	ID core.Uuid `json:"id" yaml:"id"`
+}
+
+// ConnectionRegistrationEvent Lifecycle event for the connection registration state machine (POST /api/integrations/connections/register). Unlike `ConnectionPayload`, only `kind` and `status` are always present: an `initialize` event carries just the kind, while `register` / `connect` events carry the connection details assembled so far.
+type ConnectionRegistrationEvent struct {
+	// CredentialId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	CredentialID *core.Uuid `json:"credentialId,omitempty" yaml:"credentialId,omitempty"`
+
+	// CredentialSecret Credential secret material for the connection.
+	CredentialSecret core.Map `json:"credentialSecret,omitempty" yaml:"credentialSecret,omitempty"`
+
+	// Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	ID *core.Uuid `json:"id,omitempty" yaml:"id,omitempty"`
+
+	// Kind Connection kind (e.g. `kubernetes`, `grafana`, `prometheus`).
+	Kind string `json:"kind" yaml:"kind"`
+
+	// Metadata Connection metadata gathered so far in the flow.
+	Metadata core.Map `json:"metadata,omitempty" yaml:"metadata,omitempty"`
+
+	// Model Registry model the connection's definition belongs to.
+	Model string `json:"model,omitempty" yaml:"model,omitempty"`
+
+	// Name Connection name.
+	Name string `json:"name,omitempty" yaml:"name,omitempty"`
+
+	// SkipCredentialVerification When true the server registers the connection without verifying the supplied credential first.
+	SkipCredentialVerification bool `json:"skipCredentialVerification" yaml:"skipCredentialVerification"`
+
+	// Status State-machine event to dispatch. `initialize` returns the registration bootstrap; every other event advances the tracked registration. `not found` is the machine's literal event name.
+	Status ConnectionRegistrationEventStatus `json:"status" yaml:"status"`
+
+	// SubType Connection sub-type.
+	SubType string `json:"subType,omitempty" yaml:"subType,omitempty"`
+
+	// Type Connection type.
+	Type string `json:"type,omitempty" yaml:"type,omitempty"`
+}
+
+// ConnectionRegistrationEventStatus State-machine event to dispatch. `initialize` returns the registration bootstrap; every other event advances the tracked registration. `not found` is the machine's literal event name.
+type ConnectionRegistrationEventStatus string
+
 // ConnectionStateTransition A single permissible state transition for a connection, describing the next reachable state and the meaning of that transition.
 type ConnectionStateTransition struct {
 	// ConnectionStatusValue Connection Status Value
@@ -238,6 +523,45 @@ type ConnectionStatusInfo struct {
 // ConnectionStatusValue Connection Status Value
 type ConnectionStatusValue string
 
+// ConnectionSummary Member-visible summary of a connection. Carries no credential, URL, description or metadata other than `lastSeenAt`.
+type ConnectionSummary struct {
+	// Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	ID core.Uuid `json:"id" yaml:"id"`
+
+	// Name Connection name.
+	Name string `json:"name" yaml:"name"`
+
+	// Kind Connection kind, for example `desktop`.
+	Kind string `json:"kind" yaml:"kind"`
+
+	// Owner A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	Owner *core.Uuid `json:"owner,omitempty" yaml:"owner,omitempty"`
+
+	// Status Connection status as read, for example `connected` or `disconnected`.
+	Status string `json:"status" yaml:"status"`
+
+	// LastSeenAt Time of the connection's last heartbeat (`metadata.lastSeenAt`). Null when it never sent one.
+	LastSeenAt *core.NullTime `json:"lastSeenAt" yaml:"lastSeenAt"`
+
+	// OrganizationId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	OrganizationID core.Uuid `json:"organizationId" yaml:"organizationId"`
+}
+
+// ConnectionSummaryPage Page of connection summaries.
+type ConnectionSummaryPage struct {
+	// Connections Connection summaries on this page.
+	Connections []ConnectionSummary `json:"connections" yaml:"connections"`
+
+	// TotalCount Total number of connections on all pages.
+	TotalCount int `json:"totalCount" yaml:"totalCount"`
+
+	// Page Current page number.
+	Page int `json:"page" yaml:"page"`
+
+	// PageSize Number of elements per page.
+	PageSize int `json:"pageSize" yaml:"pageSize"`
+}
+
 // ConnectionsStatusPage Paginated list of connection status counts
 type ConnectionsStatusPage struct {
 	// ConnectionsStatus List of status counts
@@ -250,6 +574,175 @@ type ConnectionsStatusPage struct {
 	PageSize int `json:"pageSize" yaml:"pageSize"`
 
 	// TotalCount Total number of status entries
+	TotalCount int `json:"totalCount" yaml:"totalCount"`
+}
+
+// CoreKind A core connection kind that receives bespoke, kind-specific handling in Meshery. The `kind` field itself remains an open-ended string; this names only the kinds with special behavior.
+type CoreKind string
+
+// DesktopChromeProfileMappings The report stored for one desktop install. Its `reportState` is `reported` or `cleared`, never `not_reported`: a stored report always has a `reportedAt`.
+type DesktopChromeProfileMappings struct {
+	// ConnectionID The `desktop` connection of the install.
+	ConnectionID uuid.UUID `json:"connectionId" yaml:"connectionId"`
+	Hostname     *string   `json:"hostname,omitempty" yaml:"hostname,omitempty"`
+
+	// InstallationId Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.
+	InstallationID string `json:"installationId" yaml:"installationId"`
+
+	// Mappings Chrome profile mappings of one install, at most one per `appProfile.id` and `chromeProfile.directory`. Mappings with the same `appProfile.id` carry the same `appProfile.name`, and mappings with the same `chromeProfile.directory` carry the same `chromeProfile.displayName`; servers refuse a report that breaks either with `400`. Always an array, `[]` when empty, never `null`.
+	Mappings ChromeProfileMappingList `json:"mappings" yaml:"mappings"`
+
+	// OrganizationID The organization of the connection.
+	OrganizationID uuid.UUID `json:"organizationId" yaml:"organizationId"`
+
+	// OwnerUserID The user who owns the install.
+	OwnerUserID uuid.UUID `json:"ownerUserId" yaml:"ownerUserId"`
+
+	// ReportState What the install last told Cloud about its mappings: `reported` (the last report listed at least one mapping), `cleared` (the last report was empty) or `not_reported` (the install never reported mappings). `not_reported` exactly when `chromeProfileMappingsReportedAt` is absent; otherwise `cleared` when the stored list is empty, else `reported`.
+	ReportState ChromeProfileMappingReportState `json:"reportState" yaml:"reportState"`
+
+	// ReportedAt Server time the report was stored.
+	ReportedAt time.Time `json:"reportedAt" yaml:"reportedAt"`
+}
+
+// DesktopConnectionMetadata Metadata of a `desktop` connection: a desktop app install that registered itself on every connect to Cloud. Servers implementing this contract must validate `metadata` against this schema when a registration has kind `desktop`. The deduplication key is (organization, owner, `installationId`). `lastSeenAt` is set by the server on registration and on each heartbeat. Servers must show this metadata in organization listings only to the connection's owner and to the organization's owner or an organization admin.
+type DesktopConnectionMetadata struct {
+	// AppVersion Version of the desktop app as `MAJOR.MINOR.PATCH` with an optional leading `v`, for example `v1.25.0`. Compared with the server's minimum for `clientName`.
+	AppVersion *string `json:"appVersion,omitempty" yaml:"appVersion,omitempty"`
+
+	// BuildSha Source revision the desktop app was built from.
+	BuildSha *string `json:"buildSha,omitempty" yaml:"buildSha,omitempty"`
+
+	// ChromeProfileMappings Chrome profile mappings of one install, at most one per `appProfile.id` and `chromeProfile.directory`. Mappings with the same `appProfile.id` carry the same `appProfile.name`, and mappings with the same `chromeProfile.directory` carry the same `chromeProfile.displayName`; servers refuse a report that breaks either with `400`. Always an array, `[]` when empty, never `null`.
+	ChromeProfileMappings *ChromeProfileMappingList `json:"chromeProfileMappings,omitempty" yaml:"chromeProfileMappings,omitempty"`
+
+	// ChromeProfileMappingsReportedAt Server time of the report in `chromeProfileMappings`. A value sent in a registration or an update is ignored, and the stored value is carried forward.
+	ChromeProfileMappingsReportedAt *time.Time `json:"chromeProfileMappingsReportedAt,omitempty" yaml:"chromeProfileMappingsReportedAt,omitempty"`
+
+	// ClientName Identifier of the desktop app, for example its product name, lowercase. A value, never a kind: it selects the server's minimum version for this client.
+	ClientName *string `json:"clientName,omitempty" yaml:"clientName,omitempty"`
+
+	// ComputerId Stable identifier of the computer the install runs on, shared by every install on that computer whoever signs in: the lowercase hex SHA-256 digest of a fixed, client-defined salt followed by the operating system's hardware identifier (for example the platform UUID on macOS). Clients must send only this digest, never the raw hardware identifier or a serial number. Absent when the client cannot read a hardware identifier.
+	ComputerId *string `json:"computerId,omitempty" yaml:"computerId,omitempty"`
+
+	// Hostname Host name of the machine.
+	Hostname *string `json:"hostname,omitempty" yaml:"hostname,omitempty"`
+
+	// InstallationId Stable identifier of a desktop app install: generated once on the install's first launch (a UUID is recommended), kept with the app's local state, and never derived from the host name, a process id or a hardware identifier. A reinstall that discards local state is a new install. It is the install part of the deduplication key.
+	InstallationId string `json:"installationId" yaml:"installationId"`
+
+	// LastSeenAt Server time of the last registration or heartbeat.
+	LastSeenAt *time.Time `json:"lastSeenAt,omitempty" yaml:"lastSeenAt,omitempty"`
+
+	// Os Operating system, for example `macos`.
+	Os *string `json:"os,omitempty" yaml:"os,omitempty"`
+
+	// OsVersion Operating system version, for example `26.0.1`.
+	OsVersion *string `json:"osVersion,omitempty" yaml:"osVersion,omitempty"`
+
+	// PlatformSessions Browser sign-ins of one install, at most one per platform and handle, handles compared case-insensitively.
+	PlatformSessions *PlatformSessionList `json:"platformSessions,omitempty" yaml:"platformSessions,omitempty"`
+
+	// PlatformSessionsReportedAt Server time of the report in `platformSessions`. A value sent in a registration or an update is ignored, and the stored value is carried forward.
+	PlatformSessionsReportedAt *time.Time `json:"platformSessionsReportedAt,omitempty" yaml:"platformSessionsReportedAt,omitempty"`
+
+	// TokenId Server-written id of the API token that authenticated the latest registration. Deregistering or deleting the connection revokes this token, unless another live connection of the same owner still links it. A value sent by the client is ignored.
+	TokenId *uuid.UUID `json:"tokenId,omitempty" yaml:"tokenId,omitempty"`
+}
+
+// DesktopPlatformSessions The report stored for one desktop install.
+type DesktopPlatformSessions struct {
+	// InstallationId Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.
+	InstallationId string `json:"installationId" yaml:"installationId"`
+
+	// ReportedAt Server time the report was stored.
+	ReportedAt time.Time `json:"reportedAt" yaml:"reportedAt"`
+
+	// Sessions Browser sign-ins of one install, at most one per platform and handle, handles compared case-insensitively.
+	Sessions PlatformSessionList `json:"sessions" yaml:"sessions"`
+}
+
+// DestinationKind A connection kind that names a publishing destination. A connection of this kind carries the destination's absolute https URL in `metadata.url` and references its secret through `credentialId`. The `kind` field itself remains an open-ended string.
+type DestinationKind string
+
+// GDriveCallbackError Reason on `/connect/gdrive?gdriveError=<reason>` when a Google Drive authorization attempt does not store a connection.
+type GDriveCallbackError string
+
+// GDriveCallbackLanding Query string of the `/connect/gdrive` landing that `startGDriveAuthorization` and `handleGDriveCallback` redirect to. Success sets `gdriveConnected=1` and `id`. Failure sets `gdriveError`.
+type GDriveCallbackLanding struct {
+	// GdriveConnected Set to `1` when a Google Drive connection was stored.
+	GdriveConnected *GDriveCallbackLandingGdriveConnected `json:"gdriveConnected,omitempty" yaml:"gdriveConnected,omitempty"`
+
+	// Id The stored connection id. Present only with `gdriveConnected=1`.
+	ID *uuid.UUID `json:"id,omitempty" yaml:"id,omitempty"`
+
+	// GdriveError Reason on `/connect/gdrive?gdriveError=<reason>` when a Google Drive authorization attempt does not store a connection.
+	GdriveError *GDriveCallbackError `json:"gdriveError,omitempty" yaml:"gdriveError,omitempty"`
+}
+
+// GDriveCallbackLandingGdriveConnected Set to `1` when a Google Drive connection was stored.
+type GDriveCallbackLandingGdriveConnected string
+
+// K8sContext Kubernetes-specific authentication context projected from a kubernetes connection and its credential. Connection metadata supplies the context identity (id, name, server, version, deployment type, instance and server IDs); the credential secret supplies the auth and cluster material. This is a response projection, not a stored table row.
+type K8sContext struct {
+	// Auth Authentication material for the context (token or kubeconfig reference), sourced from the connection's credential secret.
+	Auth core.Map `json:"auth,omitempty" yaml:"auth,omitempty"`
+
+	// Cluster Cluster definition for the context (certificate authority and server details), sourced from the connection's credential secret.
+	Cluster core.Map `json:"cluster,omitempty" yaml:"cluster,omitempty"`
+
+	// ConnectionId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	ConnectionID *core.Uuid `json:"connectionId,omitempty" yaml:"connectionId,omitempty"`
+
+	// CreatedAt Timestamp when the underlying connection was created.
+	CreatedAt time.Time `json:"createdAt,omitempty" yaml:"createdAt,omitempty"`
+
+	// CreatedBy A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	CreatedBy *core.Uuid `json:"createdBy,omitempty" yaml:"createdBy,omitempty"`
+
+	// DeploymentType How Meshery is deployed relative to the cluster (e.g. in_cluster, out_of_cluster).
+	DeploymentType string `json:"deploymentType" yaml:"deploymentType"`
+
+	// ID Stable identifier of the Kubernetes context, assigned when the context is registered. Not a UUID; carried in connection metadata.
+	ID string `json:"id,omitempty" yaml:"id,omitempty"`
+
+	// KubernetesServerId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	KubernetesServerID *core.Uuid `json:"kubernetesServerId,omitempty" yaml:"kubernetesServerId,omitempty"`
+
+	// MesheryInstanceId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	MesheryInstanceID *core.Uuid `json:"mesheryInstanceId,omitempty" yaml:"mesheryInstanceId,omitempty"`
+
+	// Name Human-readable name of the Kubernetes context.
+	Name string `json:"name,omitempty" yaml:"name,omitempty"`
+
+	// Owner A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	Owner *core.Uuid `json:"owner,omitempty" yaml:"owner,omitempty"`
+
+	// Reachable Whether the system behind a connection answered an ad hoc connectivity probe. A probe is a point-in-time check of the connected system's endpoint; its result is never persisted with the connection. For example, probing a Kubernetes connection checks the cluster's API server.
+	Reachable bool `json:"reachable" yaml:"reachable,omitempty"`
+
+	// Server API server URL of the Kubernetes cluster.
+	Server string `json:"server,omitempty" yaml:"server,omitempty"`
+
+	// UpdatedAt Timestamp when the underlying connection was last updated.
+	UpdatedAt time.Time `json:"updatedAt,omitempty" yaml:"updatedAt,omitempty"`
+
+	// Version Kubernetes server version of the cluster.
+	Version string `json:"version" yaml:"version"`
+}
+
+// K8sContextPage Paginated list of Kubernetes contexts.
+type K8sContextPage struct {
+	// Contexts Kubernetes contexts in this page.
+	Contexts []K8sContext `json:"contexts" yaml:"contexts"`
+
+	// Page Zero-based page index returned in this response.
+	Page int `json:"page" yaml:"page"`
+
+	// PageSize Maximum number of items returned on each page.
+	PageSize int `json:"pageSize" yaml:"pageSize"`
+
+	// TotalCount Total number of items across all pages.
 	TotalCount int `json:"totalCount" yaml:"totalCount"`
 }
 
@@ -307,6 +800,107 @@ type MesheryInstancePage struct {
 	TotalCount int `json:"totalCount" yaml:"totalCount"`
 }
 
+// PlatformSession One browser sign-in a desktop install checked: an account on a platform, whether it is signed in, when that was last verified, and where on the computer it lives. Carries no cookie, token, credential or Google account email.
+type PlatformSession struct {
+	// BlowhornProfile The name of the Blowhorn profile the account is mapped to on this computer. Never an email address. Kept for clients that predate `mapping`.
+	BlowhornProfile *string `json:"blowhornProfile,omitempty" yaml:"blowhornProfile,omitempty"`
+
+	// ChromeProfile The Chrome profile on the computer that holds the sign-in. The Google account email is never part of it.
+	ChromeProfile *PlatformSessionChromeProfile `json:"chromeProfile,omitempty" yaml:"chromeProfile,omitempty"`
+
+	// Handle The account handle on the platform, without a leading `@`. Never an email address. Absent when the check could not read it.
+	Handle *string `json:"handle,omitempty" yaml:"handle,omitempty"`
+
+	// Identity Whether the Chrome profile still shows the account the mapping expects: `ok`, `drift` (a different account), `missing` (nobody is signed in), or `unknown`.
+	Identity *PlatformSessionIdentity `json:"identity,omitempty" yaml:"identity,omitempty"`
+
+	// LastVerifiedAt When the install last checked this sign-in, as the install read it.
+	LastVerifiedAt time.Time `json:"lastVerifiedAt" yaml:"lastVerifiedAt"`
+
+	// Mapping Names one mapping of the same install by its identity. A reference that the install's current mappings do not hold reads as "no longer mapped": the sessions report and the mappings report are independent, so neither must precede the other, and the reference is stored as sent. The reader computes "no longer mapped" by looking up (`appProfileId`, `directory`) in the row of the same install in `getChromeProfileMappings`; no server field reports it.
+	Mapping *ChromeProfileMappingRef `json:"mapping,omitempty" yaml:"mapping,omitempty"`
+
+	// Platform A social platform whose sign-in lives in a browser session, lowercase, for example `x`, `linkedin` or `reddit`.
+	Platform PlatformSessionPlatform `json:"platform" yaml:"platform"`
+
+	// SocialConnectionId The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection.
+	SocialConnectionId *uuid.UUID `json:"socialConnectionId,omitempty" yaml:"socialConnectionId,omitempty"`
+
+	// State What the last session check read: `signed_in`, `signed_out`, or `unknown` when the check could not tell (the browser was busy, or the page did not answer).
+	State PlatformSessionState `json:"state" yaml:"state"`
+}
+
+// PlatformSessionChromeProfile The Chrome profile on the computer that holds the sign-in. The Google account email is never part of it.
+type PlatformSessionChromeProfile struct {
+	// Directory Chrome's profile directory name, for example `Profile 1`.
+	Directory string `json:"directory" yaml:"directory"`
+
+	// DisplayName The name Chrome shows for the profile. Never an email address, so a name that holds an `@` is not reported.
+	DisplayName *string `json:"displayName,omitempty" yaml:"displayName,omitempty"`
+}
+
+// PlatformSessionHost The computer a session was reported from. Nothing else of the desktop connection's metadata is shown here.
+type PlatformSessionHost struct {
+	// ConnectionId The `desktop` connection of the install.
+	ConnectionId uuid.UUID `json:"connectionId" yaml:"connectionId"`
+	Hostname     *string   `json:"hostname,omitempty" yaml:"hostname,omitempty"`
+
+	// InstallationId Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.
+	InstallationId string `json:"installationId" yaml:"installationId"`
+
+	// LastSeenAt Server time of the connection's last registration or heartbeat.
+	LastSeenAt *time.Time `json:"lastSeenAt,omitempty" yaml:"lastSeenAt,omitempty"`
+	Os         *string    `json:"os,omitempty" yaml:"os,omitempty"`
+
+	// ReportedAt Server time the install's report was stored.
+	ReportedAt *time.Time `json:"reportedAt,omitempty" yaml:"reportedAt,omitempty"`
+
+	// ConnectionStatusValue Connection Status Value
+	ConnectionStatusValue ConnectionStatusValue `json:"status" yaml:"status"`
+}
+
+// PlatformSessionIdentity Whether the Chrome profile still shows the account the mapping expects: `ok`, `drift` (a different account), `missing` (nobody is signed in), or `unknown`.
+type PlatformSessionIdentity string
+
+// PlatformSessionList Browser sign-ins of one install, at most one per platform and handle, handles compared case-insensitively.
+type PlatformSessionList = []PlatformSession
+
+// PlatformSessionLocation One account signed in on one computer.
+type PlatformSessionLocation struct {
+	// Desktop The computer a session was reported from. Nothing else of the desktop connection's metadata is shown here.
+	Desktop PlatformSessionHost `json:"desktop" yaml:"desktop"`
+
+	// Session One browser sign-in a desktop install checked: an account on a platform, whether it is signed in, when that was last verified, and where on the computer it lives. Carries no cookie, token, credential or Google account email.
+	Session PlatformSession `json:"session" yaml:"session"`
+}
+
+// PlatformSessionLocationPage Page of the places matching accounts are signed in.
+type PlatformSessionLocationPage struct {
+	// Locations Matches on this page.
+	Locations []PlatformSessionLocation `json:"locations" yaml:"locations"`
+
+	// Page Current page number.
+	Page int `json:"page" yaml:"page"`
+
+	// PageSize Number of elements per page.
+	PageSize int `json:"pageSize" yaml:"pageSize"`
+
+	// TotalCount Total number of matches on all pages.
+	TotalCount int `json:"totalCount" yaml:"totalCount"`
+}
+
+// PlatformSessionPlatform A social platform whose sign-in lives in a browser session, lowercase, for example `x`, `linkedin` or `reddit`.
+type PlatformSessionPlatform = string
+
+// PlatformSessionState What the last session check read: `signed_in`, `signed_out`, or `unknown` when the check could not tell (the browser was busy, or the page did not answer).
+type PlatformSessionState string
+
+// PlatformSessionsReport The body a desktop install sends to report its browser sign-ins. It replaces the earlier report in full.
+type PlatformSessionsReport struct {
+	// Sessions Browser sign-ins of one install, at most one per platform and handle, handles compared case-insensitively.
+	Sessions PlatformSessionList `json:"sessions" yaml:"sessions"`
+}
+
 // ConnectionDefinitionId defines model for connectionDefinitionId.
 type ConnectionDefinitionId = uuid.UUID
 
@@ -316,8 +910,27 @@ type ConnectionId = uuid.UUID
 // ConnectionKind defines model for connectionKind.
 type ConnectionKind = string
 
+// CurrentOrgId defines model for currentOrgId.
+type CurrentOrgId = string
+
 // EnvironmentId defines model for environmentId.
 type EnvironmentId = uuid.UUID
+
+// GdriveCode defines model for gdriveCode.
+type GdriveCode = string
+
+// GdriveProviderError defines model for gdriveProviderError.
+type GdriveProviderError = string
+
+// GdriveScope defines model for gdriveScope.
+type GdriveScope = string
+
+// GdriveState defines model for gdriveState.
+type GdriveState = string
+
+// InstallationId Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.
+// InstallationId defines model for installationId.
+type InstallationId = string
 
 // MesheryServerId defines model for mesheryServerId.
 type MesheryServerId = uuid.UUID
@@ -336,3 +949,15 @@ type PageSize = int
 
 // Search defines model for search.
 type Search = string
+
+// CoreMeshkitError403 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError403 = core.MeshkitError
+
+// CoreMeshkitError409 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError409 = core.MeshkitError
+
+// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError429 = core.MeshkitError
+
+// CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
+type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError

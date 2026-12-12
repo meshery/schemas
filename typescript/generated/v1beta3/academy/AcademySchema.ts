@@ -4091,6 +4091,7 @@ const AcademySchema: Record<string, unknown> = {
                               "x-go-type-import": {
                                 "path": "github.com/gofrs/uuid"
                               },
+                              "readOnly": true,
                               "x-go-name": "ID",
                               "x-oapi-codegen-extra-tags": {
                                 "db": "id",
@@ -4105,6 +4106,7 @@ const AcademySchema: Record<string, unknown> = {
                               "x-go-type-import": {
                                 "path": "github.com/gofrs/uuid"
                               },
+                              "readOnly": true,
                               "x-go-name": "Owner",
                               "x-oapi-codegen-extra-tags": {
                                 "db": "owner",
@@ -4132,11 +4134,13 @@ const AcademySchema: Record<string, unknown> = {
                             },
                             "emails": {
                               "type": "array",
+                              "nullable": true,
                               "description": "Email addresses or patterns for which the invitation is valid. Null means the invitation is valid for any email address.",
                               "x-go-type": "pq.StringArray",
                               "x-go-type-import": {
                                 "path": "github.com/lib/pq"
                               },
+                              "x-go-type-skip-optional-pointer": true,
                               "items": {
                                 "type": "string",
                                 "pattern": "^([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-z]{2,}|@[a-zA-Z0-9.-]+\\.[a-z]{2,})$",
@@ -4152,6 +4156,7 @@ const AcademySchema: Record<string, unknown> = {
                               "x-go-type-import": {
                                 "path": "github.com/gofrs/uuid"
                               },
+                              "readOnly": true,
                               "x-go-name": "OrgID",
                               "x-oapi-codegen-extra-tags": {
                                 "db": "org_id",
@@ -4161,6 +4166,7 @@ const AcademySchema: Record<string, unknown> = {
                             "expiresAt": {
                               "type": "string",
                               "format": "date-time",
+                              "nullable": true,
                               "description": "Timestamp when the invitation expires, if applicable. Null or empty means the invitation does not expire.",
                               "x-oapi-codegen-extra-tags": {
                                 "db": "expires_at",
@@ -4174,11 +4180,13 @@ const AcademySchema: Record<string, unknown> = {
                             },
                             "acceptedBy": {
                               "type": "array",
+                              "readOnly": true,
                               "description": "List of user ids that have already accepted the invitation. Empty means the invitation has not been used yet.",
                               "x-go-type": "pq.StringArray",
                               "x-go-type-import": {
                                 "path": "github.com/lib/pq"
                               },
+                              "x-go-type-skip-optional-pointer": true,
                               "items": {
                                 "type": "string"
                               },
@@ -4211,6 +4219,44 @@ const AcademySchema: Record<string, unknown> = {
                                 "description": "Team identifier the invited user is added to on acceptance."
                               }
                             },
+                            "acceptanceOutcome": {
+                              "description": "Determines what accepting this invitation does for the accepting user, for new and existing accounts alike. direct_membership (the default, and the behavior of every invitation that omits this property) adds the user to the inviting organization. child_organization creates a new child organization for the user whose parent is always the inviting organization; the child follows the standard organization-creation procedure (a My Team team, a My Workspace workspace, and the accepting user as its owner with organization administrator privileges). The child's display name is set by childOrganizationName when present and non-empty; otherwise it defaults to \"My Organization\". With child_organization the invitation's roles and teams apply in the child organization, not in the inviting organization.",
+                              "x-go-type": "InvitationAcceptanceOutcome",
+                              "x-oapi-codegen-extra-tags": {
+                                "db": "acceptance_outcome",
+                                "json": "acceptanceOutcome"
+                              },
+                              "type": "string",
+                              "enum": [
+                                "direct_membership",
+                                "child_organization"
+                              ],
+                              "default": "direct_membership"
+                            },
+                            "childOrganizationBranding": {
+                              "description": "Determines what branding a child organization created by accepting this invitation starts with. Applies only when acceptanceOutcome is child_organization; ignored otherwise. parent (the default, including every invitation that omits this property) copies the inviting organization's branding into the child at creation: theme (logos and colors), authentication-page branding, email branding (sender name, templates, and footer), links (including social profiles), and the authentication-page carousel setting. provider copies the provider organization's branding instead. none gives the child no branding of its own. Every copy is a snapshot: later changes to the source do not propagate, and the child's administrators can change its branding afterwards without affecting the source.",
+                              "x-go-type": "InvitationChildOrganizationBranding",
+                              "x-oapi-codegen-extra-tags": {
+                                "db": "child_organization_branding",
+                                "json": "childOrganizationBranding"
+                              },
+                              "type": "string",
+                              "enum": [
+                                "parent",
+                                "provider",
+                                "none"
+                              ],
+                              "default": "parent"
+                            },
+                            "childOrganizationName": {
+                              "type": "string",
+                              "maxLength": 255,
+                              "description": "Display name for the child organization created when acceptanceOutcome is child_organization. Applies only when acceptanceOutcome is child_organization; ignored otherwise. When this property is omitted or empty, the child is named \"My Organization\". When present and non-empty, that string is the child organization's name at creation. Administrators can rename the child afterward.",
+                              "x-oapi-codegen-extra-tags": {
+                                "db": "child_organization_name",
+                                "json": "childOrganizationName"
+                              }
+                            },
                             "status": {
                               "description": "Activation status of the invitation.",
                               "x-go-type": "InvitationStatus",
@@ -4223,7 +4269,9 @@ const AcademySchema: Record<string, unknown> = {
                             "createdAt": {
                               "type": "string",
                               "format": "date-time",
+                              "readOnly": true,
                               "description": "Timestamp when the invitation was created.",
+                              "x-go-type-skip-optional-pointer": true,
                               "x-oapi-codegen-extra-tags": {
                                 "db": "created_at",
                                 "json": "createdAt"
@@ -4232,7 +4280,9 @@ const AcademySchema: Record<string, unknown> = {
                             "updatedAt": {
                               "type": "string",
                               "format": "date-time",
+                              "readOnly": true,
                               "description": "Timestamp when the invitation was last updated.",
+                              "x-go-type-skip-optional-pointer": true,
                               "x-oapi-codegen-extra-tags": {
                                 "db": "updated_at",
                                 "json": "updatedAt"
@@ -4241,8 +4291,11 @@ const AcademySchema: Record<string, unknown> = {
                             "deletedAt": {
                               "type": "string",
                               "format": "date-time",
+                              "readOnly": true,
+                              "nullable": true,
                               "description": "Timestamp when the invitation was deleted, if applicable.",
                               "x-go-type": "core.NullTime",
+                              "x-go-type-skip-optional-pointer": true,
                               "x-go-type-import": {
                                 "path": "github.com/meshery/schemas/models/core"
                               },
@@ -4846,6 +4899,7 @@ const AcademySchema: Record<string, unknown> = {
                               "x-go-type-import": {
                                 "path": "github.com/gofrs/uuid"
                               },
+                              "readOnly": true,
                               "x-go-name": "ID",
                               "x-oapi-codegen-extra-tags": {
                                 "db": "id",
@@ -4860,6 +4914,7 @@ const AcademySchema: Record<string, unknown> = {
                               "x-go-type-import": {
                                 "path": "github.com/gofrs/uuid"
                               },
+                              "readOnly": true,
                               "x-go-name": "Owner",
                               "x-oapi-codegen-extra-tags": {
                                 "db": "owner",
@@ -4887,11 +4942,13 @@ const AcademySchema: Record<string, unknown> = {
                             },
                             "emails": {
                               "type": "array",
+                              "nullable": true,
                               "description": "Email addresses or patterns for which the invitation is valid. Null means the invitation is valid for any email address.",
                               "x-go-type": "pq.StringArray",
                               "x-go-type-import": {
                                 "path": "github.com/lib/pq"
                               },
+                              "x-go-type-skip-optional-pointer": true,
                               "items": {
                                 "type": "string",
                                 "pattern": "^([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-z]{2,}|@[a-zA-Z0-9.-]+\\.[a-z]{2,})$",
@@ -4907,6 +4964,7 @@ const AcademySchema: Record<string, unknown> = {
                               "x-go-type-import": {
                                 "path": "github.com/gofrs/uuid"
                               },
+                              "readOnly": true,
                               "x-go-name": "OrgID",
                               "x-oapi-codegen-extra-tags": {
                                 "db": "org_id",
@@ -4916,6 +4974,7 @@ const AcademySchema: Record<string, unknown> = {
                             "expiresAt": {
                               "type": "string",
                               "format": "date-time",
+                              "nullable": true,
                               "description": "Timestamp when the invitation expires, if applicable. Null or empty means the invitation does not expire.",
                               "x-oapi-codegen-extra-tags": {
                                 "db": "expires_at",
@@ -4929,11 +4988,13 @@ const AcademySchema: Record<string, unknown> = {
                             },
                             "acceptedBy": {
                               "type": "array",
+                              "readOnly": true,
                               "description": "List of user ids that have already accepted the invitation. Empty means the invitation has not been used yet.",
                               "x-go-type": "pq.StringArray",
                               "x-go-type-import": {
                                 "path": "github.com/lib/pq"
                               },
+                              "x-go-type-skip-optional-pointer": true,
                               "items": {
                                 "type": "string"
                               },
@@ -4966,6 +5027,44 @@ const AcademySchema: Record<string, unknown> = {
                                 "description": "Team identifier the invited user is added to on acceptance."
                               }
                             },
+                            "acceptanceOutcome": {
+                              "description": "Determines what accepting this invitation does for the accepting user, for new and existing accounts alike. direct_membership (the default, and the behavior of every invitation that omits this property) adds the user to the inviting organization. child_organization creates a new child organization for the user whose parent is always the inviting organization; the child follows the standard organization-creation procedure (a My Team team, a My Workspace workspace, and the accepting user as its owner with organization administrator privileges). The child's display name is set by childOrganizationName when present and non-empty; otherwise it defaults to \"My Organization\". With child_organization the invitation's roles and teams apply in the child organization, not in the inviting organization.",
+                              "x-go-type": "InvitationAcceptanceOutcome",
+                              "x-oapi-codegen-extra-tags": {
+                                "db": "acceptance_outcome",
+                                "json": "acceptanceOutcome"
+                              },
+                              "type": "string",
+                              "enum": [
+                                "direct_membership",
+                                "child_organization"
+                              ],
+                              "default": "direct_membership"
+                            },
+                            "childOrganizationBranding": {
+                              "description": "Determines what branding a child organization created by accepting this invitation starts with. Applies only when acceptanceOutcome is child_organization; ignored otherwise. parent (the default, including every invitation that omits this property) copies the inviting organization's branding into the child at creation: theme (logos and colors), authentication-page branding, email branding (sender name, templates, and footer), links (including social profiles), and the authentication-page carousel setting. provider copies the provider organization's branding instead. none gives the child no branding of its own. Every copy is a snapshot: later changes to the source do not propagate, and the child's administrators can change its branding afterwards without affecting the source.",
+                              "x-go-type": "InvitationChildOrganizationBranding",
+                              "x-oapi-codegen-extra-tags": {
+                                "db": "child_organization_branding",
+                                "json": "childOrganizationBranding"
+                              },
+                              "type": "string",
+                              "enum": [
+                                "parent",
+                                "provider",
+                                "none"
+                              ],
+                              "default": "parent"
+                            },
+                            "childOrganizationName": {
+                              "type": "string",
+                              "maxLength": 255,
+                              "description": "Display name for the child organization created when acceptanceOutcome is child_organization. Applies only when acceptanceOutcome is child_organization; ignored otherwise. When this property is omitted or empty, the child is named \"My Organization\". When present and non-empty, that string is the child organization's name at creation. Administrators can rename the child afterward.",
+                              "x-oapi-codegen-extra-tags": {
+                                "db": "child_organization_name",
+                                "json": "childOrganizationName"
+                              }
+                            },
                             "status": {
                               "description": "Activation status of the invitation.",
                               "x-go-type": "InvitationStatus",
@@ -4978,7 +5077,9 @@ const AcademySchema: Record<string, unknown> = {
                             "createdAt": {
                               "type": "string",
                               "format": "date-time",
+                              "readOnly": true,
                               "description": "Timestamp when the invitation was created.",
+                              "x-go-type-skip-optional-pointer": true,
                               "x-oapi-codegen-extra-tags": {
                                 "db": "created_at",
                                 "json": "createdAt"
@@ -4987,7 +5088,9 @@ const AcademySchema: Record<string, unknown> = {
                             "updatedAt": {
                               "type": "string",
                               "format": "date-time",
+                              "readOnly": true,
                               "description": "Timestamp when the invitation was last updated.",
+                              "x-go-type-skip-optional-pointer": true,
                               "x-oapi-codegen-extra-tags": {
                                 "db": "updated_at",
                                 "json": "updatedAt"
@@ -4996,8 +5099,11 @@ const AcademySchema: Record<string, unknown> = {
                             "deletedAt": {
                               "type": "string",
                               "format": "date-time",
+                              "readOnly": true,
+                              "nullable": true,
                               "description": "Timestamp when the invitation was deleted, if applicable.",
                               "x-go-type": "core.NullTime",
+                              "x-go-type-skip-optional-pointer": true,
                               "x-go-type-import": {
                                 "path": "github.com/meshery/schemas/models/core"
                               },
@@ -5376,9 +5482,10 @@ const AcademySchema: Record<string, unknown> = {
                     "properties": {
                       "id": {
                         "type": "string",
-                        "description": "CurriculaCurrentItemData ID.",
+                        "description": "CurriculaCurrentItemData ID. Identifies the Hugo content page the learner currently has open, not a database row, so it is an opaque content-scoped string. Not a UUID - production values include slugs, full permalink URLs and the empty string.",
+                        "example": "kubernetes-quickstart",
                         "maxLength": 500,
-                        "format": "uuid"
+                        "x-id-format": "external"
                       },
                       "lastOpened": {
                         "type": "string",
@@ -5441,9 +5548,10 @@ const AcademySchema: Record<string, unknown> = {
                             "properties": {
                               "id": {
                                 "type": "string",
-                                "description": "CurriculaCurrentItemData ID.",
+                                "description": "CurriculaCurrentItemData ID. Identifies the Hugo content page the learner currently has open, not a database row, so it is an opaque content-scoped string. Not a UUID - production values include slugs, full permalink URLs and the empty string.",
+                                "example": "kubernetes-quickstart",
                                 "maxLength": 500,
-                                "format": "uuid"
+                                "x-id-format": "external"
                               },
                               "lastOpened": {
                                 "type": "string",
@@ -5551,14 +5659,15 @@ const AcademySchema: Record<string, unknown> = {
                                     "x-oapi-codegen-extra-tags": {
                                       "json": "id"
                                     },
-                                    "description": "Quiz ID.",
+                                    "description": "Quiz ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID - stored records carry authored slugs.",
+                                    "example": "corporate-sustainability",
                                     "maxLength": 500,
-                                    "format": "uuid"
+                                    "x-id-format": "external"
                                   },
                                   "orgId": {
                                     "type": "string",
                                     "description": "Organization ID that owns this quiz",
-                                    "example": "meshery",
+                                    "example": "d011fd20-a3f5-4480-883b-dfb34321d168",
                                     "x-oapi-codegen-extra-tags": {
                                       "db": "org_id",
                                       "json": "orgId"
@@ -5637,9 +5746,18 @@ const AcademySchema: Record<string, unknown> = {
                                     "minimum": 0
                                   },
                                   "timeLimit": {
-                                    "description": "Time limit for the quiz in minutes. A value of 0 indicates no time limit.",
-                                    "type": "integer",
-                                    "minimum": 0
+                                    "description": "Time limit for the quiz in minutes. A value of 0 indicates no time limit. Accepts a number or a string because both forms are real production data - the Hugo theme emits a JSON number, while payloads persisted by earlier revisions hold a string such as \"25\" or the non-numeric sentinel \"infinite\". A string that does not parse to a positive number means \"no time limit\" and normalizes to 0.",
+                                    "oneOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": 0
+                                      },
+                                      {
+                                        "type": "string"
+                                      }
+                                    ],
+                                    "x-go-type": "QuizTimeLimit",
+                                    "x-go-type-skip-optional-pointer": true
                                   },
                                   "maxAttempts": {
                                     "description": "Maximum number of attempts allowed for the quiz. A value of 0 indicates unlimited attempts.",
@@ -5662,9 +5780,10 @@ const AcademySchema: Record<string, unknown> = {
                                       "properties": {
                                         "id": {
                                           "type": "string",
-                                          "description": "Question ID.",
+                                          "description": "Question ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                                          "example": "q1",
                                           "maxLength": 500,
-                                          "format": "uuid"
+                                          "x-id-format": "external"
                                         },
                                         "text": {
                                           "type": "string",
@@ -5709,9 +5828,10 @@ const AcademySchema: Record<string, unknown> = {
                                             "properties": {
                                               "id": {
                                                 "type": "string",
-                                                "description": "QuestionOption ID.",
+                                                "description": "QuestionOption ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                                                "example": "a",
                                                 "maxLength": 500,
-                                                "format": "uuid"
+                                                "x-id-format": "external"
                                               },
                                               "text": {
                                                 "type": "string",
@@ -5769,9 +5889,10 @@ const AcademySchema: Record<string, unknown> = {
                                       "properties": {
                                         "id": {
                                           "type": "string",
-                                          "description": "Parent ID.",
+                                          "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                                          "example": "introduction-to-devops-and-sre",
                                           "maxLength": 500,
-                                          "format": "uuid"
+                                          "x-id-format": "external"
                                         },
                                         "title": {
                                           "type": "string",
@@ -5804,9 +5925,10 @@ const AcademySchema: Record<string, unknown> = {
                                     "properties": {
                                       "id": {
                                         "type": "string",
-                                        "description": "Parent ID.",
+                                        "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                                        "example": "introduction-to-devops-and-sre",
                                         "maxLength": 500,
-                                        "format": "uuid"
+                                        "x-id-format": "external"
                                       },
                                       "title": {
                                         "type": "string",
@@ -5837,9 +5959,10 @@ const AcademySchema: Record<string, unknown> = {
                                     "properties": {
                                       "id": {
                                         "type": "string",
-                                        "description": "Parent ID.",
+                                        "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                                        "example": "introduction-to-devops-and-sre",
                                         "maxLength": 500,
-                                        "format": "uuid"
+                                        "x-id-format": "external"
                                       },
                                       "title": {
                                         "type": "string",
@@ -5907,9 +6030,10 @@ const AcademySchema: Record<string, unknown> = {
                                 "properties": {
                                   "id": {
                                     "type": "string",
-                                    "description": "Parent ID.",
+                                    "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                                    "example": "introduction-to-devops-and-sre",
                                     "maxLength": 500,
-                                    "format": "uuid"
+                                    "x-id-format": "external"
                                   },
                                   "title": {
                                     "type": "string",
@@ -5963,9 +6087,10 @@ const AcademySchema: Record<string, unknown> = {
                       "properties": {
                         "id": {
                           "type": "string",
-                          "description": "CurriculaCurrentItemData ID.",
+                          "description": "CurriculaCurrentItemData ID. Identifies the Hugo content page the learner currently has open, not a database row, so it is an opaque content-scoped string. Not a UUID - production values include slugs, full permalink URLs and the empty string.",
+                          "example": "kubernetes-quickstart",
                           "maxLength": 500,
-                          "format": "uuid"
+                          "x-id-format": "external"
                         },
                         "lastOpened": {
                           "type": "string",
@@ -6119,14 +6244,15 @@ const AcademySchema: Record<string, unknown> = {
                       "x-oapi-codegen-extra-tags": {
                         "json": "id"
                       },
-                      "description": "Quiz ID.",
+                      "description": "Quiz ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID - stored records carry authored slugs.",
+                      "example": "corporate-sustainability",
                       "maxLength": 500,
-                      "format": "uuid"
+                      "x-id-format": "external"
                     },
                     "orgId": {
                       "type": "string",
                       "description": "Organization ID that owns this quiz",
-                      "example": "meshery",
+                      "example": "d011fd20-a3f5-4480-883b-dfb34321d168",
                       "x-oapi-codegen-extra-tags": {
                         "db": "org_id",
                         "json": "orgId"
@@ -6205,9 +6331,18 @@ const AcademySchema: Record<string, unknown> = {
                       "minimum": 0
                     },
                     "timeLimit": {
-                      "description": "Time limit for the quiz in minutes. A value of 0 indicates no time limit.",
-                      "type": "integer",
-                      "minimum": 0
+                      "description": "Time limit for the quiz in minutes. A value of 0 indicates no time limit. Accepts a number or a string because both forms are real production data - the Hugo theme emits a JSON number, while payloads persisted by earlier revisions hold a string such as \"25\" or the non-numeric sentinel \"infinite\". A string that does not parse to a positive number means \"no time limit\" and normalizes to 0.",
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ],
+                      "x-go-type": "QuizTimeLimit",
+                      "x-go-type-skip-optional-pointer": true
                     },
                     "maxAttempts": {
                       "description": "Maximum number of attempts allowed for the quiz. A value of 0 indicates unlimited attempts.",
@@ -6230,9 +6365,10 @@ const AcademySchema: Record<string, unknown> = {
                         "properties": {
                           "id": {
                             "type": "string",
-                            "description": "Question ID.",
+                            "description": "Question ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                            "example": "q1",
                             "maxLength": 500,
-                            "format": "uuid"
+                            "x-id-format": "external"
                           },
                           "text": {
                             "type": "string",
@@ -6277,9 +6413,10 @@ const AcademySchema: Record<string, unknown> = {
                               "properties": {
                                 "id": {
                                   "type": "string",
-                                  "description": "QuestionOption ID.",
+                                  "description": "QuestionOption ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                                  "example": "a",
                                   "maxLength": 500,
-                                  "format": "uuid"
+                                  "x-id-format": "external"
                                 },
                                 "text": {
                                   "type": "string",
@@ -6337,9 +6474,10 @@ const AcademySchema: Record<string, unknown> = {
                         "properties": {
                           "id": {
                             "type": "string",
-                            "description": "Parent ID.",
+                            "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                            "example": "introduction-to-devops-and-sre",
                             "maxLength": 500,
-                            "format": "uuid"
+                            "x-id-format": "external"
                           },
                           "title": {
                             "type": "string",
@@ -6372,9 +6510,10 @@ const AcademySchema: Record<string, unknown> = {
                       "properties": {
                         "id": {
                           "type": "string",
-                          "description": "Parent ID.",
+                          "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                          "example": "introduction-to-devops-and-sre",
                           "maxLength": 500,
-                          "format": "uuid"
+                          "x-id-format": "external"
                         },
                         "title": {
                           "type": "string",
@@ -6405,9 +6544,10 @@ const AcademySchema: Record<string, unknown> = {
                       "properties": {
                         "id": {
                           "type": "string",
-                          "description": "Parent ID.",
+                          "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                          "example": "introduction-to-devops-and-sre",
                           "maxLength": 500,
-                          "format": "uuid"
+                          "x-id-format": "external"
                         },
                         "title": {
                           "type": "string",
@@ -6533,14 +6673,15 @@ const AcademySchema: Record<string, unknown> = {
                       "x-oapi-codegen-extra-tags": {
                         "json": "id"
                       },
-                      "description": "Quiz ID.",
+                      "description": "Quiz ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID - stored records carry authored slugs.",
+                      "example": "corporate-sustainability",
                       "maxLength": 500,
-                      "format": "uuid"
+                      "x-id-format": "external"
                     },
                     "orgId": {
                       "type": "string",
                       "description": "Organization ID that owns this quiz",
-                      "example": "meshery",
+                      "example": "d011fd20-a3f5-4480-883b-dfb34321d168",
                       "x-oapi-codegen-extra-tags": {
                         "db": "org_id",
                         "json": "orgId"
@@ -6619,9 +6760,18 @@ const AcademySchema: Record<string, unknown> = {
                       "minimum": 0
                     },
                     "timeLimit": {
-                      "description": "Time limit for the quiz in minutes. A value of 0 indicates no time limit.",
-                      "type": "integer",
-                      "minimum": 0
+                      "description": "Time limit for the quiz in minutes. A value of 0 indicates no time limit. Accepts a number or a string because both forms are real production data - the Hugo theme emits a JSON number, while payloads persisted by earlier revisions hold a string such as \"25\" or the non-numeric sentinel \"infinite\". A string that does not parse to a positive number means \"no time limit\" and normalizes to 0.",
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ],
+                      "x-go-type": "QuizTimeLimit",
+                      "x-go-type-skip-optional-pointer": true
                     },
                     "maxAttempts": {
                       "description": "Maximum number of attempts allowed for the quiz. A value of 0 indicates unlimited attempts.",
@@ -6644,9 +6794,10 @@ const AcademySchema: Record<string, unknown> = {
                         "properties": {
                           "id": {
                             "type": "string",
-                            "description": "Question ID.",
+                            "description": "Question ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                            "example": "q1",
                             "maxLength": 500,
-                            "format": "uuid"
+                            "x-id-format": "external"
                           },
                           "text": {
                             "type": "string",
@@ -6691,9 +6842,10 @@ const AcademySchema: Record<string, unknown> = {
                               "properties": {
                                 "id": {
                                   "type": "string",
-                                  "description": "QuestionOption ID.",
+                                  "description": "QuestionOption ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                                  "example": "a",
                                   "maxLength": 500,
-                                  "format": "uuid"
+                                  "x-id-format": "external"
                                 },
                                 "text": {
                                   "type": "string",
@@ -6751,9 +6903,10 @@ const AcademySchema: Record<string, unknown> = {
                         "properties": {
                           "id": {
                             "type": "string",
-                            "description": "Parent ID.",
+                            "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                            "example": "introduction-to-devops-and-sre",
                             "maxLength": 500,
-                            "format": "uuid"
+                            "x-id-format": "external"
                           },
                           "title": {
                             "type": "string",
@@ -6786,9 +6939,10 @@ const AcademySchema: Record<string, unknown> = {
                       "properties": {
                         "id": {
                           "type": "string",
-                          "description": "Parent ID.",
+                          "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                          "example": "introduction-to-devops-and-sre",
                           "maxLength": 500,
-                          "format": "uuid"
+                          "x-id-format": "external"
                         },
                         "title": {
                           "type": "string",
@@ -6819,9 +6973,10 @@ const AcademySchema: Record<string, unknown> = {
                       "properties": {
                         "id": {
                           "type": "string",
-                          "description": "Parent ID.",
+                          "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                          "example": "introduction-to-devops-and-sre",
                           "maxLength": 500,
-                          "format": "uuid"
+                          "x-id-format": "external"
                         },
                         "title": {
                           "type": "string",
@@ -6893,7 +7048,8 @@ const AcademySchema: Record<string, unknown> = {
             "in": "query",
             "description": "Get responses by page",
             "schema": {
-              "type": "string"
+              "type": "integer",
+              "minimum": 0
             }
           },
           {
@@ -6901,7 +7057,7 @@ const AcademySchema: Record<string, unknown> = {
             "in": "query",
             "description": "Get responses by pagesize",
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           },
           {
@@ -7009,14 +7165,15 @@ const AcademySchema: Record<string, unknown> = {
                               "x-oapi-codegen-extra-tags": {
                                 "json": "id"
                               },
-                              "description": "Quiz ID.",
+                              "description": "Quiz ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID - stored records carry authored slugs.",
+                              "example": "corporate-sustainability",
                               "maxLength": 500,
-                              "format": "uuid"
+                              "x-id-format": "external"
                             },
                             "orgId": {
                               "type": "string",
                               "description": "Organization ID that owns this quiz",
-                              "example": "meshery",
+                              "example": "d011fd20-a3f5-4480-883b-dfb34321d168",
                               "x-oapi-codegen-extra-tags": {
                                 "db": "org_id",
                                 "json": "orgId"
@@ -7095,9 +7252,18 @@ const AcademySchema: Record<string, unknown> = {
                               "minimum": 0
                             },
                             "timeLimit": {
-                              "description": "Time limit for the quiz in minutes. A value of 0 indicates no time limit.",
-                              "type": "integer",
-                              "minimum": 0
+                              "description": "Time limit for the quiz in minutes. A value of 0 indicates no time limit. Accepts a number or a string because both forms are real production data - the Hugo theme emits a JSON number, while payloads persisted by earlier revisions hold a string such as \"25\" or the non-numeric sentinel \"infinite\". A string that does not parse to a positive number means \"no time limit\" and normalizes to 0.",
+                              "oneOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                {
+                                  "type": "string"
+                                }
+                              ],
+                              "x-go-type": "QuizTimeLimit",
+                              "x-go-type-skip-optional-pointer": true
                             },
                             "maxAttempts": {
                               "description": "Maximum number of attempts allowed for the quiz. A value of 0 indicates unlimited attempts.",
@@ -7120,9 +7286,10 @@ const AcademySchema: Record<string, unknown> = {
                                 "properties": {
                                   "id": {
                                     "type": "string",
-                                    "description": "Question ID.",
+                                    "description": "Question ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                                    "example": "q1",
                                     "maxLength": 500,
-                                    "format": "uuid"
+                                    "x-id-format": "external"
                                   },
                                   "text": {
                                     "type": "string",
@@ -7167,9 +7334,10 @@ const AcademySchema: Record<string, unknown> = {
                                       "properties": {
                                         "id": {
                                           "type": "string",
-                                          "description": "QuestionOption ID.",
+                                          "description": "QuestionOption ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                                          "example": "a",
                                           "maxLength": 500,
-                                          "format": "uuid"
+                                          "x-id-format": "external"
                                         },
                                         "text": {
                                           "type": "string",
@@ -7227,9 +7395,10 @@ const AcademySchema: Record<string, unknown> = {
                                 "properties": {
                                   "id": {
                                     "type": "string",
-                                    "description": "Parent ID.",
+                                    "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                                    "example": "introduction-to-devops-and-sre",
                                     "maxLength": 500,
-                                    "format": "uuid"
+                                    "x-id-format": "external"
                                   },
                                   "title": {
                                     "type": "string",
@@ -7262,9 +7431,10 @@ const AcademySchema: Record<string, unknown> = {
                               "properties": {
                                 "id": {
                                   "type": "string",
-                                  "description": "Parent ID.",
+                                  "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                                  "example": "introduction-to-devops-and-sre",
                                   "maxLength": 500,
-                                  "format": "uuid"
+                                  "x-id-format": "external"
                                 },
                                 "title": {
                                   "type": "string",
@@ -7295,9 +7465,10 @@ const AcademySchema: Record<string, unknown> = {
                               "properties": {
                                 "id": {
                                   "type": "string",
-                                  "description": "Parent ID.",
+                                  "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                                  "example": "introduction-to-devops-and-sre",
                                   "maxLength": 500,
-                                  "format": "uuid"
+                                  "x-id-format": "external"
                                 },
                                 "title": {
                                   "type": "string",
@@ -7373,11 +7544,10 @@ const AcademySchema: Record<string, unknown> = {
             "application/json": {
               "schema": {
                 "type": "object",
+                "description": "A learner's answers to a quiz. Submitted as the `submitQuiz` request body and persisted verbatim as `TestSubmission.submissionData`. `registrationId` and `userId` are a convenience echo of the authoritative values on the enclosing `TestSubmission` (`registrationId` / `userId`, backed by the `registration_id` and `owner` `uuid NOT NULL` columns); read them from the enclosing submission, not from here.",
                 "required": [
                   "quizAbsPath",
-                  "registrationId",
                   "testSessionId",
-                  "userId",
                   "answers"
                 ],
                 "properties": {
@@ -7397,15 +7567,23 @@ const AcademySchema: Record<string, unknown> = {
                   },
                   "registrationId": {
                     "type": "string",
-                    "description": "ID of the associated registration.",
+                    "description": "ID of the associated registration. Optional, because a submission may not carry this echo; when it is absent the authoritative value is `TestSubmission.registrationId`. Absence MUST be expressed as `null` or an omitted property - the empty string is not a valid identifier.",
                     "maxLength": 500,
-                    "format": "uuid"
+                    "format": "uuid",
+                    "nullable": true,
+                    "x-oapi-codegen-extra-tags": {
+                      "json": "registrationId,omitempty"
+                    }
                   },
                   "userId": {
                     "type": "string",
-                    "description": "ID of the user who owns or created this resource.",
+                    "description": "ID of the user who owns or created this resource. Optional, because a submission may not carry this echo; when it is absent the authoritative value is `TestSubmission.userId`. Absence MUST be expressed as `null` or an omitted property - the empty string is not a valid identifier.",
                     "maxLength": 500,
-                    "format": "uuid"
+                    "format": "uuid",
+                    "nullable": true,
+                    "x-oapi-codegen-extra-tags": {
+                      "json": "userId,omitempty"
+                    }
                   },
                   "answers": {
                     "type": "array",
@@ -7420,9 +7598,10 @@ const AcademySchema: Record<string, unknown> = {
                       "properties": {
                         "questionId": {
                           "type": "string",
-                          "description": "ID of the associated question.",
+                          "description": "ID of the associated question. Mirrors `Question.id`, a content-authored string rather than a database row identifier, so it is not a UUID.",
+                          "example": "q1",
                           "maxLength": 500,
-                          "format": "uuid"
+                          "x-id-format": "external"
                         },
                         "selectedOptionId": {
                           "type": "object",
@@ -7535,14 +7714,15 @@ const AcademySchema: Record<string, unknown> = {
                           "x-oapi-codegen-extra-tags": {
                             "json": "id"
                           },
-                          "description": "Quiz ID.",
+                          "description": "Quiz ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID - stored records carry authored slugs.",
+                          "example": "corporate-sustainability",
                           "maxLength": 500,
-                          "format": "uuid"
+                          "x-id-format": "external"
                         },
                         "orgId": {
                           "type": "string",
                           "description": "Organization ID that owns this quiz",
-                          "example": "meshery",
+                          "example": "d011fd20-a3f5-4480-883b-dfb34321d168",
                           "x-oapi-codegen-extra-tags": {
                             "db": "org_id",
                             "json": "orgId"
@@ -7621,9 +7801,18 @@ const AcademySchema: Record<string, unknown> = {
                           "minimum": 0
                         },
                         "timeLimit": {
-                          "description": "Time limit for the quiz in minutes. A value of 0 indicates no time limit.",
-                          "type": "integer",
-                          "minimum": 0
+                          "description": "Time limit for the quiz in minutes. A value of 0 indicates no time limit. Accepts a number or a string because both forms are real production data - the Hugo theme emits a JSON number, while payloads persisted by earlier revisions hold a string such as \"25\" or the non-numeric sentinel \"infinite\". A string that does not parse to a positive number means \"no time limit\" and normalizes to 0.",
+                          "oneOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ],
+                          "x-go-type": "QuizTimeLimit",
+                          "x-go-type-skip-optional-pointer": true
                         },
                         "maxAttempts": {
                           "description": "Maximum number of attempts allowed for the quiz. A value of 0 indicates unlimited attempts.",
@@ -7646,9 +7835,10 @@ const AcademySchema: Record<string, unknown> = {
                             "properties": {
                               "id": {
                                 "type": "string",
-                                "description": "Question ID.",
+                                "description": "Question ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                                "example": "q1",
                                 "maxLength": 500,
-                                "format": "uuid"
+                                "x-id-format": "external"
                               },
                               "text": {
                                 "type": "string",
@@ -7693,9 +7883,10 @@ const AcademySchema: Record<string, unknown> = {
                                   "properties": {
                                     "id": {
                                       "type": "string",
-                                      "description": "QuestionOption ID.",
+                                      "description": "QuestionOption ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                                      "example": "a",
                                       "maxLength": 500,
-                                      "format": "uuid"
+                                      "x-id-format": "external"
                                     },
                                     "text": {
                                       "type": "string",
@@ -7753,9 +7944,10 @@ const AcademySchema: Record<string, unknown> = {
                             "properties": {
                               "id": {
                                 "type": "string",
-                                "description": "Parent ID.",
+                                "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                                "example": "introduction-to-devops-and-sre",
                                 "maxLength": 500,
-                                "format": "uuid"
+                                "x-id-format": "external"
                               },
                               "title": {
                                 "type": "string",
@@ -7788,9 +7980,10 @@ const AcademySchema: Record<string, unknown> = {
                           "properties": {
                             "id": {
                               "type": "string",
-                              "description": "Parent ID.",
+                              "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                              "example": "introduction-to-devops-and-sre",
                               "maxLength": 500,
-                              "format": "uuid"
+                              "x-id-format": "external"
                             },
                             "title": {
                               "type": "string",
@@ -7821,9 +8014,10 @@ const AcademySchema: Record<string, unknown> = {
                           "properties": {
                             "id": {
                               "type": "string",
-                              "description": "Parent ID.",
+                              "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                              "example": "introduction-to-devops-and-sre",
                               "maxLength": 500,
-                              "format": "uuid"
+                              "x-id-format": "external"
                             },
                             "title": {
                               "type": "string",
@@ -7933,7 +8127,946 @@ const AcademySchema: Record<string, unknown> = {
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "object",
+                  "description": "Aggregate metrics for the instructor console, mirroring the deployed handler's InstructorConsoleSummary struct.\n",
+                  "properties": {
+                    "orgConfig": {
+                      "type": "object",
+                      "description": "Academy module configuration for the organization.",
+                      "properties": {
+                        "module": {
+                          "type": "string",
+                          "description": "Academy module assigned to the organization."
+                        },
+                        "version": {
+                          "type": "string",
+                          "description": "Version of the assigned academy module."
+                        }
+                      }
+                    },
+                    "totalLearners": {
+                      "type": "integer",
+                      "description": "Total distinct learners registered for the organization."
+                    },
+                    "totalActiveLearners": {
+                      "type": "integer",
+                      "description": "Learners with at least one active registration."
+                    },
+                    "curricula": {
+                      "type": "array",
+                      "description": "Per-content-type registration counts.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "description": "Academy content type."
+                          },
+                          "totalCount": {
+                            "type": "integer",
+                            "description": "Registrations for this content type."
+                          }
+                        }
+                      }
+                    },
+                    "registrationsSummary": {
+                      "type": "array",
+                      "description": "Per-status registration counts.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "description": "Registration status."
+                          },
+                          "totalCount": {
+                            "type": "integer",
+                            "description": "Registrations in this status."
+                          }
+                        }
+                      }
+                    },
+                    "testsSummary": {
+                      "type": "object",
+                      "description": "Aggregate test outcomes across the organization.",
+                      "properties": {
+                        "totalPassed": {
+                          "type": "integer"
+                        },
+                        "totalFailed": {
+                          "type": "integer"
+                        },
+                        "totalAttempts": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "tests": {
+                      "type": "array",
+                      "description": "Per-test outcome counts.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "test": {
+                            "x-generate-db-helpers": true,
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "title",
+                              "orgId",
+                              "description",
+                              "slug",
+                              "relPermalink",
+                              "permalink",
+                              "type",
+                              "section",
+                              "layout",
+                              "date",
+                              "final",
+                              "lastmod",
+                              "draft",
+                              "filePath",
+                              "passPercentage",
+                              "timeLimit",
+                              "maxAttempts",
+                              "questions",
+                              "totalQuestions",
+                              "totalQuestionsInBank",
+                              "totalQuestionSets",
+                              "totalMarks",
+                              "prerequisites",
+                              "nextPage"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "x-go-name": "ID",
+                                "x-oapi-codegen-extra-tags": {
+                                  "json": "id"
+                                },
+                                "description": "Quiz ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID - stored records carry authored slugs.",
+                                "example": "corporate-sustainability",
+                                "maxLength": 500,
+                                "x-id-format": "external"
+                              },
+                              "orgId": {
+                                "type": "string",
+                                "description": "Organization ID that owns this quiz",
+                                "example": "d011fd20-a3f5-4480-883b-dfb34321d168",
+                                "x-oapi-codegen-extra-tags": {
+                                  "db": "org_id",
+                                  "json": "orgId"
+                                },
+                                "maxLength": 500,
+                                "format": "uuid"
+                              },
+                              "final": {
+                                "type": "boolean",
+                                "description": "Indicates if the quiz is final . i.e this quiz will used to evaluate the completion of parent section eg course , module , learning path",
+                                "example": true
+                              },
+                              "title": {
+                                "type": "string",
+                                "description": "The title of the quiz.",
+                                "maxLength": 500
+                              },
+                              "description": {
+                                "type": "string",
+                                "description": "Description of the quiz.",
+                                "maxLength": 5000
+                              },
+                              "slug": {
+                                "type": "string",
+                                "description": "The slug of the quiz.",
+                                "maxLength": 500
+                              },
+                              "relPermalink": {
+                                "type": "string",
+                                "description": "The rel permalink of the quiz.",
+                                "maxLength": 500
+                              },
+                              "permalink": {
+                                "type": "string",
+                                "description": "The permalink of the quiz.",
+                                "maxLength": 500
+                              },
+                              "type": {
+                                "type": "string",
+                                "description": "Type of the resource.",
+                                "maxLength": 255
+                              },
+                              "section": {
+                                "type": "string",
+                                "description": "The section of the quiz.",
+                                "maxLength": 500
+                              },
+                              "layout": {
+                                "type": "string",
+                                "description": "The layout of the quiz.",
+                                "maxLength": 500
+                              },
+                              "date": {
+                                "type": "string",
+                                "format": "date",
+                                "description": "The date of the quiz."
+                              },
+                              "lastmod": {
+                                "type": "string",
+                                "format": "date",
+                                "description": "The lastmod of the quiz."
+                              },
+                              "draft": {
+                                "type": "boolean",
+                                "description": "The draft of the quiz."
+                              },
+                              "filePath": {
+                                "type": "string",
+                                "description": "The file path of the quiz.",
+                                "maxLength": 500
+                              },
+                              "passPercentage": {
+                                "type": "number",
+                                "format": "float",
+                                "description": "The pass percentage of the quiz.",
+                                "minimum": 0
+                              },
+                              "timeLimit": {
+                                "description": "Time limit for the quiz in minutes. A value of 0 indicates no time limit. Accepts a number or a string because both forms are real production data - the Hugo theme emits a JSON number, while payloads persisted by earlier revisions hold a string such as \"25\" or the non-numeric sentinel \"infinite\". A string that does not parse to a positive number means \"no time limit\" and normalizes to 0.",
+                                "oneOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  {
+                                    "type": "string"
+                                  }
+                                ],
+                                "x-go-type": "QuizTimeLimit",
+                                "x-go-type-skip-optional-pointer": true
+                              },
+                              "maxAttempts": {
+                                "description": "Maximum number of attempts allowed for the quiz. A value of 0 indicates unlimited attempts.",
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "questions": {
+                                "type": "array",
+                                "items": {
+                                  "x-go-type": "Question",
+                                  "type": "object",
+                                  "required": [
+                                    "id",
+                                    "text",
+                                    "type",
+                                    "marks",
+                                    "options",
+                                    "correctAnswer"
+                                  ],
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "description": "Question ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                                      "example": "q1",
+                                      "maxLength": 500,
+                                      "x-id-format": "external"
+                                    },
+                                    "text": {
+                                      "type": "string",
+                                      "description": "The text of the question.",
+                                      "maxLength": 500
+                                    },
+                                    "type": {
+                                      "x-go-type": "QuestionType",
+                                      "type": "string",
+                                      "x-enum-varnames": [
+                                        "QuestionTypeMultipleAnswers",
+                                        "QuestionTypeSingleAnswer",
+                                        "QuestionTypeShortAnswer",
+                                        "QuestionTypeEssay"
+                                      ],
+                                      "enum": [
+                                        "multiple-answers",
+                                        "single-answer",
+                                        "short-answer",
+                                        "essay"
+                                      ]
+                                    },
+                                    "marks": {
+                                      "type": "integer",
+                                      "description": "The marks of the question.",
+                                      "minimum": 0
+                                    },
+                                    "multipleAnswers": {
+                                      "type": "boolean",
+                                      "description": "The multiple answers of the question."
+                                    },
+                                    "options": {
+                                      "type": "array",
+                                      "items": {
+                                        "x-go-type": "QuestionOption",
+                                        "type": "object",
+                                        "required": [
+                                          "id",
+                                          "text",
+                                          "isCorrect"
+                                        ],
+                                        "properties": {
+                                          "id": {
+                                            "type": "string",
+                                            "description": "QuestionOption ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                                            "example": "a",
+                                            "maxLength": 500,
+                                            "x-id-format": "external"
+                                          },
+                                          "text": {
+                                            "type": "string",
+                                            "description": "The text of the questionoption.",
+                                            "maxLength": 500
+                                          },
+                                          "isCorrect": {
+                                            "type": "boolean",
+                                            "description": "The is correct of the questionoption."
+                                          }
+                                        }
+                                      },
+                                      "description": "The options of the question."
+                                    },
+                                    "correctAnswer": {
+                                      "type": "string",
+                                      "description": "The correct answer of the question.",
+                                      "maxLength": 500
+                                    }
+                                  }
+                                },
+                                "description": "The questions of the quiz."
+                              },
+                              "totalQuestions": {
+                                "type": "integer",
+                                "description": "The total questions of the quiz.",
+                                "minimum": 0
+                              },
+                              "totalQuestionsInBank": {
+                                "type": "integer",
+                                "description": "The total questions in bank of the quiz.",
+                                "minimum": 0
+                              },
+                              "totalQuestionSets": {
+                                "type": "integer",
+                                "description": "The total question sets of the quiz.",
+                                "minimum": 0
+                              },
+                              "totalMarks": {
+                                "type": "integer",
+                                "description": "The total marks of the quiz.",
+                                "minimum": 0
+                              },
+                              "prerequisites": {
+                                "type": "array",
+                                "items": {
+                                  "x-go-type": "Parent",
+                                  "type": "object",
+                                  "required": [
+                                    "id",
+                                    "title",
+                                    "relPermalink",
+                                    "type"
+                                  ],
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                                      "example": "introduction-to-devops-and-sre",
+                                      "maxLength": 500,
+                                      "x-id-format": "external"
+                                    },
+                                    "title": {
+                                      "type": "string",
+                                      "description": "The title of the parent.",
+                                      "maxLength": 500
+                                    },
+                                    "relPermalink": {
+                                      "type": "string",
+                                      "description": "The rel permalink of the parent.",
+                                      "maxLength": 500
+                                    },
+                                    "type": {
+                                      "type": "string",
+                                      "description": "Type of the resource.",
+                                      "maxLength": 255
+                                    }
+                                  }
+                                },
+                                "description": "The prerequisites of the quiz."
+                              },
+                              "parent": {
+                                "x-go-type": "Parent",
+                                "type": "object",
+                                "required": [
+                                  "id",
+                                  "title",
+                                  "relPermalink",
+                                  "type"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                                    "example": "introduction-to-devops-and-sre",
+                                    "maxLength": 500,
+                                    "x-id-format": "external"
+                                  },
+                                  "title": {
+                                    "type": "string",
+                                    "description": "The title of the parent.",
+                                    "maxLength": 500
+                                  },
+                                  "relPermalink": {
+                                    "type": "string",
+                                    "description": "The rel permalink of the parent.",
+                                    "maxLength": 500
+                                  },
+                                  "type": {
+                                    "type": "string",
+                                    "description": "Type of the resource.",
+                                    "maxLength": 255
+                                  }
+                                }
+                              },
+                              "nextPage": {
+                                "x-go-type": "Parent",
+                                "type": "object",
+                                "required": [
+                                  "id",
+                                  "title",
+                                  "relPermalink",
+                                  "type"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                                    "example": "introduction-to-devops-and-sre",
+                                    "maxLength": 500,
+                                    "x-id-format": "external"
+                                  },
+                                  "title": {
+                                    "type": "string",
+                                    "description": "The title of the parent.",
+                                    "maxLength": 500
+                                  },
+                                  "relPermalink": {
+                                    "type": "string",
+                                    "description": "The rel permalink of the parent.",
+                                    "maxLength": 500
+                                  },
+                                  "type": {
+                                    "type": "string",
+                                    "description": "Type of the resource.",
+                                    "maxLength": 255
+                                  }
+                                }
+                              }
+                            },
+                            "description": "The test the counts refer to."
+                          },
+                          "passed": {
+                            "type": "integer"
+                          },
+                          "failed": {
+                            "type": "integer"
+                          },
+                          "attempts": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    },
+                    "curriculaList": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "integer",
+                          "description": "Total number of Curricula",
+                          "example": 7,
+                          "minimum": 0
+                        },
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "x-go-type": "AcademyCurriculaWithMetrics",
+                            "x-go-type-skip-optional-pointer": true,
+                            "allOf": [
+                              {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "description": "AcademyCurricula entity schema.",
+                                "required": [
+                                  "id",
+                                  "type",
+                                  "orgId",
+                                  "visibility",
+                                  "status",
+                                  "slug",
+                                  "createdAt",
+                                  "updatedAt",
+                                  "deletedAt",
+                                  "metadata",
+                                  "level"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "description": "Id of the Curricula",
+                                    "example": "923458-3490394-934893",
+                                    "x-go-name": "ID",
+                                    "x-oapi-codegen-extra-tags": {
+                                      "db": "id",
+                                      "json": "id"
+                                    },
+                                    "maxLength": 500,
+                                    "format": "uuid"
+                                  },
+                                  "type": {
+                                    "x-go-type": "ContentType",
+                                    "x-oapi-codegen-extra-tags": {
+                                      "db": "type"
+                                    },
+                                    "type": "string",
+                                    "enum": [
+                                      "learning-path",
+                                      "challenge",
+                                      "certification"
+                                    ]
+                                  },
+                                  "orgId": {
+                                    "type": "string",
+                                    "description": "Organization ID that owns this learning path",
+                                    "example": "meshery",
+                                    "x-oapi-codegen-extra-tags": {
+                                      "db": "org_id",
+                                      "json": "orgId"
+                                    }
+                                  },
+                                  "visibility": {
+                                    "description": "Visibility of the Curricula",
+                                    "x-go-type": "Visibility",
+                                    "x-oapi-codegen-extra-tags": {
+                                      "db": "visibility",
+                                      "json": "visibility"
+                                    },
+                                    "type": "string",
+                                    "enum": [
+                                      "public",
+                                      "private"
+                                    ]
+                                  },
+                                  "status": {
+                                    "example": "ready",
+                                    "description": "Status of the Curricula",
+                                    "x-go-type": "Status",
+                                    "x-oapi-codegen-extra-tags": {
+                                      "db": "status",
+                                      "json": "status"
+                                    },
+                                    "type": "string",
+                                    "enum": [
+                                      "ready",
+                                      "archived",
+                                      "not_ready"
+                                    ]
+                                  },
+                                  "slug": {
+                                    "type": "string",
+                                    "description": "slug of the Curricula",
+                                    "example": "intro-kubernetes-course",
+                                    "maxLength": 500
+                                  },
+                                  "level": {
+                                    "description": "Level of the Curricula",
+                                    "x-go-type": "Level",
+                                    "x-oapi-codegen-extra-tags": {
+                                      "db": "level",
+                                      "json": "level"
+                                    },
+                                    "type": "string",
+                                    "enum": [
+                                      "beginner",
+                                      "intermediate",
+                                      "advanced"
+                                    ]
+                                  },
+                                  "badgeId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "description": "ID of the badge to be awarded on completion of this curricula",
+                                    "x-go-type": "core.Uuid",
+                                    "x-go-type-import": {
+                                      "path": "github.com/meshery/schemas/models/core",
+                                      "name": "core"
+                                    },
+                                    "x-oapi-codegen-extra-tags": {
+                                      "db": "badge_id",
+                                      "json": "badgeId"
+                                    }
+                                  },
+                                  "inviteId": {
+                                    "allOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                                        "x-go-type": "uuid.UUID",
+                                        "x-go-type-import": {
+                                          "path": "github.com/gofrs/uuid"
+                                        }
+                                      }
+                                    ],
+                                    "description": "ID of the invite associated with this Curricula",
+                                    "x-oapi-codegen-extra-tags": {
+                                      "db": "invite_id",
+                                      "json": "inviteId"
+                                    }
+                                  },
+                                  "workspaceId": {
+                                    "allOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                                        "x-go-type": "uuid.UUID",
+                                        "x-go-type-import": {
+                                          "path": "github.com/gofrs/uuid"
+                                        }
+                                      }
+                                    ],
+                                    "description": "ID of the workspace to which this Curricula belongs",
+                                    "x-oapi-codegen-extra-tags": {
+                                      "db": "workspace_id",
+                                      "json": "workspaceId"
+                                    }
+                                  },
+                                  "createdAt": {
+                                    "allOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "x-go-type-skip-optional-pointer": true
+                                      }
+                                    ],
+                                    "description": "When the Curricula item was created",
+                                    "x-oapi-codegen-extra-tags": {
+                                      "db": "created_at",
+                                      "json": "createdAt"
+                                    }
+                                  },
+                                  "updatedAt": {
+                                    "allOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "x-go-type-skip-optional-pointer": true
+                                      }
+                                    ],
+                                    "description": "When the Curricula was last updated",
+                                    "x-go-type": "core.Time",
+                                    "x-oapi-codegen-extra-tags": {
+                                      "db": "updated_at",
+                                      "json": "updatedAt"
+                                    }
+                                  },
+                                  "deletedAt": {
+                                    "allOf": [
+                                      {
+                                        "description": "Timestamp when the resource was deleted.",
+                                        "x-go-type": "NullTime",
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "x-go-name": "DeletedAt",
+                                        "x-oapi-codegen-extra-tags": {
+                                          "db": "deleted_at",
+                                          "yaml": "deleted_at"
+                                        },
+                                        "x-go-type-skip-optional-pointer": true
+                                      }
+                                    ],
+                                    "x-go-type": "core.NullTime",
+                                    "x-oapi-codegen-extra-tags": {
+                                      "db": "deleted_at",
+                                      "json": "deletedAt"
+                                    }
+                                  },
+                                  "metadata": {
+                                    "type": "object",
+                                    "description": "Additional metadata about the Curricula",
+                                    "additionalProperties": true,
+                                    "x-go-type": "core.Map",
+                                    "x-go-type-skip-optional-pointer": true,
+                                    "x-oapi-codegen-extra-tags": {
+                                      "db": "metadata",
+                                      "json": "metadata"
+                                    },
+                                    "oneOf": [
+                                      {
+                                        "x-go-type": "CurriculaMetadata",
+                                        "type": "object",
+                                        "properties": {
+                                          "title": {
+                                            "type": "string",
+                                            "description": "Title of the learning path",
+                                            "example": "Mastering Kubernetes for Engineers",
+                                            "maxLength": 500
+                                          },
+                                          "description": {
+                                            "type": "string",
+                                            "description": "Short description of the curricula",
+                                            "example": "Learn how to configure your Kubernetes clusters and manage the lifecycle of your workloads",
+                                            "maxLength": 5000
+                                          },
+                                          "detailedDescription": {
+                                            "type": "string",
+                                            "description": "Detailed description of the curricula",
+                                            "example": "This learning path covers everything from Kubernetes architecture to advanced deployment strategies, including hands-on labs and real-world scenarios.",
+                                            "maxLength": 500
+                                          },
+                                          "banner": {
+                                            "type": "string",
+                                            "format": "uri",
+                                            "nullable": true,
+                                            "description": "Filename of the banner image, which should be placed in the same directory as the _index.md file",
+                                            "example": "kubernetes-icon.svg"
+                                          },
+                                          "permalink": {
+                                            "type": "string",
+                                            "format": "uri",
+                                            "description": "Canonical URL for the learning path",
+                                            "example": "http://localhost:9876/academy/learning-paths/meshery/mastering-kubernetes-for-engineers/"
+                                          },
+                                          "certificate": {
+                                            "x-go-type": "Certificate",
+                                            "type": "object",
+                                            "required": [
+                                              "id",
+                                              "orgId",
+                                              "title",
+                                              "description",
+                                              "issuingAuthorities",
+                                              "issuedDate",
+                                              "recipientId",
+                                              "recipientName"
+                                            ],
+                                            "properties": {
+                                              "id": {
+                                                "type": "string",
+                                                "description": "Unique identifier for the certificate",
+                                                "example": "550e8400-e29b-41d4-a716-446655440000",
+                                                "x-go-name": "ID",
+                                                "maxLength": 500,
+                                                "format": "uuid"
+                                              },
+                                              "orgId": {
+                                                "type": "string",
+                                                "format": "uuid",
+                                                "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                                                "x-go-type": "uuid.UUID",
+                                                "x-go-type-import": {
+                                                  "path": "github.com/gofrs/uuid"
+                                                }
+                                              },
+                                              "recipientId": {
+                                                "type": "string",
+                                                "description": "ID of the recipient (user) who received the certificate",
+                                                "example": "550e8400-e29b-41d4-a716-446655440001",
+                                                "maxLength": 500,
+                                                "format": "uuid"
+                                              },
+                                              "recipientName": {
+                                                "type": "string",
+                                                "description": "Name of the recipient (user) who received the certificate",
+                                                "example": "John Doe",
+                                                "maxLength": 500
+                                              },
+                                              "title": {
+                                                "type": "string",
+                                                "description": "Title of the certificate",
+                                                "example": "Kubernetes Expert Certification",
+                                                "maxLength": 500
+                                              },
+                                              "description": {
+                                                "type": "string",
+                                                "description": "Description of the certificate",
+                                                "example": "Awarded for successfully completing the Kubernetes Expert course",
+                                                "maxLength": 5000
+                                              },
+                                              "issuingAuthorities": {
+                                                "type": "array",
+                                                "items": {
+                                                  "x-go-type": "CertificateIssuingAuthority",
+                                                  "type": "object",
+                                                  "required": [
+                                                    "name",
+                                                    "url"
+                                                  ],
+                                                  "properties": {
+                                                    "name": {
+                                                      "type": "string",
+                                                      "description": "Name of the issuing authority",
+                                                      "example": "Cloud Native Foundation",
+                                                      "minLength": 1,
+                                                      "maxLength": 255
+                                                    },
+                                                    "role": {
+                                                      "type": "string",
+                                                      "description": "Role of the issuing authority",
+                                                      "example": "COO",
+                                                      "maxLength": 500
+                                                    },
+                                                    "signatureUrl": {
+                                                      "type": "string",
+                                                      "format": "uri",
+                                                      "description": "URL to the signature image of the issuing authority should be a publicly accessible URL and transparent PNG or SVG format",
+                                                      "example": "http://localhost:9876/signatures/cloud-native-foundation.png"
+                                                    }
+                                                  }
+                                                },
+                                                "description": "List of issuing authorities for the certificate"
+                                              },
+                                              "issuedDate": {
+                                                "type": "string",
+                                                "format": "date-time",
+                                                "description": "Date when the certificate was issued",
+                                                "example": "2023-10-01 12:00:00+00:00"
+                                              },
+                                              "expirationDate": {
+                                                "type": "string",
+                                                "format": "date-time",
+                                                "description": "Date when the certificate expires. Dynamically calculated from issued_date and expires_in; not specified by instructors.",
+                                                "example": "2025-10-01 12:00:00+00:00"
+                                              },
+                                              "expiresIn": {
+                                                "type": "integer",
+                                                "description": "Number of months after which the certificate expires",
+                                                "example": 24,
+                                                "minimum": 0
+                                              }
+                                            }
+                                          },
+                                          "children": {
+                                            "type": "array",
+                                            "description": "List of children items in the top-level curricula",
+                                            "items": {
+                                              "x-go-type": "ChildNode",
+                                              "type": "object",
+                                              "properties": {
+                                                "id": {
+                                                  "type": "string",
+                                                  "description": "Unique identifier for the course",
+                                                  "example": "550e8400-e29b-41d4-a716-446655440002",
+                                                  "x-go-name": "ID",
+                                                  "x-oapi-codegen-extra-tags": {
+                                                    "db": "id",
+                                                    "json": "id"
+                                                  },
+                                                  "maxLength": 500,
+                                                  "format": "uuid"
+                                                },
+                                                "title": {
+                                                  "type": "string",
+                                                  "description": "Title of the course",
+                                                  "example": "Kubernetes Basics",
+                                                  "maxLength": 500
+                                                },
+                                                "permalink": {
+                                                  "type": "string",
+                                                  "format": "uri",
+                                                  "description": "URL to the course content",
+                                                  "example": "http://localhost:9876/academy/learning-paths/meshery/intro-kubernetes-course/kubernetes/"
+                                                },
+                                                "description": {
+                                                  "type": "string",
+                                                  "description": "Course description",
+                                                  "example": "Learn the basics of Kubernetes",
+                                                  "maxLength": 5000
+                                                },
+                                                "weight": {
+                                                  "type": "number",
+                                                  "description": "A numeric value to determine the display order. A smaller number appears first. If not specified, items will be sorted alphabetically by title.",
+                                                  "example": "eg 1 , 2",
+                                                  "minimum": 0
+                                                },
+                                                "banner": {
+                                                  "type": "string",
+                                                  "format": "uri",
+                                                  "nullable": true,
+                                                  "description": "Filename of the banner image, which should be placed in the same directory as the _index.md file",
+                                                  "example": "kubernetes-icon.svg"
+                                                },
+                                                "type": {
+                                                  "x-go-type": "ContentType",
+                                                  "description": "Type of the content (e.g., learning-path, challenge, certification)",
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "learning-path",
+                                                    "challenge",
+                                                    "certification"
+                                                  ]
+                                                },
+                                                "children": {
+                                                  "type": "array",
+                                                  "description": "List of child nodes (sub-courses or modules)",
+                                                  "items": {
+                                                    "type": "object",
+                                                    "x-go-type": "ChildNode"
+                                                  }
+                                                }
+                                              },
+                                              "required": [
+                                                "title",
+                                                "description",
+                                                "id",
+                                                "permalink"
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "title",
+                                          "description",
+                                          "permalink"
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "registrationCount"
+                                ],
+                                "properties": {
+                                  "registrationCount": {
+                                    "type": "number",
+                                    "description": "Number of registrations associated with this curriculum.",
+                                    "minimum": 0,
+                                    "x-oapi-codegen-extra-tags": {
+                                      "db": "registration_count,omitempty",
+                                      "json": "registrationCount,omitempty"
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          },
+                          "description": "The data of the academycurriculawithmetricslistresponse."
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "data"
+                      ],
+                      "description": "Curricula with metrics for the organization."
+                    }
+                  }
                 }
               }
             }
@@ -9802,6 +10935,7 @@ const AcademySchema: Record<string, unknown> = {
                     "x-go-type-import": {
                       "path": "github.com/gofrs/uuid"
                     },
+                    "readOnly": true,
                     "x-go-name": "ID",
                     "x-oapi-codegen-extra-tags": {
                       "db": "id",
@@ -9816,6 +10950,7 @@ const AcademySchema: Record<string, unknown> = {
                     "x-go-type-import": {
                       "path": "github.com/gofrs/uuid"
                     },
+                    "readOnly": true,
                     "x-go-name": "Owner",
                     "x-oapi-codegen-extra-tags": {
                       "db": "owner",
@@ -9843,11 +10978,13 @@ const AcademySchema: Record<string, unknown> = {
                   },
                   "emails": {
                     "type": "array",
+                    "nullable": true,
                     "description": "Email addresses or patterns for which the invitation is valid. Null means the invitation is valid for any email address.",
                     "x-go-type": "pq.StringArray",
                     "x-go-type-import": {
                       "path": "github.com/lib/pq"
                     },
+                    "x-go-type-skip-optional-pointer": true,
                     "items": {
                       "type": "string",
                       "pattern": "^([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-z]{2,}|@[a-zA-Z0-9.-]+\\.[a-z]{2,})$",
@@ -9863,6 +11000,7 @@ const AcademySchema: Record<string, unknown> = {
                     "x-go-type-import": {
                       "path": "github.com/gofrs/uuid"
                     },
+                    "readOnly": true,
                     "x-go-name": "OrgID",
                     "x-oapi-codegen-extra-tags": {
                       "db": "org_id",
@@ -9872,6 +11010,7 @@ const AcademySchema: Record<string, unknown> = {
                   "expiresAt": {
                     "type": "string",
                     "format": "date-time",
+                    "nullable": true,
                     "description": "Timestamp when the invitation expires, if applicable. Null or empty means the invitation does not expire.",
                     "x-oapi-codegen-extra-tags": {
                       "db": "expires_at",
@@ -9885,11 +11024,13 @@ const AcademySchema: Record<string, unknown> = {
                   },
                   "acceptedBy": {
                     "type": "array",
+                    "readOnly": true,
                     "description": "List of user ids that have already accepted the invitation. Empty means the invitation has not been used yet.",
                     "x-go-type": "pq.StringArray",
                     "x-go-type-import": {
                       "path": "github.com/lib/pq"
                     },
+                    "x-go-type-skip-optional-pointer": true,
                     "items": {
                       "type": "string"
                     },
@@ -9922,6 +11063,44 @@ const AcademySchema: Record<string, unknown> = {
                       "description": "Team identifier the invited user is added to on acceptance."
                     }
                   },
+                  "acceptanceOutcome": {
+                    "description": "Determines what accepting this invitation does for the accepting user, for new and existing accounts alike. direct_membership (the default, and the behavior of every invitation that omits this property) adds the user to the inviting organization. child_organization creates a new child organization for the user whose parent is always the inviting organization; the child follows the standard organization-creation procedure (a My Team team, a My Workspace workspace, and the accepting user as its owner with organization administrator privileges). The child's display name is set by childOrganizationName when present and non-empty; otherwise it defaults to \"My Organization\". With child_organization the invitation's roles and teams apply in the child organization, not in the inviting organization.",
+                    "x-go-type": "InvitationAcceptanceOutcome",
+                    "x-oapi-codegen-extra-tags": {
+                      "db": "acceptance_outcome",
+                      "json": "acceptanceOutcome"
+                    },
+                    "type": "string",
+                    "enum": [
+                      "direct_membership",
+                      "child_organization"
+                    ],
+                    "default": "direct_membership"
+                  },
+                  "childOrganizationBranding": {
+                    "description": "Determines what branding a child organization created by accepting this invitation starts with. Applies only when acceptanceOutcome is child_organization; ignored otherwise. parent (the default, including every invitation that omits this property) copies the inviting organization's branding into the child at creation: theme (logos and colors), authentication-page branding, email branding (sender name, templates, and footer), links (including social profiles), and the authentication-page carousel setting. provider copies the provider organization's branding instead. none gives the child no branding of its own. Every copy is a snapshot: later changes to the source do not propagate, and the child's administrators can change its branding afterwards without affecting the source.",
+                    "x-go-type": "InvitationChildOrganizationBranding",
+                    "x-oapi-codegen-extra-tags": {
+                      "db": "child_organization_branding",
+                      "json": "childOrganizationBranding"
+                    },
+                    "type": "string",
+                    "enum": [
+                      "parent",
+                      "provider",
+                      "none"
+                    ],
+                    "default": "parent"
+                  },
+                  "childOrganizationName": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "description": "Display name for the child organization created when acceptanceOutcome is child_organization. Applies only when acceptanceOutcome is child_organization; ignored otherwise. When this property is omitted or empty, the child is named \"My Organization\". When present and non-empty, that string is the child organization's name at creation. Administrators can rename the child afterward.",
+                    "x-oapi-codegen-extra-tags": {
+                      "db": "child_organization_name",
+                      "json": "childOrganizationName"
+                    }
+                  },
                   "status": {
                     "description": "Activation status of the invitation.",
                     "x-go-type": "InvitationStatus",
@@ -9934,7 +11113,9 @@ const AcademySchema: Record<string, unknown> = {
                   "createdAt": {
                     "type": "string",
                     "format": "date-time",
+                    "readOnly": true,
                     "description": "Timestamp when the invitation was created.",
+                    "x-go-type-skip-optional-pointer": true,
                     "x-oapi-codegen-extra-tags": {
                       "db": "created_at",
                       "json": "createdAt"
@@ -9943,7 +11124,9 @@ const AcademySchema: Record<string, unknown> = {
                   "updatedAt": {
                     "type": "string",
                     "format": "date-time",
+                    "readOnly": true,
                     "description": "Timestamp when the invitation was last updated.",
+                    "x-go-type-skip-optional-pointer": true,
                     "x-oapi-codegen-extra-tags": {
                       "db": "updated_at",
                       "json": "updatedAt"
@@ -9952,8 +11135,11 @@ const AcademySchema: Record<string, unknown> = {
                   "deletedAt": {
                     "type": "string",
                     "format": "date-time",
+                    "readOnly": true,
+                    "nullable": true,
                     "description": "Timestamp when the invitation was deleted, if applicable.",
                     "x-go-type": "core.NullTime",
+                    "x-go-type-skip-optional-pointer": true,
                     "x-go-type-import": {
                       "path": "github.com/meshery/schemas/models/core"
                     },
@@ -11263,6 +12449,948 @@ const AcademySchema: Record<string, unknown> = {
           "total",
           "data"
         ]
+      },
+      "InstructorConsoleSummary": {
+        "type": "object",
+        "description": "Aggregate metrics for the instructor console, mirroring the deployed handler's InstructorConsoleSummary struct.\n",
+        "properties": {
+          "orgConfig": {
+            "type": "object",
+            "description": "Academy module configuration for the organization.",
+            "properties": {
+              "module": {
+                "type": "string",
+                "description": "Academy module assigned to the organization."
+              },
+              "version": {
+                "type": "string",
+                "description": "Version of the assigned academy module."
+              }
+            }
+          },
+          "totalLearners": {
+            "type": "integer",
+            "description": "Total distinct learners registered for the organization."
+          },
+          "totalActiveLearners": {
+            "type": "integer",
+            "description": "Learners with at least one active registration."
+          },
+          "curricula": {
+            "type": "array",
+            "description": "Per-content-type registration counts.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "description": "Academy content type."
+                },
+                "totalCount": {
+                  "type": "integer",
+                  "description": "Registrations for this content type."
+                }
+              }
+            }
+          },
+          "registrationsSummary": {
+            "type": "array",
+            "description": "Per-status registration counts.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "description": "Registration status."
+                },
+                "totalCount": {
+                  "type": "integer",
+                  "description": "Registrations in this status."
+                }
+              }
+            }
+          },
+          "testsSummary": {
+            "type": "object",
+            "description": "Aggregate test outcomes across the organization.",
+            "properties": {
+              "totalPassed": {
+                "type": "integer"
+              },
+              "totalFailed": {
+                "type": "integer"
+              },
+              "totalAttempts": {
+                "type": "integer"
+              }
+            }
+          },
+          "tests": {
+            "type": "array",
+            "description": "Per-test outcome counts.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "test": {
+                  "x-generate-db-helpers": true,
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "title",
+                    "orgId",
+                    "description",
+                    "slug",
+                    "relPermalink",
+                    "permalink",
+                    "type",
+                    "section",
+                    "layout",
+                    "date",
+                    "final",
+                    "lastmod",
+                    "draft",
+                    "filePath",
+                    "passPercentage",
+                    "timeLimit",
+                    "maxAttempts",
+                    "questions",
+                    "totalQuestions",
+                    "totalQuestionsInBank",
+                    "totalQuestionSets",
+                    "totalMarks",
+                    "prerequisites",
+                    "nextPage"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "x-go-name": "ID",
+                      "x-oapi-codegen-extra-tags": {
+                        "json": "id"
+                      },
+                      "description": "Quiz ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID - stored records carry authored slugs.",
+                      "example": "corporate-sustainability",
+                      "maxLength": 500,
+                      "x-id-format": "external"
+                    },
+                    "orgId": {
+                      "type": "string",
+                      "description": "Organization ID that owns this quiz",
+                      "example": "d011fd20-a3f5-4480-883b-dfb34321d168",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "org_id",
+                        "json": "orgId"
+                      },
+                      "maxLength": 500,
+                      "format": "uuid"
+                    },
+                    "final": {
+                      "type": "boolean",
+                      "description": "Indicates if the quiz is final . i.e this quiz will used to evaluate the completion of parent section eg course , module , learning path",
+                      "example": true
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "The title of the quiz.",
+                      "maxLength": 500
+                    },
+                    "description": {
+                      "type": "string",
+                      "description": "Description of the quiz.",
+                      "maxLength": 5000
+                    },
+                    "slug": {
+                      "type": "string",
+                      "description": "The slug of the quiz.",
+                      "maxLength": 500
+                    },
+                    "relPermalink": {
+                      "type": "string",
+                      "description": "The rel permalink of the quiz.",
+                      "maxLength": 500
+                    },
+                    "permalink": {
+                      "type": "string",
+                      "description": "The permalink of the quiz.",
+                      "maxLength": 500
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "Type of the resource.",
+                      "maxLength": 255
+                    },
+                    "section": {
+                      "type": "string",
+                      "description": "The section of the quiz.",
+                      "maxLength": 500
+                    },
+                    "layout": {
+                      "type": "string",
+                      "description": "The layout of the quiz.",
+                      "maxLength": 500
+                    },
+                    "date": {
+                      "type": "string",
+                      "format": "date",
+                      "description": "The date of the quiz."
+                    },
+                    "lastmod": {
+                      "type": "string",
+                      "format": "date",
+                      "description": "The lastmod of the quiz."
+                    },
+                    "draft": {
+                      "type": "boolean",
+                      "description": "The draft of the quiz."
+                    },
+                    "filePath": {
+                      "type": "string",
+                      "description": "The file path of the quiz.",
+                      "maxLength": 500
+                    },
+                    "passPercentage": {
+                      "type": "number",
+                      "format": "float",
+                      "description": "The pass percentage of the quiz.",
+                      "minimum": 0
+                    },
+                    "timeLimit": {
+                      "description": "Time limit for the quiz in minutes. A value of 0 indicates no time limit. Accepts a number or a string because both forms are real production data - the Hugo theme emits a JSON number, while payloads persisted by earlier revisions hold a string such as \"25\" or the non-numeric sentinel \"infinite\". A string that does not parse to a positive number means \"no time limit\" and normalizes to 0.",
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ],
+                      "x-go-type": "QuizTimeLimit",
+                      "x-go-type-skip-optional-pointer": true
+                    },
+                    "maxAttempts": {
+                      "description": "Maximum number of attempts allowed for the quiz. A value of 0 indicates unlimited attempts.",
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "questions": {
+                      "type": "array",
+                      "items": {
+                        "x-go-type": "Question",
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "text",
+                          "type",
+                          "marks",
+                          "options",
+                          "correctAnswer"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "Question ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                            "example": "q1",
+                            "maxLength": 500,
+                            "x-id-format": "external"
+                          },
+                          "text": {
+                            "type": "string",
+                            "description": "The text of the question.",
+                            "maxLength": 500
+                          },
+                          "type": {
+                            "x-go-type": "QuestionType",
+                            "type": "string",
+                            "x-enum-varnames": [
+                              "QuestionTypeMultipleAnswers",
+                              "QuestionTypeSingleAnswer",
+                              "QuestionTypeShortAnswer",
+                              "QuestionTypeEssay"
+                            ],
+                            "enum": [
+                              "multiple-answers",
+                              "single-answer",
+                              "short-answer",
+                              "essay"
+                            ]
+                          },
+                          "marks": {
+                            "type": "integer",
+                            "description": "The marks of the question.",
+                            "minimum": 0
+                          },
+                          "multipleAnswers": {
+                            "type": "boolean",
+                            "description": "The multiple answers of the question."
+                          },
+                          "options": {
+                            "type": "array",
+                            "items": {
+                              "x-go-type": "QuestionOption",
+                              "type": "object",
+                              "required": [
+                                "id",
+                                "text",
+                                "isCorrect"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "description": "QuestionOption ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                                  "example": "a",
+                                  "maxLength": 500,
+                                  "x-id-format": "external"
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "description": "The text of the questionoption.",
+                                  "maxLength": 500
+                                },
+                                "isCorrect": {
+                                  "type": "boolean",
+                                  "description": "The is correct of the questionoption."
+                                }
+                              }
+                            },
+                            "description": "The options of the question."
+                          },
+                          "correctAnswer": {
+                            "type": "string",
+                            "description": "The correct answer of the question.",
+                            "maxLength": 500
+                          }
+                        }
+                      },
+                      "description": "The questions of the quiz."
+                    },
+                    "totalQuestions": {
+                      "type": "integer",
+                      "description": "The total questions of the quiz.",
+                      "minimum": 0
+                    },
+                    "totalQuestionsInBank": {
+                      "type": "integer",
+                      "description": "The total questions in bank of the quiz.",
+                      "minimum": 0
+                    },
+                    "totalQuestionSets": {
+                      "type": "integer",
+                      "description": "The total question sets of the quiz.",
+                      "minimum": 0
+                    },
+                    "totalMarks": {
+                      "type": "integer",
+                      "description": "The total marks of the quiz.",
+                      "minimum": 0
+                    },
+                    "prerequisites": {
+                      "type": "array",
+                      "items": {
+                        "x-go-type": "Parent",
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "title",
+                          "relPermalink",
+                          "type"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                            "example": "introduction-to-devops-and-sre",
+                            "maxLength": 500,
+                            "x-id-format": "external"
+                          },
+                          "title": {
+                            "type": "string",
+                            "description": "The title of the parent.",
+                            "maxLength": 500
+                          },
+                          "relPermalink": {
+                            "type": "string",
+                            "description": "The rel permalink of the parent.",
+                            "maxLength": 500
+                          },
+                          "type": {
+                            "type": "string",
+                            "description": "Type of the resource.",
+                            "maxLength": 255
+                          }
+                        }
+                      },
+                      "description": "The prerequisites of the quiz."
+                    },
+                    "parent": {
+                      "x-go-type": "Parent",
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "title",
+                        "relPermalink",
+                        "type"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                          "example": "introduction-to-devops-and-sre",
+                          "maxLength": 500,
+                          "x-id-format": "external"
+                        },
+                        "title": {
+                          "type": "string",
+                          "description": "The title of the parent.",
+                          "maxLength": 500
+                        },
+                        "relPermalink": {
+                          "type": "string",
+                          "description": "The rel permalink of the parent.",
+                          "maxLength": 500
+                        },
+                        "type": {
+                          "type": "string",
+                          "description": "Type of the resource.",
+                          "maxLength": 255
+                        }
+                      }
+                    },
+                    "nextPage": {
+                      "x-go-type": "Parent",
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "title",
+                        "relPermalink",
+                        "type"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                          "example": "introduction-to-devops-and-sre",
+                          "maxLength": 500,
+                          "x-id-format": "external"
+                        },
+                        "title": {
+                          "type": "string",
+                          "description": "The title of the parent.",
+                          "maxLength": 500
+                        },
+                        "relPermalink": {
+                          "type": "string",
+                          "description": "The rel permalink of the parent.",
+                          "maxLength": 500
+                        },
+                        "type": {
+                          "type": "string",
+                          "description": "Type of the resource.",
+                          "maxLength": 255
+                        }
+                      }
+                    }
+                  },
+                  "description": "The test the counts refer to."
+                },
+                "passed": {
+                  "type": "integer"
+                },
+                "failed": {
+                  "type": "integer"
+                },
+                "attempts": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "curriculaList": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer",
+                "description": "Total number of Curricula",
+                "example": 7,
+                "minimum": 0
+              },
+              "data": {
+                "type": "array",
+                "items": {
+                  "x-go-type": "AcademyCurriculaWithMetrics",
+                  "x-go-type-skip-optional-pointer": true,
+                  "allOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "description": "AcademyCurricula entity schema.",
+                      "required": [
+                        "id",
+                        "type",
+                        "orgId",
+                        "visibility",
+                        "status",
+                        "slug",
+                        "createdAt",
+                        "updatedAt",
+                        "deletedAt",
+                        "metadata",
+                        "level"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Id of the Curricula",
+                          "example": "923458-3490394-934893",
+                          "x-go-name": "ID",
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "id",
+                            "json": "id"
+                          },
+                          "maxLength": 500,
+                          "format": "uuid"
+                        },
+                        "type": {
+                          "x-go-type": "ContentType",
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "type"
+                          },
+                          "type": "string",
+                          "enum": [
+                            "learning-path",
+                            "challenge",
+                            "certification"
+                          ]
+                        },
+                        "orgId": {
+                          "type": "string",
+                          "description": "Organization ID that owns this learning path",
+                          "example": "meshery",
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "org_id",
+                            "json": "orgId"
+                          }
+                        },
+                        "visibility": {
+                          "description": "Visibility of the Curricula",
+                          "x-go-type": "Visibility",
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "visibility",
+                            "json": "visibility"
+                          },
+                          "type": "string",
+                          "enum": [
+                            "public",
+                            "private"
+                          ]
+                        },
+                        "status": {
+                          "example": "ready",
+                          "description": "Status of the Curricula",
+                          "x-go-type": "Status",
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "status",
+                            "json": "status"
+                          },
+                          "type": "string",
+                          "enum": [
+                            "ready",
+                            "archived",
+                            "not_ready"
+                          ]
+                        },
+                        "slug": {
+                          "type": "string",
+                          "description": "slug of the Curricula",
+                          "example": "intro-kubernetes-course",
+                          "maxLength": 500
+                        },
+                        "level": {
+                          "description": "Level of the Curricula",
+                          "x-go-type": "Level",
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "level",
+                            "json": "level"
+                          },
+                          "type": "string",
+                          "enum": [
+                            "beginner",
+                            "intermediate",
+                            "advanced"
+                          ]
+                        },
+                        "badgeId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "ID of the badge to be awarded on completion of this curricula",
+                          "x-go-type": "core.Uuid",
+                          "x-go-type-import": {
+                            "path": "github.com/meshery/schemas/models/core",
+                            "name": "core"
+                          },
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "badge_id",
+                            "json": "badgeId"
+                          }
+                        },
+                        "inviteId": {
+                          "allOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                              "x-go-type": "uuid.UUID",
+                              "x-go-type-import": {
+                                "path": "github.com/gofrs/uuid"
+                              }
+                            }
+                          ],
+                          "description": "ID of the invite associated with this Curricula",
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "invite_id",
+                            "json": "inviteId"
+                          }
+                        },
+                        "workspaceId": {
+                          "allOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                              "x-go-type": "uuid.UUID",
+                              "x-go-type-import": {
+                                "path": "github.com/gofrs/uuid"
+                              }
+                            }
+                          ],
+                          "description": "ID of the workspace to which this Curricula belongs",
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "workspace_id",
+                            "json": "workspaceId"
+                          }
+                        },
+                        "createdAt": {
+                          "allOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "x-go-type-skip-optional-pointer": true
+                            }
+                          ],
+                          "description": "When the Curricula item was created",
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "created_at",
+                            "json": "createdAt"
+                          }
+                        },
+                        "updatedAt": {
+                          "allOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "x-go-type-skip-optional-pointer": true
+                            }
+                          ],
+                          "description": "When the Curricula was last updated",
+                          "x-go-type": "core.Time",
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "updated_at",
+                            "json": "updatedAt"
+                          }
+                        },
+                        "deletedAt": {
+                          "allOf": [
+                            {
+                              "description": "Timestamp when the resource was deleted.",
+                              "x-go-type": "NullTime",
+                              "type": "string",
+                              "format": "date-time",
+                              "x-go-name": "DeletedAt",
+                              "x-oapi-codegen-extra-tags": {
+                                "db": "deleted_at",
+                                "yaml": "deleted_at"
+                              },
+                              "x-go-type-skip-optional-pointer": true
+                            }
+                          ],
+                          "x-go-type": "core.NullTime",
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "deleted_at",
+                            "json": "deletedAt"
+                          }
+                        },
+                        "metadata": {
+                          "type": "object",
+                          "description": "Additional metadata about the Curricula",
+                          "additionalProperties": true,
+                          "x-go-type": "core.Map",
+                          "x-go-type-skip-optional-pointer": true,
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "metadata",
+                            "json": "metadata"
+                          },
+                          "oneOf": [
+                            {
+                              "x-go-type": "CurriculaMetadata",
+                              "type": "object",
+                              "properties": {
+                                "title": {
+                                  "type": "string",
+                                  "description": "Title of the learning path",
+                                  "example": "Mastering Kubernetes for Engineers",
+                                  "maxLength": 500
+                                },
+                                "description": {
+                                  "type": "string",
+                                  "description": "Short description of the curricula",
+                                  "example": "Learn how to configure your Kubernetes clusters and manage the lifecycle of your workloads",
+                                  "maxLength": 5000
+                                },
+                                "detailedDescription": {
+                                  "type": "string",
+                                  "description": "Detailed description of the curricula",
+                                  "example": "This learning path covers everything from Kubernetes architecture to advanced deployment strategies, including hands-on labs and real-world scenarios.",
+                                  "maxLength": 500
+                                },
+                                "banner": {
+                                  "type": "string",
+                                  "format": "uri",
+                                  "nullable": true,
+                                  "description": "Filename of the banner image, which should be placed in the same directory as the _index.md file",
+                                  "example": "kubernetes-icon.svg"
+                                },
+                                "permalink": {
+                                  "type": "string",
+                                  "format": "uri",
+                                  "description": "Canonical URL for the learning path",
+                                  "example": "http://localhost:9876/academy/learning-paths/meshery/mastering-kubernetes-for-engineers/"
+                                },
+                                "certificate": {
+                                  "x-go-type": "Certificate",
+                                  "type": "object",
+                                  "required": [
+                                    "id",
+                                    "orgId",
+                                    "title",
+                                    "description",
+                                    "issuingAuthorities",
+                                    "issuedDate",
+                                    "recipientId",
+                                    "recipientName"
+                                  ],
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "description": "Unique identifier for the certificate",
+                                      "example": "550e8400-e29b-41d4-a716-446655440000",
+                                      "x-go-name": "ID",
+                                      "maxLength": 500,
+                                      "format": "uuid"
+                                    },
+                                    "orgId": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                                      "x-go-type": "uuid.UUID",
+                                      "x-go-type-import": {
+                                        "path": "github.com/gofrs/uuid"
+                                      }
+                                    },
+                                    "recipientId": {
+                                      "type": "string",
+                                      "description": "ID of the recipient (user) who received the certificate",
+                                      "example": "550e8400-e29b-41d4-a716-446655440001",
+                                      "maxLength": 500,
+                                      "format": "uuid"
+                                    },
+                                    "recipientName": {
+                                      "type": "string",
+                                      "description": "Name of the recipient (user) who received the certificate",
+                                      "example": "John Doe",
+                                      "maxLength": 500
+                                    },
+                                    "title": {
+                                      "type": "string",
+                                      "description": "Title of the certificate",
+                                      "example": "Kubernetes Expert Certification",
+                                      "maxLength": 500
+                                    },
+                                    "description": {
+                                      "type": "string",
+                                      "description": "Description of the certificate",
+                                      "example": "Awarded for successfully completing the Kubernetes Expert course",
+                                      "maxLength": 5000
+                                    },
+                                    "issuingAuthorities": {
+                                      "type": "array",
+                                      "items": {
+                                        "x-go-type": "CertificateIssuingAuthority",
+                                        "type": "object",
+                                        "required": [
+                                          "name",
+                                          "url"
+                                        ],
+                                        "properties": {
+                                          "name": {
+                                            "type": "string",
+                                            "description": "Name of the issuing authority",
+                                            "example": "Cloud Native Foundation",
+                                            "minLength": 1,
+                                            "maxLength": 255
+                                          },
+                                          "role": {
+                                            "type": "string",
+                                            "description": "Role of the issuing authority",
+                                            "example": "COO",
+                                            "maxLength": 500
+                                          },
+                                          "signatureUrl": {
+                                            "type": "string",
+                                            "format": "uri",
+                                            "description": "URL to the signature image of the issuing authority should be a publicly accessible URL and transparent PNG or SVG format",
+                                            "example": "http://localhost:9876/signatures/cloud-native-foundation.png"
+                                          }
+                                        }
+                                      },
+                                      "description": "List of issuing authorities for the certificate"
+                                    },
+                                    "issuedDate": {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "description": "Date when the certificate was issued",
+                                      "example": "2023-10-01 12:00:00+00:00"
+                                    },
+                                    "expirationDate": {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "description": "Date when the certificate expires. Dynamically calculated from issued_date and expires_in; not specified by instructors.",
+                                      "example": "2025-10-01 12:00:00+00:00"
+                                    },
+                                    "expiresIn": {
+                                      "type": "integer",
+                                      "description": "Number of months after which the certificate expires",
+                                      "example": 24,
+                                      "minimum": 0
+                                    }
+                                  }
+                                },
+                                "children": {
+                                  "type": "array",
+                                  "description": "List of children items in the top-level curricula",
+                                  "items": {
+                                    "x-go-type": "ChildNode",
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "description": "Unique identifier for the course",
+                                        "example": "550e8400-e29b-41d4-a716-446655440002",
+                                        "x-go-name": "ID",
+                                        "x-oapi-codegen-extra-tags": {
+                                          "db": "id",
+                                          "json": "id"
+                                        },
+                                        "maxLength": 500,
+                                        "format": "uuid"
+                                      },
+                                      "title": {
+                                        "type": "string",
+                                        "description": "Title of the course",
+                                        "example": "Kubernetes Basics",
+                                        "maxLength": 500
+                                      },
+                                      "permalink": {
+                                        "type": "string",
+                                        "format": "uri",
+                                        "description": "URL to the course content",
+                                        "example": "http://localhost:9876/academy/learning-paths/meshery/intro-kubernetes-course/kubernetes/"
+                                      },
+                                      "description": {
+                                        "type": "string",
+                                        "description": "Course description",
+                                        "example": "Learn the basics of Kubernetes",
+                                        "maxLength": 5000
+                                      },
+                                      "weight": {
+                                        "type": "number",
+                                        "description": "A numeric value to determine the display order. A smaller number appears first. If not specified, items will be sorted alphabetically by title.",
+                                        "example": "eg 1 , 2",
+                                        "minimum": 0
+                                      },
+                                      "banner": {
+                                        "type": "string",
+                                        "format": "uri",
+                                        "nullable": true,
+                                        "description": "Filename of the banner image, which should be placed in the same directory as the _index.md file",
+                                        "example": "kubernetes-icon.svg"
+                                      },
+                                      "type": {
+                                        "x-go-type": "ContentType",
+                                        "description": "Type of the content (e.g., learning-path, challenge, certification)",
+                                        "type": "string",
+                                        "enum": [
+                                          "learning-path",
+                                          "challenge",
+                                          "certification"
+                                        ]
+                                      },
+                                      "children": {
+                                        "type": "array",
+                                        "description": "List of child nodes (sub-courses or modules)",
+                                        "items": {
+                                          "type": "object",
+                                          "x-go-type": "ChildNode"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "title",
+                                      "description",
+                                      "id",
+                                      "permalink"
+                                    ]
+                                  }
+                                }
+                              },
+                              "required": [
+                                "title",
+                                "description",
+                                "permalink"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "registrationCount"
+                      ],
+                      "properties": {
+                        "registrationCount": {
+                          "type": "number",
+                          "description": "Number of registrations associated with this curriculum.",
+                          "minimum": 0,
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "registration_count,omitempty",
+                            "json": "registrationCount,omitempty"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "description": "The data of the academycurriculawithmetricslistresponse."
+              }
+            },
+            "required": [
+              "total",
+              "data"
+            ],
+            "description": "Curricula with metrics for the organization."
+          }
+        }
       },
       "AcademyCurriculaWithMetricsListResponse": {
         "type": "object",
@@ -12902,14 +15030,15 @@ const AcademySchema: Record<string, unknown> = {
                     "x-oapi-codegen-extra-tags": {
                       "json": "id"
                     },
-                    "description": "Quiz ID.",
+                    "description": "Quiz ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID - stored records carry authored slugs.",
+                    "example": "corporate-sustainability",
                     "maxLength": 500,
-                    "format": "uuid"
+                    "x-id-format": "external"
                   },
                   "orgId": {
                     "type": "string",
                     "description": "Organization ID that owns this quiz",
-                    "example": "meshery",
+                    "example": "d011fd20-a3f5-4480-883b-dfb34321d168",
                     "x-oapi-codegen-extra-tags": {
                       "db": "org_id",
                       "json": "orgId"
@@ -12988,9 +15117,18 @@ const AcademySchema: Record<string, unknown> = {
                     "minimum": 0
                   },
                   "timeLimit": {
-                    "description": "Time limit for the quiz in minutes. A value of 0 indicates no time limit.",
-                    "type": "integer",
-                    "minimum": 0
+                    "description": "Time limit for the quiz in minutes. A value of 0 indicates no time limit. Accepts a number or a string because both forms are real production data - the Hugo theme emits a JSON number, while payloads persisted by earlier revisions hold a string such as \"25\" or the non-numeric sentinel \"infinite\". A string that does not parse to a positive number means \"no time limit\" and normalizes to 0.",
+                    "oneOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ],
+                    "x-go-type": "QuizTimeLimit",
+                    "x-go-type-skip-optional-pointer": true
                   },
                   "maxAttempts": {
                     "description": "Maximum number of attempts allowed for the quiz. A value of 0 indicates unlimited attempts.",
@@ -13013,9 +15151,10 @@ const AcademySchema: Record<string, unknown> = {
                       "properties": {
                         "id": {
                           "type": "string",
-                          "description": "Question ID.",
+                          "description": "Question ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                          "example": "q1",
                           "maxLength": 500,
-                          "format": "uuid"
+                          "x-id-format": "external"
                         },
                         "text": {
                           "type": "string",
@@ -13060,9 +15199,10 @@ const AcademySchema: Record<string, unknown> = {
                             "properties": {
                               "id": {
                                 "type": "string",
-                                "description": "QuestionOption ID.",
+                                "description": "QuestionOption ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                                "example": "a",
                                 "maxLength": 500,
-                                "format": "uuid"
+                                "x-id-format": "external"
                               },
                               "text": {
                                 "type": "string",
@@ -13120,9 +15260,10 @@ const AcademySchema: Record<string, unknown> = {
                       "properties": {
                         "id": {
                           "type": "string",
-                          "description": "Parent ID.",
+                          "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                          "example": "introduction-to-devops-and-sre",
                           "maxLength": 500,
-                          "format": "uuid"
+                          "x-id-format": "external"
                         },
                         "title": {
                           "type": "string",
@@ -13155,9 +15296,10 @@ const AcademySchema: Record<string, unknown> = {
                     "properties": {
                       "id": {
                         "type": "string",
-                        "description": "Parent ID.",
+                        "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                        "example": "introduction-to-devops-and-sre",
                         "maxLength": 500,
-                        "format": "uuid"
+                        "x-id-format": "external"
                       },
                       "title": {
                         "type": "string",
@@ -13188,9 +15330,10 @@ const AcademySchema: Record<string, unknown> = {
                     "properties": {
                       "id": {
                         "type": "string",
-                        "description": "Parent ID.",
+                        "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                        "example": "introduction-to-devops-and-sre",
                         "maxLength": 500,
-                        "format": "uuid"
+                        "x-id-format": "external"
                       },
                       "title": {
                         "type": "string",
@@ -13314,14 +15457,15 @@ const AcademySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "json": "id"
                   },
-                  "description": "Quiz ID.",
+                  "description": "Quiz ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID - stored records carry authored slugs.",
+                  "example": "corporate-sustainability",
                   "maxLength": 500,
-                  "format": "uuid"
+                  "x-id-format": "external"
                 },
                 "orgId": {
                   "type": "string",
                   "description": "Organization ID that owns this quiz",
-                  "example": "meshery",
+                  "example": "d011fd20-a3f5-4480-883b-dfb34321d168",
                   "x-oapi-codegen-extra-tags": {
                     "db": "org_id",
                     "json": "orgId"
@@ -13400,9 +15544,18 @@ const AcademySchema: Record<string, unknown> = {
                   "minimum": 0
                 },
                 "timeLimit": {
-                  "description": "Time limit for the quiz in minutes. A value of 0 indicates no time limit.",
-                  "type": "integer",
-                  "minimum": 0
+                  "description": "Time limit for the quiz in minutes. A value of 0 indicates no time limit. Accepts a number or a string because both forms are real production data - the Hugo theme emits a JSON number, while payloads persisted by earlier revisions hold a string such as \"25\" or the non-numeric sentinel \"infinite\". A string that does not parse to a positive number means \"no time limit\" and normalizes to 0.",
+                  "oneOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ],
+                  "x-go-type": "QuizTimeLimit",
+                  "x-go-type-skip-optional-pointer": true
                 },
                 "maxAttempts": {
                   "description": "Maximum number of attempts allowed for the quiz. A value of 0 indicates unlimited attempts.",
@@ -13425,9 +15578,10 @@ const AcademySchema: Record<string, unknown> = {
                     "properties": {
                       "id": {
                         "type": "string",
-                        "description": "Question ID.",
+                        "description": "Question ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                        "example": "q1",
                         "maxLength": 500,
-                        "format": "uuid"
+                        "x-id-format": "external"
                       },
                       "text": {
                         "type": "string",
@@ -13472,9 +15626,10 @@ const AcademySchema: Record<string, unknown> = {
                           "properties": {
                             "id": {
                               "type": "string",
-                              "description": "QuestionOption ID.",
+                              "description": "QuestionOption ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                              "example": "a",
                               "maxLength": 500,
-                              "format": "uuid"
+                              "x-id-format": "external"
                             },
                             "text": {
                               "type": "string",
@@ -13532,9 +15687,10 @@ const AcademySchema: Record<string, unknown> = {
                     "properties": {
                       "id": {
                         "type": "string",
-                        "description": "Parent ID.",
+                        "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                        "example": "introduction-to-devops-and-sre",
                         "maxLength": 500,
-                        "format": "uuid"
+                        "x-id-format": "external"
                       },
                       "title": {
                         "type": "string",
@@ -13567,9 +15723,10 @@ const AcademySchema: Record<string, unknown> = {
                   "properties": {
                     "id": {
                       "type": "string",
-                      "description": "Parent ID.",
+                      "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                      "example": "introduction-to-devops-and-sre",
                       "maxLength": 500,
-                      "format": "uuid"
+                      "x-id-format": "external"
                     },
                     "title": {
                       "type": "string",
@@ -13600,9 +15757,10 @@ const AcademySchema: Record<string, unknown> = {
                   "properties": {
                     "id": {
                       "type": "string",
-                      "description": "Parent ID.",
+                      "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                      "example": "introduction-to-devops-and-sre",
                       "maxLength": 500,
-                      "format": "uuid"
+                      "x-id-format": "external"
                     },
                     "title": {
                       "type": "string",
@@ -13969,9 +16127,10 @@ const AcademySchema: Record<string, unknown> = {
         "properties": {
           "id": {
             "type": "string",
-            "description": "CurriculaCurrentItemData ID.",
+            "description": "CurriculaCurrentItemData ID. Identifies the Hugo content page the learner currently has open, not a database row, so it is an opaque content-scoped string. Not a UUID - production values include slugs, full permalink URLs and the empty string.",
+            "example": "kubernetes-quickstart",
             "maxLength": 500,
-            "format": "uuid"
+            "x-id-format": "external"
           },
           "lastOpened": {
             "type": "string",
@@ -14012,9 +16171,10 @@ const AcademySchema: Record<string, unknown> = {
               "properties": {
                 "id": {
                   "type": "string",
-                  "description": "CurriculaCurrentItemData ID.",
+                  "description": "CurriculaCurrentItemData ID. Identifies the Hugo content page the learner currently has open, not a database row, so it is an opaque content-scoped string. Not a UUID - production values include slugs, full permalink URLs and the empty string.",
+                  "example": "kubernetes-quickstart",
                   "maxLength": 500,
-                  "format": "uuid"
+                  "x-id-format": "external"
                 },
                 "lastOpened": {
                   "type": "string",
@@ -14122,14 +16282,15 @@ const AcademySchema: Record<string, unknown> = {
                       "x-oapi-codegen-extra-tags": {
                         "json": "id"
                       },
-                      "description": "Quiz ID.",
+                      "description": "Quiz ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID - stored records carry authored slugs.",
+                      "example": "corporate-sustainability",
                       "maxLength": 500,
-                      "format": "uuid"
+                      "x-id-format": "external"
                     },
                     "orgId": {
                       "type": "string",
                       "description": "Organization ID that owns this quiz",
-                      "example": "meshery",
+                      "example": "d011fd20-a3f5-4480-883b-dfb34321d168",
                       "x-oapi-codegen-extra-tags": {
                         "db": "org_id",
                         "json": "orgId"
@@ -14208,9 +16369,18 @@ const AcademySchema: Record<string, unknown> = {
                       "minimum": 0
                     },
                     "timeLimit": {
-                      "description": "Time limit for the quiz in minutes. A value of 0 indicates no time limit.",
-                      "type": "integer",
-                      "minimum": 0
+                      "description": "Time limit for the quiz in minutes. A value of 0 indicates no time limit. Accepts a number or a string because both forms are real production data - the Hugo theme emits a JSON number, while payloads persisted by earlier revisions hold a string such as \"25\" or the non-numeric sentinel \"infinite\". A string that does not parse to a positive number means \"no time limit\" and normalizes to 0.",
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ],
+                      "x-go-type": "QuizTimeLimit",
+                      "x-go-type-skip-optional-pointer": true
                     },
                     "maxAttempts": {
                       "description": "Maximum number of attempts allowed for the quiz. A value of 0 indicates unlimited attempts.",
@@ -14233,9 +16403,10 @@ const AcademySchema: Record<string, unknown> = {
                         "properties": {
                           "id": {
                             "type": "string",
-                            "description": "Question ID.",
+                            "description": "Question ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                            "example": "q1",
                             "maxLength": 500,
-                            "format": "uuid"
+                            "x-id-format": "external"
                           },
                           "text": {
                             "type": "string",
@@ -14280,9 +16451,10 @@ const AcademySchema: Record<string, unknown> = {
                               "properties": {
                                 "id": {
                                   "type": "string",
-                                  "description": "QuestionOption ID.",
+                                  "description": "QuestionOption ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                                  "example": "a",
                                   "maxLength": 500,
-                                  "format": "uuid"
+                                  "x-id-format": "external"
                                 },
                                 "text": {
                                   "type": "string",
@@ -14340,9 +16512,10 @@ const AcademySchema: Record<string, unknown> = {
                         "properties": {
                           "id": {
                             "type": "string",
-                            "description": "Parent ID.",
+                            "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                            "example": "introduction-to-devops-and-sre",
                             "maxLength": 500,
-                            "format": "uuid"
+                            "x-id-format": "external"
                           },
                           "title": {
                             "type": "string",
@@ -14375,9 +16548,10 @@ const AcademySchema: Record<string, unknown> = {
                       "properties": {
                         "id": {
                           "type": "string",
-                          "description": "Parent ID.",
+                          "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                          "example": "introduction-to-devops-and-sre",
                           "maxLength": 500,
-                          "format": "uuid"
+                          "x-id-format": "external"
                         },
                         "title": {
                           "type": "string",
@@ -14408,9 +16582,10 @@ const AcademySchema: Record<string, unknown> = {
                       "properties": {
                         "id": {
                           "type": "string",
-                          "description": "Parent ID.",
+                          "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                          "example": "introduction-to-devops-and-sre",
                           "maxLength": 500,
-                          "format": "uuid"
+                          "x-id-format": "external"
                         },
                         "title": {
                           "type": "string",
@@ -14478,9 +16653,10 @@ const AcademySchema: Record<string, unknown> = {
                   "properties": {
                     "id": {
                       "type": "string",
-                      "description": "Parent ID.",
+                      "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                      "example": "introduction-to-devops-and-sre",
                       "maxLength": 500,
-                      "format": "uuid"
+                      "x-id-format": "external"
                     },
                     "title": {
                       "type": "string",
@@ -14534,9 +16710,10 @@ const AcademySchema: Record<string, unknown> = {
             "properties": {
               "id": {
                 "type": "string",
-                "description": "Parent ID.",
+                "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                "example": "introduction-to-devops-and-sre",
                 "maxLength": 500,
-                "format": "uuid"
+                "x-id-format": "external"
               },
               "title": {
                 "type": "string",
@@ -14580,9 +16757,10 @@ const AcademySchema: Record<string, unknown> = {
             "properties": {
               "id": {
                 "type": "string",
-                "description": "CurriculaCurrentItemData ID.",
+                "description": "CurriculaCurrentItemData ID. Identifies the Hugo content page the learner currently has open, not a database row, so it is an opaque content-scoped string. Not a UUID - production values include slugs, full permalink URLs and the empty string.",
+                "example": "kubernetes-quickstart",
                 "maxLength": 500,
-                "format": "uuid"
+                "x-id-format": "external"
               },
               "lastOpened": {
                 "type": "string",
@@ -14658,14 +16836,15 @@ const AcademySchema: Record<string, unknown> = {
             "x-oapi-codegen-extra-tags": {
               "json": "id"
             },
-            "description": "Quiz ID.",
+            "description": "Quiz ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID - stored records carry authored slugs.",
+            "example": "corporate-sustainability",
             "maxLength": 500,
-            "format": "uuid"
+            "x-id-format": "external"
           },
           "orgId": {
             "type": "string",
             "description": "Organization ID that owns this quiz",
-            "example": "meshery",
+            "example": "d011fd20-a3f5-4480-883b-dfb34321d168",
             "x-oapi-codegen-extra-tags": {
               "db": "org_id",
               "json": "orgId"
@@ -14744,9 +16923,18 @@ const AcademySchema: Record<string, unknown> = {
             "minimum": 0
           },
           "timeLimit": {
-            "description": "Time limit for the quiz in minutes. A value of 0 indicates no time limit.",
-            "type": "integer",
-            "minimum": 0
+            "description": "Time limit for the quiz in minutes. A value of 0 indicates no time limit. Accepts a number or a string because both forms are real production data - the Hugo theme emits a JSON number, while payloads persisted by earlier revisions hold a string such as \"25\" or the non-numeric sentinel \"infinite\". A string that does not parse to a positive number means \"no time limit\" and normalizes to 0.",
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "x-go-type": "QuizTimeLimit",
+            "x-go-type-skip-optional-pointer": true
           },
           "maxAttempts": {
             "description": "Maximum number of attempts allowed for the quiz. A value of 0 indicates unlimited attempts.",
@@ -14769,9 +16957,10 @@ const AcademySchema: Record<string, unknown> = {
               "properties": {
                 "id": {
                   "type": "string",
-                  "description": "Question ID.",
+                  "description": "Question ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                  "example": "q1",
                   "maxLength": 500,
-                  "format": "uuid"
+                  "x-id-format": "external"
                 },
                 "text": {
                   "type": "string",
@@ -14816,9 +17005,10 @@ const AcademySchema: Record<string, unknown> = {
                     "properties": {
                       "id": {
                         "type": "string",
-                        "description": "QuestionOption ID.",
+                        "description": "QuestionOption ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                        "example": "a",
                         "maxLength": 500,
-                        "format": "uuid"
+                        "x-id-format": "external"
                       },
                       "text": {
                         "type": "string",
@@ -14876,9 +17066,10 @@ const AcademySchema: Record<string, unknown> = {
               "properties": {
                 "id": {
                   "type": "string",
-                  "description": "Parent ID.",
+                  "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                  "example": "introduction-to-devops-and-sre",
                   "maxLength": 500,
-                  "format": "uuid"
+                  "x-id-format": "external"
                 },
                 "title": {
                   "type": "string",
@@ -14911,9 +17102,10 @@ const AcademySchema: Record<string, unknown> = {
             "properties": {
               "id": {
                 "type": "string",
-                "description": "Parent ID.",
+                "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                "example": "introduction-to-devops-and-sre",
                 "maxLength": 500,
-                "format": "uuid"
+                "x-id-format": "external"
               },
               "title": {
                 "type": "string",
@@ -14944,9 +17136,10 @@ const AcademySchema: Record<string, unknown> = {
             "properties": {
               "id": {
                 "type": "string",
-                "description": "Parent ID.",
+                "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                "example": "introduction-to-devops-and-sre",
                 "maxLength": 500,
-                "format": "uuid"
+                "x-id-format": "external"
               },
               "title": {
                 "type": "string",
@@ -14978,9 +17171,10 @@ const AcademySchema: Record<string, unknown> = {
         "properties": {
           "id": {
             "type": "string",
-            "description": "Parent ID.",
+            "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+            "example": "introduction-to-devops-and-sre",
             "maxLength": 500,
-            "format": "uuid"
+            "x-id-format": "external"
           },
           "title": {
             "type": "string",
@@ -15027,9 +17221,10 @@ const AcademySchema: Record<string, unknown> = {
         "properties": {
           "id": {
             "type": "string",
-            "description": "Question ID.",
+            "description": "Question ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+            "example": "q1",
             "maxLength": 500,
-            "format": "uuid"
+            "x-id-format": "external"
           },
           "text": {
             "type": "string",
@@ -15074,9 +17269,10 @@ const AcademySchema: Record<string, unknown> = {
               "properties": {
                 "id": {
                   "type": "string",
-                  "description": "QuestionOption ID.",
+                  "description": "QuestionOption ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                  "example": "a",
                   "maxLength": 500,
-                  "format": "uuid"
+                  "x-id-format": "external"
                 },
                 "text": {
                   "type": "string",
@@ -15108,9 +17304,10 @@ const AcademySchema: Record<string, unknown> = {
         "properties": {
           "id": {
             "type": "string",
-            "description": "QuestionOption ID.",
+            "description": "QuestionOption ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+            "example": "a",
             "maxLength": 500,
-            "format": "uuid"
+            "x-id-format": "external"
           },
           "text": {
             "type": "string",
@@ -15145,11 +17342,10 @@ const AcademySchema: Record<string, unknown> = {
       },
       "QuizSubmission": {
         "type": "object",
+        "description": "A learner's answers to a quiz. Submitted as the `submitQuiz` request body and persisted verbatim as `TestSubmission.submissionData`. `registrationId` and `userId` are a convenience echo of the authoritative values on the enclosing `TestSubmission` (`registrationId` / `userId`, backed by the `registration_id` and `owner` `uuid NOT NULL` columns); read them from the enclosing submission, not from here.",
         "required": [
           "quizAbsPath",
-          "registrationId",
           "testSessionId",
-          "userId",
           "answers"
         ],
         "properties": {
@@ -15169,15 +17365,23 @@ const AcademySchema: Record<string, unknown> = {
           },
           "registrationId": {
             "type": "string",
-            "description": "ID of the associated registration.",
+            "description": "ID of the associated registration. Optional, because a submission may not carry this echo; when it is absent the authoritative value is `TestSubmission.registrationId`. Absence MUST be expressed as `null` or an omitted property - the empty string is not a valid identifier.",
             "maxLength": 500,
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true,
+            "x-oapi-codegen-extra-tags": {
+              "json": "registrationId,omitempty"
+            }
           },
           "userId": {
             "type": "string",
-            "description": "ID of the user who owns or created this resource.",
+            "description": "ID of the user who owns or created this resource. Optional, because a submission may not carry this echo; when it is absent the authoritative value is `TestSubmission.userId`. Absence MUST be expressed as `null` or an omitted property - the empty string is not a valid identifier.",
             "maxLength": 500,
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true,
+            "x-oapi-codegen-extra-tags": {
+              "json": "userId,omitempty"
+            }
           },
           "answers": {
             "type": "array",
@@ -15192,9 +17396,10 @@ const AcademySchema: Record<string, unknown> = {
               "properties": {
                 "questionId": {
                   "type": "string",
-                  "description": "ID of the associated question.",
+                  "description": "ID of the associated question. Mirrors `Question.id`, a content-authored string rather than a database row identifier, so it is not a UUID.",
+                  "example": "q1",
                   "maxLength": 500,
-                  "format": "uuid"
+                  "x-id-format": "external"
                 },
                 "selectedOptionId": {
                   "type": "object",
@@ -15224,9 +17429,10 @@ const AcademySchema: Record<string, unknown> = {
         "properties": {
           "questionId": {
             "type": "string",
-            "description": "ID of the associated question.",
+            "description": "ID of the associated question. Mirrors `Question.id`, a content-authored string rather than a database row identifier, so it is not a UUID.",
+            "example": "q1",
             "maxLength": 500,
-            "format": "uuid"
+            "x-id-format": "external"
           },
           "selectedOptionId": {
             "type": "object",
@@ -15352,11 +17558,10 @@ const AcademySchema: Record<string, unknown> = {
           },
           "submissionData": {
             "type": "object",
+            "description": "A learner's answers to a quiz. Submitted as the `submitQuiz` request body and persisted verbatim as `TestSubmission.submissionData`. `registrationId` and `userId` are a convenience echo of the authoritative values on the enclosing `TestSubmission` (`registrationId` / `userId`, backed by the `registration_id` and `owner` `uuid NOT NULL` columns); read them from the enclosing submission, not from here.",
             "required": [
               "quizAbsPath",
-              "registrationId",
               "testSessionId",
-              "userId",
               "answers"
             ],
             "properties": {
@@ -15376,15 +17581,23 @@ const AcademySchema: Record<string, unknown> = {
               },
               "registrationId": {
                 "type": "string",
-                "description": "ID of the associated registration.",
+                "description": "ID of the associated registration. Optional, because a submission may not carry this echo; when it is absent the authoritative value is `TestSubmission.registrationId`. Absence MUST be expressed as `null` or an omitted property - the empty string is not a valid identifier.",
                 "maxLength": 500,
-                "format": "uuid"
+                "format": "uuid",
+                "nullable": true,
+                "x-oapi-codegen-extra-tags": {
+                  "json": "registrationId,omitempty"
+                }
               },
               "userId": {
                 "type": "string",
-                "description": "ID of the user who owns or created this resource.",
+                "description": "ID of the user who owns or created this resource. Optional, because a submission may not carry this echo; when it is absent the authoritative value is `TestSubmission.userId`. Absence MUST be expressed as `null` or an omitted property - the empty string is not a valid identifier.",
                 "maxLength": 500,
-                "format": "uuid"
+                "format": "uuid",
+                "nullable": true,
+                "x-oapi-codegen-extra-tags": {
+                  "json": "userId,omitempty"
+                }
               },
               "answers": {
                 "type": "array",
@@ -15399,9 +17612,10 @@ const AcademySchema: Record<string, unknown> = {
                   "properties": {
                     "questionId": {
                       "type": "string",
-                      "description": "ID of the associated question.",
+                      "description": "ID of the associated question. Mirrors `Question.id`, a content-authored string rather than a database row identifier, so it is not a UUID.",
+                      "example": "q1",
                       "maxLength": 500,
-                      "format": "uuid"
+                      "x-id-format": "external"
                     },
                     "selectedOptionId": {
                       "type": "object",
@@ -15532,14 +17746,15 @@ const AcademySchema: Record<string, unknown> = {
                     "x-oapi-codegen-extra-tags": {
                       "json": "id"
                     },
-                    "description": "Quiz ID.",
+                    "description": "Quiz ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID - stored records carry authored slugs.",
+                    "example": "corporate-sustainability",
                     "maxLength": 500,
-                    "format": "uuid"
+                    "x-id-format": "external"
                   },
                   "orgId": {
                     "type": "string",
                     "description": "Organization ID that owns this quiz",
-                    "example": "meshery",
+                    "example": "d011fd20-a3f5-4480-883b-dfb34321d168",
                     "x-oapi-codegen-extra-tags": {
                       "db": "org_id",
                       "json": "orgId"
@@ -15618,9 +17833,18 @@ const AcademySchema: Record<string, unknown> = {
                     "minimum": 0
                   },
                   "timeLimit": {
-                    "description": "Time limit for the quiz in minutes. A value of 0 indicates no time limit.",
-                    "type": "integer",
-                    "minimum": 0
+                    "description": "Time limit for the quiz in minutes. A value of 0 indicates no time limit. Accepts a number or a string because both forms are real production data - the Hugo theme emits a JSON number, while payloads persisted by earlier revisions hold a string such as \"25\" or the non-numeric sentinel \"infinite\". A string that does not parse to a positive number means \"no time limit\" and normalizes to 0.",
+                    "oneOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ],
+                    "x-go-type": "QuizTimeLimit",
+                    "x-go-type-skip-optional-pointer": true
                   },
                   "maxAttempts": {
                     "description": "Maximum number of attempts allowed for the quiz. A value of 0 indicates unlimited attempts.",
@@ -15643,9 +17867,10 @@ const AcademySchema: Record<string, unknown> = {
                       "properties": {
                         "id": {
                           "type": "string",
-                          "description": "Question ID.",
+                          "description": "Question ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                          "example": "q1",
                           "maxLength": 500,
-                          "format": "uuid"
+                          "x-id-format": "external"
                         },
                         "text": {
                           "type": "string",
@@ -15690,9 +17915,10 @@ const AcademySchema: Record<string, unknown> = {
                             "properties": {
                               "id": {
                                 "type": "string",
-                                "description": "QuestionOption ID.",
+                                "description": "QuestionOption ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                                "example": "a",
                                 "maxLength": 500,
-                                "format": "uuid"
+                                "x-id-format": "external"
                               },
                               "text": {
                                 "type": "string",
@@ -15750,9 +17976,10 @@ const AcademySchema: Record<string, unknown> = {
                       "properties": {
                         "id": {
                           "type": "string",
-                          "description": "Parent ID.",
+                          "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                          "example": "introduction-to-devops-and-sre",
                           "maxLength": 500,
-                          "format": "uuid"
+                          "x-id-format": "external"
                         },
                         "title": {
                           "type": "string",
@@ -15785,9 +18012,10 @@ const AcademySchema: Record<string, unknown> = {
                     "properties": {
                       "id": {
                         "type": "string",
-                        "description": "Parent ID.",
+                        "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                        "example": "introduction-to-devops-and-sre",
                         "maxLength": 500,
-                        "format": "uuid"
+                        "x-id-format": "external"
                       },
                       "title": {
                         "type": "string",
@@ -15818,9 +18046,10 @@ const AcademySchema: Record<string, unknown> = {
                     "properties": {
                       "id": {
                         "type": "string",
-                        "description": "Parent ID.",
+                        "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                        "example": "introduction-to-devops-and-sre",
                         "maxLength": 500,
-                        "format": "uuid"
+                        "x-id-format": "external"
                       },
                       "title": {
                         "type": "string",
@@ -15894,14 +18123,15 @@ const AcademySchema: Record<string, unknown> = {
                 "x-oapi-codegen-extra-tags": {
                   "json": "id"
                 },
-                "description": "Quiz ID.",
+                "description": "Quiz ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID - stored records carry authored slugs.",
+                "example": "corporate-sustainability",
                 "maxLength": 500,
-                "format": "uuid"
+                "x-id-format": "external"
               },
               "orgId": {
                 "type": "string",
                 "description": "Organization ID that owns this quiz",
-                "example": "meshery",
+                "example": "d011fd20-a3f5-4480-883b-dfb34321d168",
                 "x-oapi-codegen-extra-tags": {
                   "db": "org_id",
                   "json": "orgId"
@@ -15980,9 +18210,18 @@ const AcademySchema: Record<string, unknown> = {
                 "minimum": 0
               },
               "timeLimit": {
-                "description": "Time limit for the quiz in minutes. A value of 0 indicates no time limit.",
-                "type": "integer",
-                "minimum": 0
+                "description": "Time limit for the quiz in minutes. A value of 0 indicates no time limit. Accepts a number or a string because both forms are real production data - the Hugo theme emits a JSON number, while payloads persisted by earlier revisions hold a string such as \"25\" or the non-numeric sentinel \"infinite\". A string that does not parse to a positive number means \"no time limit\" and normalizes to 0.",
+                "oneOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "x-go-type": "QuizTimeLimit",
+                "x-go-type-skip-optional-pointer": true
               },
               "maxAttempts": {
                 "description": "Maximum number of attempts allowed for the quiz. A value of 0 indicates unlimited attempts.",
@@ -16005,9 +18244,10 @@ const AcademySchema: Record<string, unknown> = {
                   "properties": {
                     "id": {
                       "type": "string",
-                      "description": "Question ID.",
+                      "description": "Question ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                      "example": "q1",
                       "maxLength": 500,
-                      "format": "uuid"
+                      "x-id-format": "external"
                     },
                     "text": {
                       "type": "string",
@@ -16052,9 +18292,10 @@ const AcademySchema: Record<string, unknown> = {
                         "properties": {
                           "id": {
                             "type": "string",
-                            "description": "QuestionOption ID.",
+                            "description": "QuestionOption ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                            "example": "a",
                             "maxLength": 500,
-                            "format": "uuid"
+                            "x-id-format": "external"
                           },
                           "text": {
                             "type": "string",
@@ -16112,9 +18353,10 @@ const AcademySchema: Record<string, unknown> = {
                   "properties": {
                     "id": {
                       "type": "string",
-                      "description": "Parent ID.",
+                      "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                      "example": "introduction-to-devops-and-sre",
                       "maxLength": 500,
-                      "format": "uuid"
+                      "x-id-format": "external"
                     },
                     "title": {
                       "type": "string",
@@ -16147,9 +18389,10 @@ const AcademySchema: Record<string, unknown> = {
                 "properties": {
                   "id": {
                     "type": "string",
-                    "description": "Parent ID.",
+                    "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                    "example": "introduction-to-devops-and-sre",
                     "maxLength": 500,
-                    "format": "uuid"
+                    "x-id-format": "external"
                   },
                   "title": {
                     "type": "string",
@@ -16180,9 +18423,10 @@ const AcademySchema: Record<string, unknown> = {
                 "properties": {
                   "id": {
                     "type": "string",
-                    "description": "Parent ID.",
+                    "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                    "example": "introduction-to-devops-and-sre",
                     "maxLength": 500,
-                    "format": "uuid"
+                    "x-id-format": "external"
                   },
                   "title": {
                     "type": "string",
@@ -16291,14 +18535,15 @@ const AcademySchema: Record<string, unknown> = {
                 "x-oapi-codegen-extra-tags": {
                   "json": "id"
                 },
-                "description": "Quiz ID.",
+                "description": "Quiz ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID - stored records carry authored slugs.",
+                "example": "corporate-sustainability",
                 "maxLength": 500,
-                "format": "uuid"
+                "x-id-format": "external"
               },
               "orgId": {
                 "type": "string",
                 "description": "Organization ID that owns this quiz",
-                "example": "meshery",
+                "example": "d011fd20-a3f5-4480-883b-dfb34321d168",
                 "x-oapi-codegen-extra-tags": {
                   "db": "org_id",
                   "json": "orgId"
@@ -16377,9 +18622,18 @@ const AcademySchema: Record<string, unknown> = {
                 "minimum": 0
               },
               "timeLimit": {
-                "description": "Time limit for the quiz in minutes. A value of 0 indicates no time limit.",
-                "type": "integer",
-                "minimum": 0
+                "description": "Time limit for the quiz in minutes. A value of 0 indicates no time limit. Accepts a number or a string because both forms are real production data - the Hugo theme emits a JSON number, while payloads persisted by earlier revisions hold a string such as \"25\" or the non-numeric sentinel \"infinite\". A string that does not parse to a positive number means \"no time limit\" and normalizes to 0.",
+                "oneOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "x-go-type": "QuizTimeLimit",
+                "x-go-type-skip-optional-pointer": true
               },
               "maxAttempts": {
                 "description": "Maximum number of attempts allowed for the quiz. A value of 0 indicates unlimited attempts.",
@@ -16402,9 +18656,10 @@ const AcademySchema: Record<string, unknown> = {
                   "properties": {
                     "id": {
                       "type": "string",
-                      "description": "Question ID.",
+                      "description": "Question ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                      "example": "q1",
                       "maxLength": 500,
-                      "format": "uuid"
+                      "x-id-format": "external"
                     },
                     "text": {
                       "type": "string",
@@ -16449,9 +18704,10 @@ const AcademySchema: Record<string, unknown> = {
                         "properties": {
                           "id": {
                             "type": "string",
-                            "description": "QuestionOption ID.",
+                            "description": "QuestionOption ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                            "example": "a",
                             "maxLength": 500,
-                            "format": "uuid"
+                            "x-id-format": "external"
                           },
                           "text": {
                             "type": "string",
@@ -16509,9 +18765,10 @@ const AcademySchema: Record<string, unknown> = {
                   "properties": {
                     "id": {
                       "type": "string",
-                      "description": "Parent ID.",
+                      "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                      "example": "introduction-to-devops-and-sre",
                       "maxLength": 500,
-                      "format": "uuid"
+                      "x-id-format": "external"
                     },
                     "title": {
                       "type": "string",
@@ -16544,9 +18801,10 @@ const AcademySchema: Record<string, unknown> = {
                 "properties": {
                   "id": {
                     "type": "string",
-                    "description": "Parent ID.",
+                    "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                    "example": "introduction-to-devops-and-sre",
                     "maxLength": 500,
-                    "format": "uuid"
+                    "x-id-format": "external"
                   },
                   "title": {
                     "type": "string",
@@ -16577,9 +18835,10 @@ const AcademySchema: Record<string, unknown> = {
                 "properties": {
                   "id": {
                     "type": "string",
-                    "description": "Parent ID.",
+                    "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                    "example": "introduction-to-devops-and-sre",
                     "maxLength": 500,
-                    "format": "uuid"
+                    "x-id-format": "external"
                   },
                   "title": {
                     "type": "string",
@@ -16962,9 +19221,10 @@ const AcademySchema: Record<string, unknown> = {
                   "properties": {
                     "id": {
                       "type": "string",
-                      "description": "CurriculaCurrentItemData ID.",
+                      "description": "CurriculaCurrentItemData ID. Identifies the Hugo content page the learner currently has open, not a database row, so it is an opaque content-scoped string. Not a UUID - production values include slugs, full permalink URLs and the empty string.",
+                      "example": "kubernetes-quickstart",
                       "maxLength": 500,
-                      "format": "uuid"
+                      "x-id-format": "external"
                     },
                     "lastOpened": {
                       "type": "string",
@@ -17072,14 +19332,15 @@ const AcademySchema: Record<string, unknown> = {
                           "x-oapi-codegen-extra-tags": {
                             "json": "id"
                           },
-                          "description": "Quiz ID.",
+                          "description": "Quiz ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID - stored records carry authored slugs.",
+                          "example": "corporate-sustainability",
                           "maxLength": 500,
-                          "format": "uuid"
+                          "x-id-format": "external"
                         },
                         "orgId": {
                           "type": "string",
                           "description": "Organization ID that owns this quiz",
-                          "example": "meshery",
+                          "example": "d011fd20-a3f5-4480-883b-dfb34321d168",
                           "x-oapi-codegen-extra-tags": {
                             "db": "org_id",
                             "json": "orgId"
@@ -17158,9 +19419,18 @@ const AcademySchema: Record<string, unknown> = {
                           "minimum": 0
                         },
                         "timeLimit": {
-                          "description": "Time limit for the quiz in minutes. A value of 0 indicates no time limit.",
-                          "type": "integer",
-                          "minimum": 0
+                          "description": "Time limit for the quiz in minutes. A value of 0 indicates no time limit. Accepts a number or a string because both forms are real production data - the Hugo theme emits a JSON number, while payloads persisted by earlier revisions hold a string such as \"25\" or the non-numeric sentinel \"infinite\". A string that does not parse to a positive number means \"no time limit\" and normalizes to 0.",
+                          "oneOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ],
+                          "x-go-type": "QuizTimeLimit",
+                          "x-go-type-skip-optional-pointer": true
                         },
                         "maxAttempts": {
                           "description": "Maximum number of attempts allowed for the quiz. A value of 0 indicates unlimited attempts.",
@@ -17183,9 +19453,10 @@ const AcademySchema: Record<string, unknown> = {
                             "properties": {
                               "id": {
                                 "type": "string",
-                                "description": "Question ID.",
+                                "description": "Question ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                                "example": "q1",
                                 "maxLength": 500,
-                                "format": "uuid"
+                                "x-id-format": "external"
                               },
                               "text": {
                                 "type": "string",
@@ -17230,9 +19501,10 @@ const AcademySchema: Record<string, unknown> = {
                                   "properties": {
                                     "id": {
                                       "type": "string",
-                                      "description": "QuestionOption ID.",
+                                      "description": "QuestionOption ID. Authored in the quiz's Hugo front matter, not a database row, so it is an opaque content-scoped string. Not a UUID.",
+                                      "example": "a",
                                       "maxLength": 500,
-                                      "format": "uuid"
+                                      "x-id-format": "external"
                                     },
                                     "text": {
                                       "type": "string",
@@ -17290,9 +19562,10 @@ const AcademySchema: Record<string, unknown> = {
                             "properties": {
                               "id": {
                                 "type": "string",
-                                "description": "Parent ID.",
+                                "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                                "example": "introduction-to-devops-and-sre",
                                 "maxLength": 500,
-                                "format": "uuid"
+                                "x-id-format": "external"
                               },
                               "title": {
                                 "type": "string",
@@ -17325,9 +19598,10 @@ const AcademySchema: Record<string, unknown> = {
                           "properties": {
                             "id": {
                               "type": "string",
-                              "description": "Parent ID.",
+                              "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                              "example": "introduction-to-devops-and-sre",
                               "maxLength": 500,
-                              "format": "uuid"
+                              "x-id-format": "external"
                             },
                             "title": {
                               "type": "string",
@@ -17358,9 +19632,10 @@ const AcademySchema: Record<string, unknown> = {
                           "properties": {
                             "id": {
                               "type": "string",
-                              "description": "Parent ID.",
+                              "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                              "example": "introduction-to-devops-and-sre",
                               "maxLength": 500,
-                              "format": "uuid"
+                              "x-id-format": "external"
                             },
                             "title": {
                               "type": "string",
@@ -17428,9 +19703,10 @@ const AcademySchema: Record<string, unknown> = {
                       "properties": {
                         "id": {
                           "type": "string",
-                          "description": "Parent ID.",
+                          "description": "Parent ID. Identifies a Hugo content page, not a database row, so it is an opaque content-scoped string. Not a UUID. See `Quiz.id`.",
+                          "example": "introduction-to-devops-and-sre",
                           "maxLength": 500,
-                          "format": "uuid"
+                          "x-id-format": "external"
                         },
                         "title": {
                           "type": "string",
@@ -17484,9 +19760,10 @@ const AcademySchema: Record<string, unknown> = {
             "properties": {
               "id": {
                 "type": "string",
-                "description": "CurriculaCurrentItemData ID.",
+                "description": "CurriculaCurrentItemData ID. Identifies the Hugo content page the learner currently has open, not a database row, so it is an opaque content-scoped string. Not a UUID - production values include slugs, full permalink URLs and the empty string.",
+                "example": "kubernetes-quickstart",
                 "maxLength": 500,
-                "format": "uuid"
+                "x-id-format": "external"
               },
               "lastOpened": {
                 "type": "string",
