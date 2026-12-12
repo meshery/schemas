@@ -559,4 +559,3 @@ components:
           description: Indicates whether the relationship should be treated as a logical representation only
           x-oapi-codegen-extra-tags:
             json: "isAnnotation"
-

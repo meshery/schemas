@@ -16,4 +16,3 @@ components:
   schemas:
     Capability:
       $ref: "./capability.yaml"
-

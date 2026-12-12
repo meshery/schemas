@@ -16,4 +16,3 @@ components:
   schemas:
     CatalogData:
       $ref: "./catalog.yaml"
-

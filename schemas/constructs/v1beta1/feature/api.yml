@@ -135,4 +135,3 @@ components:
       items:
         $ref: "#/components/schemas/Feature"
         x-go-type: Feature
-

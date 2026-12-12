@@ -16,4 +16,3 @@ components:
   schemas:
     SubCategoryDefinition:
       $ref: "./subcategory.yaml"
-

@@ -1276,4 +1276,3 @@ components:
         text/plain:
           schema:
             type: string
-

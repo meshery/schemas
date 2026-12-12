@@ -16,4 +16,3 @@ components:
   schemas:
     CategoryDefinition:
       $ref: "./category.yaml"
-
