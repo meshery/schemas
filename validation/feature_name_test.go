@@ -54,6 +54,7 @@ var blowhornFeatureNames = []string{
 	"BlowhornPlatformBluesky",
 	"BlowhornPlatformGitHub",
 	"BlowhornPlatformBlog",
+	"SchedulesPerDay",
 }
 
 func featureNameSchema(t *testing.T) any {

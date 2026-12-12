@@ -26,6 +26,7 @@ const (
 	DesignsInWorkspace         FeatureName = "DesignsInWorkspace"
 	ImageSizeInDesign          FeatureName = "ImageSizeInDesign"
 	RelationshipsInDesign      FeatureName = "RelationshipsInDesign"
+	SchedulesPerDay            FeatureName = "SchedulesPerDay"
 	SizePerDesign              FeatureName = "SizePerDesign"
 	WorkspacesInOrganization   FeatureName = "WorkspacesInOrganization"
 )

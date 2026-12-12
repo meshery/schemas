@@ -186,10 +186,13 @@ and its release leaves the schedule `cancelled`. Re-arm it with `status`
 An ad-hoc engagement schedule acts on an audience nobody queued content for:
 `follow`, `invite`, `connect` and `accept` always, a `post` with
 `args.amplify`, and a `comment` with `args.message` (`x-ad-hoc`). When the
-organization's plan has publish approval, a write by an AI app (an OAuth
-client) that leaves such a schedule with `dryRun` false is refused with `403`
-and nothing is stored; a person creates it in the app. A person's write, and
-any write when the plan has no publish approval, is stored.
+organization's plan has publish approval, a write that arms such a schedule
+with `dryRun` false is refused with `403` and nothing is stored, unless the
+caller holds Decide Content Item Approvals (Catalog Management / Content
+Items). A token's scopes narrow that key like any other, and no OAuth scope
+carries it, so a scoped AI app token never holds it. Any write when the plan
+has no publish approval, and any dry run, is stored. `createdByClient` is
+provenance only and decides nothing here.
 
 The rule applies only to a write that adds or re-arms engagement: a create, or
 an update that changes `action`, `params`, `dryRun`, `runAt` or `nextRunAt`, or
@@ -198,11 +201,22 @@ that only cancels (`status` cancelled), pauses (`paused` true) or disables
 (`enabled` false) is never refused for approval; it is gated only by its own
 keys (Cancel schedule for a cancel).
 
-This is the interim rule. The intended rule holds the row for a person's
-decision through a `schedule_approval` request kind, as content items do; that
-kind needs its own deciding key in the permissions sheet, which does not exist
-yet. Until it does, the refusal keeps an AI app from scheduling engagement the
-plan says a person must approve.
+This is the interim rule, and it adds no key: the key that decides content item
+approvals also arms live engagement. The intended rule holds the row for a
+person's decision through a `schedule_approval` request kind, as content items
+do; that kind needs its own deciding key in the permissions sheet, which does
+not exist yet.
+
+## The daily limit
+
+The most schedules an organization may create in one UTC day is the plan
+entitlement `SchedulesPerDay` ("Schedules created per day", a cap; see
+[feature-entitlement-contract.md](feature-entitlement-contract.md)), never a
+permission key. A create counts every schedule the organization created since
+UTC midnight, deleted ones included, whoever made it. At the plan's quantity
+the create answers `429` with `Retry-After`, for any caller, an Organization
+Admin included, and no key lifts it. An organization whose plan does not list
+`SchedulesPerDay` gets the plan-miss refusal instead.
 
 ## Hosted MCP tools
 
@@ -215,8 +229,8 @@ plan says a person must approve.
 `updateSchedule` accepts `If-Match` for HTTP clients; a tool cannot send
 headers other than `X-Current-Orgid` and `Idempotency-Key`, so it sends
 `expectedUpdatedAt` (the `updatedAt` of its latest read) instead, and a stale
-value answers `412`. A per-organization daily limit on schedules created by AI
-apps (`createdByClient`) answers `429`.
+value answers `412`. A create past the plan's `SchedulesPerDay` quantity
+answers `429`.
 
 ## Fields Cloud stores
 
