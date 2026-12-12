@@ -1,0 +1,20 @@
+{
+  "organizationId": "00000000-0000-0000-0000-000000000000",
+  "version": 1,
+  "ts": "0001-01-01T00:00:00Z",
+  "kind": "run",
+  "runId": "",
+  "command": "",
+  "profile": "",
+  "platform": "",
+  "source": "",
+  "scheduleRow": null,
+  "dryRun": false,
+  "status": null,
+  "exitCode": null,
+  "durationS": null,
+  "counts": {},
+  "error": null,
+  "logPath": null,
+  "host": ""
+}

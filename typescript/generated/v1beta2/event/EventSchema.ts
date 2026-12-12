@@ -8,6 +8,7 @@ const EventSchema: Record<string, unknown> = {
   "info": {
     "title": "Events",
     "x-deprecated": true,
+    "x-superseded-by": "v1beta3",
     "description": "OpenAPI schema for Meshery events and system notifications.",
     "version": "v1beta2",
     "contact": {
@@ -493,7 +494,8 @@ const EventSchema: Record<string, unknown> = {
             "in": "query",
             "description": "Get responses by page",
             "schema": {
-              "type": "string"
+              "type": "integer",
+              "minimum": 0
             }
           },
           {
@@ -501,7 +503,7 @@ const EventSchema: Record<string, unknown> = {
             "in": "query",
             "description": "Get responses by pagesize",
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           },
           {
@@ -548,29 +550,29 @@ const EventSchema: Record<string, unknown> = {
                         "additionalProperties": false,
                         "description": "EventResult entity schema.",
                         "properties": {
-                          "user_id": {
+                          "userId": {
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "user_id",
+                              "json": "userId"
+                            },
                             "type": "string",
                             "format": "uuid",
                             "x-go-type": "uuid.UUID",
                             "x-go-type-import": {
                               "path": "github.com/gofrs/uuid"
-                            },
-                            "x-oapi-codegen-extra-tags": {
-                              "db": "user_id",
-                              "json": "userId"
                             },
                             "x-go-name": "UserID",
                             "x-go-type-skip-optional-pointer": true
                           },
                           "system_id": {
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "system_id"
+                            },
                             "type": "string",
                             "format": "uuid",
                             "x-go-type": "uuid.UUID",
                             "x-go-type-import": {
                               "path": "github.com/gofrs/uuid"
-                            },
-                            "x-oapi-codegen-extra-tags": {
-                              "db": "system_id"
                             },
                             "x-go-name": "SystemID",
                             "x-go-type-skip-optional-pointer": true
@@ -612,20 +614,20 @@ const EventSchema: Record<string, unknown> = {
                             "x-go-type-skip-optional-pointer": true
                           },
                           "created_at": {
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "created_at",
+                              "yaml": "created_at"
+                            },
                             "description": "Timestamp when the resource was created.",
                             "x-go-type": "time.Time",
                             "type": "string",
                             "format": "date-time",
                             "x-go-name": "CreatedAt",
-                            "x-oapi-codegen-extra-tags": {
-                              "db": "created_at",
-                              "yaml": "created_at"
-                            },
                             "x-go-type-skip-optional-pointer": true
                           }
                         },
                         "required": [
-                          "user_id",
+                          "userId",
                           "category",
                           "action"
                         ]
@@ -733,7 +735,8 @@ const EventSchema: Record<string, unknown> = {
             "in": "query",
             "description": "Get responses by page",
             "schema": {
-              "type": "string"
+              "type": "integer",
+              "minimum": 0
             }
           },
           {
@@ -741,7 +744,7 @@ const EventSchema: Record<string, unknown> = {
             "in": "query",
             "description": "Get responses by pagesize",
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           },
           {
@@ -796,29 +799,29 @@ const EventSchema: Record<string, unknown> = {
                         "additionalProperties": false,
                         "description": "EventResult entity schema.",
                         "properties": {
-                          "user_id": {
+                          "userId": {
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "user_id",
+                              "json": "userId"
+                            },
                             "type": "string",
                             "format": "uuid",
                             "x-go-type": "uuid.UUID",
                             "x-go-type-import": {
                               "path": "github.com/gofrs/uuid"
-                            },
-                            "x-oapi-codegen-extra-tags": {
-                              "db": "user_id",
-                              "json": "userId"
                             },
                             "x-go-name": "UserID",
                             "x-go-type-skip-optional-pointer": true
                           },
                           "system_id": {
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "system_id"
+                            },
                             "type": "string",
                             "format": "uuid",
                             "x-go-type": "uuid.UUID",
                             "x-go-type-import": {
                               "path": "github.com/gofrs/uuid"
-                            },
-                            "x-oapi-codegen-extra-tags": {
-                              "db": "system_id"
                             },
                             "x-go-name": "SystemID",
                             "x-go-type-skip-optional-pointer": true
@@ -860,20 +863,20 @@ const EventSchema: Record<string, unknown> = {
                             "x-go-type-skip-optional-pointer": true
                           },
                           "created_at": {
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "created_at",
+                              "yaml": "created_at"
+                            },
                             "description": "Timestamp when the resource was created.",
                             "x-go-type": "time.Time",
                             "type": "string",
                             "format": "date-time",
                             "x-go-name": "CreatedAt",
-                            "x-oapi-codegen-extra-tags": {
-                              "db": "created_at",
-                              "yaml": "created_at"
-                            },
                             "x-go-type-skip-optional-pointer": true
                           }
                         },
                         "required": [
-                          "user_id",
+                          "userId",
                           "category",
                           "action"
                         ]
@@ -913,7 +916,8 @@ const EventSchema: Record<string, unknown> = {
             "in": "query",
             "description": "Get responses by page",
             "schema": {
-              "type": "string"
+              "type": "integer",
+              "minimum": 0
             }
           },
           {
@@ -921,7 +925,7 @@ const EventSchema: Record<string, unknown> = {
             "in": "query",
             "description": "Get responses by pagesize",
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           },
           {
@@ -1013,7 +1017,8 @@ const EventSchema: Record<string, unknown> = {
             "in": "query",
             "description": "Get responses by page",
             "schema": {
-              "type": "string"
+              "type": "integer",
+              "minimum": 0
             }
           },
           {
@@ -1021,7 +1026,7 @@ const EventSchema: Record<string, unknown> = {
             "in": "query",
             "description": "Get responses by pagesize",
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           }
         ],
@@ -1133,7 +1138,8 @@ const EventSchema: Record<string, unknown> = {
         "in": "query",
         "description": "Get responses by page",
         "schema": {
-          "type": "string"
+          "type": "integer",
+          "minimum": 0
         }
       },
       "pagesize": {
@@ -1141,7 +1147,7 @@ const EventSchema: Record<string, unknown> = {
         "in": "query",
         "description": "Get responses by pagesize",
         "schema": {
-          "type": "string"
+          "type": "integer"
         }
       },
       "search": {
@@ -1261,29 +1267,29 @@ const EventSchema: Record<string, unknown> = {
         "additionalProperties": false,
         "description": "EventResult entity schema.",
         "properties": {
-          "user_id": {
+          "userId": {
+            "x-oapi-codegen-extra-tags": {
+              "db": "user_id",
+              "json": "userId"
+            },
             "type": "string",
             "format": "uuid",
             "x-go-type": "uuid.UUID",
             "x-go-type-import": {
               "path": "github.com/gofrs/uuid"
-            },
-            "x-oapi-codegen-extra-tags": {
-              "db": "user_id",
-              "json": "userId"
             },
             "x-go-name": "UserID",
             "x-go-type-skip-optional-pointer": true
           },
           "system_id": {
+            "x-oapi-codegen-extra-tags": {
+              "db": "system_id"
+            },
             "type": "string",
             "format": "uuid",
             "x-go-type": "uuid.UUID",
             "x-go-type-import": {
               "path": "github.com/gofrs/uuid"
-            },
-            "x-oapi-codegen-extra-tags": {
-              "db": "system_id"
             },
             "x-go-name": "SystemID",
             "x-go-type-skip-optional-pointer": true
@@ -1325,20 +1331,20 @@ const EventSchema: Record<string, unknown> = {
             "x-go-type-skip-optional-pointer": true
           },
           "created_at": {
+            "x-oapi-codegen-extra-tags": {
+              "db": "created_at",
+              "yaml": "created_at"
+            },
             "description": "Timestamp when the resource was created.",
             "x-go-type": "time.Time",
             "type": "string",
             "format": "date-time",
             "x-go-name": "CreatedAt",
-            "x-oapi-codegen-extra-tags": {
-              "db": "created_at",
-              "yaml": "created_at"
-            },
             "x-go-type-skip-optional-pointer": true
           }
         },
         "required": [
-          "user_id",
+          "userId",
           "category",
           "action"
         ]
@@ -1365,29 +1371,29 @@ const EventSchema: Record<string, unknown> = {
               "additionalProperties": false,
               "description": "EventResult entity schema.",
               "properties": {
-                "user_id": {
+                "userId": {
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "user_id",
+                    "json": "userId"
+                  },
                   "type": "string",
                   "format": "uuid",
                   "x-go-type": "uuid.UUID",
                   "x-go-type-import": {
                     "path": "github.com/gofrs/uuid"
-                  },
-                  "x-oapi-codegen-extra-tags": {
-                    "db": "user_id",
-                    "json": "userId"
                   },
                   "x-go-name": "UserID",
                   "x-go-type-skip-optional-pointer": true
                 },
                 "system_id": {
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "system_id"
+                  },
                   "type": "string",
                   "format": "uuid",
                   "x-go-type": "uuid.UUID",
                   "x-go-type-import": {
                     "path": "github.com/gofrs/uuid"
-                  },
-                  "x-oapi-codegen-extra-tags": {
-                    "db": "system_id"
                   },
                   "x-go-name": "SystemID",
                   "x-go-type-skip-optional-pointer": true
@@ -1429,20 +1435,20 @@ const EventSchema: Record<string, unknown> = {
                   "x-go-type-skip-optional-pointer": true
                 },
                 "created_at": {
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "created_at",
+                    "yaml": "created_at"
+                  },
                   "description": "Timestamp when the resource was created.",
                   "x-go-type": "time.Time",
                   "type": "string",
                   "format": "date-time",
                   "x-go-name": "CreatedAt",
-                  "x-oapi-codegen-extra-tags": {
-                    "db": "created_at",
-                    "yaml": "created_at"
-                  },
                   "x-go-type-skip-optional-pointer": true
                 }
               },
               "required": [
-                "user_id",
+                "userId",
                 "category",
                 "action"
               ]

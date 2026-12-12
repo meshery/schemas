@@ -18,7 +18,10 @@ type Credential struct {
 	Name string `db:"name" json:"name" yaml:"name"`
 
 	// UserId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-	UserId core.Uuid `db:"user_id" json:"userId" yaml:"userId"`
+	UserId core.Uuid `db:"owner" json:"userId" yaml:"userId"`
+
+	// OrgOwner A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	OrgOwner *core.Uuid `db:"org_owner" json:"orgOwner,omitempty" yaml:"orgOwner,omitempty"`
 
 	// Type Credential type (e.g. token, basic, AWS).
 	Type string `db:"type" json:"type" yaml:"type"`
@@ -42,13 +45,13 @@ type CredentialPage struct {
 	Credentials []Credential `json:"credentials" yaml:"credentials"`
 
 	// TotalCount Total number of credentials across all pages.
-	TotalCount int `json:"total_count" yaml:"total_count"`
+	TotalCount int `json:"totalCount" yaml:"totalCount"`
 
 	// Page Current page number (zero-based).
 	Page int `json:"page" yaml:"page"`
 
 	// PageSize Number of credentials per page.
-	PageSize int `json:"page_size" yaml:"page_size"`
+	PageSize int `json:"pageSize" yaml:"pageSize"`
 }
 
 // CredentialPayload Payload for creating or updating a credential.
@@ -61,6 +64,9 @@ type CredentialPayload struct {
 
 	// UserId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	UserId *core.Uuid `json:"userId,omitempty" yaml:"userId,omitempty"`
+
+	// OrgOwner A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	OrgOwner *core.Uuid `json:"orgOwner,omitempty" yaml:"orgOwner,omitempty"`
 
 	// Type Credential type (e.g. token, basic, AWS).
 	Type string `json:"type" yaml:"type"`
@@ -75,14 +81,23 @@ type CredentialId = core.Uuid
 // CredentialIdQuery A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 type CredentialIdQuery = core.Uuid
 
+// CurrentOrgId defines model for currentOrgId.
+type CurrentOrgId = string
+
 // Order defines model for order.
 type Order = string
 
 // Page defines model for page.
-type Page = string
+type Page = int
+
+// PageSize defines model for pageSize.
+type PageSize = int
 
 // Pagesize defines model for pagesize.
-type Pagesize = string
+type Pagesize = int
 
 // Search defines model for search.
 type Search = string
+
+// CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
+type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError

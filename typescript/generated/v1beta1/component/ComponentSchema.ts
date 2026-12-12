@@ -56,7 +56,7 @@ const ComponentSchema: Record<string, unknown> = {
             "type": "string",
             "minLength": 2,
             "maxLength": 100,
-            "pattern": "^([a-z][a-z0-9.-]*\\/)?v(alpha|beta|[0-9]+)([.-][a-z0-9]+)*$",
+            "pattern": "^([a-z][a-z0-9.-]*\\/)?v(alpha|beta|[0-9]+(alpha[0-9]*|beta[0-9]*|rc[0-9]*)?)([.-][a-z0-9]+)*$",
             "example": [
               "v1",
               "v1alpha1",
@@ -154,7 +154,7 @@ const ComponentSchema: Record<string, unknown> = {
                 "type": "string",
                 "minLength": 2,
                 "maxLength": 100,
-                "pattern": "^([a-z][a-z0-9.-]*\\/)?v(alpha|beta|[0-9]+)([.-][a-z0-9]+)*$",
+                "pattern": "^([a-z][a-z0-9.-]*\\/)?v(alpha|beta|[0-9]+(alpha[0-9]*|beta[0-9]*|rc[0-9]*)?)([.-][a-z0-9]+)*$",
                 "example": [
                   "v1",
                   "v1alpha1",
@@ -364,7 +364,7 @@ const ComponentSchema: Record<string, unknown> = {
                   "user_id": {
                     "x-go-name": "UserID",
                     "x-oapi-codegen-extra-tags": {
-                      "db": "user_id",
+                      "db": "owner",
                       "yaml": "user_id"
                     },
                     "x-order": 9,
@@ -411,6 +411,22 @@ const ComponentSchema: Record<string, unknown> = {
                     "type": "string",
                     "format": "date-time",
                     "x-go-type-skip-optional-pointer": true
+                  },
+                  "organizationId": {
+                    "description": "The organization the connection belongs to. The server sets it from the session organization. A client-supplied value is ignored. Optional on this superseded shape, which live model responses still embed as `registrant` (`additionalProperties: false`, so the field has to be declared for the server to return it). v1beta3 Connection requires it. Not marked readOnly: this connection is inlined into `POST /api/registry/relationships/evaluate` through a component model's registrant, and readOnly there drops the design field from the generated RTK client.\n",
+                    "x-go-name": "OrganizationID",
+                    "x-oapi-codegen-extra-tags": {
+                      "db": "organization_id",
+                      "json": "organizationId,omitempty",
+                      "yaml": "organizationId"
+                    },
+                    "x-order": 15,
+                    "type": "string",
+                    "format": "uuid",
+                    "x-go-type": "uuid.UUID",
+                    "x-go-type-import": {
+                      "path": "github.com/gofrs/uuid"
+                    }
                   },
                   "environments": {
                     "type": "array",
@@ -474,7 +490,7 @@ const ComponentSchema: Record<string, unknown> = {
                           "type": "string",
                           "minLength": 2,
                           "maxLength": 100,
-                          "pattern": "^([a-z][a-z0-9.-]*\\/)?v(alpha|beta|[0-9]+)([.-][a-z0-9]+)*$",
+                          "pattern": "^([a-z][a-z0-9.-]*\\/)?v(alpha|beta|[0-9]+(alpha[0-9]*|beta[0-9]*|rc[0-9]*)?)([.-][a-z0-9]+)*$",
                           "example": [
                             "v1",
                             "v1alpha1",
@@ -534,16 +550,16 @@ const ComponentSchema: Record<string, unknown> = {
                           }
                         },
                         "created_at": {
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "created_at",
+                            "yaml": "created_at"
+                          },
                           "x-order": 7,
                           "description": "Timestamp when the resource was created.",
                           "x-go-type": "time.Time",
                           "type": "string",
                           "format": "date-time",
                           "x-go-name": "CreatedAt",
-                          "x-oapi-codegen-extra-tags": {
-                            "db": "created_at",
-                            "yaml": "created_at"
-                          },
                           "x-go-type-skip-optional-pointer": true
                         },
                         "metadata": {
@@ -558,16 +574,16 @@ const ComponentSchema: Record<string, unknown> = {
                           "type": "object"
                         },
                         "updated_at": {
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "updated_at",
+                            "yaml": "updated_at"
+                          },
                           "x-order": 9,
                           "description": "Timestamp when the resource was updated.",
                           "x-go-type": "time.Time",
                           "type": "string",
                           "format": "date-time",
                           "x-go-name": "UpdatedAt",
-                          "x-oapi-codegen-extra-tags": {
-                            "db": "updated_at",
-                            "yaml": "updated_at"
-                          },
                           "x-go-type-skip-optional-pointer": true
                         },
                         "deleted_at": {
@@ -610,7 +626,7 @@ const ComponentSchema: Record<string, unknown> = {
                     "type": "string",
                     "minLength": 2,
                     "maxLength": 100,
-                    "pattern": "^([a-z][a-z0-9.-]*\\/)?v(alpha|beta|[0-9]+)([.-][a-z0-9]+)*$",
+                    "pattern": "^([a-z][a-z0-9.-]*\\/)?v(alpha|beta|[0-9]+(alpha[0-9]*|beta[0-9]*|rc[0-9]*)?)([.-][a-z0-9]+)*$",
                     "example": [
                       "v1",
                       "v1alpha1",
@@ -696,6 +712,7 @@ const ComponentSchema: Record<string, unknown> = {
                     },
                     "default": "Uncategorized",
                     "description": "The category of the model that determines the main grouping.",
+                    "helperText": "Select a model category",
                     "enum": [
                       "Analytics",
                       "App Definition and Development",
@@ -838,7 +855,7 @@ const ComponentSchema: Record<string, unknown> = {
                           "type": "string",
                           "minLength": 2,
                           "maxLength": 100,
-                          "pattern": "^([a-z][a-z0-9.-]*\\/)?v(alpha|beta|[0-9]+)([.-][a-z0-9]+)*$",
+                          "pattern": "^([a-z][a-z0-9.-]*\\/)?v(alpha|beta|[0-9]+(alpha[0-9]*|beta[0-9]*|rc[0-9]*)?)([.-][a-z0-9]+)*$",
                           "example": [
                             "v1",
                             "v1alpha1",
@@ -931,65 +948,7 @@ const ComponentSchema: Record<string, unknown> = {
                           "description": "Metadata contains additional information associated with the capability. Extension point.",
                           "additionalProperties": true
                         }
-                      },
-                      "default": [
-                        {
-                          "description": "Configure the visual styles for the component",
-                          "displayName": "Styling",
-                          "entityState": [
-                            "declaration"
-                          ],
-                          "key": "",
-                          "kind": "mutate",
-                          "schemaVersion": "capability.meshery.io/v1beta1",
-                          "status": "enabled",
-                          "subType": "",
-                          "type": "style",
-                          "version": "0.7.0"
-                        },
-                        {
-                          "description": "Change the shape of the component",
-                          "displayName": "Change Shape",
-                          "entityState": [
-                            "declaration"
-                          ],
-                          "key": "",
-                          "kind": "mutate",
-                          "schemaVersion": "capability.meshery.io/v1beta1",
-                          "status": "enabled",
-                          "subType": "shape",
-                          "type": "style",
-                          "version": "0.7.0"
-                        },
-                        {
-                          "description": "Drag and Drop a component into a parent component in graph view",
-                          "displayName": "Compound Drag And Drop",
-                          "entityState": [
-                            "declaration"
-                          ],
-                          "key": "",
-                          "kind": "interaction",
-                          "schemaVersion": "capability.meshery.io/v1beta1",
-                          "status": "enabled",
-                          "subType": "compoundDnd",
-                          "type": "graph",
-                          "version": "0.7.0"
-                        },
-                        {
-                          "description": "Add text to nodes body",
-                          "displayName": "Body Text",
-                          "entityState": [
-                            "declaration"
-                          ],
-                          "key": "",
-                          "kind": "mutate",
-                          "schemaVersion": "capability.meshery.io/v1beta1",
-                          "status": "enabled",
-                          "subType": "body-text",
-                          "type": "style",
-                          "version": "0.7.0"
-                        }
-                      ]
+                      }
                     },
                     "x-order": 1
                   },
@@ -1126,6 +1085,7 @@ const ComponentSchema: Record<string, unknown> = {
               },
               "relationships": {
                 "type": "array",
+                "items": {},
                 "x-go-type": "interface{}",
                 "x-oapi-codegen-extra-tags": {
                   "gorm": "-",
@@ -1136,6 +1096,7 @@ const ComponentSchema: Record<string, unknown> = {
               },
               "components": {
                 "type": "array",
+                "items": {},
                 "x-go-type": "interface{}",
                 "x-oapi-codegen-extra-tags": {
                   "gorm": "-",
@@ -1169,29 +1130,29 @@ const ComponentSchema: Record<string, unknown> = {
                 "minimum": 0
               },
               "created_at": {
+                "x-oapi-codegen-extra-tags": {
+                  "db": "created_at",
+                  "yaml": "created_at"
+                },
                 "x-order": 14,
                 "description": "Timestamp when the resource was created.",
                 "x-go-type": "time.Time",
                 "type": "string",
                 "format": "date-time",
                 "x-go-name": "CreatedAt",
-                "x-oapi-codegen-extra-tags": {
-                  "db": "created_at",
-                  "yaml": "created_at"
-                },
                 "x-go-type-skip-optional-pointer": true
               },
               "updated_at": {
+                "x-oapi-codegen-extra-tags": {
+                  "db": "updated_at",
+                  "yaml": "updated_at"
+                },
                 "x-order": 15,
                 "description": "Timestamp when the resource was updated.",
                 "x-go-type": "time.Time",
                 "type": "string",
                 "format": "date-time",
                 "x-go-name": "UpdatedAt",
-                "x-oapi-codegen-extra-tags": {
-                  "db": "updated_at",
-                  "yaml": "updated_at"
-                },
                 "x-go-type-skip-optional-pointer": true
               }
             },
@@ -1744,7 +1705,7 @@ const ComponentSchema: Record<string, unknown> = {
                   "type": "string",
                   "minLength": 2,
                   "maxLength": 100,
-                  "pattern": "^([a-z][a-z0-9.-]*\\/)?v(alpha|beta|[0-9]+)([.-][a-z0-9]+)*$",
+                  "pattern": "^([a-z][a-z0-9.-]*\\/)?v(alpha|beta|[0-9]+(alpha[0-9]*|beta[0-9]*|rc[0-9]*)?)([.-][a-z0-9]+)*$",
                   "example": [
                     "v1",
                     "v1alpha1",
@@ -1837,65 +1798,7 @@ const ComponentSchema: Record<string, unknown> = {
                   "description": "Metadata contains additional information associated with the capability. Extension point.",
                   "additionalProperties": true
                 }
-              },
-              "default": [
-                {
-                  "description": "Configure the visual styles for the component",
-                  "displayName": "Styling",
-                  "entityState": [
-                    "declaration"
-                  ],
-                  "key": "",
-                  "kind": "mutate",
-                  "schemaVersion": "capability.meshery.io/v1beta1",
-                  "status": "enabled",
-                  "subType": "",
-                  "type": "style",
-                  "version": "0.7.0"
-                },
-                {
-                  "description": "Change the shape of the component",
-                  "displayName": "Change Shape",
-                  "entityState": [
-                    "declaration"
-                  ],
-                  "key": "",
-                  "kind": "mutate",
-                  "schemaVersion": "capability.meshery.io/v1beta1",
-                  "status": "enabled",
-                  "subType": "shape",
-                  "type": "style",
-                  "version": "0.7.0"
-                },
-                {
-                  "description": "Drag and Drop a component into a parent component in graph view",
-                  "displayName": "Compound Drag And Drop",
-                  "entityState": [
-                    "declaration"
-                  ],
-                  "key": "",
-                  "kind": "interaction",
-                  "schemaVersion": "capability.meshery.io/v1beta1",
-                  "status": "enabled",
-                  "subType": "compoundDnd",
-                  "type": "graph",
-                  "version": "0.7.0"
-                },
-                {
-                  "description": "Add text to nodes body",
-                  "displayName": "Body Text",
-                  "entityState": [
-                    "declaration"
-                  ],
-                  "key": "",
-                  "kind": "mutate",
-                  "schemaVersion": "capability.meshery.io/v1beta1",
-                  "status": "enabled",
-                  "subType": "body-text",
-                  "type": "style",
-                  "version": "0.7.0"
-                }
-              ]
+              }
             },
             "x-oapi-codegen-extra-tags": {
               "gorm": "type:bytes;serializer:json",
@@ -2135,29 +2038,29 @@ const ComponentSchema: Record<string, unknown> = {
             ]
           },
           "created_at": {
+            "x-oapi-codegen-extra-tags": {
+              "db": "created_at",
+              "yaml": "created_at"
+            },
             "x-order": 14,
             "description": "Timestamp when the resource was created.",
             "x-go-type": "time.Time",
             "type": "string",
             "format": "date-time",
             "x-go-name": "CreatedAt",
-            "x-oapi-codegen-extra-tags": {
-              "db": "created_at",
-              "yaml": "created_at"
-            },
             "x-go-type-skip-optional-pointer": true
           },
           "updated_at": {
+            "x-oapi-codegen-extra-tags": {
+              "db": "updated_at",
+              "yaml": "updated_at"
+            },
             "x-order": 15,
             "description": "Timestamp when the resource was updated.",
             "x-go-type": "time.Time",
             "type": "string",
             "format": "date-time",
             "x-go-name": "UpdatedAt",
-            "x-oapi-codegen-extra-tags": {
-              "db": "updated_at",
-              "yaml": "updated_at"
-            },
             "x-go-type-skip-optional-pointer": true
           }
         },

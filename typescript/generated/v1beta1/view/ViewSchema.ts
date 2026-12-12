@@ -8,6 +8,7 @@ const ViewSchema: Record<string, unknown> = {
   "info": {
     "title": "View",
     "x-deprecated": true,
+    "x-superseded-by": "v1beta2",
     "description": "OpenAPI schema for managing Meshery views — saved perspectives with filters and metadata.",
     "version": "v1beta1",
     "contact": {
@@ -269,7 +270,7 @@ const ViewSchema: Record<string, unknown> = {
             "x-go-type-skip-optional-pointer": true,
             "x-order": 6,
             "x-oapi-codegen-extra-tags": {
-              "db": "user_id",
+              "db": "owner",
               "yaml": "user_id"
             },
             "type": "string",
@@ -396,7 +397,7 @@ const ViewSchema: Record<string, unknown> = {
             "x-go-name": "UserID",
             "x-go-type-skip-optional-pointer": true,
             "x-oapi-codegen-extra-tags": {
-              "db": "user_id",
+              "db": "owner",
               "json": "user_id,omitempty"
             },
             "type": "string",
@@ -680,7 +681,7 @@ const ViewSchema: Record<string, unknown> = {
                   "x-go-name": "UserID",
                   "x-go-type-skip-optional-pointer": true,
                   "x-oapi-codegen-extra-tags": {
-                    "db": "user_id",
+                    "db": "owner",
                     "json": "user_id,omitempty"
                   },
                   "type": "string",
@@ -1070,7 +1071,7 @@ const ViewSchema: Record<string, unknown> = {
                       "x-go-type-skip-optional-pointer": true,
                       "x-order": 6,
                       "x-oapi-codegen-extra-tags": {
-                        "db": "user_id",
+                        "db": "owner",
                         "yaml": "user_id"
                       },
                       "type": "string",
@@ -1346,7 +1347,7 @@ const ViewSchema: Record<string, unknown> = {
                             "x-go-name": "UserID",
                             "x-go-type-skip-optional-pointer": true,
                             "x-oapi-codegen-extra-tags": {
-                              "db": "user_id",
+                              "db": "owner",
                               "json": "user_id,omitempty"
                             },
                             "type": "string",
@@ -1720,7 +1721,7 @@ const ViewSchema: Record<string, unknown> = {
                       "x-go-type-skip-optional-pointer": true,
                       "x-order": 6,
                       "x-oapi-codegen-extra-tags": {
-                        "db": "user_id",
+                        "db": "owner",
                         "yaml": "user_id"
                       },
                       "type": "string",
@@ -2014,7 +2015,7 @@ const ViewSchema: Record<string, unknown> = {
                       "x-go-type-skip-optional-pointer": true,
                       "x-order": 6,
                       "x-oapi-codegen-extra-tags": {
-                        "db": "user_id",
+                        "db": "owner",
                         "yaml": "user_id"
                       },
                       "type": "string",

@@ -6,7 +6,7 @@
 > with before/after and do/don't examples), see
 > [`identifier-naming-contributor-guide.md`](identifier-naming-contributor-guide.md).
 
-Within a given API version / resource version, every element has exactly one correct casing. The table below is the single authoritative reference for **newly authored (canonical-casing) API versions.** Already-published legacy API versions retain their published wire casing until the resource receives its next canonical-casing version bump — do not recase their fields in-place.
+Within a given API version / resource version, every element has exactly one correct casing. The table below is the single authoritative reference for **newly authored (canonical-casing) API versions.** Already-published legacy API versions retain their published wire casing until the resource receives its next canonical-casing version bump - do not recase their fields in-place.
 
 **The one-sentence rule (target state):** *Wire is camelCase everywhere; DB is snake_case; Go fields follow Go idiom; the ORM layer is the sole translation boundary.*
 
@@ -24,12 +24,16 @@ Within a given API version / resource version, every element has exactly one cor
 | Shared pagination/search/sort/filter query params | `camelCase` | `?page=…`, `?pageSize=…`, `?search=…`, `?order=…`, `?filter=…` | ~~`?pagesize=…`~~, ~~`?page_size=…`~~ |
 | `operationId` | lower camelCase verbNoun | `getAllRoles`, `createWorkspace`, `getWorkspaces` | ~~`GetAllRoles`~~, ~~`get_all_roles`~~ |
 | TypeScript property / RTK arg | camelCase | `response.userId`, `queryArg.orgId` | ~~`response.user_id`~~, ~~`queryArg.orgID`~~ |
-| Go type names | PascalCase (generated) | `Connection`, `KeychainPayload` | — |
-| TypeScript type names | PascalCase (generated) | `Connection`, `KeychainPayload` | — |
+| Go type names | PascalCase (generated) | `Connection`, `KeychainPayload` | - |
+| TypeScript type names | PascalCase (generated) | `Connection`, `KeychainPayload` | - |
 
-**The database naming is the ORM boundary, not a wire-format dictator.** In newly authored (canonical-casing) API versions, every JSON tag / schema property name — DB-backed or not — is camelCase. For legacy published API versions that publish snake_case on the wire, retain the published wire casing until that resource receives its next API-version bump; do not "fix" snake_case wire properties in-place. In canonical-casing versions, when a property is DB-backed, the snake_case DB column name lives *only* in `x-oapi-codegen-extra-tags.db` (and in the generated Go field's `db:` struct tag); it does not propagate to the JSON tag, the OpenAPI schema property name, URL parameters, or any other wire form. On DB-backed fields the `json:` and `db:` tags differ by design.
+**The database naming is the ORM boundary, not a wire-format dictator.** In newly authored (canonical-casing) API versions, every JSON tag / schema property name - DB-backed or not - is camelCase. For legacy published API versions that publish snake_case on the wire, retain the published wire casing until that resource receives its next API-version bump; do not "fix" snake_case wire properties in-place. In canonical-casing versions, when a property is DB-backed, the snake_case DB column name lives *only* in `x-oapi-codegen-extra-tags.db` (and in the generated Go field's `db:` struct tag); it does not propagate to the JSON tag, the OpenAPI schema property name, URL parameters, or any other wire form. On DB-backed fields the `json:` and `db:` tags differ by design.
 
 **Partial casing migrations are forbidden.** Do not rename selected fields within the same resource from snake_case to camelCase while leaving other published fields unchanged. If the wire format must change, introduce a new API version and migrate the resource consistently there.
+
+**Typing an existing free-form blob keeps its published keys.** When a property that was a free-form object (`type: object`, `additionalProperties: true`) gets declared keys, the keys already stored in it are published wire values, and they keep their spelling even when that is snake_case or holds spaces. Recasing them would split every stored row from every new one, which is a partial casing migration. Example: the content item's `data` (`ContentItemData`) keeps the posting client's `message_text`, `promote_on` and `extra["Approved by"]` ([content item contract](content-item-contract.md#the-data-blob)). A key that is new to the blob, with no stored rows, follows the camelCase rule.
+
+**A typed read over a stored record value answers the construct's camelCase.** The record-value constructs (the analytics ledger values and the run record, [analytics-contract.md](analytics-contract.md)) were published camelCase while the posting client stores their values in its own snake_case column names inside an opaque ledger value or event metadata, which no published operation answered. The typed reads are their first wire, so they answer the published camelCase and the server maps the stored names (`reading_date` to `readingDate`) and reads either spelling. This is not a partial migration: no published response carried the snake_case keys.
 
 **Existing enum wire values are compatibility-sensitive.** Use lowercase for newly introduced enum literals, but do not recase published enum values in-place within the same API version. The validator exempts legacy enum values that already exist on the baseline branch.
 

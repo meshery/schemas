@@ -170,6 +170,24 @@ const (
 	MesheryDesign IaCFileTypes = "meshery-design"
 )
 
+// Defines values for IdempotencyKeyInFlightErrorCode.
+const (
+	IdempotencyKeyInFlightErrorCodeIdempotencyKeyInFlight IdempotencyKeyInFlightErrorCode = "idempotency_key_in_flight"
+)
+
+// Defines values for MeshkitErrorSeverity.
+const (
+	Alert     MeshkitErrorSeverity = "alert"
+	Critical  MeshkitErrorSeverity = "critical"
+	Emergency MeshkitErrorSeverity = "emergency"
+	Fatal     MeshkitErrorSeverity = "fatal"
+)
+
+// Defines values for OrganizationSelectionRequiredErrorCode.
+const (
+	OrganizationSelectionRequiredErrorCodeOrganizationSelectionRequired OrganizationSelectionRequiredErrorCode = "organization_selection_required"
+)
+
 // Defines values for RelationshipStyles1TextTransform.
 const (
 	RelationshipStyles1TextTransformLowercase RelationshipStyles1TextTransform = "lowercase"
@@ -622,6 +640,18 @@ type IaCFileTypes string
 // Id defines model for id.
 type Id = uuid.UUID
 
+// IdempotencyKeyInFlightError A retry whose Idempotency-Key is still in flight. Nothing was created by this request. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new.
+type IdempotencyKeyInFlightError struct {
+	// Code Machine-readable reason. Always `idempotency_key_in_flight` for this body.
+	Code IdempotencyKeyInFlightErrorCode `json:"code" yaml:"code"`
+
+	// Message The sentence the caller is shown.
+	Message string `json:"message" yaml:"message"`
+}
+
+// IdempotencyKeyInFlightErrorCode Machine-readable reason. Always `idempotency_key_in_flight` for this body.
+type IdempotencyKeyInFlightErrorCode string
+
 // InputString A string starting with an alphanumeric character. Spaces and hyphens allowed.
 type InputString = string
 
@@ -631,8 +661,65 @@ type KubernetesServerID = uuid.UUID
 // MapObject defines model for MapObject.
 type MapObject map[string]string
 
+// McpToolError A hosted MCP tool error (isError true): why the call failed and how to recover. `code` is what a model branches on; `message` is the same failure as the text content.
+type McpToolError struct {
+	// Choices On `organization_selection_required`: the organizations to choose from. Retry with `organizationId` set to one `id`.
+	Choices *[]OrganizationSelectionChoice `json:"choices,omitempty" yaml:"choices,omitempty"`
+
+	// Code What failed, for example `rate_limited`, `cap_reached`, `plan_required`, `insufficient_scope`, `forbidden`, `not_found`, `conflict`, `invalid_request`, `unauthorized`, `organization_selection_required`, `invalid_arguments` or `timeout`. A server may add codes; a client treats an unknown one as a failure it cannot recover from by itself.
+	Code string `json:"code" yaml:"code"`
+
+	// ErrorCode The provider's MeshKit error code, when the route named one. Component-scoped, not a stable part of this contract; branch on `code`.
+	ErrorCode *string `json:"errorCode,omitempty" yaml:"errorCode,omitempty"`
+
+	// HttpStatus The status the provider's route answered, when the call reached one.
+	HttpStatus *int `json:"httpStatus,omitempty" yaml:"httpStatus,omitempty"`
+
+	// Message The same failure as the text content.
+	Message string `json:"message" yaml:"message"`
+
+	// PlanRequirement The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.
+	PlanRequirement *PlanRequirement `json:"planRequirement,omitempty" yaml:"planRequirement,omitempty"`
+
+	// Remedy The next step.
+	Remedy *string `json:"remedy,omitempty" yaml:"remedy,omitempty"`
+
+	// RetryAfterSeconds Seconds to wait before retrying, when known.
+	RetryAfterSeconds *int `json:"retryAfterSeconds,omitempty" yaml:"retryAfterSeconds,omitempty"`
+
+	// RetryAt When a retry may succeed, when known.
+	RetryAt *time.Time `json:"retryAt,omitempty" yaml:"retryAt,omitempty"`
+
+	// Scope The OAuth scope the call needs (an `McpScope` value), on `insufficient_scope`.
+	Scope *string `json:"scope,omitempty" yaml:"scope,omitempty"`
+}
+
 // MesheryInstanceID defines model for MesheryInstanceUuid.
 type MesheryInstanceID = uuid.UUID
+
+// MeshkitError A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type MeshkitError struct {
+	// Code MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error.
+	Code *string `json:"code,omitempty" yaml:"code,omitempty"`
+
+	// Error The sentence the caller is shown.
+	Error string `json:"error" yaml:"error"`
+
+	// PlanRequirement The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.
+	PlanRequirement *PlanRequirement `json:"planRequirement,omitempty" yaml:"planRequirement,omitempty"`
+
+	// ProbableCause MeshKit's probable causes of the error.
+	ProbableCause *[]string `json:"probableCause,omitempty" yaml:"probableCause,omitempty"`
+
+	// Severity MeshKit severity name. Omitted when MeshKit reports none.
+	Severity *MeshkitErrorSeverity `json:"severity,omitempty" yaml:"severity,omitempty"`
+
+	// SuggestedRemediation MeshKit's suggested remediations for the error.
+	SuggestedRemediation *[]string `json:"suggestedRemediation,omitempty" yaml:"suggestedRemediation,omitempty"`
+}
+
+// MeshkitErrorSeverity MeshKit severity name. Omitted when MeshKit reports none.
+type MeshkitErrorSeverity string
 
 // NonResolvedAlias An alias is an component that acts as an ref/pointer to a field in another component, nonResolvedAlias are not aware of there immediate parents
 type NonResolvedAlias struct {
@@ -660,6 +747,63 @@ type OperationID = uuid.UUID
 
 // OrganizationId defines model for OrganizationId.
 type OrganizationId = uuid.UUID
+
+// OrganizationSelectionChoice An organization the call could act in. Same fields as AvailableOrganization.
+type OrganizationSelectionChoice struct {
+	// Description Description of the organization.
+	Description string `json:"description" yaml:"description"`
+
+	// ID Organization ID.
+	ID uuid.UUID `json:"id" yaml:"id"`
+
+	// Name Name of the organization.
+	Name string `json:"name" yaml:"name"`
+}
+
+// OrganizationSelectionRequiredError The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
+type OrganizationSelectionRequiredError struct {
+	// Choices The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.
+	Choices []OrganizationSelectionChoice `json:"choices" yaml:"choices"`
+
+	// Code Machine-readable reason. Always `organization_selection_required` for this body.
+	Code OrganizationSelectionRequiredErrorCode `json:"code" yaml:"code"`
+
+	// Message The sentence the caller is shown.
+	Message string `json:"message" yaml:"message"`
+}
+
+// OrganizationSelectionRequiredErrorCode Machine-readable reason. Always `organization_selection_required` for this body.
+type OrganizationSelectionRequiredErrorCode string
+
+// OwnershipTransferPayload Request body for transferring ownership of a resource to another user. Used uniformly across all ownable resource constructs.
+type OwnershipTransferPayload struct {
+	// NewOwnerId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	NewOwnerId Uuid `json:"newOwnerId" yaml:"newOwnerId"`
+}
+
+// PlanRequirement The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.
+type PlanRequirement struct {
+	// CurrentPlans The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.
+	CurrentPlans []string `json:"currentPlans" yaml:"currentPlans"`
+
+	// EligiblePlans The names of the plans that include what the call needs. Empty when no plan offered today includes it.
+	EligiblePlans []string `json:"eligiblePlans" yaml:"eligiblePlans"`
+
+	// Feature The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature.
+	Feature *string `json:"feature,omitempty" yaml:"feature,omitempty"`
+
+	// FeatureTitle The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is.
+	FeatureTitle *string `json:"featureTitle,omitempty" yaml:"featureTitle,omitempty"`
+
+	// OrganizationID The organization whose plan was checked, the acting organization of the call.
+	OrganizationID uuid.UUID `json:"organizationId" yaml:"organizationId"`
+
+	// UpgradeRoles The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.
+	UpgradeRoles []string `json:"upgradeRoles" yaml:"upgradeRoles"`
+
+	// UpgradeUrl Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+	UpgradeUrl *string `json:"upgradeUrl,omitempty" yaml:"upgradeUrl,omitempty"`
+}
 
 // Price defines model for Price.
 type Price = int32
@@ -908,11 +1052,23 @@ type ContentType = string
 // Cumulative defines model for cumulative.
 type Cumulative = string
 
+// CurrentOrgId defines model for currentOrgId.
+type CurrentOrgId = string
+
+// Cursor defines model for cursor.
+type Cursor = string
+
 // Filter defines model for filter.
 type Filter = string
 
+// IdempotencyKey defines model for idempotencyKey.
+type IdempotencyKey = string
+
 // IsOAuth defines model for isOAuth.
 type IsOAuth = string
+
+// Limit defines model for limit.
+type Limit = int
 
 // MesheryVersion defines model for mesheryVersion.
 type MesheryVersion = string
@@ -933,10 +1089,13 @@ type Order = string
 type Os = string
 
 // Page defines model for page.
-type Page = string
+type Page = int
+
+// PageSize defines model for pageSize.
+type PageSize = int
 
 // Pagesize defines model for pagesize.
-type Pagesize = string
+type Pagesize = int
 
 // Playground defines model for playground.
 type Playground = string
@@ -958,6 +1117,33 @@ type Type = string
 
 // UserId defines model for userId.
 type UserId = string
+
+// IdempotencyKeyInFlight A retry whose Idempotency-Key is still in flight. Nothing was created by this request. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new.
+type IdempotencyKeyInFlight = IdempotencyKeyInFlightError
+
+// MeshkitError400 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type MeshkitError400 = MeshkitError
+
+// MeshkitError403 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type MeshkitError403 = MeshkitError
+
+// MeshkitError404 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type MeshkitError404 = MeshkitError
+
+// MeshkitError409 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type MeshkitError409 = MeshkitError
+
+// MeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type MeshkitError429 = MeshkitError
+
+// MeshkitError500 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type MeshkitError500 = MeshkitError
+
+// MeshkitError502 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type MeshkitError502 = MeshkitError
+
+// OrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
+type OrganizationSelectionRequired = OrganizationSelectionRequiredError
 
 // Getter for additional properties for ComponentStyles. Returns the specified
 // element and whether it was found

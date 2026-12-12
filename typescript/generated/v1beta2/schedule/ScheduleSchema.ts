@@ -7,7 +7,7 @@ const ScheduleSchema: Record<string, unknown> = {
   "openapi": "3.0.0",
   "info": {
     "title": "schedule",
-    "description": "Documentation for Meshery Cloud REST APIs for Schedules",
+    "description": "Documentation for Meshery Cloud REST APIs for per-user Schedules. These\nroutes are a deprecated alias kept for Meshery Server's persist-schedules\ncapability; organization schedules are served by v1beta3 at /api/schedules.\n",
     "contact": {
       "name": "Meshery Maintainers",
       "email": "maintainers@meshery.io",
@@ -55,6 +55,7 @@ const ScheduleSchema: Record<string, unknown> = {
         ],
         "summary": "Get schedules",
         "operationId": "getSchedules",
+        "deprecated": true,
         "description": "Returns all schedules for the authenticated user.",
         "parameters": [
           {
@@ -62,7 +63,8 @@ const ScheduleSchema: Record<string, unknown> = {
             "in": "query",
             "description": "Get responses by page",
             "schema": {
-              "type": "string"
+              "type": "integer",
+              "minimum": 0
             }
           },
           {
@@ -70,7 +72,7 @@ const ScheduleSchema: Record<string, unknown> = {
             "in": "query",
             "description": "Get responses by page size",
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           },
           {
@@ -162,7 +164,7 @@ const ScheduleSchema: Record<string, unknown> = {
                             "description": "UUID of the user who owns this schedule.",
                             "x-order": 3,
                             "x-oapi-codegen-extra-tags": {
-                              "db": "user_id",
+                              "db": "owner",
                               "json": "userId"
                             },
                             "type": "string",
@@ -269,6 +271,7 @@ const ScheduleSchema: Record<string, unknown> = {
         ],
         "summary": "Create or update schedule",
         "operationId": "upsertSchedule",
+        "deprecated": true,
         "description": "Creates or updates a schedule for the authenticated user.",
         "requestBody": {
           "required": true,
@@ -368,7 +371,7 @@ const ScheduleSchema: Record<string, unknown> = {
                       "description": "UUID of the user who owns this schedule.",
                       "x-order": 3,
                       "x-oapi-codegen-extra-tags": {
-                        "db": "user_id",
+                        "db": "owner",
                         "json": "userId"
                       },
                       "type": "string",
@@ -482,6 +485,7 @@ const ScheduleSchema: Record<string, unknown> = {
         ],
         "summary": "Get schedule by ID",
         "operationId": "getSchedule",
+        "deprecated": true,
         "description": "Returns a specific schedule by its ID.",
         "parameters": [
           {
@@ -542,7 +546,7 @@ const ScheduleSchema: Record<string, unknown> = {
                       "description": "UUID of the user who owns this schedule.",
                       "x-order": 3,
                       "x-oapi-codegen-extra-tags": {
-                        "db": "user_id",
+                        "db": "owner",
                         "json": "userId"
                       },
                       "type": "string",
@@ -654,6 +658,7 @@ const ScheduleSchema: Record<string, unknown> = {
         ],
         "summary": "Delete schedule",
         "operationId": "deleteSchedule",
+        "deprecated": true,
         "description": "Deletes a schedule by its ID.",
         "parameters": [
           {
@@ -781,7 +786,8 @@ const ScheduleSchema: Record<string, unknown> = {
         "in": "query",
         "description": "Get responses by page",
         "schema": {
-          "type": "string"
+          "type": "integer",
+          "minimum": 0
         }
       },
       "pageSize": {
@@ -789,7 +795,7 @@ const ScheduleSchema: Record<string, unknown> = {
         "in": "query",
         "description": "Get responses by page size",
         "schema": {
-          "type": "string"
+          "type": "integer"
         }
       },
       "search": {
@@ -847,7 +853,7 @@ const ScheduleSchema: Record<string, unknown> = {
             "description": "UUID of the user who owns this schedule.",
             "x-order": 3,
             "x-oapi-codegen-extra-tags": {
-              "db": "user_id",
+              "db": "owner",
               "json": "userId"
             },
             "type": "string",
@@ -1031,7 +1037,7 @@ const ScheduleSchema: Record<string, unknown> = {
                   "description": "UUID of the user who owns this schedule.",
                   "x-order": 3,
                   "x-oapi-codegen-extra-tags": {
-                    "db": "user_id",
+                    "db": "owner",
                     "json": "userId"
                   },
                   "type": "string",

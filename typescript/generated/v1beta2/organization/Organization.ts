@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Read organizations
-         * @description Returns organizations for the current user.
+         * @description Returns organizations for the current user. `all` widens the list to every organization of the deployment and needs View All Organizations; without it the call answers 403. The list does not depend on an acting organization: `X-Current-Orgid` is accepted and does not narrow it. An `X-Current-Orgid` that is not a UUID answers 400.
          */
         get: operations["getOrgs"];
         put?: never;
@@ -35,7 +35,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get organization by domain */
+        /**
+         * Get organization by domain
+         * @description Unauthenticated lookup. Servers MUST omit `preferences.schedulePause` from this response; the organization-wide pause is read through getOrgPreferences.
+         */
         get: operations["getOrgByDomain"];
         put?: never;
         post?: never;
@@ -59,15 +62,39 @@ export interface paths {
         get: operations["getOrg"];
         /**
          * Update an organization
-         * @description Updates the organization.
+         * @description Updates the organization. Changing `preferences.schedulePause` is restricted to organization admins (otherwise 403); omitting `schedulePause` keeps the current pause unchanged.
          */
         put: operations["updateOrg"];
         post?: never;
         /**
          * Delete an organization
-         * @description Deletes the organization.
+         * @description Soft-deletes the organization. An organization that still has live child organizations is not deleted: the request is refused with 409 and nothing changes. Children are neither reparented nor cascade-deleted; delete or leave them first.
          */
         delete: operations["deleteOrg"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/identity/orgs/{orgId}/children": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the direct child organizations of an organization
+         * @description Returns the live organizations whose parent is the organization named by orgId, as the ChildOrganization projection. Only direct children are returned; the hierarchy has no depth limit, and a listed child may itself be a parent, but this operation never walks grandchildren or ancestors. Authorization is the View Organizations permission key evaluated in the parent (orgId); a caller without it receives 403 before any lookup, and a parent the caller may see but that has no children is a 200 with an empty page. The Provider Organization is never a parent, so it has no children to list.
+         */
+        get: operations["getChildOrgs"];
+        put?: never;
+        /**
+         * Create a child organization
+         * @description Creates a new organization whose parent is the organization named by orgId. The path is the parent; the body is the same organization payload the flat create accepts (name, country, region, description) and carries no parentId - a parentId in the body is ignored. The parent is stamped at creation and cannot be changed afterwards. Authorization is the Create Organization permission key evaluated in the parent (orgId). The Provider Organization is never a valid parent: naming it, or the "all" scope, as orgId is refused with 403. A missing or soft-deleted parent is 404, and the body does not distinguish the two. An empty name is 400. On success the creator receives Organization Admin in the new child and the response is the same single-organization page wrapper the flat create returns; parentId is absent from it.
+         */
+        post: operations["createChildOrg"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -86,6 +113,34 @@ export interface paths {
          */
         get: operations["getOrgPreferences"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Partially update organization preferences
+         * @description Merges the body into the organization's stored preferences. Every member of the body is optional: a member that is present replaces that member of the stored preferences as a whole, and a member that is omitted stays unchanged. An empty body changes nothing and returns the current preferences. Members may not be null. Authorization is the same as updating the organization (updateOrg) for every member, and changing `schedulePause` is additionally restricted to organization admins (otherwise 403, and nothing is written). Lifting the pause clears its reason and server-recorded fields exactly as updateOrg does. The optional `If-Match` header makes the write conditional on the entity tag the preferences carried when they were read (see the `ETag` header of getOrgPreferences and of this response): when it no longer matches, the request is refused with 412 and nothing is written. Without `If-Match` the write is unconditional.
+         */
+        patch: operations["patchOrgPreferences"];
+        trace?: never;
+    };
+    "/api/identity/orgs/{orgId}/schedule-pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the organization schedule pause
+         * @description Returns the organization-wide schedule pause and nothing else about the organization. Unset reads as `paused` false. Authorization is one permission key in the organization named by `orgId` ("Workflow Management / Schedules: View Schedules", in the Schedule View keychain, whose OAuth scope is `schedule:read`); a caller without it receives 403. The caller must be a live member of that organization; a caller who is not receives 404. When `X-Current-Orgid` is also sent it must name the same organization as `orgId` (the organization selector in docs/mcp-operation-contract.md); a mismatch answers 400. See docs/schedule-pause-contract.md.
+         */
+        get: operations["getOrgSchedulePause"];
+        /**
+         * Set or lift the organization schedule pause
+         * @description Sets or lifts the organization-wide schedule pause and changes nothing else about the organization: no other preference, no branding, no links. The body is the closed SchedulePausePayload (`paused` required, `reason` optional); an echoed `pausedAt` or `pausedBy` is refused with 400. `paused` true pauses every schedule in the organization, and the server records `pausedAt` and `pausedBy`. `paused` false lifts the pause and clears `reason`, `pausedAt` and `pausedBy`. The call is idempotent: sending the state the organization is already in succeeds and returns it. It answers the resulting SchedulePause. Authorization is one permission key in the organization named by `orgId` ("Workflow Management / Schedules: Pause schedules", in the Control Edit keychain, whose OAuth scope is `controls:write`), seeded to the organization admin role; a caller without it receives 403 and nothing is written. The broad updateOrg and patchOrgPreferences operations can still change `schedulePause`; there the change requires organization admin, as before. The caller must be a live member of the organization named by `orgId`; a caller who is not receives 404. When `X-Current-Orgid` is also sent it must name the same organization as `orgId` (the organization selector in docs/mcp-operation-contract.md); a mismatch answers 400 and nothing is written. See docs/schedule-pause-contract.md.
+         */
+        put: operations["updateOrgSchedulePause"];
         post?: never;
         delete?: never;
         options?: never;
@@ -261,7 +316,7 @@ export interface components {
         DashboardPrefs: {
             [key: string]: unknown;
         };
-        /** @description Per-organization overrides for the legal and support links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links. Empty or omitted fields fall back to the platform defaults. */
+        /** @description Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
         Links: {
             /**
              * Format: uri
@@ -277,6 +332,83 @@ export interface components {
             support?: {
                 [key: string]: string;
             };
+            /** @description The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
+            social?: {
+                /**
+                 * Format: uri
+                 * @description URL of the organization's LinkedIn profile.
+                 */
+                linkedin?: string;
+                /**
+                 * Format: uri
+                 * @description URL of the organization's X (formerly Twitter) profile.
+                 */
+                x?: string;
+                /**
+                 * Format: uri
+                 * @description URL of the organization's YouTube channel.
+                 */
+                youtube?: string;
+            };
+        };
+        /** @description The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
+        Social: {
+            /**
+             * Format: uri
+             * @description URL of the organization's LinkedIn profile.
+             */
+            linkedin?: string;
+            /**
+             * Format: uri
+             * @description URL of the organization's X (formerly Twitter) profile.
+             */
+            x?: string;
+            /**
+             * Format: uri
+             * @description URL of the organization's YouTube channel.
+             */
+            youtube?: string;
+        };
+        /** @description A single slide in the auth-page feature carousel. */
+        CarouselSlide: {
+            /**
+             * Format: uri
+             * @description URL of the slide image asset.
+             */
+            imageUrl: string;
+            /** @description Slide title. */
+            title: string;
+            /** @description Slide description text. */
+            description: string;
+        };
+        /** @description A single question/answer pair for the auth-page FAQ section. */
+        FAQ: {
+            /** @description The question text. */
+            question: string;
+            /** @description The answer text. */
+            answer: string;
+        };
+        /** @description Optional per-organization branding overrides for the auth pages: carousel slides and FAQ entries. Stored as JSON inside organization.metadata.preferences, so no dedicated column backs it. Empty or omitted fields fall back to the platform defaults. */
+        AuthBranding: {
+            /** @description Ordered slides rendered in the auth-page feature carousel. */
+            carousel?: {
+                /**
+                 * Format: uri
+                 * @description URL of the slide image asset.
+                 */
+                imageUrl: string;
+                /** @description Slide title. */
+                title: string;
+                /** @description Slide description text. */
+                description: string;
+            }[];
+            /** @description FAQ entries rendered on the auth pages. */
+            faqs?: {
+                /** @description The question text. */
+                question: string;
+                /** @description The answer text. */
+                answer: string;
+            }[];
         };
         /** @description Organization-level user experience preferences. */
         Preferences: {
@@ -327,7 +459,29 @@ export interface components {
             dashboard: {
                 [key: string]: unknown;
             };
-            /** @description Per-organization overrides for the legal and support links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links. Empty or omitted fields fall back to the platform defaults. */
+            /** @description Optional per-organization branding overrides for the auth pages: carousel slides and FAQ entries. Stored as JSON inside organization.metadata.preferences, so no dedicated column backs it. Empty or omitted fields fall back to the platform defaults. */
+            authBranding?: {
+                /** @description Ordered slides rendered in the auth-page feature carousel. */
+                carousel?: {
+                    /**
+                     * Format: uri
+                     * @description URL of the slide image asset.
+                     */
+                    imageUrl: string;
+                    /** @description Slide title. */
+                    title: string;
+                    /** @description Slide description text. */
+                    description: string;
+                }[];
+                /** @description FAQ entries rendered on the auth pages. */
+                faqs?: {
+                    /** @description The question text. */
+                    question: string;
+                    /** @description The answer text. */
+                    answer: string;
+                }[];
+            };
+            /** @description Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
             links?: {
                 /**
                  * Format: uri
@@ -343,12 +497,300 @@ export interface components {
                 support?: {
                     [key: string]: string;
                 };
+                /** @description The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
+                social?: {
+                    /**
+                     * Format: uri
+                     * @description URL of the organization's LinkedIn profile.
+                     */
+                    linkedin?: string;
+                    /**
+                     * Format: uri
+                     * @description URL of the organization's X (formerly Twitter) profile.
+                     */
+                    x?: string;
+                    /**
+                     * Format: uri
+                     * @description URL of the organization's YouTube channel.
+                     */
+                    youtube?: string;
+                };
             };
             /**
              * @description Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it.
              * @default true
              */
             showAuthCarousel: boolean;
+            /** @description Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
+            schedulePause?: {
+                /** @description Whether every schedule in the organization is paused. */
+                paused?: boolean;
+                /** @description Reason given for the pause. Cleared when the pause is lifted. */
+                reason?: string;
+                /**
+                 * Format: date-time
+                 * @description Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted.
+                 */
+                pausedAt?: string;
+                /** @description Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+                pausedBy?: string;
+            };
+        };
+        /** @description Organization-wide pause of scheduled work, stored in organization.metadata.preferences. While `paused` is true no schedule in the organization is claimed. Set or lift it by updating the organization's preferences, or alone through updateOrgSchedulePause. Unset is treated as not paused. Lifting the pause (`paused` false) clears `reason`, `pausedAt` and `pausedBy` on the server, so a stored `paused` false never carries a stale pause time or identity. */
+        SchedulePause: {
+            /** @description Whether every schedule in the organization is paused. */
+            paused?: boolean;
+            /** @description Reason given for the pause. Cleared when the pause is lifted. */
+            reason?: string;
+            /**
+             * Format: date-time
+             * @description Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted.
+             */
+            pausedAt?: string;
+            /** @description Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+            pausedBy?: string;
+        };
+        /** @description Client-settable organization pause. Carries only `paused` and `reason`; `pausedAt` and `pausedBy` are recorded by the server and refused here. `paused` is required whenever `schedulePause` is sent, so a write can never lift the pause by omission. */
+        SchedulePausePayload: {
+            /** @description Whether every schedule in the organization is paused. */
+            paused: boolean;
+            /** @description Reason given for the pause. Cleared when the pause is lifted. */
+            reason?: string;
+        };
+        /** @description Client-settable organization preferences. Identical to Preferences except that schedulePause is SchedulePausePayload. */
+        PreferencesPayload: {
+            /** @description UI theme configured for an organization. */
+            theme: {
+                /**
+                 * Format: uuid
+                 * @description Theme identifier.
+                 */
+                id: string;
+                /** @description Themed logo assets used across light and dark, desktop and mobile presentations. */
+                logo: {
+                    /** @description Image asset anchored to a named location within an organization theme. */
+                    desktopView: {
+                        /** @description SVG markup for the asset. */
+                        svg: string;
+                        /** @description Named location of the asset (e.g. header, footer). */
+                        location: string;
+                    };
+                    /** @description Image asset anchored to a named location within an organization theme. */
+                    mobileView: {
+                        /** @description SVG markup for the asset. */
+                        svg: string;
+                        /** @description Named location of the asset (e.g. header, footer). */
+                        location: string;
+                    };
+                    /** @description Image asset anchored to a named location within an organization theme. */
+                    darkDesktopView: {
+                        /** @description SVG markup for the asset. */
+                        svg: string;
+                        /** @description Named location of the asset (e.g. header, footer). */
+                        location: string;
+                    };
+                    /** @description Image asset anchored to a named location within an organization theme. */
+                    darkMobileView: {
+                        /** @description SVG markup for the asset. */
+                        svg: string;
+                        /** @description Named location of the asset (e.g. header, footer). */
+                        location: string;
+                    };
+                };
+                /** @description Arbitrary theme variables keyed by name. */
+                vars?: {
+                    [key: string]: unknown;
+                };
+            };
+            /** @description Preferences specific to dashboard behavior. */
+            dashboard: {
+                [key: string]: unknown;
+            };
+            /** @description Optional per-organization branding overrides for the auth pages: carousel slides and FAQ entries. Stored as JSON inside organization.metadata.preferences, so no dedicated column backs it. Empty or omitted fields fall back to the platform defaults. */
+            authBranding?: {
+                /** @description Ordered slides rendered in the auth-page feature carousel. */
+                carousel?: {
+                    /**
+                     * Format: uri
+                     * @description URL of the slide image asset.
+                     */
+                    imageUrl: string;
+                    /** @description Slide title. */
+                    title: string;
+                    /** @description Slide description text. */
+                    description: string;
+                }[];
+                /** @description FAQ entries rendered on the auth pages. */
+                faqs?: {
+                    /** @description The question text. */
+                    question: string;
+                    /** @description The answer text. */
+                    answer: string;
+                }[];
+            };
+            /** @description Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
+            links?: {
+                /**
+                 * Format: uri
+                 * @description URL of the organization's Terms of Service page.
+                 */
+                termsOfService?: string;
+                /**
+                 * Format: uri
+                 * @description URL of the organization's Privacy Policy page.
+                 */
+                privacy?: string;
+                /** @description Open-ended set of named support contacts/links rendered on the auth and error pages, keyed by display name with a value that is a URL, a mailto:/tel: link, or free text. For example a "slack" entry pointing at https://slack.meshery.io, a "discussion forum" entry, or a "support desk" entry holding a phone number. */
+                support?: {
+                    [key: string]: string;
+                };
+                /** @description The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
+                social?: {
+                    /**
+                     * Format: uri
+                     * @description URL of the organization's LinkedIn profile.
+                     */
+                    linkedin?: string;
+                    /**
+                     * Format: uri
+                     * @description URL of the organization's X (formerly Twitter) profile.
+                     */
+                    x?: string;
+                    /**
+                     * Format: uri
+                     * @description URL of the organization's YouTube channel.
+                     */
+                    youtube?: string;
+                };
+            };
+            /**
+             * @description Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it.
+             * @default true
+             */
+            showAuthCarousel: boolean;
+            /** @description Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
+            schedulePause?: {
+                /** @description Whether every schedule in the organization is paused. */
+                paused: boolean;
+                /** @description Reason given for the pause. Cleared when the pause is lifted. */
+                reason?: string;
+            };
+        };
+        /** @description Partial update of organization preferences (patchOrgPreferences). Every member is optional: a present member replaces that member of the stored preferences as a whole, and an omitted member stays unchanged. Members are those of PreferencesPayload, with the same schemas, and may not be null. */
+        PreferencesPatchPayload: {
+            /** @description UI theme configured for an organization. */
+            theme?: {
+                /**
+                 * Format: uuid
+                 * @description Theme identifier.
+                 */
+                id: string;
+                /** @description Themed logo assets used across light and dark, desktop and mobile presentations. */
+                logo: {
+                    /** @description Image asset anchored to a named location within an organization theme. */
+                    desktopView: {
+                        /** @description SVG markup for the asset. */
+                        svg: string;
+                        /** @description Named location of the asset (e.g. header, footer). */
+                        location: string;
+                    };
+                    /** @description Image asset anchored to a named location within an organization theme. */
+                    mobileView: {
+                        /** @description SVG markup for the asset. */
+                        svg: string;
+                        /** @description Named location of the asset (e.g. header, footer). */
+                        location: string;
+                    };
+                    /** @description Image asset anchored to a named location within an organization theme. */
+                    darkDesktopView: {
+                        /** @description SVG markup for the asset. */
+                        svg: string;
+                        /** @description Named location of the asset (e.g. header, footer). */
+                        location: string;
+                    };
+                    /** @description Image asset anchored to a named location within an organization theme. */
+                    darkMobileView: {
+                        /** @description SVG markup for the asset. */
+                        svg: string;
+                        /** @description Named location of the asset (e.g. header, footer). */
+                        location: string;
+                    };
+                };
+                /** @description Arbitrary theme variables keyed by name. */
+                vars?: {
+                    [key: string]: unknown;
+                };
+            };
+            /** @description Preferences specific to dashboard behavior. */
+            dashboard?: {
+                [key: string]: unknown;
+            };
+            /** @description Optional per-organization branding overrides for the auth pages: carousel slides and FAQ entries. Stored as JSON inside organization.metadata.preferences, so no dedicated column backs it. Empty or omitted fields fall back to the platform defaults. */
+            authBranding?: {
+                /** @description Ordered slides rendered in the auth-page feature carousel. */
+                carousel?: {
+                    /**
+                     * Format: uri
+                     * @description URL of the slide image asset.
+                     */
+                    imageUrl: string;
+                    /** @description Slide title. */
+                    title: string;
+                    /** @description Slide description text. */
+                    description: string;
+                }[];
+                /** @description FAQ entries rendered on the auth pages. */
+                faqs?: {
+                    /** @description The question text. */
+                    question: string;
+                    /** @description The answer text. */
+                    answer: string;
+                }[];
+            };
+            /** @description Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
+            links?: {
+                /**
+                 * Format: uri
+                 * @description URL of the organization's Terms of Service page.
+                 */
+                termsOfService?: string;
+                /**
+                 * Format: uri
+                 * @description URL of the organization's Privacy Policy page.
+                 */
+                privacy?: string;
+                /** @description Open-ended set of named support contacts/links rendered on the auth and error pages, keyed by display name with a value that is a URL, a mailto:/tel: link, or free text. For example a "slack" entry pointing at https://slack.meshery.io, a "discussion forum" entry, or a "support desk" entry holding a phone number. */
+                support?: {
+                    [key: string]: string;
+                };
+                /** @description The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
+                social?: {
+                    /**
+                     * Format: uri
+                     * @description URL of the organization's LinkedIn profile.
+                     */
+                    linkedin?: string;
+                    /**
+                     * Format: uri
+                     * @description URL of the organization's X (formerly Twitter) profile.
+                     */
+                    x?: string;
+                    /**
+                     * Format: uri
+                     * @description URL of the organization's YouTube channel.
+                     */
+                    youtube?: string;
+                };
+            };
+            /** @description Whether the feature carousel renders on the organization's auth pages. Omitted keeps the stored value. */
+            showAuthCarousel?: boolean;
+            /** @description Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitted keeps the current pause unchanged; it does not lift the pause. */
+            schedulePause?: {
+                /** @description Whether every schedule in the organization is paused. */
+                paused: boolean;
+                /** @description Reason given for the pause. Cleared when the pause is lifted. */
+                reason?: string;
+            };
         };
         /** @description Free-form metadata associated with an organization, including preferences. */
         OrgMetadata: {
@@ -401,7 +843,29 @@ export interface components {
                 dashboard: {
                     [key: string]: unknown;
                 };
-                /** @description Per-organization overrides for the legal and support links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links. Empty or omitted fields fall back to the platform defaults. */
+                /** @description Optional per-organization branding overrides for the auth pages: carousel slides and FAQ entries. Stored as JSON inside organization.metadata.preferences, so no dedicated column backs it. Empty or omitted fields fall back to the platform defaults. */
+                authBranding?: {
+                    /** @description Ordered slides rendered in the auth-page feature carousel. */
+                    carousel?: {
+                        /**
+                         * Format: uri
+                         * @description URL of the slide image asset.
+                         */
+                        imageUrl: string;
+                        /** @description Slide title. */
+                        title: string;
+                        /** @description Slide description text. */
+                        description: string;
+                    }[];
+                    /** @description FAQ entries rendered on the auth pages. */
+                    faqs?: {
+                        /** @description The question text. */
+                        question: string;
+                        /** @description The answer text. */
+                        answer: string;
+                    }[];
+                };
+                /** @description Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
                 links?: {
                     /**
                      * Format: uri
@@ -417,12 +881,44 @@ export interface components {
                     support?: {
                         [key: string]: string;
                     };
+                    /** @description The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
+                    social?: {
+                        /**
+                         * Format: uri
+                         * @description URL of the organization's LinkedIn profile.
+                         */
+                        linkedin?: string;
+                        /**
+                         * Format: uri
+                         * @description URL of the organization's X (formerly Twitter) profile.
+                         */
+                        x?: string;
+                        /**
+                         * Format: uri
+                         * @description URL of the organization's YouTube channel.
+                         */
+                        youtube?: string;
+                    };
                 };
                 /**
                  * @description Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it.
                  * @default true
                  */
                 showAuthCarousel: boolean;
+                /** @description Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
+                schedulePause?: {
+                    /** @description Whether every schedule in the organization is paused. */
+                    paused?: boolean;
+                    /** @description Reason given for the pause. Cleared when the pause is lifted. */
+                    reason?: string;
+                    /**
+                     * Format: date-time
+                     * @description Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted.
+                     */
+                    pausedAt?: string;
+                    /** @description Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+                    pausedBy?: string;
+                };
             };
         };
         /** @description An organization in Meshery Cloud. Organizations are the top-level tenancy boundary and own teams, workspaces, environments, designs, and other resources. Learn more at https://docs.meshery.io/concepts/logical/organizations */
@@ -480,6 +976,8 @@ export interface components {
             country?: string;
             /** @description Region of the organization. */
             region?: string;
+            /** @description Custom domain assigned to the organization, when configured. */
+            domain?: string;
             /** @description Display name of the organization owner. */
             owner?: string;
             /** @description Free-form metadata associated with an organization, including preferences. */
@@ -533,7 +1031,29 @@ export interface components {
                     dashboard: {
                         [key: string]: unknown;
                     };
-                    /** @description Per-organization overrides for the legal and support links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links. Empty or omitted fields fall back to the platform defaults. */
+                    /** @description Optional per-organization branding overrides for the auth pages: carousel slides and FAQ entries. Stored as JSON inside organization.metadata.preferences, so no dedicated column backs it. Empty or omitted fields fall back to the platform defaults. */
+                    authBranding?: {
+                        /** @description Ordered slides rendered in the auth-page feature carousel. */
+                        carousel?: {
+                            /**
+                             * Format: uri
+                             * @description URL of the slide image asset.
+                             */
+                            imageUrl: string;
+                            /** @description Slide title. */
+                            title: string;
+                            /** @description Slide description text. */
+                            description: string;
+                        }[];
+                        /** @description FAQ entries rendered on the auth pages. */
+                        faqs?: {
+                            /** @description The question text. */
+                            question: string;
+                            /** @description The answer text. */
+                            answer: string;
+                        }[];
+                    };
+                    /** @description Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
                     links?: {
                         /**
                          * Format: uri
@@ -549,12 +1069,44 @@ export interface components {
                         support?: {
                             [key: string]: string;
                         };
+                        /** @description The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
+                        social?: {
+                            /**
+                             * Format: uri
+                             * @description URL of the organization's LinkedIn profile.
+                             */
+                            linkedin?: string;
+                            /**
+                             * Format: uri
+                             * @description URL of the organization's X (formerly Twitter) profile.
+                             */
+                            x?: string;
+                            /**
+                             * Format: uri
+                             * @description URL of the organization's YouTube channel.
+                             */
+                            youtube?: string;
+                        };
                     };
                     /**
                      * @description Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it.
                      * @default true
                      */
                     showAuthCarousel: boolean;
+                    /** @description Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
+                    schedulePause?: {
+                        /** @description Whether every schedule in the organization is paused. */
+                        paused?: boolean;
+                        /** @description Reason given for the pause. Cleared when the pause is lifted. */
+                        reason?: string;
+                        /**
+                         * Format: date-time
+                         * @description Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted.
+                         */
+                        pausedAt?: string;
+                        /** @description Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+                        pausedBy?: string;
+                    };
                 };
             };
             /**
@@ -596,6 +1148,8 @@ export interface components {
                 country?: string;
                 /** @description Region of the organization. */
                 region?: string;
+                /** @description Custom domain assigned to the organization, when configured. */
+                domain?: string;
                 /** @description Display name of the organization owner. */
                 owner?: string;
                 /** @description Free-form metadata associated with an organization, including preferences. */
@@ -649,7 +1203,29 @@ export interface components {
                         dashboard: {
                             [key: string]: unknown;
                         };
-                        /** @description Per-organization overrides for the legal and support links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links. Empty or omitted fields fall back to the platform defaults. */
+                        /** @description Optional per-organization branding overrides for the auth pages: carousel slides and FAQ entries. Stored as JSON inside organization.metadata.preferences, so no dedicated column backs it. Empty or omitted fields fall back to the platform defaults. */
+                        authBranding?: {
+                            /** @description Ordered slides rendered in the auth-page feature carousel. */
+                            carousel?: {
+                                /**
+                                 * Format: uri
+                                 * @description URL of the slide image asset.
+                                 */
+                                imageUrl: string;
+                                /** @description Slide title. */
+                                title: string;
+                                /** @description Slide description text. */
+                                description: string;
+                            }[];
+                            /** @description FAQ entries rendered on the auth pages. */
+                            faqs?: {
+                                /** @description The question text. */
+                                question: string;
+                                /** @description The answer text. */
+                                answer: string;
+                            }[];
+                        };
+                        /** @description Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
                         links?: {
                             /**
                              * Format: uri
@@ -665,12 +1241,44 @@ export interface components {
                             support?: {
                                 [key: string]: string;
                             };
+                            /** @description The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
+                            social?: {
+                                /**
+                                 * Format: uri
+                                 * @description URL of the organization's LinkedIn profile.
+                                 */
+                                linkedin?: string;
+                                /**
+                                 * Format: uri
+                                 * @description URL of the organization's X (formerly Twitter) profile.
+                                 */
+                                x?: string;
+                                /**
+                                 * Format: uri
+                                 * @description URL of the organization's YouTube channel.
+                                 */
+                                youtube?: string;
+                            };
                         };
                         /**
                          * @description Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it.
                          * @default true
                          */
                         showAuthCarousel: boolean;
+                        /** @description Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
+                        schedulePause?: {
+                            /** @description Whether every schedule in the organization is paused. */
+                            paused?: boolean;
+                            /** @description Reason given for the pause. Cleared when the pause is lifted. */
+                            reason?: string;
+                            /**
+                             * Format: date-time
+                             * @description Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted.
+                             */
+                            pausedAt?: string;
+                            /** @description Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+                            pausedBy?: string;
+                        };
                     };
                 };
                 /**
@@ -688,6 +1296,39 @@ export interface components {
                  * @description Timestamp when the organization was soft-deleted.
                  */
                 deletedAt?: string;
+            }[];
+        };
+        /** @description An organization as a hosted MCP tool returns it (each item of OrganizationSummaryPage, the `outputSchema` of getOrgs): its `id`, `name` and `description` only, the fields an organization selection `choices` item carries. A projection of AvailableOrganization that never carries the open invitation id, the custom domain, the owner, the location or the metadata a server may serve on the row. */
+        OrganizationSummary: {
+            /**
+             * Format: uuid
+             * @description Organization ID.
+             */
+            id?: string;
+            /** @description Name of the organization. */
+            name?: string;
+            /** @description Description of the organization. */
+            description?: string;
+        };
+        /** @description A page of organizations, each as an OrganizationSummary: the projection a hosted MCP tool returns for getOrgs. */
+        OrganizationSummaryPage: {
+            /** @description Zero-based page index returned in this response. */
+            page?: number;
+            /** @description Maximum number of items returned on each page. */
+            pageSize?: number;
+            /** @description Total number of items across all pages. */
+            totalCount?: number;
+            /** @description Organizations in this page. */
+            organizations?: {
+                /**
+                 * Format: uuid
+                 * @description Organization ID.
+                 */
+                id?: string;
+                /** @description Name of the organization. */
+                name?: string;
+                /** @description Description of the organization. */
+                description?: string;
             }[];
         };
         /** @description Single-organization wrapper used by current meshery-cloud organization handlers. */
@@ -713,6 +1354,8 @@ export interface components {
                 country?: string;
                 /** @description Region of the organization. */
                 region?: string;
+                /** @description Custom domain assigned to the organization, when configured. */
+                domain?: string;
                 /** @description Display name of the organization owner. */
                 owner?: string;
                 /** @description Free-form metadata associated with an organization, including preferences. */
@@ -766,7 +1409,29 @@ export interface components {
                         dashboard: {
                             [key: string]: unknown;
                         };
-                        /** @description Per-organization overrides for the legal and support links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links. Empty or omitted fields fall back to the platform defaults. */
+                        /** @description Optional per-organization branding overrides for the auth pages: carousel slides and FAQ entries. Stored as JSON inside organization.metadata.preferences, so no dedicated column backs it. Empty or omitted fields fall back to the platform defaults. */
+                        authBranding?: {
+                            /** @description Ordered slides rendered in the auth-page feature carousel. */
+                            carousel?: {
+                                /**
+                                 * Format: uri
+                                 * @description URL of the slide image asset.
+                                 */
+                                imageUrl: string;
+                                /** @description Slide title. */
+                                title: string;
+                                /** @description Slide description text. */
+                                description: string;
+                            }[];
+                            /** @description FAQ entries rendered on the auth pages. */
+                            faqs?: {
+                                /** @description The question text. */
+                                question: string;
+                                /** @description The answer text. */
+                                answer: string;
+                            }[];
+                        };
+                        /** @description Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
                         links?: {
                             /**
                              * Format: uri
@@ -782,12 +1447,44 @@ export interface components {
                             support?: {
                                 [key: string]: string;
                             };
+                            /** @description The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
+                            social?: {
+                                /**
+                                 * Format: uri
+                                 * @description URL of the organization's LinkedIn profile.
+                                 */
+                                linkedin?: string;
+                                /**
+                                 * Format: uri
+                                 * @description URL of the organization's X (formerly Twitter) profile.
+                                 */
+                                x?: string;
+                                /**
+                                 * Format: uri
+                                 * @description URL of the organization's YouTube channel.
+                                 */
+                                youtube?: string;
+                            };
                         };
                         /**
                          * @description Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it.
                          * @default true
                          */
                         showAuthCarousel: boolean;
+                        /** @description Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
+                        schedulePause?: {
+                            /** @description Whether every schedule in the organization is paused. */
+                            paused?: boolean;
+                            /** @description Reason given for the pause. Cleared when the pause is lifted. */
+                            reason?: string;
+                            /**
+                             * Format: date-time
+                             * @description Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted.
+                             */
+                            pausedAt?: string;
+                            /** @description Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+                            pausedBy?: string;
+                        };
                     };
                 };
                 /**
@@ -806,6 +1503,77 @@ export interface components {
                  */
                 deletedAt?: string;
             }[];
+        };
+        /** @description Direct child organization as listed under its parent. A deliberately narrow projection of the organization record: it carries no owner, metadata, invite id, or members, because every holder of View Organizations in the parent can read this list and those fields are not part of what the parent is entitled to see. parentId, when present, is the id of the parent organization named in the request path. */
+        ChildOrganization: {
+            /**
+             * Format: uuid
+             * @description Organization ID of the child.
+             */
+            id: string;
+            /** @description Name of the child organization. */
+            name: string;
+            /** @description Description of the child organization. */
+            description?: string;
+            /** @description Country of the child organization. */
+            country?: string;
+            /** @description Region of the child organization. */
+            region?: string;
+            /** @description Custom domain assigned to the child organization, when configured. */
+            domain?: string;
+            /**
+             * Format: uuid
+             * @description ID of the parent organization. Stamped at creation and never changed; absent only on a top-level organization, which this listing never returns.
+             */
+            parentId?: string;
+            /**
+             * Format: date-time
+             * @description Timestamp when the child organization was created.
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Timestamp when the child organization was last updated.
+             */
+            updatedAt: string;
+        };
+        /** @description Page of the direct child organizations of one parent. Carries only the organizations list and the total count; it is not the OrganizationsPage wrapper, whose AvailableOrganization rows expose owner and metadata. */
+        ChildOrganizationsPage: {
+            /** @description Direct child organizations in this page. */
+            organizations: {
+                /**
+                 * Format: uuid
+                 * @description Organization ID of the child.
+                 */
+                id: string;
+                /** @description Name of the child organization. */
+                name: string;
+                /** @description Description of the child organization. */
+                description?: string;
+                /** @description Country of the child organization. */
+                country?: string;
+                /** @description Region of the child organization. */
+                region?: string;
+                /** @description Custom domain assigned to the child organization, when configured. */
+                domain?: string;
+                /**
+                 * Format: uuid
+                 * @description ID of the parent organization. Stamped at creation and never changed; absent only on a top-level organization, which this listing never returns.
+                 */
+                parentId?: string;
+                /**
+                 * Format: date-time
+                 * @description Timestamp when the child organization was created.
+                 */
+                createdAt: string;
+                /**
+                 * Format: date-time
+                 * @description Timestamp when the child organization was last updated.
+                 */
+                updatedAt: string;
+            }[];
+            /** @description Total number of live direct children across all pages. */
+            totalCount: number;
         };
         /** @description Payload for creating or updating an organization. Contains only client-settable fields. */
         OrganizationPayload: {
@@ -868,7 +1636,29 @@ export interface components {
                 dashboard: {
                     [key: string]: unknown;
                 };
-                /** @description Per-organization overrides for the legal and support links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links. Empty or omitted fields fall back to the platform defaults. */
+                /** @description Optional per-organization branding overrides for the auth pages: carousel slides and FAQ entries. Stored as JSON inside organization.metadata.preferences, so no dedicated column backs it. Empty or omitted fields fall back to the platform defaults. */
+                authBranding?: {
+                    /** @description Ordered slides rendered in the auth-page feature carousel. */
+                    carousel?: {
+                        /**
+                         * Format: uri
+                         * @description URL of the slide image asset.
+                         */
+                        imageUrl: string;
+                        /** @description Slide title. */
+                        title: string;
+                        /** @description Slide description text. */
+                        description: string;
+                    }[];
+                    /** @description FAQ entries rendered on the auth pages. */
+                    faqs?: {
+                        /** @description The question text. */
+                        question: string;
+                        /** @description The answer text. */
+                        answer: string;
+                    }[];
+                };
+                /** @description Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
                 links?: {
                     /**
                      * Format: uri
@@ -884,12 +1674,37 @@ export interface components {
                     support?: {
                         [key: string]: string;
                     };
+                    /** @description The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
+                    social?: {
+                        /**
+                         * Format: uri
+                         * @description URL of the organization's LinkedIn profile.
+                         */
+                        linkedin?: string;
+                        /**
+                         * Format: uri
+                         * @description URL of the organization's X (formerly Twitter) profile.
+                         */
+                        x?: string;
+                        /**
+                         * Format: uri
+                         * @description URL of the organization's YouTube channel.
+                         */
+                        youtube?: string;
+                    };
                 };
                 /**
                  * @description Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it.
                  * @default true
                  */
-                showAuthCarousel: boolean;
+                showAuthCarousel?: boolean;
+                /** @description Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
+                schedulePause?: {
+                    /** @description Whether every schedule in the organization is paused. */
+                    paused: boolean;
+                    /** @description Reason given for the pause. Cleared when the pause is lifted. */
+                    reason?: string;
+                };
             };
         };
         /** @description Team listing record used in team listings associated with an organization. */
@@ -1042,6 +1857,91 @@ export interface components {
                 deletedAt?: string;
             }[];
         };
+        /** @description Junction record linking a user to an organization, optionally carrying the role the user holds in that organization. Backed by the users_organizations_mappings table, whose user foreign-key column is named owner. */
+        UsersOrganizationsMapping: {
+            /**
+             * Format: uuid
+             * @description Mapping record ID.
+             */
+            id?: string;
+            /**
+             * Format: uuid
+             * @description User ID for this mapping. Stored in the owner column.
+             */
+            userId?: string;
+            /**
+             * Format: uuid
+             * @description Organization ID for this mapping.
+             */
+            organizationId?: string;
+            /**
+             * Format: uuid
+             * @description Role the user holds within the organization; omitted when no explicit role is assigned.
+             */
+            roleId?: string;
+            /**
+             * Format: date-time
+             * @description Timestamp when the mapping was created.
+             */
+            createdAt?: string;
+            /**
+             * Format: date-time
+             * @description Timestamp when the mapping was last updated.
+             */
+            updatedAt?: string;
+            /**
+             * Format: date-time
+             * @description Timestamp when the mapping was soft-deleted.
+             */
+            deletedAt?: string;
+        };
+        /** @description Paginated list of user-organization mappings. */
+        UsersOrganizationsMappingPage: {
+            /** @description Zero-based page index returned in this response. */
+            page?: number;
+            /** @description Maximum number of items returned on each page. */
+            pageSize?: number;
+            /** @description Total number of items across all pages. */
+            totalCount?: number;
+            /** @description User-organization mapping entries. */
+            data?: {
+                /**
+                 * Format: uuid
+                 * @description Mapping record ID.
+                 */
+                id?: string;
+                /**
+                 * Format: uuid
+                 * @description User ID for this mapping. Stored in the owner column.
+                 */
+                userId?: string;
+                /**
+                 * Format: uuid
+                 * @description Organization ID for this mapping.
+                 */
+                organizationId?: string;
+                /**
+                 * Format: uuid
+                 * @description Role the user holds within the organization; omitted when no explicit role is assigned.
+                 */
+                roleId?: string;
+                /**
+                 * Format: date-time
+                 * @description Timestamp when the mapping was created.
+                 */
+                createdAt?: string;
+                /**
+                 * Format: date-time
+                 * @description Timestamp when the mapping was last updated.
+                 */
+                updatedAt?: string;
+                /**
+                 * Format: date-time
+                 * @description Timestamp when the mapping was soft-deleted.
+                 */
+                deletedAt?: string;
+            }[];
+        };
     };
     responses: {
         /** @description Invalid request body or request param */
@@ -1055,6 +1955,15 @@ export interface components {
         };
         /** @description Expired JWT token used or insufficient privilege */
         401: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "text/plain": string;
+            };
+        };
+        /** @description Forbidden */
+        403: {
             headers: {
                 [name: string]: unknown;
             };
@@ -1080,8 +1989,39 @@ export interface components {
                 "text/plain": string;
             };
         };
+        /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
+        OrganizationSelectionRequired: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /**
+                     * @description Machine-readable reason. Always `organization_selection_required` for this body.
+                     * @enum {string}
+                     */
+                    code: "organization_selection_required";
+                    /** @description The sentence the caller is shown. */
+                    message: string;
+                    /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
+                    choices: {
+                        /**
+                         * Format: uuid
+                         * @description Organization ID.
+                         */
+                        id: string;
+                        /** @description Name of the organization. */
+                        name: string;
+                        /** @description Description of the organization. */
+                        description: string;
+                    }[];
+                };
+            };
+        };
     };
     parameters: {
+        /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+        currentOrgId: string;
         /** @description Organization ID. */
         orgId: string;
         /** @description User ID. */
@@ -1098,6 +2038,8 @@ export interface components {
         order: string;
         /** @description Get all possible entries */
         all: boolean;
+        /** @description Entity tag of the organization's preferences as last read, from the `ETag` header of getOrgPreferences or patchOrgPreferences. When present the write applies only if it still matches; otherwise 412. */
+        ifMatch: string;
     };
     requestBodies: {
         /** @description Body for creating or updating an organization */
@@ -1163,7 +2105,29 @@ export interface components {
                         dashboard: {
                             [key: string]: unknown;
                         };
-                        /** @description Per-organization overrides for the legal and support links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links. Empty or omitted fields fall back to the platform defaults. */
+                        /** @description Optional per-organization branding overrides for the auth pages: carousel slides and FAQ entries. Stored as JSON inside organization.metadata.preferences, so no dedicated column backs it. Empty or omitted fields fall back to the platform defaults. */
+                        authBranding?: {
+                            /** @description Ordered slides rendered in the auth-page feature carousel. */
+                            carousel?: {
+                                /**
+                                 * Format: uri
+                                 * @description URL of the slide image asset.
+                                 */
+                                imageUrl: string;
+                                /** @description Slide title. */
+                                title: string;
+                                /** @description Slide description text. */
+                                description: string;
+                            }[];
+                            /** @description FAQ entries rendered on the auth pages. */
+                            faqs?: {
+                                /** @description The question text. */
+                                question: string;
+                                /** @description The answer text. */
+                                answer: string;
+                            }[];
+                        };
+                        /** @description Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
                         links?: {
                             /**
                              * Format: uri
@@ -1179,18 +2143,46 @@ export interface components {
                             support?: {
                                 [key: string]: string;
                             };
+                            /** @description The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
+                            social?: {
+                                /**
+                                 * Format: uri
+                                 * @description URL of the organization's LinkedIn profile.
+                                 */
+                                linkedin?: string;
+                                /**
+                                 * Format: uri
+                                 * @description URL of the organization's X (formerly Twitter) profile.
+                                 */
+                                x?: string;
+                                /**
+                                 * Format: uri
+                                 * @description URL of the organization's YouTube channel.
+                                 */
+                                youtube?: string;
+                            };
                         };
                         /**
                          * @description Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it.
                          * @default true
                          */
                         showAuthCarousel?: boolean;
+                        /** @description Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
+                        schedulePause?: {
+                            /** @description Whether every schedule in the organization is paused. */
+                            paused: boolean;
+                            /** @description Reason given for the pause. Cleared when the pause is lifted. */
+                            reason?: string;
+                        };
                     };
                 };
             };
         };
     };
-    headers: never;
+    headers: {
+        /** @description Strong entity tag of the organization's stored preferences. It changes whenever the preferences change; send it back as `If-Match` to make a patchOrgPreferences write conditional. */
+        PreferencesETag: string;
+    };
     pathItems: never;
 }
 export type $defs = Record<string, never>;
@@ -1209,7 +2201,10 @@ export interface operations {
                 /** @description Get all possible entries */
                 all?: boolean;
             };
-            header?: never;
+            header?: {
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                "X-Current-Orgid"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1243,6 +2238,8 @@ export interface operations {
                             country?: string;
                             /** @description Region of the organization. */
                             region?: string;
+                            /** @description Custom domain assigned to the organization, when configured. */
+                            domain?: string;
                             /** @description Display name of the organization owner. */
                             owner?: string;
                             /** @description Free-form metadata associated with an organization, including preferences. */
@@ -1296,7 +2293,29 @@ export interface operations {
                                     dashboard: {
                                         [key: string]: unknown;
                                     };
-                                    /** @description Per-organization overrides for the legal and support links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links. Empty or omitted fields fall back to the platform defaults. */
+                                    /** @description Optional per-organization branding overrides for the auth pages: carousel slides and FAQ entries. Stored as JSON inside organization.metadata.preferences, so no dedicated column backs it. Empty or omitted fields fall back to the platform defaults. */
+                                    authBranding?: {
+                                        /** @description Ordered slides rendered in the auth-page feature carousel. */
+                                        carousel?: {
+                                            /**
+                                             * Format: uri
+                                             * @description URL of the slide image asset.
+                                             */
+                                            imageUrl: string;
+                                            /** @description Slide title. */
+                                            title: string;
+                                            /** @description Slide description text. */
+                                            description: string;
+                                        }[];
+                                        /** @description FAQ entries rendered on the auth pages. */
+                                        faqs?: {
+                                            /** @description The question text. */
+                                            question: string;
+                                            /** @description The answer text. */
+                                            answer: string;
+                                        }[];
+                                    };
+                                    /** @description Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
                                     links?: {
                                         /**
                                          * Format: uri
@@ -1312,12 +2331,44 @@ export interface operations {
                                         support?: {
                                             [key: string]: string;
                                         };
+                                        /** @description The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
+                                        social?: {
+                                            /**
+                                             * Format: uri
+                                             * @description URL of the organization's LinkedIn profile.
+                                             */
+                                            linkedin?: string;
+                                            /**
+                                             * Format: uri
+                                             * @description URL of the organization's X (formerly Twitter) profile.
+                                             */
+                                            x?: string;
+                                            /**
+                                             * Format: uri
+                                             * @description URL of the organization's YouTube channel.
+                                             */
+                                            youtube?: string;
+                                        };
                                     };
                                     /**
                                      * @description Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it.
                                      * @default true
                                      */
                                     showAuthCarousel: boolean;
+                                    /** @description Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
+                                    schedulePause?: {
+                                        /** @description Whether every schedule in the organization is paused. */
+                                        paused?: boolean;
+                                        /** @description Reason given for the pause. Cleared when the pause is lifted. */
+                                        reason?: string;
+                                        /**
+                                         * Format: date-time
+                                         * @description Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted.
+                                         */
+                                        pausedAt?: string;
+                                        /** @description Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+                                        pausedBy?: string;
+                                    };
                                 };
                             };
                             /**
@@ -1346,6 +2397,15 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Invalid request body or request param */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
             /** @description Expired JWT token used or insufficient privilege */
             401: {
                 headers: {
@@ -1353,6 +2413,44 @@ export interface operations {
                 };
                 content: {
                     "text/plain": string;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Machine-readable reason. Always `organization_selection_required` for this body.
+                         * @enum {string}
+                         */
+                        code: "organization_selection_required";
+                        /** @description The sentence the caller is shown. */
+                        message: string;
+                        /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
+                        choices: {
+                            /**
+                             * Format: uuid
+                             * @description Organization ID.
+                             */
+                            id: string;
+                            /** @description Name of the organization. */
+                            name: string;
+                            /** @description Description of the organization. */
+                            description: string;
+                        }[];
+                    };
                 };
             };
             /** @description Internal server error */
@@ -1436,7 +2534,29 @@ export interface operations {
                         dashboard: {
                             [key: string]: unknown;
                         };
-                        /** @description Per-organization overrides for the legal and support links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links. Empty or omitted fields fall back to the platform defaults. */
+                        /** @description Optional per-organization branding overrides for the auth pages: carousel slides and FAQ entries. Stored as JSON inside organization.metadata.preferences, so no dedicated column backs it. Empty or omitted fields fall back to the platform defaults. */
+                        authBranding?: {
+                            /** @description Ordered slides rendered in the auth-page feature carousel. */
+                            carousel?: {
+                                /**
+                                 * Format: uri
+                                 * @description URL of the slide image asset.
+                                 */
+                                imageUrl: string;
+                                /** @description Slide title. */
+                                title: string;
+                                /** @description Slide description text. */
+                                description: string;
+                            }[];
+                            /** @description FAQ entries rendered on the auth pages. */
+                            faqs?: {
+                                /** @description The question text. */
+                                question: string;
+                                /** @description The answer text. */
+                                answer: string;
+                            }[];
+                        };
+                        /** @description Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
                         links?: {
                             /**
                              * Format: uri
@@ -1452,12 +2572,37 @@ export interface operations {
                             support?: {
                                 [key: string]: string;
                             };
+                            /** @description The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
+                            social?: {
+                                /**
+                                 * Format: uri
+                                 * @description URL of the organization's LinkedIn profile.
+                                 */
+                                linkedin?: string;
+                                /**
+                                 * Format: uri
+                                 * @description URL of the organization's X (formerly Twitter) profile.
+                                 */
+                                x?: string;
+                                /**
+                                 * Format: uri
+                                 * @description URL of the organization's YouTube channel.
+                                 */
+                                youtube?: string;
+                            };
                         };
                         /**
                          * @description Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it.
                          * @default true
                          */
                         showAuthCarousel?: boolean;
+                        /** @description Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
+                        schedulePause?: {
+                            /** @description Whether every schedule in the organization is paused. */
+                            paused: boolean;
+                            /** @description Reason given for the pause. Cleared when the pause is lifted. */
+                            reason?: string;
+                        };
                     };
                 };
             };
@@ -1491,6 +2636,8 @@ export interface operations {
                             country?: string;
                             /** @description Region of the organization. */
                             region?: string;
+                            /** @description Custom domain assigned to the organization, when configured. */
+                            domain?: string;
                             /** @description Display name of the organization owner. */
                             owner?: string;
                             /** @description Free-form metadata associated with an organization, including preferences. */
@@ -1544,7 +2691,29 @@ export interface operations {
                                     dashboard: {
                                         [key: string]: unknown;
                                     };
-                                    /** @description Per-organization overrides for the legal and support links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links. Empty or omitted fields fall back to the platform defaults. */
+                                    /** @description Optional per-organization branding overrides for the auth pages: carousel slides and FAQ entries. Stored as JSON inside organization.metadata.preferences, so no dedicated column backs it. Empty or omitted fields fall back to the platform defaults. */
+                                    authBranding?: {
+                                        /** @description Ordered slides rendered in the auth-page feature carousel. */
+                                        carousel?: {
+                                            /**
+                                             * Format: uri
+                                             * @description URL of the slide image asset.
+                                             */
+                                            imageUrl: string;
+                                            /** @description Slide title. */
+                                            title: string;
+                                            /** @description Slide description text. */
+                                            description: string;
+                                        }[];
+                                        /** @description FAQ entries rendered on the auth pages. */
+                                        faqs?: {
+                                            /** @description The question text. */
+                                            question: string;
+                                            /** @description The answer text. */
+                                            answer: string;
+                                        }[];
+                                    };
+                                    /** @description Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
                                     links?: {
                                         /**
                                          * Format: uri
@@ -1560,12 +2729,44 @@ export interface operations {
                                         support?: {
                                             [key: string]: string;
                                         };
+                                        /** @description The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
+                                        social?: {
+                                            /**
+                                             * Format: uri
+                                             * @description URL of the organization's LinkedIn profile.
+                                             */
+                                            linkedin?: string;
+                                            /**
+                                             * Format: uri
+                                             * @description URL of the organization's X (formerly Twitter) profile.
+                                             */
+                                            x?: string;
+                                            /**
+                                             * Format: uri
+                                             * @description URL of the organization's YouTube channel.
+                                             */
+                                            youtube?: string;
+                                        };
                                     };
                                     /**
                                      * @description Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it.
                                      * @default true
                                      */
                                     showAuthCarousel: boolean;
+                                    /** @description Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
+                                    schedulePause?: {
+                                        /** @description Whether every schedule in the organization is paused. */
+                                        paused?: boolean;
+                                        /** @description Reason given for the pause. Cleared when the pause is lifted. */
+                                        reason?: string;
+                                        /**
+                                         * Format: date-time
+                                         * @description Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted.
+                                         */
+                                        pausedAt?: string;
+                                        /** @description Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+                                        pausedBy?: string;
+                                    };
                                 };
                             };
                             /**
@@ -1598,6 +2799,15 @@ export interface operations {
             };
             /** @description Expired JWT token used or insufficient privilege */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1740,6 +2950,8 @@ export interface operations {
                             country?: string;
                             /** @description Region of the organization. */
                             region?: string;
+                            /** @description Custom domain assigned to the organization, when configured. */
+                            domain?: string;
                             /** @description Display name of the organization owner. */
                             owner?: string;
                             /** @description Free-form metadata associated with an organization, including preferences. */
@@ -1793,7 +3005,29 @@ export interface operations {
                                     dashboard: {
                                         [key: string]: unknown;
                                     };
-                                    /** @description Per-organization overrides for the legal and support links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links. Empty or omitted fields fall back to the platform defaults. */
+                                    /** @description Optional per-organization branding overrides for the auth pages: carousel slides and FAQ entries. Stored as JSON inside organization.metadata.preferences, so no dedicated column backs it. Empty or omitted fields fall back to the platform defaults. */
+                                    authBranding?: {
+                                        /** @description Ordered slides rendered in the auth-page feature carousel. */
+                                        carousel?: {
+                                            /**
+                                             * Format: uri
+                                             * @description URL of the slide image asset.
+                                             */
+                                            imageUrl: string;
+                                            /** @description Slide title. */
+                                            title: string;
+                                            /** @description Slide description text. */
+                                            description: string;
+                                        }[];
+                                        /** @description FAQ entries rendered on the auth pages. */
+                                        faqs?: {
+                                            /** @description The question text. */
+                                            question: string;
+                                            /** @description The answer text. */
+                                            answer: string;
+                                        }[];
+                                    };
+                                    /** @description Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
                                     links?: {
                                         /**
                                          * Format: uri
@@ -1809,12 +3043,44 @@ export interface operations {
                                         support?: {
                                             [key: string]: string;
                                         };
+                                        /** @description The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
+                                        social?: {
+                                            /**
+                                             * Format: uri
+                                             * @description URL of the organization's LinkedIn profile.
+                                             */
+                                            linkedin?: string;
+                                            /**
+                                             * Format: uri
+                                             * @description URL of the organization's X (formerly Twitter) profile.
+                                             */
+                                            x?: string;
+                                            /**
+                                             * Format: uri
+                                             * @description URL of the organization's YouTube channel.
+                                             */
+                                            youtube?: string;
+                                        };
                                     };
                                     /**
                                      * @description Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it.
                                      * @default true
                                      */
                                     showAuthCarousel: boolean;
+                                    /** @description Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
+                                    schedulePause?: {
+                                        /** @description Whether every schedule in the organization is paused. */
+                                        paused?: boolean;
+                                        /** @description Reason given for the pause. Cleared when the pause is lifted. */
+                                        reason?: string;
+                                        /**
+                                         * Format: date-time
+                                         * @description Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted.
+                                         */
+                                        pausedAt?: string;
+                                        /** @description Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+                                        pausedBy?: string;
+                                    };
                                 };
                             };
                             /**
@@ -1838,6 +3104,15 @@ export interface operations {
             };
             /** @description Expired JWT token used or insufficient privilege */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1938,7 +3213,29 @@ export interface operations {
                         dashboard: {
                             [key: string]: unknown;
                         };
-                        /** @description Per-organization overrides for the legal and support links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links. Empty or omitted fields fall back to the platform defaults. */
+                        /** @description Optional per-organization branding overrides for the auth pages: carousel slides and FAQ entries. Stored as JSON inside organization.metadata.preferences, so no dedicated column backs it. Empty or omitted fields fall back to the platform defaults. */
+                        authBranding?: {
+                            /** @description Ordered slides rendered in the auth-page feature carousel. */
+                            carousel?: {
+                                /**
+                                 * Format: uri
+                                 * @description URL of the slide image asset.
+                                 */
+                                imageUrl: string;
+                                /** @description Slide title. */
+                                title: string;
+                                /** @description Slide description text. */
+                                description: string;
+                            }[];
+                            /** @description FAQ entries rendered on the auth pages. */
+                            faqs?: {
+                                /** @description The question text. */
+                                question: string;
+                                /** @description The answer text. */
+                                answer: string;
+                            }[];
+                        };
+                        /** @description Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
                         links?: {
                             /**
                              * Format: uri
@@ -1954,12 +3251,37 @@ export interface operations {
                             support?: {
                                 [key: string]: string;
                             };
+                            /** @description The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
+                            social?: {
+                                /**
+                                 * Format: uri
+                                 * @description URL of the organization's LinkedIn profile.
+                                 */
+                                linkedin?: string;
+                                /**
+                                 * Format: uri
+                                 * @description URL of the organization's X (formerly Twitter) profile.
+                                 */
+                                x?: string;
+                                /**
+                                 * Format: uri
+                                 * @description URL of the organization's YouTube channel.
+                                 */
+                                youtube?: string;
+                            };
                         };
                         /**
                          * @description Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it.
                          * @default true
                          */
                         showAuthCarousel?: boolean;
+                        /** @description Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
+                        schedulePause?: {
+                            /** @description Whether every schedule in the organization is paused. */
+                            paused: boolean;
+                            /** @description Reason given for the pause. Cleared when the pause is lifted. */
+                            reason?: string;
+                        };
                     };
                 };
             };
@@ -1993,6 +3315,8 @@ export interface operations {
                             country?: string;
                             /** @description Region of the organization. */
                             region?: string;
+                            /** @description Custom domain assigned to the organization, when configured. */
+                            domain?: string;
                             /** @description Display name of the organization owner. */
                             owner?: string;
                             /** @description Free-form metadata associated with an organization, including preferences. */
@@ -2046,7 +3370,29 @@ export interface operations {
                                     dashboard: {
                                         [key: string]: unknown;
                                     };
-                                    /** @description Per-organization overrides for the legal and support links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links. Empty or omitted fields fall back to the platform defaults. */
+                                    /** @description Optional per-organization branding overrides for the auth pages: carousel slides and FAQ entries. Stored as JSON inside organization.metadata.preferences, so no dedicated column backs it. Empty or omitted fields fall back to the platform defaults. */
+                                    authBranding?: {
+                                        /** @description Ordered slides rendered in the auth-page feature carousel. */
+                                        carousel?: {
+                                            /**
+                                             * Format: uri
+                                             * @description URL of the slide image asset.
+                                             */
+                                            imageUrl: string;
+                                            /** @description Slide title. */
+                                            title: string;
+                                            /** @description Slide description text. */
+                                            description: string;
+                                        }[];
+                                        /** @description FAQ entries rendered on the auth pages. */
+                                        faqs?: {
+                                            /** @description The question text. */
+                                            question: string;
+                                            /** @description The answer text. */
+                                            answer: string;
+                                        }[];
+                                    };
+                                    /** @description Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
                                     links?: {
                                         /**
                                          * Format: uri
@@ -2062,12 +3408,44 @@ export interface operations {
                                         support?: {
                                             [key: string]: string;
                                         };
+                                        /** @description The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
+                                        social?: {
+                                            /**
+                                             * Format: uri
+                                             * @description URL of the organization's LinkedIn profile.
+                                             */
+                                            linkedin?: string;
+                                            /**
+                                             * Format: uri
+                                             * @description URL of the organization's X (formerly Twitter) profile.
+                                             */
+                                            x?: string;
+                                            /**
+                                             * Format: uri
+                                             * @description URL of the organization's YouTube channel.
+                                             */
+                                            youtube?: string;
+                                        };
                                     };
                                     /**
                                      * @description Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it.
                                      * @default true
                                      */
                                     showAuthCarousel: boolean;
+                                    /** @description Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
+                                    schedulePause?: {
+                                        /** @description Whether every schedule in the organization is paused. */
+                                        paused?: boolean;
+                                        /** @description Reason given for the pause. Cleared when the pause is lifted. */
+                                        reason?: string;
+                                        /**
+                                         * Format: date-time
+                                         * @description Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted.
+                                         */
+                                        pausedAt?: string;
+                                        /** @description Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+                                        pausedBy?: string;
+                                    };
                                 };
                             };
                             /**
@@ -2100,6 +3478,15 @@ export interface operations {
             };
             /** @description Expired JWT token used or insufficient privilege */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2164,6 +3551,496 @@ export interface operations {
                     "text/plain": string;
                 };
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Conflict - the organization still has live child organizations, so it was not deleted */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    getChildOrgs: {
+        parameters: {
+            query?: {
+                /** @description Zero-based index of the result page to return. */
+                page?: number;
+                /** @description Maximum number of items returned on each page. */
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Organization ID. */
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Direct child organizations of the parent organization */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Direct child organizations in this page. */
+                        organizations: {
+                            /**
+                             * Format: uuid
+                             * @description Organization ID of the child.
+                             */
+                            id: string;
+                            /** @description Name of the child organization. */
+                            name: string;
+                            /** @description Description of the child organization. */
+                            description?: string;
+                            /** @description Country of the child organization. */
+                            country?: string;
+                            /** @description Region of the child organization. */
+                            region?: string;
+                            /** @description Custom domain assigned to the child organization, when configured. */
+                            domain?: string;
+                            /**
+                             * Format: uuid
+                             * @description ID of the parent organization. Stamped at creation and never changed; absent only on a top-level organization, which this listing never returns.
+                             */
+                            parentId?: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp when the child organization was created.
+                             */
+                            createdAt: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp when the child organization was last updated.
+                             */
+                            updatedAt: string;
+                        }[];
+                        /** @description Total number of live direct children across all pages. */
+                        totalCount: number;
+                    };
+                };
+            };
+            /** @description Expired JWT token used or insufficient privilege */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    createChildOrg: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization ID. */
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Body for creating or updating an organization */
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Name of the organization. */
+                    name?: string;
+                    /** @description Country of the organization. */
+                    country?: string;
+                    /** @description Region of the organization. */
+                    region?: string;
+                    /** @description Description of the organization. */
+                    description?: string;
+                    /** @description Indicates whether organization members should be notified of this update. */
+                    notifyOrgUpdate?: boolean;
+                    /** @description Organization-level user experience preferences. */
+                    preferences?: {
+                        /** @description UI theme configured for an organization. */
+                        theme: {
+                            /**
+                             * Format: uuid
+                             * @description Theme identifier.
+                             */
+                            id: string;
+                            /** @description Themed logo assets used across light and dark, desktop and mobile presentations. */
+                            logo: {
+                                /** @description Image asset anchored to a named location within an organization theme. */
+                                desktopView: {
+                                    /** @description SVG markup for the asset. */
+                                    svg: string;
+                                    /** @description Named location of the asset (e.g. header, footer). */
+                                    location: string;
+                                };
+                                /** @description Image asset anchored to a named location within an organization theme. */
+                                mobileView: {
+                                    /** @description SVG markup for the asset. */
+                                    svg: string;
+                                    /** @description Named location of the asset (e.g. header, footer). */
+                                    location: string;
+                                };
+                                /** @description Image asset anchored to a named location within an organization theme. */
+                                darkDesktopView: {
+                                    /** @description SVG markup for the asset. */
+                                    svg: string;
+                                    /** @description Named location of the asset (e.g. header, footer). */
+                                    location: string;
+                                };
+                                /** @description Image asset anchored to a named location within an organization theme. */
+                                darkMobileView: {
+                                    /** @description SVG markup for the asset. */
+                                    svg: string;
+                                    /** @description Named location of the asset (e.g. header, footer). */
+                                    location: string;
+                                };
+                            };
+                            /** @description Arbitrary theme variables keyed by name. */
+                            vars?: {
+                                [key: string]: unknown;
+                            };
+                        };
+                        /** @description Preferences specific to dashboard behavior. */
+                        dashboard: {
+                            [key: string]: unknown;
+                        };
+                        /** @description Optional per-organization branding overrides for the auth pages: carousel slides and FAQ entries. Stored as JSON inside organization.metadata.preferences, so no dedicated column backs it. Empty or omitted fields fall back to the platform defaults. */
+                        authBranding?: {
+                            /** @description Ordered slides rendered in the auth-page feature carousel. */
+                            carousel?: {
+                                /**
+                                 * Format: uri
+                                 * @description URL of the slide image asset.
+                                 */
+                                imageUrl: string;
+                                /** @description Slide title. */
+                                title: string;
+                                /** @description Slide description text. */
+                                description: string;
+                            }[];
+                            /** @description FAQ entries rendered on the auth pages. */
+                            faqs?: {
+                                /** @description The question text. */
+                                question: string;
+                                /** @description The answer text. */
+                                answer: string;
+                            }[];
+                        };
+                        /** @description Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
+                        links?: {
+                            /**
+                             * Format: uri
+                             * @description URL of the organization's Terms of Service page.
+                             */
+                            termsOfService?: string;
+                            /**
+                             * Format: uri
+                             * @description URL of the organization's Privacy Policy page.
+                             */
+                            privacy?: string;
+                            /** @description Open-ended set of named support contacts/links rendered on the auth and error pages, keyed by display name with a value that is a URL, a mailto:/tel: link, or free text. For example a "slack" entry pointing at https://slack.meshery.io, a "discussion forum" entry, or a "support desk" entry holding a phone number. */
+                            support?: {
+                                [key: string]: string;
+                            };
+                            /** @description The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
+                            social?: {
+                                /**
+                                 * Format: uri
+                                 * @description URL of the organization's LinkedIn profile.
+                                 */
+                                linkedin?: string;
+                                /**
+                                 * Format: uri
+                                 * @description URL of the organization's X (formerly Twitter) profile.
+                                 */
+                                x?: string;
+                                /**
+                                 * Format: uri
+                                 * @description URL of the organization's YouTube channel.
+                                 */
+                                youtube?: string;
+                            };
+                        };
+                        /**
+                         * @description Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it.
+                         * @default true
+                         */
+                        showAuthCarousel?: boolean;
+                        /** @description Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
+                        schedulePause?: {
+                            /** @description Whether every schedule in the organization is paused. */
+                            paused: boolean;
+                            /** @description Reason given for the pause. Cleared when the pause is lifted. */
+                            reason?: string;
+                        };
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Single-organization page response for the created child organization */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Zero-based page index returned in this response. */
+                        page?: number;
+                        /** @description Maximum number of items returned on each page. */
+                        pageSize?: number;
+                        /** @description Total number of items across all pages. */
+                        totalCount?: number;
+                        /** @description Organizations returned in this single-item page wrapper. */
+                        organizations?: {
+                            /**
+                             * Format: uuid
+                             * @description Organization ID.
+                             */
+                            id?: string;
+                            /** @description Name of the organization. */
+                            name?: string;
+                            /** @description Description of the organization. */
+                            description?: string;
+                            /** @description Country of the organization. */
+                            country?: string;
+                            /** @description Region of the organization. */
+                            region?: string;
+                            /** @description Custom domain assigned to the organization, when configured. */
+                            domain?: string;
+                            /** @description Display name of the organization owner. */
+                            owner?: string;
+                            /** @description Free-form metadata associated with an organization, including preferences. */
+                            metadata?: {
+                                /** @description Organization-level user experience preferences. */
+                                preferences: {
+                                    /** @description UI theme configured for an organization. */
+                                    theme: {
+                                        /**
+                                         * Format: uuid
+                                         * @description Theme identifier.
+                                         */
+                                        id: string;
+                                        /** @description Themed logo assets used across light and dark, desktop and mobile presentations. */
+                                        logo: {
+                                            /** @description Image asset anchored to a named location within an organization theme. */
+                                            desktopView: {
+                                                /** @description SVG markup for the asset. */
+                                                svg: string;
+                                                /** @description Named location of the asset (e.g. header, footer). */
+                                                location: string;
+                                            };
+                                            /** @description Image asset anchored to a named location within an organization theme. */
+                                            mobileView: {
+                                                /** @description SVG markup for the asset. */
+                                                svg: string;
+                                                /** @description Named location of the asset (e.g. header, footer). */
+                                                location: string;
+                                            };
+                                            /** @description Image asset anchored to a named location within an organization theme. */
+                                            darkDesktopView: {
+                                                /** @description SVG markup for the asset. */
+                                                svg: string;
+                                                /** @description Named location of the asset (e.g. header, footer). */
+                                                location: string;
+                                            };
+                                            /** @description Image asset anchored to a named location within an organization theme. */
+                                            darkMobileView: {
+                                                /** @description SVG markup for the asset. */
+                                                svg: string;
+                                                /** @description Named location of the asset (e.g. header, footer). */
+                                                location: string;
+                                            };
+                                        };
+                                        /** @description Arbitrary theme variables keyed by name. */
+                                        vars?: {
+                                            [key: string]: unknown;
+                                        };
+                                    };
+                                    /** @description Preferences specific to dashboard behavior. */
+                                    dashboard: {
+                                        [key: string]: unknown;
+                                    };
+                                    /** @description Optional per-organization branding overrides for the auth pages: carousel slides and FAQ entries. Stored as JSON inside organization.metadata.preferences, so no dedicated column backs it. Empty or omitted fields fall back to the platform defaults. */
+                                    authBranding?: {
+                                        /** @description Ordered slides rendered in the auth-page feature carousel. */
+                                        carousel?: {
+                                            /**
+                                             * Format: uri
+                                             * @description URL of the slide image asset.
+                                             */
+                                            imageUrl: string;
+                                            /** @description Slide title. */
+                                            title: string;
+                                            /** @description Slide description text. */
+                                            description: string;
+                                        }[];
+                                        /** @description FAQ entries rendered on the auth pages. */
+                                        faqs?: {
+                                            /** @description The question text. */
+                                            question: string;
+                                            /** @description The answer text. */
+                                            answer: string;
+                                        }[];
+                                    };
+                                    /** @description Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
+                                    links?: {
+                                        /**
+                                         * Format: uri
+                                         * @description URL of the organization's Terms of Service page.
+                                         */
+                                        termsOfService?: string;
+                                        /**
+                                         * Format: uri
+                                         * @description URL of the organization's Privacy Policy page.
+                                         */
+                                        privacy?: string;
+                                        /** @description Open-ended set of named support contacts/links rendered on the auth and error pages, keyed by display name with a value that is a URL, a mailto:/tel: link, or free text. For example a "slack" entry pointing at https://slack.meshery.io, a "discussion forum" entry, or a "support desk" entry holding a phone number. */
+                                        support?: {
+                                            [key: string]: string;
+                                        };
+                                        /** @description The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
+                                        social?: {
+                                            /**
+                                             * Format: uri
+                                             * @description URL of the organization's LinkedIn profile.
+                                             */
+                                            linkedin?: string;
+                                            /**
+                                             * Format: uri
+                                             * @description URL of the organization's X (formerly Twitter) profile.
+                                             */
+                                            x?: string;
+                                            /**
+                                             * Format: uri
+                                             * @description URL of the organization's YouTube channel.
+                                             */
+                                            youtube?: string;
+                                        };
+                                    };
+                                    /**
+                                     * @description Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it.
+                                     * @default true
+                                     */
+                                    showAuthCarousel: boolean;
+                                    /** @description Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
+                                    schedulePause?: {
+                                        /** @description Whether every schedule in the organization is paused. */
+                                        paused?: boolean;
+                                        /** @description Reason given for the pause. Cleared when the pause is lifted. */
+                                        reason?: string;
+                                        /**
+                                         * Format: date-time
+                                         * @description Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted.
+                                         */
+                                        pausedAt?: string;
+                                        /** @description Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+                                        pausedBy?: string;
+                                    };
+                                };
+                            };
+                            /**
+                             * Format: date-time
+                             * @description Timestamp when the organization was created.
+                             */
+                            createdAt?: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp when the organization was last updated.
+                             */
+                            updatedAt?: string;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp when the organization was soft-deleted.
+                             */
+                            deletedAt?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Invalid request body or request param */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expired JWT token used or insufficient privilege */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
             /** @description Result not found */
             404: {
                 headers: {
@@ -2199,6 +4076,8 @@ export interface operations {
             /** @description Organization metadata, including preferences */
             200: {
                 headers: {
+                    /** @description Strong entity tag of the organization's stored preferences. It changes whenever the preferences change; send it back as `If-Match` to make a patchOrgPreferences write conditional. */
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2252,7 +4131,29 @@ export interface operations {
                             dashboard: {
                                 [key: string]: unknown;
                             };
-                            /** @description Per-organization overrides for the legal and support links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links. Empty or omitted fields fall back to the platform defaults. */
+                            /** @description Optional per-organization branding overrides for the auth pages: carousel slides and FAQ entries. Stored as JSON inside organization.metadata.preferences, so no dedicated column backs it. Empty or omitted fields fall back to the platform defaults. */
+                            authBranding?: {
+                                /** @description Ordered slides rendered in the auth-page feature carousel. */
+                                carousel?: {
+                                    /**
+                                     * Format: uri
+                                     * @description URL of the slide image asset.
+                                     */
+                                    imageUrl: string;
+                                    /** @description Slide title. */
+                                    title: string;
+                                    /** @description Slide description text. */
+                                    description: string;
+                                }[];
+                                /** @description FAQ entries rendered on the auth pages. */
+                                faqs?: {
+                                    /** @description The question text. */
+                                    question: string;
+                                    /** @description The answer text. */
+                                    answer: string;
+                                }[];
+                            };
+                            /** @description Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
                             links?: {
                                 /**
                                  * Format: uri
@@ -2268,18 +4169,59 @@ export interface operations {
                                 support?: {
                                     [key: string]: string;
                                 };
+                                /** @description The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
+                                social?: {
+                                    /**
+                                     * Format: uri
+                                     * @description URL of the organization's LinkedIn profile.
+                                     */
+                                    linkedin?: string;
+                                    /**
+                                     * Format: uri
+                                     * @description URL of the organization's X (formerly Twitter) profile.
+                                     */
+                                    x?: string;
+                                    /**
+                                     * Format: uri
+                                     * @description URL of the organization's YouTube channel.
+                                     */
+                                    youtube?: string;
+                                };
                             };
                             /**
                              * @description Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it.
                              * @default true
                              */
                             showAuthCarousel: boolean;
+                            /** @description Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
+                            schedulePause?: {
+                                /** @description Whether every schedule in the organization is paused. */
+                                paused?: boolean;
+                                /** @description Reason given for the pause. Cleared when the pause is lifted. */
+                                reason?: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted.
+                                 */
+                                pausedAt?: string;
+                                /** @description Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+                                pausedBy?: string;
+                            };
                         };
                     };
                 };
             };
             /** @description Expired JWT token used or insufficient privilege */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2294,6 +4236,602 @@ export interface operations {
                 };
                 content: {
                     "text/plain": string;
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    patchOrgPreferences: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Entity tag of the organization's preferences as last read, from the `ETag` header of getOrgPreferences or patchOrgPreferences. When present the write applies only if it still matches; otherwise 412. */
+                "If-Match"?: string;
+            };
+            path: {
+                /** @description Organization ID. */
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description UI theme configured for an organization. */
+                    theme?: {
+                        /**
+                         * Format: uuid
+                         * @description Theme identifier.
+                         */
+                        id: string;
+                        /** @description Themed logo assets used across light and dark, desktop and mobile presentations. */
+                        logo: {
+                            /** @description Image asset anchored to a named location within an organization theme. */
+                            desktopView: {
+                                /** @description SVG markup for the asset. */
+                                svg: string;
+                                /** @description Named location of the asset (e.g. header, footer). */
+                                location: string;
+                            };
+                            /** @description Image asset anchored to a named location within an organization theme. */
+                            mobileView: {
+                                /** @description SVG markup for the asset. */
+                                svg: string;
+                                /** @description Named location of the asset (e.g. header, footer). */
+                                location: string;
+                            };
+                            /** @description Image asset anchored to a named location within an organization theme. */
+                            darkDesktopView: {
+                                /** @description SVG markup for the asset. */
+                                svg: string;
+                                /** @description Named location of the asset (e.g. header, footer). */
+                                location: string;
+                            };
+                            /** @description Image asset anchored to a named location within an organization theme. */
+                            darkMobileView: {
+                                /** @description SVG markup for the asset. */
+                                svg: string;
+                                /** @description Named location of the asset (e.g. header, footer). */
+                                location: string;
+                            };
+                        };
+                        /** @description Arbitrary theme variables keyed by name. */
+                        vars?: {
+                            [key: string]: unknown;
+                        };
+                    };
+                    /** @description Preferences specific to dashboard behavior. */
+                    dashboard?: {
+                        [key: string]: unknown;
+                    };
+                    /** @description Optional per-organization branding overrides for the auth pages: carousel slides and FAQ entries. Stored as JSON inside organization.metadata.preferences, so no dedicated column backs it. Empty or omitted fields fall back to the platform defaults. */
+                    authBranding?: {
+                        /** @description Ordered slides rendered in the auth-page feature carousel. */
+                        carousel?: {
+                            /**
+                             * Format: uri
+                             * @description URL of the slide image asset.
+                             */
+                            imageUrl: string;
+                            /** @description Slide title. */
+                            title: string;
+                            /** @description Slide description text. */
+                            description: string;
+                        }[];
+                        /** @description FAQ entries rendered on the auth pages. */
+                        faqs?: {
+                            /** @description The question text. */
+                            question: string;
+                            /** @description The answer text. */
+                            answer: string;
+                        }[];
+                    };
+                    /** @description Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
+                    links?: {
+                        /**
+                         * Format: uri
+                         * @description URL of the organization's Terms of Service page.
+                         */
+                        termsOfService?: string;
+                        /**
+                         * Format: uri
+                         * @description URL of the organization's Privacy Policy page.
+                         */
+                        privacy?: string;
+                        /** @description Open-ended set of named support contacts/links rendered on the auth and error pages, keyed by display name with a value that is a URL, a mailto:/tel: link, or free text. For example a "slack" entry pointing at https://slack.meshery.io, a "discussion forum" entry, or a "support desk" entry holding a phone number. */
+                        support?: {
+                            [key: string]: string;
+                        };
+                        /** @description The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
+                        social?: {
+                            /**
+                             * Format: uri
+                             * @description URL of the organization's LinkedIn profile.
+                             */
+                            linkedin?: string;
+                            /**
+                             * Format: uri
+                             * @description URL of the organization's X (formerly Twitter) profile.
+                             */
+                            x?: string;
+                            /**
+                             * Format: uri
+                             * @description URL of the organization's YouTube channel.
+                             */
+                            youtube?: string;
+                        };
+                    };
+                    /** @description Whether the feature carousel renders on the organization's auth pages. Omitted keeps the stored value. */
+                    showAuthCarousel?: boolean;
+                    /** @description Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitted keeps the current pause unchanged; it does not lift the pause. */
+                    schedulePause?: {
+                        /** @description Whether every schedule in the organization is paused. */
+                        paused: boolean;
+                        /** @description Reason given for the pause. Cleared when the pause is lifted. */
+                        reason?: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Organization metadata with the merged preferences */
+            200: {
+                headers: {
+                    /** @description Strong entity tag of the organization's stored preferences. It changes whenever the preferences change; send it back as `If-Match` to make a patchOrgPreferences write conditional. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Organization-level user experience preferences. */
+                        preferences: {
+                            /** @description UI theme configured for an organization. */
+                            theme: {
+                                /**
+                                 * Format: uuid
+                                 * @description Theme identifier.
+                                 */
+                                id: string;
+                                /** @description Themed logo assets used across light and dark, desktop and mobile presentations. */
+                                logo: {
+                                    /** @description Image asset anchored to a named location within an organization theme. */
+                                    desktopView: {
+                                        /** @description SVG markup for the asset. */
+                                        svg: string;
+                                        /** @description Named location of the asset (e.g. header, footer). */
+                                        location: string;
+                                    };
+                                    /** @description Image asset anchored to a named location within an organization theme. */
+                                    mobileView: {
+                                        /** @description SVG markup for the asset. */
+                                        svg: string;
+                                        /** @description Named location of the asset (e.g. header, footer). */
+                                        location: string;
+                                    };
+                                    /** @description Image asset anchored to a named location within an organization theme. */
+                                    darkDesktopView: {
+                                        /** @description SVG markup for the asset. */
+                                        svg: string;
+                                        /** @description Named location of the asset (e.g. header, footer). */
+                                        location: string;
+                                    };
+                                    /** @description Image asset anchored to a named location within an organization theme. */
+                                    darkMobileView: {
+                                        /** @description SVG markup for the asset. */
+                                        svg: string;
+                                        /** @description Named location of the asset (e.g. header, footer). */
+                                        location: string;
+                                    };
+                                };
+                                /** @description Arbitrary theme variables keyed by name. */
+                                vars?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                            /** @description Preferences specific to dashboard behavior. */
+                            dashboard: {
+                                [key: string]: unknown;
+                            };
+                            /** @description Optional per-organization branding overrides for the auth pages: carousel slides and FAQ entries. Stored as JSON inside organization.metadata.preferences, so no dedicated column backs it. Empty or omitted fields fall back to the platform defaults. */
+                            authBranding?: {
+                                /** @description Ordered slides rendered in the auth-page feature carousel. */
+                                carousel?: {
+                                    /**
+                                     * Format: uri
+                                     * @description URL of the slide image asset.
+                                     */
+                                    imageUrl: string;
+                                    /** @description Slide title. */
+                                    title: string;
+                                    /** @description Slide description text. */
+                                    description: string;
+                                }[];
+                                /** @description FAQ entries rendered on the auth pages. */
+                                faqs?: {
+                                    /** @description The question text. */
+                                    question: string;
+                                    /** @description The answer text. */
+                                    answer: string;
+                                }[];
+                            };
+                            /** @description Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
+                            links?: {
+                                /**
+                                 * Format: uri
+                                 * @description URL of the organization's Terms of Service page.
+                                 */
+                                termsOfService?: string;
+                                /**
+                                 * Format: uri
+                                 * @description URL of the organization's Privacy Policy page.
+                                 */
+                                privacy?: string;
+                                /** @description Open-ended set of named support contacts/links rendered on the auth and error pages, keyed by display name with a value that is a URL, a mailto:/tel: link, or free text. For example a "slack" entry pointing at https://slack.meshery.io, a "discussion forum" entry, or a "support desk" entry holding a phone number. */
+                                support?: {
+                                    [key: string]: string;
+                                };
+                                /** @description The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
+                                social?: {
+                                    /**
+                                     * Format: uri
+                                     * @description URL of the organization's LinkedIn profile.
+                                     */
+                                    linkedin?: string;
+                                    /**
+                                     * Format: uri
+                                     * @description URL of the organization's X (formerly Twitter) profile.
+                                     */
+                                    x?: string;
+                                    /**
+                                     * Format: uri
+                                     * @description URL of the organization's YouTube channel.
+                                     */
+                                    youtube?: string;
+                                };
+                            };
+                            /**
+                             * @description Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it.
+                             * @default true
+                             */
+                            showAuthCarousel: boolean;
+                            /** @description Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
+                            schedulePause?: {
+                                /** @description Whether every schedule in the organization is paused. */
+                                paused?: boolean;
+                                /** @description Reason given for the pause. Cleared when the pause is lifted. */
+                                reason?: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted.
+                                 */
+                                pausedAt?: string;
+                                /** @description Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+                                pausedBy?: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Invalid request body or request param */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expired JWT token used or insufficient privilege */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Precondition failed - `If-Match` does not match the current entity tag of the organization's preferences, so nothing was written. Read the preferences again and reapply the change. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    getOrgSchedulePause: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                "X-Current-Orgid"?: string;
+            };
+            path: {
+                /** @description Organization ID. */
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The organization schedule pause */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Whether every schedule in the organization is paused. */
+                        paused?: boolean;
+                        /** @description Reason given for the pause. Cleared when the pause is lifted. */
+                        reason?: string;
+                        /**
+                         * Format: date-time
+                         * @description Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted.
+                         */
+                        pausedAt?: string;
+                        /** @description Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+                        pausedBy?: string;
+                    };
+                };
+            };
+            /** @description Invalid request body or request param */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expired JWT token used or insufficient privilege */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
+            429: {
+                headers: {
+                    /** @description Number of seconds the caller must wait before retrying. */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    updateOrgSchedulePause: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                "X-Current-Orgid"?: string;
+            };
+            path: {
+                /** @description Organization ID. */
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Whether every schedule in the organization is paused. */
+                    paused: boolean;
+                    /** @description Reason given for the pause. Cleared when the pause is lifted. */
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The organization schedule pause after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Whether every schedule in the organization is paused. */
+                        paused?: boolean;
+                        /** @description Reason given for the pause. Cleared when the pause is lifted. */
+                        reason?: string;
+                        /**
+                         * Format: date-time
+                         * @description Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted.
+                         */
+                        pausedAt?: string;
+                        /** @description Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+                        pausedBy?: string;
+                    };
+                };
+            };
+            /** @description Invalid request body or request param */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expired JWT token used or insufficient privilege */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying. */
+            429: {
+                headers: {
+                    /** @description Number of seconds the caller must wait before retrying. */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Internal server error */
@@ -2434,6 +4972,15 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
             /** @description Not found */
             404: {
                 headers: {
@@ -2527,6 +5074,15 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
             /** @description Not found */
             404: {
                 headers: {
@@ -2584,6 +5140,15 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
             /** @description Result not found */
             404: {
                 headers: {
@@ -2629,6 +5194,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
             };
             /** @description Result not found */
             404: {

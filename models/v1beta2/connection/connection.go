@@ -6,9 +6,9 @@ package connection
 import (
 	"time"
 
+	"github.com/gofrs/uuid"
 	"github.com/meshery/schemas/models/core"
 	environmentv1beta1 "github.com/meshery/schemas/models/v1beta1/environment"
-	"github.com/gofrs/uuid"
 )
 
 // Defines values for ConnectionStatus.
@@ -62,12 +62,12 @@ type Connection struct {
 	Status ConnectionStatus `db:"status" json:"status" yaml:"status"`
 
 	// UserId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-	UserID    *core.Uuid `db:"user_id" json:"user_id,omitempty" yaml:"user_id"`
+	UserID    *core.Uuid `db:"owner" json:"user_id,omitempty" yaml:"user_id"`
 	CreatedAt core.Time  `db:"created_at" json:"created_at,omitempty" yaml:"created_at"`
 	UpdatedAt core.Time  `db:"updated_at" json:"updated_at,omitempty" yaml:"updated_at"`
 
 	// DeletedAt SQL null Timestamp to handle null values of time.
-	DeletedAt core.NullTime `db:"deleted_at" json:"deleted_at,omitempty" yaml:"deleted_at"`
+	DeletedAt core.NullTime `db:"deleted_at" json:"deleted_at" yaml:"deleted_at"`
 
 	// Environments Associated environments for this connection
 	Environments []*environmentv1beta1.Environment `db:"-" gorm:"-" json:"environments,omitempty" yaml:"environments"`

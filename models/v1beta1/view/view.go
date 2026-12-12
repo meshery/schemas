@@ -55,7 +55,7 @@ type MesheryView struct {
 	Metadata core.Map `db:"metadata" json:"metadata,omitempty" yaml:"metadata"`
 
 	// UserId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-	UserID    core.Uuid `db:"user_id" json:"user_id" yaml:"user_id"`
+	UserID    core.Uuid `db:"owner" json:"user_id" yaml:"user_id"`
 	CreatedAt core.Time `db:"created_at" json:"created_at" yaml:"created_at"`
 	UpdatedAt core.Time `db:"updated_at" json:"updated_at" yaml:"updated_at"`
 
@@ -82,7 +82,7 @@ type MesheryViewWithLocation struct {
 	DeletedAt core.NullTime `json:"deleted_at,omitempty" yaml:"deleted_at,omitempty"`
 
 	// Filters Filter configuration for this view.
-	Filters core.Map               `db:"filters" json:"filters,omitempty" yaml:"filters,omitempty"`
+	Filters core.Map       `db:"filters" json:"filters,omitempty" yaml:"filters,omitempty"`
 	ID      core.GeneralId `db:"id" json:"id" yaml:"id"`
 
 	// Metadata Metadata associated with the view.
@@ -101,7 +101,7 @@ type MesheryViewWithLocation struct {
 	UpdatedAt core.UpdatedAt `db:"updated_at" json:"updated_at,omitempty" yaml:"updated_at,omitempty"`
 
 	// UserId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-	UserID *core.Uuid `db:"user_id" json:"user_id,omitempty" yaml:"user_id,omitempty"`
+	UserID *core.Uuid `db:"owner" json:"user_id,omitempty" yaml:"user_id,omitempty"`
 
 	// Visibility Visibility level of the view.
 	Visibility string `db:"visibility" json:"visibility,omitempty" yaml:"visibility,omitempty"`

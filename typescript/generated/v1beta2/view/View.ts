@@ -84,6 +84,23 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Resource filters that define which Meshery resources this view displays. */
+        ViewFilters: {
+            /** @description Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling. */
+            k8sclusterIds?: string[];
+            /** @description Resource kinds included in the view. */
+            kinds?: string[];
+            /** @description Meshery models included in the view. */
+            models?: string[];
+            /** @description Kubernetes namespaces included in the view. */
+            namespaces?: string[];
+            /** @description Label selectors in key=value form. */
+            labels?: string[];
+            /** @description Optional text used to filter resources in the view. */
+            search?: string;
+        } & {
+            [key: string]: unknown;
+        };
         /**
          * MesheryView
          * @description A saved view with filters and metadata that defines a customized perspective of Meshery resources. Learn more at https://docs.meshery.io/concepts/logical/views
@@ -110,9 +127,26 @@ export interface components {
             /** @description Visibility level of the view. */
             visibility: string;
             /** @description Filter configuration that defines which resources this view displays. */
-            filters?: Record<string, never>;
+            filters?: {
+                /** @description Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling. */
+                k8sclusterIds?: string[];
+                /** @description Resource kinds included in the view. */
+                kinds?: string[];
+                /** @description Meshery models included in the view. */
+                models?: string[];
+                /** @description Kubernetes namespaces included in the view. */
+                namespaces?: string[];
+                /** @description Label selectors in key=value form. */
+                labels?: string[];
+                /** @description Optional text used to filter resources in the view. */
+                search?: string;
+            } & {
+                [key: string]: unknown;
+            };
             /** @description Additional metadata associated with the view. */
-            metadata?: Record<string, never>;
+            metadata?: {
+                [key: string]: unknown;
+            };
             /**
              * Format: uuid
              * @description ID of the user who created the view.
@@ -143,9 +177,26 @@ export interface components {
             /** @description Visibility level of the view. */
             visibility?: string;
             /** @description Filter configuration for this view. */
-            filters?: Record<string, never>;
+            filters?: {
+                /** @description Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling. */
+                k8sclusterIds?: string[];
+                /** @description Resource kinds included in the view. */
+                kinds?: string[];
+                /** @description Meshery models included in the view. */
+                models?: string[];
+                /** @description Kubernetes namespaces included in the view. */
+                namespaces?: string[];
+                /** @description Label selectors in key=value form. */
+                labels?: string[];
+                /** @description Optional text used to filter resources in the view. */
+                search?: string;
+            } & {
+                [key: string]: unknown;
+            };
             /** @description Metadata associated with the view. */
-            metadata?: Record<string, never>;
+            metadata?: {
+                [key: string]: unknown;
+            };
             /**
              * Format: uuid
              * @description ID of the user who created the view.
@@ -186,11 +237,28 @@ export interface components {
             /** @description Display name of the view. */
             name: string;
             /** @description Filter configuration for this view. */
-            filters?: Record<string, never>;
+            filters?: {
+                /** @description Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling. */
+                k8sclusterIds?: string[];
+                /** @description Resource kinds included in the view. */
+                kinds?: string[];
+                /** @description Meshery models included in the view. */
+                models?: string[];
+                /** @description Kubernetes namespaces included in the view. */
+                namespaces?: string[];
+                /** @description Label selectors in key=value form. */
+                labels?: string[];
+                /** @description Optional text used to filter resources in the view. */
+                search?: string;
+            } & {
+                [key: string]: unknown;
+            };
             /** @description Visibility level of the view. */
             visibility?: string;
             /** @description Metadata associated with the view. */
-            metadata?: Record<string, never>;
+            metadata?: {
+                [key: string]: unknown;
+            };
         };
         /**
          * @description Payload for sharing a view with one or more recipients by email. The
@@ -235,9 +303,26 @@ export interface components {
                 /** @description Visibility level of the view. */
                 visibility?: string;
                 /** @description Filter configuration for this view. */
-                filters?: Record<string, never>;
+                filters?: {
+                    /** @description Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling. */
+                    k8sclusterIds?: string[];
+                    /** @description Resource kinds included in the view. */
+                    kinds?: string[];
+                    /** @description Meshery models included in the view. */
+                    models?: string[];
+                    /** @description Kubernetes namespaces included in the view. */
+                    namespaces?: string[];
+                    /** @description Label selectors in key=value form. */
+                    labels?: string[];
+                    /** @description Optional text used to filter resources in the view. */
+                    search?: string;
+                } & {
+                    [key: string]: unknown;
+                };
                 /** @description Metadata associated with the view. */
-                metadata?: Record<string, never>;
+                metadata?: {
+                    [key: string]: unknown;
+                };
                 /**
                  * Format: uuid
                  * @description ID of the user who created the view.
@@ -330,9 +415,14 @@ export interface components {
         /** @description Get ordered responses */
         order: string;
         /** @description Get responses by page */
-        page: string;
-        /** @description Get responses by pagesize */
-        pagesize: string;
+        page: number;
+        /** @description Number of responses to return per page. Canonical camelCase pagination parameter; prefer this over the deprecated all-lowercase `pagesize`. */
+        pageSize: number;
+        /**
+         * @deprecated
+         * @description Get responses by pagesize. Deprecated alias of pageSize.
+         */
+        pagesize: number;
         /** @description Organization ID to scope the request. */
         orgIdQuery: string;
         /** @description UUID of the user whose views to retrieve. */
@@ -346,11 +436,28 @@ export interface components {
                     /** @description Display name of the view. */
                     name: string;
                     /** @description Filter configuration for this view. */
-                    filters?: Record<string, never>;
+                    filters?: {
+                        /** @description Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling. */
+                        k8sclusterIds?: string[];
+                        /** @description Resource kinds included in the view. */
+                        kinds?: string[];
+                        /** @description Meshery models included in the view. */
+                        models?: string[];
+                        /** @description Kubernetes namespaces included in the view. */
+                        namespaces?: string[];
+                        /** @description Label selectors in key=value form. */
+                        labels?: string[];
+                        /** @description Optional text used to filter resources in the view. */
+                        search?: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
                     /** @description Visibility level of the view. */
                     visibility?: string;
                     /** @description Metadata associated with the view. */
-                    metadata?: Record<string, never>;
+                    metadata?: {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
@@ -393,9 +500,14 @@ export interface operations {
                 /** @description Get ordered responses */
                 order?: string;
                 /** @description Get responses by page */
-                page?: string;
-                /** @description Get responses by pagesize */
-                pagesize?: string;
+                page?: number;
+                /** @description Number of responses to return per page. Canonical camelCase pagination parameter; prefer this over the deprecated all-lowercase `pagesize`. */
+                pageSize?: number;
+                /**
+                 * @deprecated
+                 * @description Get responses by pagesize. Deprecated alias of pageSize.
+                 */
+                pagesize?: number;
                 /** @description JSON-encoded filter string for assignment and soft-delete filters. */
                 filter?: string;
                 /** @description When true, include views shared with the user. */
@@ -435,9 +547,26 @@ export interface operations {
                             /** @description Visibility level of the view. */
                             visibility?: string;
                             /** @description Filter configuration for this view. */
-                            filters?: Record<string, never>;
+                            filters?: {
+                                /** @description Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling. */
+                                k8sclusterIds?: string[];
+                                /** @description Resource kinds included in the view. */
+                                kinds?: string[];
+                                /** @description Meshery models included in the view. */
+                                models?: string[];
+                                /** @description Kubernetes namespaces included in the view. */
+                                namespaces?: string[];
+                                /** @description Label selectors in key=value form. */
+                                labels?: string[];
+                                /** @description Optional text used to filter resources in the view. */
+                                search?: string;
+                            } & {
+                                [key: string]: unknown;
+                            };
                             /** @description Metadata associated with the view. */
-                            metadata?: Record<string, never>;
+                            metadata?: {
+                                [key: string]: unknown;
+                            };
                             /**
                              * Format: uuid
                              * @description ID of the user who created the view.
@@ -510,11 +639,28 @@ export interface operations {
                     /** @description Display name of the view. */
                     name: string;
                     /** @description Filter configuration for this view. */
-                    filters?: Record<string, never>;
+                    filters?: {
+                        /** @description Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling. */
+                        k8sclusterIds?: string[];
+                        /** @description Resource kinds included in the view. */
+                        kinds?: string[];
+                        /** @description Meshery models included in the view. */
+                        models?: string[];
+                        /** @description Kubernetes namespaces included in the view. */
+                        namespaces?: string[];
+                        /** @description Label selectors in key=value form. */
+                        labels?: string[];
+                        /** @description Optional text used to filter resources in the view. */
+                        search?: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
                     /** @description Visibility level of the view. */
                     visibility?: string;
                     /** @description Metadata associated with the view. */
-                    metadata?: Record<string, never>;
+                    metadata?: {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
@@ -536,9 +682,26 @@ export interface operations {
                         /** @description Visibility level of the view. */
                         visibility: string;
                         /** @description Filter configuration that defines which resources this view displays. */
-                        filters?: Record<string, never>;
+                        filters?: {
+                            /** @description Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling. */
+                            k8sclusterIds?: string[];
+                            /** @description Resource kinds included in the view. */
+                            kinds?: string[];
+                            /** @description Meshery models included in the view. */
+                            models?: string[];
+                            /** @description Kubernetes namespaces included in the view. */
+                            namespaces?: string[];
+                            /** @description Label selectors in key=value form. */
+                            labels?: string[];
+                            /** @description Optional text used to filter resources in the view. */
+                            search?: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
                         /** @description Additional metadata associated with the view. */
-                        metadata?: Record<string, never>;
+                        metadata?: {
+                            [key: string]: unknown;
+                        };
                         /**
                          * Format: uuid
                          * @description ID of the user who created the view.
@@ -705,9 +868,26 @@ export interface operations {
                         /** @description Visibility level of the view. */
                         visibility: string;
                         /** @description Filter configuration that defines which resources this view displays. */
-                        filters?: Record<string, never>;
+                        filters?: {
+                            /** @description Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling. */
+                            k8sclusterIds?: string[];
+                            /** @description Resource kinds included in the view. */
+                            kinds?: string[];
+                            /** @description Meshery models included in the view. */
+                            models?: string[];
+                            /** @description Kubernetes namespaces included in the view. */
+                            namespaces?: string[];
+                            /** @description Label selectors in key=value form. */
+                            labels?: string[];
+                            /** @description Optional text used to filter resources in the view. */
+                            search?: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
                         /** @description Additional metadata associated with the view. */
-                        metadata?: Record<string, never>;
+                        metadata?: {
+                            [key: string]: unknown;
+                        };
                         /**
                          * Format: uuid
                          * @description ID of the user who created the view.
@@ -786,11 +966,28 @@ export interface operations {
                     /** @description Display name of the view. */
                     name: string;
                     /** @description Filter configuration for this view. */
-                    filters?: Record<string, never>;
+                    filters?: {
+                        /** @description Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling. */
+                        k8sclusterIds?: string[];
+                        /** @description Resource kinds included in the view. */
+                        kinds?: string[];
+                        /** @description Meshery models included in the view. */
+                        models?: string[];
+                        /** @description Kubernetes namespaces included in the view. */
+                        namespaces?: string[];
+                        /** @description Label selectors in key=value form. */
+                        labels?: string[];
+                        /** @description Optional text used to filter resources in the view. */
+                        search?: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
                     /** @description Visibility level of the view. */
                     visibility?: string;
                     /** @description Metadata associated with the view. */
-                    metadata?: Record<string, never>;
+                    metadata?: {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
@@ -812,9 +1009,26 @@ export interface operations {
                         /** @description Visibility level of the view. */
                         visibility: string;
                         /** @description Filter configuration that defines which resources this view displays. */
-                        filters?: Record<string, never>;
+                        filters?: {
+                            /** @description Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling. */
+                            k8sclusterIds?: string[];
+                            /** @description Resource kinds included in the view. */
+                            kinds?: string[];
+                            /** @description Meshery models included in the view. */
+                            models?: string[];
+                            /** @description Kubernetes namespaces included in the view. */
+                            namespaces?: string[];
+                            /** @description Label selectors in key=value form. */
+                            labels?: string[];
+                            /** @description Optional text used to filter resources in the view. */
+                            search?: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
                         /** @description Additional metadata associated with the view. */
-                        metadata?: Record<string, never>;
+                        metadata?: {
+                            [key: string]: unknown;
+                        };
                         /**
                          * Format: uuid
                          * @description ID of the user who created the view.
