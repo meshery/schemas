@@ -204,12 +204,18 @@ paths:
           $ref: "#/components/responses/401"
         "403":
           description: >-
-            Forbidden - the plan has publish approval and the write arms a live ad-hoc
-            engagement schedule (`dryRun` false) for a caller without the
-            Decide Content Item Approvals key (narrowed by a token's scopes),
-            or a `watch` on `reddit`, `all` or no platform needs the Read
-            Reddit key the caller lacks. Nothing is stored.
+            Forbidden - the caller lacks the Create schedule key; or the plan
+            has publish approval and the write arms a live ad-hoc engagement
+            schedule (`dryRun` false) for a caller without the Decide Content
+            Item Approvals key (narrowed by a token's scopes); or a `watch`
+            on `reddit`, `all` or no platform needs the Read Reddit key the
+            caller lacks. Nothing is stored. When the organization's plan does
+            not list `SchedulesPerDay`, the refusal is a plan miss: a
+            `MeshkitError` body that carries `planRequirement`.
           content:
+            application/json:
+              schema:
+                $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
             text/plain:
               schema:
                 type: string
@@ -350,12 +356,12 @@ paths:
           $ref: "#/components/responses/401"
         "403":
           description: >-
-            Forbidden - the plan has publish approval and the write arms a live ad-hoc
-            engagement schedule (`dryRun` false) for a caller without the
-            Decide Content Item Approvals key (narrowed by a token's scopes),
-            a write that cancels needs the Cancel schedule key, or a `watch`
-            write needs the Read Reddit key the caller lacks. Nothing is
-            written.
+            Forbidden - the caller lacks the Edit schedule key; or the plan
+            has publish approval and the write arms a live ad-hoc engagement
+            schedule (`dryRun` false) for a caller without the Decide Content
+            Item Approvals key (narrowed by a token's scopes); or a write
+            that cancels needs the Cancel schedule key, or a `watch` write
+            needs the Read Reddit key the caller lacks. Nothing is written.
           content:
             text/plain:
               schema:
