@@ -180,10 +180,10 @@ function collectXInternalTags(repoRoot, version, construct) {
   return tags;
 }
 
-// A construct is classified by the union of `x-internal` tags across all of its
-// operations: any "meshery" operation makes it Core, any "cloud" operation makes
-// it an Extension. A construct can be both (shared APIs) or neither (schema-only
-// definitions with no operations).
+// A construct is classified by the union of `x-internal` tags across its
+// `info` block and all of its operations: any "meshery" tag makes it Core, any
+// "cloud" tag makes it an Extension. A construct can be both (shared APIs) or
+// neither (schema-only definitions with no `info.x-internal`).
 function resolveConstructClassification(repoRoot, version, construct) {
   const tags = collectXInternalTags(repoRoot, version, construct);
   return {
