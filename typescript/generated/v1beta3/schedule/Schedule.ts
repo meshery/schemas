@@ -54,6 +54,10 @@ export interface paths {
          *     the plan has no publish approval, is stored. A per-organization daily
          *     limit on the schedules created by AI apps (counted by
          *     `createdByClient`) answers 429.
+         *     A `watch` whose `platform` is `reddit`, `all` or omitted also needs the Read
+         *     Reddit key (scope `platforms:read`) of the writer, for an AI app and a
+         *     person alike and for a dry run too; without it the write answers 403
+         *     and nothing is stored. `args.redditConsent` is deprecated and ignored.
          *     The optional `Idempotency-Key` header makes the create safe to
          *     retry: within 24 hours the same key with the same request hash
          *     returns the first response without creating another schedule, and
@@ -104,6 +108,13 @@ export interface paths {
          *     the server then records `pausedAt` and `pausedBy`. Pausing a paused
          *     schedule keeps its original `pausedAt`; omitting `paused` leaves the
          *     pause unchanged.
+         *     A write that leaves a `watch` on `platform` `reddit`, `all` or omitted and
+         *     adds or re-arms it also needs the Read Reddit key (scope
+         *     `platforms:read`) of the writer, for an AI app and a person alike and
+         *     for a dry run too: it changes `action`, `params`, `dryRun`, `runAt` or
+         *     `nextRunAt`, or sets `status` scheduled or pending, `paused` false or
+         *     `enabled` true. Without the key it answers 403 and nothing is written.
+         *     A write that only cancels, pauses or disables never needs it.
          *     Approval: when the organization's plan has publish approval, a write
          *     by an AI app that leaves the schedule an ad-hoc engagement schedule
          *     with `dryRun` false is refused with 403 and nothing is written, but
@@ -365,9 +376,12 @@ export interface components {
                      */
                     window?: "hour" | "day" | "week" | "month" | "year" | "all";
                     /**
-                     * @description For `watch`, permission to read Reddit when the schedule runs.
-                     *     Without it the posting client holds the Reddit leg and reads
-                     *     nothing there; the other platforms run as usual.
+                     * @deprecated
+                     * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                     *     Still accepted so existing clients are not refused, and slated
+                     *     for removal in a later API version. Whether Reddit is read is
+                     *     decided by the Read Reddit permission key (scope `platforms:read`)
+                     *     alone; see docs/schedule-contract.md.
                      */
                     redditConsent?: boolean;
                 };
@@ -796,9 +810,12 @@ export interface components {
                  */
                 window?: "hour" | "day" | "week" | "month" | "year" | "all";
                 /**
-                 * @description For `watch`, permission to read Reddit when the schedule runs.
-                 *     Without it the posting client holds the Reddit leg and reads
-                 *     nothing there; the other platforms run as usual.
+                 * @deprecated
+                 * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                 *     Still accepted so existing clients are not refused, and slated
+                 *     for removal in a later API version. Whether Reddit is read is
+                 *     decided by the Read Reddit permission key (scope `platforms:read`)
+                 *     alone; see docs/schedule-contract.md.
                  */
                 redditConsent?: boolean;
             };
@@ -906,9 +923,12 @@ export interface components {
                  */
                 window?: "hour" | "day" | "week" | "month" | "year" | "all";
                 /**
-                 * @description For `watch`, permission to read Reddit when the schedule runs.
-                 *     Without it the posting client holds the Reddit leg and reads
-                 *     nothing there; the other platforms run as usual.
+                 * @deprecated
+                 * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                 *     Still accepted so existing clients are not refused, and slated
+                 *     for removal in a later API version. Whether Reddit is read is
+                 *     decided by the Read Reddit permission key (scope `platforms:read`)
+                 *     alone; see docs/schedule-contract.md.
                  */
                 redditConsent?: boolean;
             };
@@ -980,9 +1000,12 @@ export interface components {
              */
             window?: "hour" | "day" | "week" | "month" | "year" | "all";
             /**
-             * @description For `watch`, permission to read Reddit when the schedule runs.
-             *     Without it the posting client holds the Reddit leg and reads
-             *     nothing there; the other platforms run as usual.
+             * @deprecated
+             * @description Deprecated and ignored: it grants nothing and withholds nothing.
+             *     Still accepted so existing clients are not refused, and slated
+             *     for removal in a later API version. Whether Reddit is read is
+             *     decided by the Read Reddit permission key (scope `platforms:read`)
+             *     alone; see docs/schedule-contract.md.
              */
             redditConsent?: boolean;
         };
@@ -1144,7 +1167,10 @@ export interface components {
             window?: "hour" | "day" | "week" | "month" | "year" | "all";
             /** @description The most results each platform reads per run, 1 to 100; the posting client reads 25 when it is left out. */
             limit?: number;
-            /** @description Permission to read Reddit when the schedule runs; without it the Reddit leg is held. */
+            /**
+             * @deprecated
+             * @description Deprecated and ignored; still accepted, slated for removal. The Read Reddit key (scope `platforms:read`) alone decides whether Reddit is read.
+             */
             redditConsent?: boolean;
             /** @description Run the browser without a window (true) or with one (false); omitted lets the app choose. */
             headless?: boolean;
@@ -1323,9 +1349,12 @@ export interface components {
                      */
                     window?: "hour" | "day" | "week" | "month" | "year" | "all";
                     /**
-                     * @description For `watch`, permission to read Reddit when the schedule runs.
-                     *     Without it the posting client holds the Reddit leg and reads
-                     *     nothing there; the other platforms run as usual.
+                     * @deprecated
+                     * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                     *     Still accepted so existing clients are not refused, and slated
+                     *     for removal in a later API version. Whether Reddit is read is
+                     *     decided by the Read Reddit permission key (scope `platforms:read`)
+                     *     alone; see docs/schedule-contract.md.
                      */
                     redditConsent?: boolean;
                 };
@@ -1575,9 +1604,12 @@ export interface components {
                          */
                         window?: "hour" | "day" | "week" | "month" | "year" | "all";
                         /**
-                         * @description For `watch`, permission to read Reddit when the schedule runs.
-                         *     Without it the posting client holds the Reddit leg and reads
-                         *     nothing there; the other platforms run as usual.
+                         * @deprecated
+                         * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                         *     Still accepted so existing clients are not refused, and slated
+                         *     for removal in a later API version. Whether Reddit is read is
+                         *     decided by the Read Reddit permission key (scope `platforms:read`)
+                         *     alone; see docs/schedule-contract.md.
                          */
                         redditConsent?: boolean;
                     };
@@ -2343,9 +2375,12 @@ export interface operations {
                                      */
                                     window?: "hour" | "day" | "week" | "month" | "year" | "all";
                                     /**
-                                     * @description For `watch`, permission to read Reddit when the schedule runs.
-                                     *     Without it the posting client holds the Reddit leg and reads
-                                     *     nothing there; the other platforms run as usual.
+                                     * @deprecated
+                                     * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                                     *     Still accepted so existing clients are not refused, and slated
+                                     *     for removal in a later API version. Whether Reddit is read is
+                                     *     decided by the Read Reddit permission key (scope `platforms:read`)
+                                     *     alone; see docs/schedule-contract.md.
                                      */
                                     redditConsent?: boolean;
                                 };
@@ -2855,9 +2890,12 @@ export interface operations {
                              */
                             window?: "hour" | "day" | "week" | "month" | "year" | "all";
                             /**
-                             * @description For `watch`, permission to read Reddit when the schedule runs.
-                             *     Without it the posting client holds the Reddit leg and reads
-                             *     nothing there; the other platforms run as usual.
+                             * @deprecated
+                             * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                             *     Still accepted so existing clients are not refused, and slated
+                             *     for removal in a later API version. Whether Reddit is read is
+                             *     decided by the Read Reddit permission key (scope `platforms:read`)
+                             *     alone; see docs/schedule-contract.md.
                              */
                             redditConsent?: boolean;
                         };
@@ -3109,9 +3147,12 @@ export interface operations {
                                  */
                                 window?: "hour" | "day" | "week" | "month" | "year" | "all";
                                 /**
-                                 * @description For `watch`, permission to read Reddit when the schedule runs.
-                                 *     Without it the posting client holds the Reddit leg and reads
-                                 *     nothing there; the other platforms run as usual.
+                                 * @deprecated
+                                 * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                                 *     Still accepted so existing clients are not refused, and slated
+                                 *     for removal in a later API version. Whether Reddit is read is
+                                 *     decided by the Read Reddit permission key (scope `platforms:read`)
+                                 *     alone; see docs/schedule-contract.md.
                                  */
                                 redditConsent?: boolean;
                             };
@@ -3639,9 +3680,12 @@ export interface operations {
                                  */
                                 window?: "hour" | "day" | "week" | "month" | "year" | "all";
                                 /**
-                                 * @description For `watch`, permission to read Reddit when the schedule runs.
-                                 *     Without it the posting client holds the Reddit leg and reads
-                                 *     nothing there; the other platforms run as usual.
+                                 * @deprecated
+                                 * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                                 *     Still accepted so existing clients are not refused, and slated
+                                 *     for removal in a later API version. Whether Reddit is read is
+                                 *     decided by the Read Reddit permission key (scope `platforms:read`)
+                                 *     alone; see docs/schedule-contract.md.
                                  */
                                 redditConsent?: boolean;
                             };
@@ -4153,9 +4197,12 @@ export interface operations {
                              */
                             window?: "hour" | "day" | "week" | "month" | "year" | "all";
                             /**
-                             * @description For `watch`, permission to read Reddit when the schedule runs.
-                             *     Without it the posting client holds the Reddit leg and reads
-                             *     nothing there; the other platforms run as usual.
+                             * @deprecated
+                             * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                             *     Still accepted so existing clients are not refused, and slated
+                             *     for removal in a later API version. Whether Reddit is read is
+                             *     decided by the Read Reddit permission key (scope `platforms:read`)
+                             *     alone; see docs/schedule-contract.md.
                              */
                             redditConsent?: boolean;
                         };
@@ -4407,9 +4454,12 @@ export interface operations {
                                  */
                                 window?: "hour" | "day" | "week" | "month" | "year" | "all";
                                 /**
-                                 * @description For `watch`, permission to read Reddit when the schedule runs.
-                                 *     Without it the posting client holds the Reddit leg and reads
-                                 *     nothing there; the other platforms run as usual.
+                                 * @deprecated
+                                 * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                                 *     Still accepted so existing clients are not refused, and slated
+                                 *     for removal in a later API version. Whether Reddit is read is
+                                 *     decided by the Read Reddit permission key (scope `platforms:read`)
+                                 *     alone; see docs/schedule-contract.md.
                                  */
                                 redditConsent?: boolean;
                             };
@@ -5037,9 +5087,12 @@ export interface operations {
                                      */
                                     window?: "hour" | "day" | "week" | "month" | "year" | "all";
                                     /**
-                                     * @description For `watch`, permission to read Reddit when the schedule runs.
-                                     *     Without it the posting client holds the Reddit leg and reads
-                                     *     nothing there; the other platforms run as usual.
+                                     * @deprecated
+                                     * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                                     *     Still accepted so existing clients are not refused, and slated
+                                     *     for removal in a later API version. Whether Reddit is read is
+                                     *     decided by the Read Reddit permission key (scope `platforms:read`)
+                                     *     alone; see docs/schedule-contract.md.
                                      */
                                     redditConsent?: boolean;
                                 };
@@ -5510,9 +5563,12 @@ export interface operations {
                                  */
                                 window?: "hour" | "day" | "week" | "month" | "year" | "all";
                                 /**
-                                 * @description For `watch`, permission to read Reddit when the schedule runs.
-                                 *     Without it the posting client holds the Reddit leg and reads
-                                 *     nothing there; the other platforms run as usual.
+                                 * @deprecated
+                                 * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                                 *     Still accepted so existing clients are not refused, and slated
+                                 *     for removal in a later API version. Whether Reddit is read is
+                                 *     decided by the Read Reddit permission key (scope `platforms:read`)
+                                 *     alone; see docs/schedule-contract.md.
                                  */
                                 redditConsent?: boolean;
                             };

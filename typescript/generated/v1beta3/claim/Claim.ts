@@ -34,7 +34,9 @@ export interface paths {
          *     state can refuse a claim: a schedule that is disabled, paused (itself
          *     or by the organization pause) or `cancelled` answers `409`, and
          *     taking a schedule's claim sets its `status` to `running`
-         *     (docs/schedule-contract.md).
+         *     (docs/schedule-contract.md). Claiming a `watch` schedule whose
+         *     `platform` is `reddit`, `all` or omitted needs the claimant's Read Reddit key
+         *     (scope `platforms:read`) and answers 403 without it.
          */
         post: operations["createClaim"];
         delete?: never;

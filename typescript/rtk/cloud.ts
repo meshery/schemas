@@ -24242,9 +24242,11 @@ export type ListSchedulesApiResponse = /** status 200 Schedules page */ {
                 `sort` `top`, is refused with 400.
                  */
         window?: "hour" | "day" | "week" | "month" | "year" | "all";
-        /** For `watch`, permission to read Reddit when the schedule runs.
-                Without it the posting client holds the Reddit leg and reads
-                nothing there; the other platforms run as usual.
+        /** Deprecated and ignored: it grants nothing and withholds nothing.
+                Still accepted so existing clients are not refused, and slated
+                for removal in a later API version. Whether Reddit is read is
+                decided by the Read Reddit permission key (scope `platforms:read`)
+                alone; see docs/schedule-contract.md.
                  */
         redditConsent?: boolean;
       };
@@ -24526,9 +24528,11 @@ export type CreateScheduleApiResponse = /** status 201 Schedule created */ {
             `sort` `top`, is refused with 400.
              */
       window?: "hour" | "day" | "week" | "month" | "year" | "all";
-      /** For `watch`, permission to read Reddit when the schedule runs.
-            Without it the posting client holds the Reddit leg and reads
-            nothing there; the other platforms run as usual.
+      /** Deprecated and ignored: it grants nothing and withholds nothing.
+            Still accepted so existing clients are not refused, and slated
+            for removal in a later API version. Whether Reddit is read is
+            decided by the Read Reddit permission key (scope `platforms:read`)
+            alone; see docs/schedule-contract.md.
              */
       redditConsent?: boolean;
     };
@@ -24818,9 +24822,11 @@ export type CreateScheduleApiArg = {
                 `sort` `top`, is refused with 400.
                  */
         window?: "hour" | "day" | "week" | "month" | "year" | "all";
-        /** For `watch`, permission to read Reddit when the schedule runs.
-                Without it the posting client holds the Reddit leg and reads
-                nothing there; the other platforms run as usual.
+        /** Deprecated and ignored: it grants nothing and withholds nothing.
+                Still accepted so existing clients are not refused, and slated
+                for removal in a later API version. Whether Reddit is read is
+                decided by the Read Reddit permission key (scope `platforms:read`)
+                alone; see docs/schedule-contract.md.
                  */
         redditConsent?: boolean;
       };
@@ -25016,9 +25022,11 @@ export type GetScheduleByIdApiResponse = /** status 200 Schedule response */ {
             `sort` `top`, is refused with 400.
              */
       window?: "hour" | "day" | "week" | "month" | "year" | "all";
-      /** For `watch`, permission to read Reddit when the schedule runs.
-            Without it the posting client holds the Reddit leg and reads
-            nothing there; the other platforms run as usual.
+      /** Deprecated and ignored: it grants nothing and withholds nothing.
+            Still accepted so existing clients are not refused, and slated
+            for removal in a later API version. Whether Reddit is read is
+            decided by the Read Reddit permission key (scope `platforms:read`)
+            alone; see docs/schedule-contract.md.
              */
       redditConsent?: boolean;
     };
@@ -25280,9 +25288,11 @@ export type UpdateScheduleApiResponse = /** status 200 Schedule updated */ {
             `sort` `top`, is refused with 400.
              */
       window?: "hour" | "day" | "week" | "month" | "year" | "all";
-      /** For `watch`, permission to read Reddit when the schedule runs.
-            Without it the posting client holds the Reddit leg and reads
-            nothing there; the other platforms run as usual.
+      /** Deprecated and ignored: it grants nothing and withholds nothing.
+            Still accepted so existing clients are not refused, and slated
+            for removal in a later API version. Whether Reddit is read is
+            decided by the Read Reddit permission key (scope `platforms:read`)
+            alone; see docs/schedule-contract.md.
              */
       redditConsent?: boolean;
     };
@@ -25574,9 +25584,11 @@ export type UpdateScheduleApiArg = {
                 `sort` `top`, is refused with 400.
                  */
         window?: "hour" | "day" | "week" | "month" | "year" | "all";
-        /** For `watch`, permission to read Reddit when the schedule runs.
-                Without it the posting client holds the Reddit leg and reads
-                nothing there; the other platforms run as usual.
+        /** Deprecated and ignored: it grants nothing and withholds nothing.
+                Still accepted so existing clients are not refused, and slated
+                for removal in a later API version. Whether Reddit is read is
+                decided by the Read Reddit permission key (scope `platforms:read`)
+                alone; see docs/schedule-contract.md.
                  */
         redditConsent?: boolean;
       };
@@ -25785,9 +25797,11 @@ export type GetSchedulesOfWorkspaceApiResponse = /** status 200 Schedules page *
                 `sort` `top`, is refused with 400.
                  */
         window?: "hour" | "day" | "week" | "month" | "year" | "all";
-        /** For `watch`, permission to read Reddit when the schedule runs.
-                Without it the posting client holds the Reddit leg and reads
-                nothing there; the other platforms run as usual.
+        /** Deprecated and ignored: it grants nothing and withholds nothing.
+                Still accepted so existing clients are not refused, and slated
+                for removal in a later API version. Whether Reddit is read is
+                decided by the Read Reddit permission key (scope `platforms:read`)
+                alone; see docs/schedule-contract.md.
                  */
         redditConsent?: boolean;
       };
@@ -26067,9 +26081,11 @@ export type AssignScheduleToWorkspaceApiResponse = /** status 200 The linked sch
             `sort` `top`, is refused with 400.
              */
       window?: "hour" | "day" | "week" | "month" | "year" | "all";
-      /** For `watch`, permission to read Reddit when the schedule runs.
-            Without it the posting client holds the Reddit leg and reads
-            nothing there; the other platforms run as usual.
+      /** Deprecated and ignored: it grants nothing and withholds nothing.
+            Still accepted so existing clients are not refused, and slated
+            for removal in a later API version. Whether Reddit is read is
+            decided by the Read Reddit permission key (scope `platforms:read`)
+            alone; see docs/schedule-contract.md.
              */
       redditConsent?: boolean;
     };

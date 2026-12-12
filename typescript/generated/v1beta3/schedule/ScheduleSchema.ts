@@ -7,7 +7,7 @@ const ScheduleSchema: Record<string, unknown> = {
   "openapi": "3.0.0",
   "info": {
     "title": "Schedule",
-    "description": "OpenAPI schema for organization schedules. A schedule is a job: an action\nwith a typed target and parameters, a due time, an optional recurrence in\nan IANA timezone, a retry budget and a status. Schedules belong to an\norganization and may be linked to a workspace. The action is one of the\nschedulable commands of the posting client (`ScheduleAction`), and\n`params` has a typed layout (`ScheduleParamsPayload` on writes,\n`ScheduleParams` on reads): the profile, the platform, the driver mode,\nand the action's own arguments (`args`, a per-action whitelist).\n`params.rowNumber`, the schedule's activity number, is\nassigned by the server in the create transaction, unique among the\nlive schedules of the organization, and never written by a client.\nWorkers take a schedule through the generic `claim` construct, with\n`resourceType` `schedule` on `POST /api/claims`; there is one claim\npath and no schedule-specific claim route. The race between workers is\ndecided server-side in a single statement, only the holder renews, and\na claim past its `expiresAt` is stale so the schedule is claimable\nagain. Taking a schedule's claim sets its `status` to `running` in the\nsame statement. A schedule whose `status` is `cancelled` is never\nclaimed (409). Releasing a schedule's claim records the run's outcome\non the schedule in the same transaction: `lastRunAt` becomes the\nrelease time, `lastError` the claim's `outcomeError`, `lastOutcome` the\nclaim's `outcome` and `lastOutcomeEventId` its `outcomeEventId`; a\n`failed` outcome with retries left increments `retryCount`, sets\n`status` `retrying` and makes the schedule due again after\n`retryDelayMinutes`. Any other outcome (`completed`, `cancelled`, or\n`failed` with no retries left) resets `retryCount`; a recurring\nschedule then returns to `status` `scheduled` with `nextRunAt` at its\nnext occurrence, and a run-once schedule takes the outcome as its\n`status` with no `nextRunAt`. A schedule cancelled while its claim was\nheld stays `cancelled` with no `nextRunAt` whatever the outcome.\nCancelling is a state change, never a delete: `status` `cancelled` on\n`PUT /api/schedules/{scheduleId}`. Deleting a schedule expires its live\nclaim. Pausing has two server scopes, the organization-wide pause\nand a per-schedule pause; a schedule is claimed only when neither says\npaused. Pause state is data, never a path: a schedule is paused or\nresumed with `paused` on `PUT /api/schedules/{scheduleId}`, and the\norganization-wide pause is the `schedulePause` organization preference\n(v1beta2 organization), written alone through updateOrgSchedulePause.\nThe organization-wide stop is `v1beta3/schedule_stop`. Supersedes the\nper-user `/user/schedules` routes of v1beta2, which remain as a\ndeprecated alias. The contract is docs/schedule-contract.md.\nOrganization scope: every operation acts only in the organization the\nsession resolved to (X-Current-Orgid, then the user's selected\norganization), and only when the caller is a live member of it. A\ncaller who is not a member receives the same 404 as an unknown id, so\nthe existence of another organization's schedules is never disclosed.\nAuthorization: each operation requires one permission key in that\norganization (Workflow Management / Schedules: View Schedules for the\nreads, Create schedule, Edit schedule and Delete schedule for the\nwrites); a write that moves a schedule into `status` `cancelled` also\nrequires Cancel schedule. A caller without the key receives a 403\nbefore any row is read.\n",
+    "description": "OpenAPI schema for organization schedules. A schedule is a job: an action\nwith a typed target and parameters, a due time, an optional recurrence in\nan IANA timezone, a retry budget and a status. Schedules belong to an\norganization and may be linked to a workspace. The action is one of the\nschedulable commands of the posting client (`ScheduleAction`), and\n`params` has a typed layout (`ScheduleParamsPayload` on writes,\n`ScheduleParams` on reads): the profile, the platform, the driver mode,\nand the action's own arguments (`args`, a per-action whitelist).\n`params.rowNumber`, the schedule's activity number, is\nassigned by the server in the create transaction, unique among the\nlive schedules of the organization, and never written by a client.\nWorkers take a schedule through the generic `claim` construct, with\n`resourceType` `schedule` on `POST /api/claims`; there is one claim\npath and no schedule-specific claim route. The race between workers is\ndecided server-side in a single statement, only the holder renews, and\na claim past its `expiresAt` is stale so the schedule is claimable\nagain. Taking a schedule's claim sets its `status` to `running` in the\nsame statement. A schedule whose `status` is `cancelled` is never\nclaimed (409). Releasing a schedule's claim records the run's outcome\non the schedule in the same transaction: `lastRunAt` becomes the\nrelease time, `lastError` the claim's `outcomeError`, `lastOutcome` the\nclaim's `outcome` and `lastOutcomeEventId` its `outcomeEventId`; a\n`failed` outcome with retries left increments `retryCount`, sets\n`status` `retrying` and makes the schedule due again after\n`retryDelayMinutes`. Any other outcome (`completed`, `cancelled`, or\n`failed` with no retries left) resets `retryCount`; a recurring\nschedule then returns to `status` `scheduled` with `nextRunAt` at its\nnext occurrence, and a run-once schedule takes the outcome as its\n`status` with no `nextRunAt`. A schedule cancelled while its claim was\nheld stays `cancelled` with no `nextRunAt` whatever the outcome.\nCancelling is a state change, never a delete: `status` `cancelled` on\n`PUT /api/schedules/{scheduleId}`. Deleting a schedule expires its live\nclaim. Pausing has two server scopes, the organization-wide pause\nand a per-schedule pause; a schedule is claimed only when neither says\npaused. Pause state is data, never a path: a schedule is paused or\nresumed with `paused` on `PUT /api/schedules/{scheduleId}`, and the\norganization-wide pause is the `schedulePause` organization preference\n(v1beta2 organization), written alone through updateOrgSchedulePause.\nThe organization-wide stop is `v1beta3/schedule_stop`. Supersedes the\nper-user `/user/schedules` routes of v1beta2, which remain as a\ndeprecated alias. The contract is docs/schedule-contract.md.\nOrganization scope: every operation acts only in the organization the\nsession resolved to (X-Current-Orgid, then the user's selected\norganization), and only when the caller is a live member of it. A\ncaller who is not a member receives the same 404 as an unknown id, so\nthe existence of another organization's schedules is never disclosed.\nAuthorization: each operation requires one permission key in that\norganization (Workflow Management / Schedules: View Schedules for the\nreads, Create schedule, Edit schedule and Delete schedule for the\nwrites); a write that moves a schedule into `status` `cancelled` also\nrequires Cancel schedule, and a write that creates or arms a `watch`\nwhose `platform` is `reddit`, `all` or omitted requires Read Reddit (Workflow\nManagement / Platforms, scope `platforms:read`). A caller without the\nkey receives a 403 before any row is read.\n",
     "version": "v1beta3",
     "contact": {
       "name": "Meshery Maintainers",
@@ -515,7 +515,8 @@ const ScheduleSchema: Record<string, unknown> = {
                                   },
                                   "redditConsent": {
                                     "type": "boolean",
-                                    "description": "For `watch`, permission to read Reddit when the schedule runs.\nWithout it the posting client holds the Reddit leg and reads\nnothing there; the other platforms run as usual.\n"
+                                    "deprecated": true,
+                                    "description": "Deprecated and ignored: it grants nothing and withholds nothing.\nStill accepted so existing clients are not refused, and slated\nfor removal in a later API version. Whether Reddit is read is\ndecided by the Read Reddit permission key (scope `platforms:read`)\nalone; see docs/schedule-contract.md.\n"
                                   }
                                 }
                               },
@@ -1345,7 +1346,7 @@ const ScheduleSchema: Record<string, unknown> = {
           "expose": true,
           "title": "Create a schedule",
           "scope": "schedule:write",
-          "description": "Creates a schedule: one action that a signed-in desktop app of the organization runs when it is due. Send `name`, `action` (`post`, `invite`, `connect`, `accept`, `withdraw`, `reconcile`, `follow`, `comment`, `analytics`, `report` or `watch`) and `params`: `profile` (required unless the action is `report`), `platform` (omit for every platform the action supports) and `args`, the action's own options; a key the action does not accept, a platform it does not run on, or `params.rowNumber` answers 400 (the server assigns the row number). For a one-time run leave `recurrence` empty and set `runAt`; a `runAt` of now runs as soon as a desktop app of the organization picks it up, usually within about a minute, while one is online and the organization is not paused or stopped. For a recurring run set `recurrence` (`hourly`, `daily`, `weekly`, `monthly` or `every:<minutes>`) and `timezone`. Set `dryRun` to true to rehearse the action without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. A `post` schedule posts every approved, due queue item of its profile and platform; `targetType` and `targetId` are stored but not acted on until the desktop app supports a `content_item` target. When the organization's plan has publish approval, an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 for an AI app: a person creates it in the app. Send an `Idempotency-Key` so a retry is safe: the same key with the same request returns the first result, and with a different request answers 422. A per-organization daily limit on schedules created by AI apps answers 429. Follow a run with `getScheduleById`: `status`, `lastOutcome`, `lastError` and `lastOutcomeEventId` (the event with the run's detail). An `X-Current-Orgid` that is not a UUID answers 400."
+          "description": "Creates a schedule: one action that a signed-in desktop app of the organization runs when it is due. Send `name`, `action` (`post`, `invite`, `connect`, `accept`, `withdraw`, `reconcile`, `follow`, `comment`, `analytics`, `report` or `watch`) and `params`: `profile` (required unless the action is `report`), `platform` (omit for every platform the action supports) and `args`, the action's own options; a key the action does not accept, a platform it does not run on, or `params.rowNumber` answers 400. For a one-time run leave `recurrence` empty and set `runAt`; a `runAt` of now runs as soon as a desktop app of the organization picks it up, usually within about a minute, while one is online and the organization is not paused or stopped. For a recurring run set `recurrence` (`hourly`, `daily`, `weekly`, `monthly` or `every:<minutes>`) and `timezone`. Set `dryRun` to true to rehearse the action without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. A `post` schedule posts every approved, due queue item of its profile and platform; `targetType` and `targetId` are stored but not acted on until the desktop app supports a `content_item` target. When the organization's plan has publish approval, an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 for an AI app: a person creates it in the app. Send an `Idempotency-Key` so a retry is safe: the same key with the same request returns the first result, and with a different request answers 422. A `reddit`, `all` or platformless `watch` needs `platforms:read`, else 403. A per-organization daily limit on schedules created by AI apps answers 429. Follow a run with `getScheduleById`: `status`, `lastOutcome`, `lastError` and `lastOutcomeEventId`. An `X-Current-Orgid` that is not a UUID answers 400."
         },
         "parameters": [
           {
@@ -1372,7 +1373,7 @@ const ScheduleSchema: Record<string, unknown> = {
             }
           }
         ],
-        "description": "Creates a schedule in the organization of the authenticated session,\nowned by the session user (`createdBy`). `status` accepts only\n`pending`, `scheduled` and `cancelled`; omitted, the server picks\n`scheduled` when the schedule has a due time and `pending` otherwise.\n`nextRunAt` defaults to `runAt`. A `targetId` must name a live\nresource of `targetType` in the organization, else 400. Send\n`paused: true` to create the schedule already paused. `visibility`\ndefaults to `public`. `createdByClient` is set from the access\ntoken's OAuth client.\n`params.rowNumber` is assigned by the server in the same transaction\nas the insert: one more than the highest row number the\norganization's schedules have used, counting soft-deleted schedules,\nso concurrent creates never receive the same number. A payload that\ncarries `params.rowNumber` is refused with 400. `action`, `params`\nand the action's `args` are validated against the schedulable\ncommands (`ScheduleAction` and the `x-args-schema` and `x-platforms`\nmaps on it): an unknown action, an argument the action does not\naccept, a missing required argument, a platform the action does not\nrun on, a missing `params.profile` (unless the action is `report`),\na profile list or `all` for an action that acts as one profile, and\n`args.subreddit` or `args.window` unless `platform` is `reddit`, and\n`args.window` unless `args.sort` is `top` are each refused with 400,\nso a schedule the posting client would skip as invalid is never\nstored.\nApproval: when the organization's plan has publish approval, a write\nby an AI app (an OAuth client) that stores an ad-hoc engagement\nschedule (`ScheduleAction` `x-ad-hoc`) with `dryRun` false is refused\nwith 403 and nothing is stored; a person's write, and any write when\nthe plan has no publish approval, is stored. A per-organization daily\nlimit on the schedules created by AI apps (counted by\n`createdByClient`) answers 429.\nThe optional `Idempotency-Key` header makes the create safe to\nretry: within 24 hours the same key with the same request hash\nreturns the first response without creating another schedule, and\nthe same key with a different request hash answers 422 and creates\nnothing. A retry with the same key that arrives while the first request\nwith that key is still being processed answers 409 and creates nothing.\nOnce the first request has finished without a 5xx, a retry receives the\nstored response; after a 5xx, a retry is processed as new.\n",
+        "description": "Creates a schedule in the organization of the authenticated session,\nowned by the session user (`createdBy`). `status` accepts only\n`pending`, `scheduled` and `cancelled`; omitted, the server picks\n`scheduled` when the schedule has a due time and `pending` otherwise.\n`nextRunAt` defaults to `runAt`. A `targetId` must name a live\nresource of `targetType` in the organization, else 400. Send\n`paused: true` to create the schedule already paused. `visibility`\ndefaults to `public`. `createdByClient` is set from the access\ntoken's OAuth client.\n`params.rowNumber` is assigned by the server in the same transaction\nas the insert: one more than the highest row number the\norganization's schedules have used, counting soft-deleted schedules,\nso concurrent creates never receive the same number. A payload that\ncarries `params.rowNumber` is refused with 400. `action`, `params`\nand the action's `args` are validated against the schedulable\ncommands (`ScheduleAction` and the `x-args-schema` and `x-platforms`\nmaps on it): an unknown action, an argument the action does not\naccept, a missing required argument, a platform the action does not\nrun on, a missing `params.profile` (unless the action is `report`),\na profile list or `all` for an action that acts as one profile, and\n`args.subreddit` or `args.window` unless `platform` is `reddit`, and\n`args.window` unless `args.sort` is `top` are each refused with 400,\nso a schedule the posting client would skip as invalid is never\nstored.\nApproval: when the organization's plan has publish approval, a write\nby an AI app (an OAuth client) that stores an ad-hoc engagement\nschedule (`ScheduleAction` `x-ad-hoc`) with `dryRun` false is refused\nwith 403 and nothing is stored; a person's write, and any write when\nthe plan has no publish approval, is stored. A per-organization daily\nlimit on the schedules created by AI apps (counted by\n`createdByClient`) answers 429.\nA `watch` whose `platform` is `reddit`, `all` or omitted also needs the Read\nReddit key (scope `platforms:read`) of the writer, for an AI app and a\nperson alike and for a dry run too; without it the write answers 403\nand nothing is stored. `args.redditConsent` is deprecated and ignored.\nThe optional `Idempotency-Key` header makes the create safe to\nretry: within 24 hours the same key with the same request hash\nreturns the first response without creating another schedule, and\nthe same key with a different request hash answers 422 and creates\nnothing. A retry with the same key that arrives while the first request\nwith that key is still being processed answers 409 and creates nothing.\nOnce the first request has finished without a 5xx, a retry receives the\nstored response; after a 5xx, a retry is processed as new.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -1456,7 +1457,7 @@ const ScheduleSchema: Record<string, unknown> = {
                       "comment": "Comment on a post - the queued comment item, or `args.message` on `args.target`.",
                       "analytics": "Collect analytics for the profile.",
                       "report": "Build the activity report.",
-                      "watch": "Search for the keywords `args.query` as one profile and keep what each run finds; on a schedule it reads Reddit only with `args.redditConsent`."
+                      "watch": "Search for the keywords `args.query` as one profile and keep what each run finds; on a `reddit`, `all` or no-platform watch, creating, arming or claiming it needs the Read Reddit key (scope `platforms:read`)."
                     },
                     "x-args-schema": {
                       "post": "ScheduleArgsPost",
@@ -1805,7 +1806,8 @@ const ScheduleSchema: Record<string, unknown> = {
                           },
                           "redditConsent": {
                             "type": "boolean",
-                            "description": "For `watch`, permission to read Reddit when the schedule runs.\nWithout it the posting client holds the Reddit leg and reads\nnothing there; the other platforms run as usual.\n"
+                            "deprecated": true,
+                            "description": "Deprecated and ignored: it grants nothing and withholds nothing.\nStill accepted so existing clients are not refused, and slated\nfor removal in a later API version. Whether Reddit is read is\ndecided by the Read Reddit permission key (scope `platforms:read`)\nalone; see docs/schedule-contract.md.\n"
                           }
                         }
                       },
@@ -2307,7 +2309,8 @@ const ScheduleSchema: Record<string, unknown> = {
                             },
                             "redditConsent": {
                               "type": "boolean",
-                              "description": "For `watch`, permission to read Reddit when the schedule runs.\nWithout it the posting client holds the Reddit leg and reads\nnothing there; the other platforms run as usual.\n"
+                              "deprecated": true,
+                              "description": "Deprecated and ignored: it grants nothing and withholds nothing.\nStill accepted so existing clients are not refused, and slated\nfor removal in a later API version. Whether Reddit is read is\ndecided by the Read Reddit permission key (scope `platforms:read`)\nalone; see docs/schedule-contract.md.\n"
                             }
                           }
                         },
@@ -3566,7 +3569,8 @@ const ScheduleSchema: Record<string, unknown> = {
                             },
                             "redditConsent": {
                               "type": "boolean",
-                              "description": "For `watch`, permission to read Reddit when the schedule runs.\nWithout it the posting client holds the Reddit leg and reads\nnothing there; the other platforms run as usual.\n"
+                              "deprecated": true,
+                              "description": "Deprecated and ignored: it grants nothing and withholds nothing.\nStill accepted so existing clients are not refused, and slated\nfor removal in a later API version. Whether Reddit is read is\ndecided by the Read Reddit permission key (scope `platforms:read`)\nalone; see docs/schedule-contract.md.\n"
                             }
                           }
                         },
@@ -4393,9 +4397,9 @@ const ScheduleSchema: Record<string, unknown> = {
           "title": "Change, pause, cancel or re-run a schedule",
           "scope": "schedule:write",
           "destructive": true,
-          "description": "Changes the schedule with the given ID. Send `name` and `action` on every call; any other field you omit keeps its stored value. Send `expectedUpdatedAt` with the `updatedAt` of your latest read: a stale value answers 412 and changes nothing. `params`, when sent, replaces the stored params as a whole, so send `profile`, `platform` and `args` together; never send `params.rowNumber`, which the server keeps (sending it answers 400). Pause or resume the schedule with `paused` (and an optional `pauseReason`). Cancel it with `status` `cancelled`: it is never claimed again, a run already in progress finishes, and it stays readable; cancelling needs the Cancel schedule permission. Run a schedule again now with `status` `scheduled`, `nextRunAt` now and `retryCount` 0; a desktop app of the organization usually picks it up within about a minute. Set `dryRun` to rehearse runs without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. When the organization's plan has publish approval, a change that leaves an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 for an AI app when the write adds or re-arms engagement (it changes `action`, `params`, `dryRun`, `runAt` or `nextRunAt`, or sets `status` scheduled or pending, `paused` false or `enabled` true); a write that only cancels, pauses or disables is never refused for approval. An `X-Current-Orgid` that is not a UUID answers 400."
+          "description": "Changes the schedule with the given ID. Send `name` and `action` on every call; any other field you omit keeps its stored value. Send `expectedUpdatedAt` with the `updatedAt` of your latest read: a stale value answers 412 and changes nothing. `params`, when sent, replaces the stored params as a whole, so send `profile`, `platform` and `args` together; never send `params.rowNumber`, which the server keeps (sending it answers 400). Pause or resume the schedule with `paused` (and an optional `pauseReason`). Cancel it with `status` `cancelled`: it is never claimed again, a run already in progress finishes, and it stays readable; cancelling needs the Cancel schedule permission. Run a schedule again now with `status` `scheduled`, `nextRunAt` now and `retryCount` 0; a desktop app of the organization usually picks it up within about a minute. Set `dryRun` to rehearse runs without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. When the organization's plan has publish approval, a change that leaves an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 for an AI app when the write adds or re-arms engagement (it changes `action`, `params`, `dryRun`, `runAt` or `nextRunAt`, or sets `status` scheduled or pending, `paused` false or `enabled` true); a write that only cancels, pauses or disables is never refused for approval. A change that adds or re-arms a `watch` on `reddit`, `all` or no platform (the same writes) also needs the Read Reddit permission (scope `platforms:read`) and answers 403 without it. An `X-Current-Orgid` that is not a UUID answers 400."
         },
-        "description": "Updates the client-settable fields present in the payload; an\nomitted optional field keeps its stored value, and `null` clears a\nnullable one (`workspaceId`, `runAt`, `nextRunAt`, and `targetType`\nwith `targetId`). `name` and `action` are sent on every update.\n`params`, when present, replaces the stored params as a whole except\n`params.rowNumber`, which the server keeps; a payload that carries\n`params.rowNumber` is refused with 400. `action`, `params` and the\naction's `args` are validated as on create. `status` accepts only\n`pending`, `scheduled` and `cancelled`. A write that moves a\nschedule into `cancelled` also requires the Cancel schedule key\n(403 otherwise, and nothing is written); it clears `nextRunAt`, the\nschedule is never claimed again while it stays cancelled, and a\nclaim already held runs to its release, which leaves the schedule\n`cancelled`. Re-arm a cancelled or finished schedule with `status`\n`scheduled` and a `nextRunAt` (and `retryCount` 0). Pause or resume\nthe schedule by setting `paused` (with an optional `pauseReason`);\nthe server then records `pausedAt` and `pausedBy`. Pausing a paused\nschedule keeps its original `pausedAt`; omitting `paused` leaves the\npause unchanged.\nApproval: when the organization's plan has publish approval, a write\nby an AI app that leaves the schedule an ad-hoc engagement schedule\nwith `dryRun` false is refused with 403 and nothing is written, but\nonly when the write adds or re-arms engagement: it changes `action`,\n`params`, `dryRun`, `runAt` or `nextRunAt`, or sets `status`\nscheduled or pending, `paused` false or `enabled` true. A write that\nonly cancels (`status` cancelled, guarded by Cancel schedule), pauses\n(`paused` true) or disables (`enabled` false) is never refused for\napproval.\nTwo preconditions make the write conditional, and either may be\nsent: the optional `If-Match` header carries the entity tag the\nschedule had when it was read, and the optional `expectedUpdatedAt`\nbody field carries its `updatedAt`. When the one sent no longer\nmatches, the request is refused with 412 and nothing is written.\nWithout either the write is unconditional. A tool sends\n`expectedUpdatedAt`; `If-Match` is for HTTP clients that read the\n`ETag` header.\n",
+        "description": "Updates the client-settable fields present in the payload; an\nomitted optional field keeps its stored value, and `null` clears a\nnullable one (`workspaceId`, `runAt`, `nextRunAt`, and `targetType`\nwith `targetId`). `name` and `action` are sent on every update.\n`params`, when present, replaces the stored params as a whole except\n`params.rowNumber`, which the server keeps; a payload that carries\n`params.rowNumber` is refused with 400. `action`, `params` and the\naction's `args` are validated as on create. `status` accepts only\n`pending`, `scheduled` and `cancelled`. A write that moves a\nschedule into `cancelled` also requires the Cancel schedule key\n(403 otherwise, and nothing is written); it clears `nextRunAt`, the\nschedule is never claimed again while it stays cancelled, and a\nclaim already held runs to its release, which leaves the schedule\n`cancelled`. Re-arm a cancelled or finished schedule with `status`\n`scheduled` and a `nextRunAt` (and `retryCount` 0). Pause or resume\nthe schedule by setting `paused` (with an optional `pauseReason`);\nthe server then records `pausedAt` and `pausedBy`. Pausing a paused\nschedule keeps its original `pausedAt`; omitting `paused` leaves the\npause unchanged.\nA write that leaves a `watch` on `platform` `reddit`, `all` or omitted and\nadds or re-arms it also needs the Read Reddit key (scope\n`platforms:read`) of the writer, for an AI app and a person alike and\nfor a dry run too: it changes `action`, `params`, `dryRun`, `runAt` or\n`nextRunAt`, or sets `status` scheduled or pending, `paused` false or\n`enabled` true. Without the key it answers 403 and nothing is written.\nA write that only cancels, pauses or disables never needs it.\nApproval: when the organization's plan has publish approval, a write\nby an AI app that leaves the schedule an ad-hoc engagement schedule\nwith `dryRun` false is refused with 403 and nothing is written, but\nonly when the write adds or re-arms engagement: it changes `action`,\n`params`, `dryRun`, `runAt` or `nextRunAt`, or sets `status`\nscheduled or pending, `paused` false or `enabled` true. A write that\nonly cancels (`status` cancelled, guarded by Cancel schedule), pauses\n(`paused` true) or disables (`enabled` false) is never refused for\napproval.\nTwo preconditions make the write conditional, and either may be\nsent: the optional `If-Match` header carries the entity tag the\nschedule had when it was read, and the optional `expectedUpdatedAt`\nbody field carries its `updatedAt`. When the one sent no longer\nmatches, the request is refused with 412 and nothing is written.\nWithout either the write is unconditional. A tool sends\n`expectedUpdatedAt`; `If-Match` is for HTTP clients that read the\n`ETag` header.\n",
         "parameters": [
           {
             "name": "scheduleId",
@@ -4518,7 +4522,7 @@ const ScheduleSchema: Record<string, unknown> = {
                       "comment": "Comment on a post - the queued comment item, or `args.message` on `args.target`.",
                       "analytics": "Collect analytics for the profile.",
                       "report": "Build the activity report.",
-                      "watch": "Search for the keywords `args.query` as one profile and keep what each run finds; on a schedule it reads Reddit only with `args.redditConsent`."
+                      "watch": "Search for the keywords `args.query` as one profile and keep what each run finds; on a `reddit`, `all` or no-platform watch, creating, arming or claiming it needs the Read Reddit key (scope `platforms:read`)."
                     },
                     "x-args-schema": {
                       "post": "ScheduleArgsPost",
@@ -4867,7 +4871,8 @@ const ScheduleSchema: Record<string, unknown> = {
                           },
                           "redditConsent": {
                             "type": "boolean",
-                            "description": "For `watch`, permission to read Reddit when the schedule runs.\nWithout it the posting client holds the Reddit leg and reads\nnothing there; the other platforms run as usual.\n"
+                            "deprecated": true,
+                            "description": "Deprecated and ignored: it grants nothing and withholds nothing.\nStill accepted so existing clients are not refused, and slated\nfor removal in a later API version. Whether Reddit is read is\ndecided by the Read Reddit permission key (scope `platforms:read`)\nalone; see docs/schedule-contract.md.\n"
                           }
                         }
                       },
@@ -5369,7 +5374,8 @@ const ScheduleSchema: Record<string, unknown> = {
                             },
                             "redditConsent": {
                               "type": "boolean",
-                              "description": "For `watch`, permission to read Reddit when the schedule runs.\nWithout it the posting client holds the Reddit leg and reads\nnothing there; the other platforms run as usual.\n"
+                              "deprecated": true,
+                              "description": "Deprecated and ignored: it grants nothing and withholds nothing.\nStill accepted so existing clients are not refused, and slated\nfor removal in a later API version. Whether Reddit is read is\ndecided by the Read Reddit permission key (scope `platforms:read`)\nalone; see docs/schedule-contract.md.\n"
                             }
                           }
                         },
@@ -6849,7 +6855,8 @@ const ScheduleSchema: Record<string, unknown> = {
                                   },
                                   "redditConsent": {
                                     "type": "boolean",
-                                    "description": "For `watch`, permission to read Reddit when the schedule runs.\nWithout it the posting client holds the Reddit leg and reads\nnothing there; the other platforms run as usual.\n"
+                                    "deprecated": true,
+                                    "description": "Deprecated and ignored: it grants nothing and withholds nothing.\nStill accepted so existing clients are not refused, and slated\nfor removal in a later API version. Whether Reddit is read is\ndecided by the Read Reddit permission key (scope `platforms:read`)\nalone; see docs/schedule-contract.md.\n"
                                   }
                                 }
                               },
@@ -7988,7 +7995,8 @@ const ScheduleSchema: Record<string, unknown> = {
                             },
                             "redditConsent": {
                               "type": "boolean",
-                              "description": "For `watch`, permission to read Reddit when the schedule runs.\nWithout it the posting client holds the Reddit leg and reads\nnothing there; the other platforms run as usual.\n"
+                              "deprecated": true,
+                              "description": "Deprecated and ignored: it grants nothing and withholds nothing.\nStill accepted so existing clients are not refused, and slated\nfor removal in a later API version. Whether Reddit is read is\ndecided by the Read Reddit permission key (scope `platforms:read`)\nalone; see docs/schedule-contract.md.\n"
                             }
                           }
                         },
@@ -10152,7 +10160,8 @@ const ScheduleSchema: Record<string, unknown> = {
                   },
                   "redditConsent": {
                     "type": "boolean",
-                    "description": "For `watch`, permission to read Reddit when the schedule runs.\nWithout it the posting client holds the Reddit leg and reads\nnothing there; the other platforms run as usual.\n"
+                    "deprecated": true,
+                    "description": "Deprecated and ignored: it grants nothing and withholds nothing.\nStill accepted so existing clients are not refused, and slated\nfor removal in a later API version. Whether Reddit is read is\ndecided by the Read Reddit permission key (scope `platforms:read`)\nalone; see docs/schedule-contract.md.\n"
                   }
                 }
               },
@@ -10846,7 +10855,7 @@ const ScheduleSchema: Record<string, unknown> = {
           "comment": "Comment on a post - the queued comment item, or `args.message` on `args.target`.",
           "analytics": "Collect analytics for the profile.",
           "report": "Build the activity report.",
-          "watch": "Search for the keywords `args.query` as one profile and keep what each run finds; on a schedule it reads Reddit only with `args.redditConsent`."
+          "watch": "Search for the keywords `args.query` as one profile and keep what each run finds; on a `reddit`, `all` or no-platform watch, creating, arming or claiming it needs the Read Reddit key (scope `platforms:read`)."
         },
         "x-args-schema": {
           "post": "ScheduleArgsPost",
@@ -11224,7 +11233,8 @@ const ScheduleSchema: Record<string, unknown> = {
               },
               "redditConsent": {
                 "type": "boolean",
-                "description": "For `watch`, permission to read Reddit when the schedule runs.\nWithout it the posting client holds the Reddit leg and reads\nnothing there; the other platforms run as usual.\n"
+                "deprecated": true,
+                "description": "Deprecated and ignored: it grants nothing and withholds nothing.\nStill accepted so existing clients are not refused, and slated\nfor removal in a later API version. Whether Reddit is read is\ndecided by the Read Reddit permission key (scope `platforms:read`)\nalone; see docs/schedule-contract.md.\n"
               }
             }
           },
@@ -11442,7 +11452,8 @@ const ScheduleSchema: Record<string, unknown> = {
               },
               "redditConsent": {
                 "type": "boolean",
-                "description": "For `watch`, permission to read Reddit when the schedule runs.\nWithout it the posting client holds the Reddit leg and reads\nnothing there; the other platforms run as usual.\n"
+                "deprecated": true,
+                "description": "Deprecated and ignored: it grants nothing and withholds nothing.\nStill accepted so existing clients are not refused, and slated\nfor removal in a later API version. Whether Reddit is read is\ndecided by the Read Reddit permission key (scope `platforms:read`)\nalone; see docs/schedule-contract.md.\n"
               }
             }
           },
@@ -11584,7 +11595,8 @@ const ScheduleSchema: Record<string, unknown> = {
           },
           "redditConsent": {
             "type": "boolean",
-            "description": "For `watch`, permission to read Reddit when the schedule runs.\nWithout it the posting client holds the Reddit leg and reads\nnothing there; the other platforms run as usual.\n"
+            "deprecated": true,
+            "description": "Deprecated and ignored: it grants nothing and withholds nothing.\nStill accepted so existing clients are not refused, and slated\nfor removal in a later API version. Whether Reddit is read is\ndecided by the Read Reddit permission key (scope `platforms:read`)\nalone; see docs/schedule-contract.md.\n"
           }
         }
       },
@@ -11987,7 +11999,8 @@ const ScheduleSchema: Record<string, unknown> = {
           },
           "redditConsent": {
             "type": "boolean",
-            "description": "Permission to read Reddit when the schedule runs; without it the Reddit leg is held."
+            "deprecated": true,
+            "description": "Deprecated and ignored; still accepted, slated for removal. The Read Reddit key (scope `platforms:read`) alone decides whether Reddit is read."
           },
           "headless": {
             "type": "boolean",
@@ -12110,7 +12123,7 @@ const ScheduleSchema: Record<string, unknown> = {
               "comment": "Comment on a post - the queued comment item, or `args.message` on `args.target`.",
               "analytics": "Collect analytics for the profile.",
               "report": "Build the activity report.",
-              "watch": "Search for the keywords `args.query` as one profile and keep what each run finds; on a schedule it reads Reddit only with `args.redditConsent`."
+              "watch": "Search for the keywords `args.query` as one profile and keep what each run finds; on a `reddit`, `all` or no-platform watch, creating, arming or claiming it needs the Read Reddit key (scope `platforms:read`)."
             },
             "x-args-schema": {
               "post": "ScheduleArgsPost",
@@ -12459,7 +12472,8 @@ const ScheduleSchema: Record<string, unknown> = {
                   },
                   "redditConsent": {
                     "type": "boolean",
-                    "description": "For `watch`, permission to read Reddit when the schedule runs.\nWithout it the posting client holds the Reddit leg and reads\nnothing there; the other platforms run as usual.\n"
+                    "deprecated": true,
+                    "description": "Deprecated and ignored: it grants nothing and withholds nothing.\nStill accepted so existing clients are not refused, and slated\nfor removal in a later API version. Whether Reddit is read is\ndecided by the Read Reddit permission key (scope `platforms:read`)\nalone; see docs/schedule-contract.md.\n"
                   }
                 }
               },
@@ -12973,7 +12987,8 @@ const ScheduleSchema: Record<string, unknown> = {
                         },
                         "redditConsent": {
                           "type": "boolean",
-                          "description": "For `watch`, permission to read Reddit when the schedule runs.\nWithout it the posting client holds the Reddit leg and reads\nnothing there; the other platforms run as usual.\n"
+                          "deprecated": true,
+                          "description": "Deprecated and ignored: it grants nothing and withholds nothing.\nStill accepted so existing clients are not refused, and slated\nfor removal in a later API version. Whether Reddit is read is\ndecided by the Read Reddit permission key (scope `platforms:read`)\nalone; see docs/schedule-contract.md.\n"
                         }
                       }
                     },

@@ -415,9 +415,12 @@ type ScheduleArgs struct {
 	// Reconcile For `connect`, reconcile the roster first.
 	Reconcile *bool `json:"reconcile,omitempty" yaml:"reconcile,omitempty"`
 
-	// RedditConsent For `watch`, permission to read Reddit when the schedule runs.
-	// Without it the posting client holds the Reddit leg and reads
-	// nothing there; the other platforms run as usual.
+	// RedditConsent Deprecated and ignored: it grants nothing and withholds nothing.
+	// Still accepted so existing clients are not refused, and slated
+	// for removal in a later API version. Whether Reddit is read is
+	// decided by the Read Reddit permission key (scope `platforms:read`)
+	// alone; see docs/schedule-contract.md.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	RedditConsent *bool `json:"redditConsent,omitempty" yaml:"redditConsent,omitempty"`
 
 	// Sample How many roster entries `connect` or `reconcile` samples.
@@ -620,7 +623,8 @@ type ScheduleArgsWatch struct {
 	// Query The words to search for; the posting client accepts Lucene syntax.
 	Query string `json:"query" yaml:"query"`
 
-	// RedditConsent Permission to read Reddit when the schedule runs; without it the Reddit leg is held.
+	// RedditConsent Deprecated and ignored; still accepted, slated for removal. The Read Reddit key (scope `platforms:read`) alone decides whether Reddit is read.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	RedditConsent *bool `json:"redditConsent,omitempty" yaml:"redditConsent,omitempty"`
 
 	// Sort The order a `watch` ranks results in. The posting client reads `top`
