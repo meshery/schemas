@@ -1074,6 +1074,9 @@ schemas/constructs/v1beta3/academy/academy.yaml	Entity property "orgId" is missi
 schemas/constructs/v1beta3/academy/academy.yaml	Entity property "type" is missing a description.
 schemas/constructs/v1beta3/academy/academy.yaml	Entity property "updatedAt" is missing a description.
 schemas/constructs/v1beta3/academy/academy.yaml	Entity property "workspaceId" is missing a description.
+schemas/constructs/v1beta3/academy/api.yml	GET /api/academy/{type}/{orgId}/{slug} - path parameter "orgId" is missing a `description`.
+schemas/constructs/v1beta3/academy/api.yml	GET /api/academy/{type}/{orgId}/{slug} - path parameter "slug" is missing a `description`.
+schemas/constructs/v1beta3/academy/api.yml	GET /api/academy/{type}/{orgId}/{slug} - path parameter "type" is missing a `description`.
 schemas/constructs/v1beta3/academy/api.yml	POST /api/academy/registrations/test-sessions/submit — requestBody references "QuizSubmission", which is not a *Payload schema. POST/PUT requestBody should reference a dedicated *Payload schema with only client-settable fields. See AGENTS.md § "The Dual-Schema Pattern".
 schemas/constructs/v1beta3/academy/api.yml	Schema "AcademyRegistration" — property "deletedAt" has a manual `yaml:` tag in x-oapi-codegen-extra-tags. YAML struct tags are automatically added by the Go generator — remove this to avoid conflicts.
 schemas/constructs/v1beta3/academy/api.yml	Schema "InstructorConsoleSummary" — integer property "totalActiveLearners" has no bounds (minimum/maximum).
@@ -1341,12 +1344,30 @@ schemas/constructs/v1beta3/content_metrics/content_metrics.yaml	Entity string pr
 schemas/constructs/v1beta3/content_metrics/content_metrics.yaml	Entity string property "sourceFile" has no validation constraint (minLength, maxLength, pattern, or format).
 schemas/constructs/v1beta3/content_metrics/content_metrics.yaml	Entity string property "subject" has no validation constraint (minLength, maxLength, pattern, or format).
 schemas/constructs/v1beta3/design/api.yml	GET "/api/catalog/requests" (operationId "getCatalogRequest") is missing the "#/components/parameters/orgIdQuery" parameter ref, while sibling list endpoints in the v1beta3 directory declare it. Partial parity across sibling list endpoints is the drift class that dropped the workspaces-orgId query in production. Either add the ref here, or remove it from the sibling for consistency. See docs/casing-rules.md.
+schemas/constructs/v1beta3/design/api.yml	GET /api/catalog/content/{type} - path parameter "type" is missing a `description`.
+schemas/constructs/v1beta3/design/api.yml	GET /api/catalog/content/{type} - query parameter "class" is missing a `description`.
+schemas/constructs/v1beta3/design/api.yml	GET /api/catalog/content/{type} - query parameter "metrics" is missing a `description`.
+schemas/constructs/v1beta3/design/api.yml	GET /api/catalog/content/{type} - query parameter "orgId" is missing a `description`.
+schemas/constructs/v1beta3/design/api.yml	GET /api/catalog/content/{type} - query parameter "populate" is missing a `description`.
+schemas/constructs/v1beta3/design/api.yml	GET /api/catalog/content/{type} - query parameter "teamId" is missing a `description`.
+schemas/constructs/v1beta3/design/api.yml	GET /api/catalog/content/{type} - query parameter "technology" is missing a `description`.
+schemas/constructs/v1beta3/design/api.yml	GET /api/catalog/content/{type} - query parameter "type" is missing a `description`.
+schemas/constructs/v1beta3/design/api.yml	GET /api/catalog/content/{type} - query parameter "userId" is missing a `description`.
+schemas/constructs/v1beta3/design/api.yml	GET /api/catalog/content/{type} - query parameter "workspaceId" is missing a `description`.
+schemas/constructs/v1beta3/design/api.yml	GET /api/catalog/requests - query parameter "filter" is missing a `description`.
+schemas/constructs/v1beta3/design/api.yml	GET /api/resource/{resourceType}/share/{resourceId}/{actorType} - path parameter "actorType" is missing a `description`.
+schemas/constructs/v1beta3/design/api.yml	GET /api/resource/{resourceType}/share/{resourceId}/{actorType} - path parameter "resourceId" is missing a `description`.
+schemas/constructs/v1beta3/design/api.yml	GET /api/resource/{resourceType}/share/{resourceId}/{actorType} - path parameter "resourceType" is missing a `description`.
+schemas/constructs/v1beta3/design/api.yml	POST /api/catalog/content/{type} - path parameter "type" is missing a `description`.
+schemas/constructs/v1beta3/design/api.yml	POST /api/catalog/content/{type}/unpublish - path parameter "type" is missing a `description`.
 schemas/constructs/v1beta3/design/api.yml	POST /api/content/design/share — response 200 is missing a `content` block. All 2xx responses (except 204 and 205) must declare a content-type.
 schemas/constructs/v1beta3/design/api.yml	POST /api/content/patterns — requestBody references "MesheryPatternRequestBody", which is not a *Payload schema. POST/PUT requestBody should reference a dedicated *Payload schema with only client-settable fields. See AGENTS.md § "The Dual-Schema Pattern".
 schemas/constructs/v1beta3/design/api.yml	POST /api/content/patterns/delete — requestBody references "MesheryPatternDeleteRequestBody", which is not a *Payload schema. POST/PUT requestBody should reference a dedicated *Payload schema with only client-settable fields. See AGENTS.md § "The Dual-Schema Pattern".
 schemas/constructs/v1beta3/design/api.yml	POST /api/content/patterns/delete — response 200 is missing a `content` block. All 2xx responses (except 204 and 205) must declare a content-type.
 schemas/constructs/v1beta3/design/api.yml	POST /api/content/patterns/upload/{designId} — response 200 is missing a `content` block. All 2xx responses (except 204 and 205) must declare a content-type.
 schemas/constructs/v1beta3/design/api.yml	POST /api/pattern/import — requestBody references "MesheryPatternImportRequestBody", which is not a *Payload schema. POST/PUT requestBody should reference a dedicated *Payload schema with only client-settable fields. See AGENTS.md § "The Dual-Schema Pattern".
+schemas/constructs/v1beta3/design/api.yml	POST /api/resource/{resourceType}/share/{resourceId} - path parameter "resourceId" is missing a `description`.
+schemas/constructs/v1beta3/design/api.yml	POST /api/resource/{resourceType}/share/{resourceId} - path parameter "resourceType" is missing a `description`.
 schemas/constructs/v1beta3/design/api.yml	Schema "CatalogContentPage.patterns.items.user.organizations.organizationsWithRoles.items" — string property "country" has no validation constraint (minLength, maxLength, pattern, or format).
 schemas/constructs/v1beta3/design/api.yml	Schema "CatalogContentPage.patterns.items.user.organizations.organizationsWithRoles.items" — string property "description" has no validation constraint (minLength, maxLength, pattern, or format).
 schemas/constructs/v1beta3/design/api.yml	Schema "CatalogContentPage.patterns.items.user.organizations.organizationsWithRoles.items" — string property "name" has no validation constraint (minLength, maxLength, pattern, or format).

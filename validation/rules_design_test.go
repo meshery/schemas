@@ -1717,7 +1717,6 @@ func TestCheckRule51_NilDoc(t *testing.T) {
 		t.Errorf("expected 0 violations for nil doc, got %d", len(vs))
 	}
 }
-
 // TestCreateResponseDescription_Deterministic guards the Rule 28 message
 // against map iteration order: two response descriptions match the "new"
 // heuristic ("renew" contains "new"), and the chosen description must not
