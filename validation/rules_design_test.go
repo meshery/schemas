@@ -1094,34 +1094,58 @@ func TestCheckRule51_ExternalRefOperationParamWithDescription(t *testing.T) {
 }
 
 func TestCheckRule51_ExternalRefReportedOncePerFile(t *testing.T) {
-	// The same undocumented external parameter used by several operations is
-	// one problem at one definition, so it is reported once.
+	// kin-openapi resolves every use of one definition to the same value, so
+	// the same undocumented external parameter used by several operations is
+	// one problem at one definition and is reported once.
+	shared := externalParamRef("")
+	again := &openapi3.ParameterRef{Ref: shared.Ref, Value: shared.Value}
 	doc := &openapi3.T{
 		OpenAPI: "3.0.0",
 		Info:    &openapi3.Info{Title: "Test", Version: "v1"},
 		Paths:   openapi3.NewPaths(),
 	}
 	doc.Paths.Set("/api/teams", &openapi3.PathItem{
-		Get: &openapi3.Operation{Parameters: openapi3.Parameters{externalParamRef("")}, Responses: openapi3.NewResponses()},
+		Get: &openapi3.Operation{Parameters: openapi3.Parameters{shared}, Responses: openapi3.NewResponses()},
 	})
 	doc.Paths.Set("/api/teams/{teamId}/users", &openapi3.PathItem{
-		Get: &openapi3.Operation{Parameters: openapi3.Parameters{externalParamRef("")}, Responses: openapi3.NewResponses()},
+		Get: &openapi3.Operation{Parameters: openapi3.Parameters{again}, Responses: openapi3.NewResponses()},
 	})
 	if vs := checkRule51("api.yml", doc, AuditOptions{}); len(vs) != 1 {
 		t.Fatalf("expected the shared external parameter to be reported once, got %d", len(vs))
 	}
 }
 
+func TestCheckRule51_DistinctDefinitionsWithSameRefStringBothReported(t *testing.T) {
+	// Two external path items can use the same relative $ref string and still
+	// resolve to different files. Distinct definitions are distinct findings.
+	first := externalParamRef("")
+	second := externalParamRef("")
+	doc := &openapi3.T{
+		OpenAPI: "3.0.0",
+		Info:    &openapi3.Info{Title: "Test", Version: "v1"},
+		Paths:   openapi3.NewPaths(),
+	}
+	doc.Paths.Set("/api/teams", &openapi3.PathItem{
+		Get: &openapi3.Operation{Parameters: openapi3.Parameters{first}, Responses: openapi3.NewResponses()},
+	})
+	doc.Paths.Set("/api/roles", &openapi3.PathItem{
+		Get: &openapi3.Operation{Parameters: openapi3.Parameters{second}, Responses: openapi3.NewResponses()},
+	})
+	if vs := checkRule51("api.yml", doc, AuditOptions{}); len(vs) != 2 {
+		t.Fatalf("expected one finding per distinct definition, got %d", len(vs))
+	}
+}
+
 func TestCheckRule51_LocalRefComponentParamNotDuplicated(t *testing.T) {
 	// An operation using a local ref to an undocumented component parameter
 	// yields one finding, at the components.parameters entry.
-	local := paramRef("page", "query", "")
-	local.Ref = "#/components/parameters/page"
+	component := paramRef("page", "query", "")
+	local := &openapi3.ParameterRef{Ref: "#/components/parameters/page", Value: component.Value}
 	doc := &openapi3.T{
 		OpenAPI:    "3.0.0",
 		Info:       &openapi3.Info{Title: "Test", Version: "v1"},
 		Paths:      openapi3.NewPaths(),
-		Components: &openapi3.Components{Parameters: openapi3.ParametersMap{"page": paramRef("page", "query", "")}},
+		Components: &openapi3.Components{Parameters: openapi3.ParametersMap{"page": component}},
 	}
 	doc.Paths.Set("/api/items", &openapi3.PathItem{
 		Get: &openapi3.Operation{Parameters: openapi3.Parameters{local}, Responses: openapi3.NewResponses()},
@@ -1172,6 +1196,28 @@ func TestCheckRule51_InlinePathItemParamMissingDescription(t *testing.T) {
 }
 
 func TestCheckRule51_RefdInlineParamSkipped(t *testing.T) {
+	// A local ref to a documented components.parameters entry of the same file:
+	// the definition is checked once, and the use adds nothing.
+	component := paramRef("page", "query", "Page number.")
+	ref := &openapi3.ParameterRef{Ref: "#/components/parameters/page", Value: component.Value}
+	doc := &openapi3.T{
+		OpenAPI:    "3.0.0",
+		Info:       &openapi3.Info{Title: "Test", Version: "v1"},
+		Paths:      openapi3.NewPaths(),
+		Components: &openapi3.Components{Parameters: openapi3.ParametersMap{"page": component}},
+	}
+	doc.Paths.Set("/api/items", &openapi3.PathItem{
+		Get: &openapi3.Operation{Parameters: openapi3.Parameters{ref}, Responses: openapi3.NewResponses()},
+	})
+	if vs := checkRule51("api.yml", doc, AuditOptions{}); len(vs) != 0 {
+		t.Errorf("expected 0 violations for $ref'd inline parameter, got %d", len(vs))
+	}
+}
+
+func TestCheckRule51_LocalRefOutsideComponentsIsChecked(t *testing.T) {
+	// A fragment-only ref whose target is not one of this file's
+	// components.parameters (e.g. carried in from an external path item) is
+	// checked through its resolved value rather than skipped.
 	ref := paramRef("page", "query", "")
 	ref.Ref = "#/components/parameters/page"
 	doc := &openapi3.T{
@@ -1182,8 +1228,8 @@ func TestCheckRule51_RefdInlineParamSkipped(t *testing.T) {
 	doc.Paths.Set("/api/items", &openapi3.PathItem{
 		Get: &openapi3.Operation{Parameters: openapi3.Parameters{ref}, Responses: openapi3.NewResponses()},
 	})
-	if vs := checkRule51("api.yml", doc, AuditOptions{}); len(vs) != 0 {
-		t.Errorf("expected 0 violations for $ref'd inline parameter, got %d", len(vs))
+	if vs := checkRule51("api.yml", doc, AuditOptions{}); len(vs) != 1 {
+		t.Fatalf("expected 1 violation for a local ref with no matching component, got %d", len(vs))
 	}
 }
 

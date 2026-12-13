@@ -327,14 +327,14 @@ The annotation is self-documenting: the exemption lives with the schema property
 
 ## Operation and Parameter Documentation
 
-Alongside the per-property rules, the validator enforces two advisory documentation rules on operations and parameters. Like Rules 37–42 they are advisory by default and blocking under `--strict`.
+Alongside the per-property rules, the validator enforces two advisory documentation rules on operations and parameters. Like Rules 37-42 they are advisory by default and blocking under `--strict-consistency`.
 
 | Rule | What it checks |
 |---|---|
 | 50 | Every operation has a `summary` or a `description` |
 | 51 | Every `path`, `query`, and `header` parameter has a `description` |
 
-Rule 51 checks inline parameters where they are declared and shared parameters at their definition under `components.parameters`. A local `$ref` (`#/components/parameters/...`) is not re-checked at the use site, because its definition in the same file is already checked. An external `$ref` (`../core/api.yml#/components/parameters/page`) is checked through the resolved parameter and reported once per file: only the latest version of each construct is audited, so the referenced definition may not be checked anywhere else. `cookie` parameters are out of scope.
+Rule 51 checks each parameter definition once per file. Inline parameters are checked where they are declared and shared ones at their definition under `components.parameters`, so a local `$ref` to one of those entries is not re-checked at the use site. Any other `$ref` is checked through the resolved parameter: an external one (`../core/api.yml#/components/parameters/page`), because only the latest version of each construct is audited and the referenced definition may not be checked anywhere else, and a local one whose target is not among this file's `components.parameters`. Repeated uses of one definition are reported once. `cookie` parameters are out of scope.
 
 ```yaml
 paths:

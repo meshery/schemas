@@ -723,7 +723,7 @@ func checkRule50(filePath string, doc *openapi3.T, opts AuditOptions) []Violatio
 			label := fmt.Sprintf("%s %s", strings.ToUpper(method), path)
 			if strings.TrimSpace(op.Summary) == "" && strings.TrimSpace(op.Description) == "" {
 				out = append(out, Violation{File: filePath,
-					Message:  fmt.Sprintf("%s — operation is missing both `summary` and `description`. At least one is required for readable API documentation.", label),
+					Message:  fmt.Sprintf("%s - operation is missing both `summary` and `description`. At least one is required for readable API documentation.", label),
 					Severity: classifyDesignIssue(opts), RuleNumber: 50})
 			}
 		}
@@ -741,11 +741,11 @@ func checkRule51(filePath string, doc *openapi3.T, opts AuditOptions) []Violatio
 	if doc == nil {
 		return nil
 	}
-	c := paramDescriptionCheck{filePath: filePath, opts: opts, seenExternal: map[string]bool{}}
+	c := paramDescriptionCheck{filePath: filePath, opts: opts, seen: map[*openapi3.Parameter]bool{}}
 
-	// Shared parameters under components.parameters. An entry that is itself a
-	// $ref is checked through its resolved value when the ref is external; a
-	// local ref points at another entry of this map, which is checked directly.
+	// Shared parameters under components.parameters come first, so that every
+	// definition this file declares is checked once, at its definition, before
+	// any use of it is seen.
 	if doc.Components != nil {
 		for name, ref := range doc.Components.Parameters {
 			c.check(ref, "components.parameters."+name)
@@ -775,48 +775,45 @@ func checkRule51(filePath string, doc *openapi3.T, opts AuditOptions) []Violatio
 
 // paramDescriptionCheck accumulates Rule 51 findings for one file.
 type paramDescriptionCheck struct {
-	filePath     string
-	opts         AuditOptions
-	seenExternal map[string]bool
-	out          []Violation
+	filePath string
+	opts     AuditOptions
+	// seen holds every resolved parameter definition already checked, keyed by
+	// identity: kin-openapi resolves each $ref to its target definition, so all
+	// uses of one definition share a value, while two distinct definitions do
+	// not, even when their relative $ref strings are identical.
+	seen map[*openapi3.Parameter]bool
+	out  []Violation
 }
 
 // check reports ref when it resolves to a path, query, or header parameter
-// without a description.
+// without a description. Each resolved definition is checked once per file.
 //
-// Local refs ("#/components/parameters/...") are skipped: their target is a
-// components.parameters entry of this same file, which is checked on its own,
-// so checking the usage too would duplicate the finding.
-//
-// External refs ("../core/api.yml#/components/parameters/page") are checked
-// through the value kin-openapi resolved. The referenced file is not
-// necessarily audited itself: only the latest version of each construct is
-// walked, and specs reference older versions (e.g. v1beta2/team uses
-// v1alpha1/core parameters), so skipping them would let an undocumented
-// parameter bypass this rule. Each external ref is reported once per file.
+// A use of a parameter this file already checked (a local $ref to one of its
+// components.parameters entries, or a repeated use of the same external
+// definition) is therefore not reported again. Any other $ref is checked
+// through its resolved value: a local $ref whose target is not one of this
+// file's components.parameters, and an external $ref. The referenced file is
+// not necessarily audited itself, because only the latest version of each
+// construct is walked and specs reference older versions (e.g. v1beta2/team
+// uses v1alpha1/core parameters).
 func (c *paramDescriptionCheck) check(ref *openapi3.ParameterRef, label string) {
 	if ref == nil || ref.Value == nil {
 		return
 	}
-	if ref.Ref != "" {
-		if isLocalRef(ref.Ref) || c.seenExternal[ref.Ref] {
-			return
-		}
-		c.seenExternal[ref.Ref] = true
-	}
 	p := ref.Value
+	if c.seen[p] {
+		return
+	}
+	c.seen[p] = true
 	if !documentedParamLocations[p.In] || strings.TrimSpace(p.Description) != "" {
 		return
 	}
-	msg := fmt.Sprintf("%s — %s parameter %q is missing a `description`.", label, p.In, p.Name)
+	msg := fmt.Sprintf("%s - %s parameter %q is missing a `description`.", label, p.In, p.Name)
 	if ref.Ref != "" {
+		// The label of whichever use is seen first is left out: path order is
+		// not stable, and the advisory baseline matches findings by message.
 		msg = fmt.Sprintf("%s parameter %q referenced via %q is missing a `description` at its definition.", p.In, p.Name, ref.Ref)
 	}
 	c.out = append(c.out, Violation{File: c.filePath, Message: msg,
 		Severity: classifyDesignIssue(c.opts), RuleNumber: 51})
-}
-
-// isLocalRef reports whether a $ref points into the same document.
-func isLocalRef(ref string) bool {
-	return strings.HasPrefix(ref, "#")
 }
