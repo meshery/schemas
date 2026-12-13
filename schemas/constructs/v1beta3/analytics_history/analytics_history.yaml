@@ -1,0 +1,116 @@
+$schema: http://json-schema.org/draft-07/schema#
+title: Analytics History Schema
+description: |
+  One follower reading of a profile or a page on one day, as stored in the
+  organization's `analytics-history` ledger: the running follower total and,
+  where the platform reports them, the following count, the page's measured
+  new followers over 30 days, and its impressions and reactions totals at
+  the reading. The posting client records a reading each time it collects
+  analytics on a computer; nothing is collected in the cloud. One row is
+  one (organizationId, subject, kind, platform, readingDate): the ledger
+  keeps one entry per key, so a second collection on the same day replaces
+  that day's reading and readings of other days are never changed. The
+  ledger entry's `value` carries these fields in the store's snake_case
+  column names (`reading_date`, `new_30d`); the typed read
+  (`listFollowerHistory`) answers them in the camelCase below. Every figure
+  is nullable: a figure the platform did not show is null, never zero.
+type: object
+additionalProperties: false
+required:
+  - organizationId
+  - subject
+  - kind
+  - platform
+  - readingDate
+  - username
+properties:
+  organizationId:
+    type: string
+    format: uuid
+    description: Owning organization ID.
+    x-go-type: uuid.UUID
+    x-go-type-import:
+      path: github.com/gofrs/uuid
+    x-go-name: OrganizationID
+    x-oapi-codegen-extra-tags:
+      db: organization_id
+    x-order: 1
+  subject:
+    type: string
+    minLength: 1
+    maxLength: 255
+    description: The profile name or the page display name the reading is of.
+    x-oapi-codegen-extra-tags:
+      db: subject
+    x-order: 2
+  kind:
+    type: string
+    enum:
+      - page
+      - profile
+    description: Whether the subject is a page (a company or showcase page) or a posting profile's own account.
+    x-oapi-codegen-extra-tags:
+      db: kind
+    x-order: 3
+  platform:
+    type: string
+    minLength: 1
+    maxLength: 64
+    description: The platform the account or page is on (`linkedin`, `x` and `youtube` record readings today).
+    x-oapi-codegen-extra-tags:
+      db: platform
+    x-order: 4
+  readingDate:
+    type: string
+    format: date
+    description: The day the reading was taken, as an ISO calendar date.
+    x-oapi-codegen-extra-tags:
+      db: reading_date
+    x-order: 5
+  username:
+    type: string
+    maxLength: 255
+    description: The account's handle on the platform; empty when the collector did not read one.
+    x-oapi-codegen-extra-tags:
+      db: username
+    x-order: 6
+  followers:
+    type: integer
+    nullable: true
+    minimum: 0
+    description: Followers at the reading (a running total, not a change); null when the platform did not show it.
+    x-oapi-codegen-extra-tags:
+      db: followers
+    x-order: 7
+  following:
+    type: integer
+    nullable: true
+    minimum: 0
+    description: Accounts the subject follows at the reading; null when the platform does not report it.
+    x-oapi-codegen-extra-tags:
+      db: following
+    x-order: 8
+  new30d:
+    type: integer
+    nullable: true
+    description: "New followers over the 30 days before the reading, as the platform measures them (LinkedIn pages). Net of unfollows, so it can be negative. Null when the platform does not report it."
+    x-go-name: New30d
+    x-oapi-codegen-extra-tags:
+      db: new_30d
+    x-order: 9
+  impressions:
+    type: integer
+    nullable: true
+    minimum: 0
+    description: The subject's impressions total at the reading, where the platform reports one; null otherwise.
+    x-oapi-codegen-extra-tags:
+      db: impressions
+    x-order: 10
+  reactions:
+    type: integer
+    nullable: true
+    minimum: 0
+    description: The subject's reactions total at the reading, where the platform reports one; null otherwise.
+    x-oapi-codegen-extra-tags:
+      db: reactions
+    x-order: 11

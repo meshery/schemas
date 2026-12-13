@@ -7,7 +7,7 @@ const PlanSchema: Record<string, unknown> = {
   "openapi": "3.0.0",
   "info": {
     "title": "Plan",
-    "description": "OpenAPI schema for subscription plan management in Meshery Cloud.",
+    "description": "OpenAPI schema for subscription plan management in Meshery Cloud, and\nthe compact entitlement summary of the session organization\n(`getEntitlementSummary`): what its plan grants, the caps it and the\nserver apply, and how much of each is in use. The summary is computed\nper request from the organization's entitling subscriptions, its plan\nfeatures and its usage, and nothing is stored (docs/analytics-contract.md,\n\"Entitlement summary\").\n",
     "version": "v1beta3",
     "contact": {
       "name": "Meshery Maintainers",
@@ -212,9 +212,509 @@ const PlanSchema: Record<string, unknown> = {
           }
         }
       }
+    },
+    "/api/entitlement/summary": {
+      "get": {
+        "x-internal": [
+          "cloud"
+        ],
+        "operationId": "getEntitlementSummary",
+        "tags": [
+          "Plans"
+        ],
+        "summary": "Get the entitlement summary of the organization",
+        "x-mcp": {
+          "expose": true,
+          "title": "Read what the plan allows",
+          "scope": "account:read",
+          "description": "Read-only. Returns what the organization's plan allows and how much of it is in use, so you can plan work that will not be refused. `plan` is the plan's `name` and `status` (`active` or `trialing`), or null when no subscription entitles the organization. `platforms` lists the platforms its plan lets it publish to; `browserAutomation` and `scheduler` say whether publishing through a browser and scheduled publishing are granted. `publishApprovalRequired` true means a write by an AI app lands held until a person approves it in the app; false means a ready item posts at the next posting run. `profiles` is the posting profile cap and how many exist; `devicesPerSeat` the computers each seat may publish from. `aiAppDailyItems` is how many content items the organization's AI apps may create per UTC day, how many they created today and when the count resets. `mediaPendingPerClient` and `mediaPendingPerPerson` are the caps on unfinished media uploads and the current counts (`mediaPendingPerClient` is null unless an AI app calls). A null `limit` means no cap. A caller without the View Plans permission gets 403. An `X-Current-Orgid` that is not a UUID answers 400."
+        },
+        "description": "Returns the entitlement summary of the session organization. The\nplan features are read as `getFeaturesByOrganization` reads them:\nonly subscriptions with status `active` or `trialing` entitle, a\nfeature that is not listed is not granted (a cap of 0, never\nunlimited), two subscriptions granting the same feature keep the\nlarger quantity, and a cap quantity of 999999999999 means no cap\n(`limit` null). `publishApprovalRequired` is the answer the content\nitem writes use for an AI app's write under an inherited approval\npolicy (docs/content-item-contract.md, two gates): true exactly when\nthe plan has publish approval. The daily AI app cap and the pending\nmedia caps are the server's own, the same values the writes enforce,\nand are answered with the caller's current usage:\n`aiAppDailyItems.used` counts the organization's content items\ncreated by an OAuth client since 00:00 UTC (deleted ones included),\n`mediaPendingPerPerson.used` the caller's `pending` media assets in\nthe organization, and `mediaPendingPerClient.used` those of the\ncalling OAuth client (null when the token carries no OAuth client).\nAn `X-Current-Orgid` that is not a UUID answers 400.\n",
+        "parameters": [
+          {
+            "name": "X-Current-Orgid",
+            "in": "header",
+            "required": false,
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "schema": {
+              "type": "string",
+              "minLength": 36,
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The entitlement summary of the organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "What the session organization's plan grants, the caps it and the server apply, and how much of each is in use. Computed per request; nothing is stored.",
+                  "additionalProperties": false,
+                  "required": [
+                    "organizationId",
+                    "plan",
+                    "platforms",
+                    "browserAutomation",
+                    "scheduler",
+                    "publishApprovalRequired",
+                    "profiles",
+                    "devicesPerSeat",
+                    "aiAppDailyItems",
+                    "mediaPendingPerPerson",
+                    "mediaPendingPerClient"
+                  ],
+                  "properties": {
+                    "organizationId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The organization the summary describes.",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
+                      "x-go-name": "OrganizationID"
+                    },
+                    "plan": {
+                      "type": "object",
+                      "nullable": true,
+                      "description": "The plan that entitles the organization; null when no active or trialing subscription does.",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "name",
+                        "status"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "The plan ID.",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "ID"
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 255,
+                          "description": "The plan's display name as the provider names it. Not limited to PlanName, which lists only some plans."
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "active",
+                            "trialing"
+                          ],
+                          "description": "The status of the subscription that entitles the organization."
+                        }
+                      }
+                    },
+                    "platforms": {
+                      "type": "array",
+                      "description": "The platforms the plan lets the organization publish to. Empty when no subscription entitles it.",
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "string",
+                        "description": "A platform a plan can grant publishing to, spelled as a content item's `data.platform`.",
+                        "enum": [
+                          "linkedin",
+                          "x",
+                          "reddit",
+                          "hn",
+                          "slack",
+                          "bluesky",
+                          "github",
+                          "blog"
+                        ]
+                      }
+                    },
+                    "browserAutomation": {
+                      "type": "boolean",
+                      "description": "Whether the plan lets the organization publish through browser automation."
+                    },
+                    "scheduler": {
+                      "type": "boolean",
+                      "description": "Whether the plan lets the organization run scheduled publishes."
+                    },
+                    "publishApprovalRequired": {
+                      "type": "boolean",
+                      "description": "Whether the plan has publish approval, so a write by an AI app under an inherited approval policy lands held, with a pending request a person decides in the app. False until a plan grants publish approval."
+                    },
+                    "profiles": {
+                      "type": "object",
+                      "description": "A cap and how much of it is in use.",
+                      "additionalProperties": false,
+                      "required": [
+                        "limit",
+                        "used"
+                      ],
+                      "properties": {
+                        "limit": {
+                          "type": "integer",
+                          "nullable": true,
+                          "minimum": 0,
+                          "description": "The cap; null when there is no cap, 0 when nothing is granted."
+                        },
+                        "used": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "How much is in use now. It can exceed `limit` when the cap was lowered."
+                        }
+                      }
+                    },
+                    "devicesPerSeat": {
+                      "type": "integer",
+                      "nullable": true,
+                      "minimum": 0,
+                      "description": "Computers each seat may publish from; null when the plan sets no cap, 0 when it grants none."
+                    },
+                    "aiAppDailyItems": {
+                      "type": "object",
+                      "description": "A per-UTC-day cap, how much of it is used today, and when the count resets.",
+                      "additionalProperties": false,
+                      "required": [
+                        "limit",
+                        "used",
+                        "resetsAt"
+                      ],
+                      "properties": {
+                        "limit": {
+                          "type": "integer",
+                          "nullable": true,
+                          "minimum": 0,
+                          "description": "The cap per UTC day; null when there is no cap."
+                        },
+                        "used": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "How much was used since 00:00 UTC today."
+                        },
+                        "resetsAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "When the count resets, the next 00:00 UTC."
+                        }
+                      }
+                    },
+                    "mediaPendingPerPerson": {
+                      "type": "object",
+                      "description": "A cap and how much of it is in use.",
+                      "additionalProperties": false,
+                      "required": [
+                        "limit",
+                        "used"
+                      ],
+                      "properties": {
+                        "limit": {
+                          "type": "integer",
+                          "nullable": true,
+                          "minimum": 0,
+                          "description": "The cap; null when there is no cap, 0 when nothing is granted."
+                        },
+                        "used": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "How much is in use now. It can exceed `limit` when the cap was lowered."
+                        }
+                      }
+                    },
+                    "mediaPendingPerClient": {
+                      "allOf": [
+                        {
+                          "type": "object",
+                          "description": "A cap and how much of it is in use.",
+                          "additionalProperties": false,
+                          "required": [
+                            "limit",
+                            "used"
+                          ],
+                          "properties": {
+                            "limit": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 0,
+                              "description": "The cap; null when there is no cap, 0 when nothing is granted."
+                            },
+                            "used": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "description": "How much is in use now. It can exceed `limit` when the cap was lowered."
+                            }
+                          }
+                        }
+                      ],
+                      "nullable": true,
+                      "description": "The cap on unfinished (`pending`) media uploads one AI app may hold in the organization for the caller, and how many it holds. Null when the call does not come from an AI app."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request body or request param",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Expired JWT token used or insufficient privilege",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Result not found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
+                  "required": [
+                    "code",
+                    "message",
+                    "choices"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
+                      "enum": [
+                        "organization_selection_required"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "choices": {
+                      "type": "array",
+                      "minItems": 2,
+                      "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
+                      "items": {
+                        "type": "object",
+                        "description": "An organization the call could act in. Same fields as AvailableOrganization.",
+                        "required": [
+                          "id",
+                          "name",
+                          "description"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "x-go-type": "uuid.UUID",
+                            "x-go-type-import": {
+                              "path": "github.com/gofrs/uuid"
+                            },
+                            "description": "Organization ID.",
+                            "x-go-name": "ID"
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "Name of the organization."
+                          },
+                          "description": {
+                            "type": "string",
+                            "description": "Description of the organization."
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying.",
+            "headers": {
+              "Retry-After": {
+                "description": "Number of seconds the caller must wait before retrying.",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
+    "parameters": {
+      "currentOrgId": {
+        "name": "X-Current-Orgid",
+        "in": "header",
+        "required": false,
+        "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+        "schema": {
+          "type": "string",
+          "minLength": 36,
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        }
+      }
+    },
     "responses": {
       "400": {
         "description": "Invalid request body or request param",
@@ -236,12 +736,222 @@ const PlanSchema: Record<string, unknown> = {
           }
         }
       },
+      "403": {
+        "description": "Forbidden",
+        "content": {
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "404": {
+        "description": "Result not found",
+        "content": {
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "500": {
         "description": "Internal server error",
         "content": {
           "text/plain": {
             "schema": {
               "type": "string"
+            }
+          }
+        }
+      },
+      "OrganizationSelectionRequired": {
+        "description": "Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
+              "required": [
+                "code",
+                "message",
+                "choices"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
+                  "enum": [
+                    "organization_selection_required"
+                  ]
+                },
+                "message": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The sentence the caller is shown."
+                },
+                "choices": {
+                  "type": "array",
+                  "minItems": 2,
+                  "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
+                  "items": {
+                    "type": "object",
+                    "description": "An organization the call could act in. Same fields as AvailableOrganization.",
+                    "required": [
+                      "id",
+                      "name",
+                      "description"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "x-go-type": "uuid.UUID",
+                        "x-go-type-import": {
+                          "path": "github.com/gofrs/uuid"
+                        },
+                        "description": "Organization ID.",
+                        "x-go-name": "ID"
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "Name of the organization."
+                      },
+                      "description": {
+                        "type": "string",
+                        "description": "Description of the organization."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "MeshkitError429": {
+        "description": "Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying.",
+        "headers": {
+          "Retry-After": {
+            "description": "Number of seconds the caller must wait before retrying.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+              "required": [
+                "error"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The sentence the caller is shown."
+                },
+                "code": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                },
+                "severity": {
+                  "type": "string",
+                  "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                  "enum": [
+                    "emergency",
+                    "alert",
+                    "critical",
+                    "fatal"
+                  ]
+                },
+                "probableCause": {
+                  "type": "array",
+                  "description": "MeshKit's probable causes of the error.",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "suggestedRemediation": {
+                  "type": "array",
+                  "description": "MeshKit's suggested remediations for the error.",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "planRequirement": {
+                  "type": "object",
+                  "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                  "required": [
+                    "organizationId",
+                    "currentPlans",
+                    "eligiblePlans",
+                    "upgradeRoles"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "organizationId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
+                      "x-go-name": "OrganizationID",
+                      "description": "The organization whose plan was checked, the acting organization of the call."
+                    },
+                    "feature": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                    },
+                    "featureTitle": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                    },
+                    "currentPlans": {
+                      "type": "array",
+                      "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "eligiblePlans": {
+                      "type": "array",
+                      "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "upgradeUrl": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                    },
+                    "upgradeRoles": {
+                      "type": "array",
+                      "minItems": 1,
+                      "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                }
+              }
             }
           }
         }
@@ -548,6 +1258,311 @@ const PlanSchema: Record<string, unknown> = {
         "enum": [
           "usd"
         ]
+      },
+      "EntitlementSummary": {
+        "type": "object",
+        "description": "What the session organization's plan grants, the caps it and the server apply, and how much of each is in use. Computed per request; nothing is stored.",
+        "additionalProperties": false,
+        "required": [
+          "organizationId",
+          "plan",
+          "platforms",
+          "browserAutomation",
+          "scheduler",
+          "publishApprovalRequired",
+          "profiles",
+          "devicesPerSeat",
+          "aiAppDailyItems",
+          "mediaPendingPerPerson",
+          "mediaPendingPerClient"
+        ],
+        "properties": {
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The organization the summary describes.",
+            "x-go-type": "uuid.UUID",
+            "x-go-type-import": {
+              "path": "github.com/gofrs/uuid"
+            },
+            "x-go-name": "OrganizationID"
+          },
+          "plan": {
+            "type": "object",
+            "nullable": true,
+            "description": "The plan that entitles the organization; null when no active or trialing subscription does.",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name",
+              "status"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The plan ID.",
+                "x-go-type": "uuid.UUID",
+                "x-go-type-import": {
+                  "path": "github.com/gofrs/uuid"
+                },
+                "x-go-name": "ID"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255,
+                "description": "The plan's display name as the provider names it. Not limited to PlanName, which lists only some plans."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "trialing"
+                ],
+                "description": "The status of the subscription that entitles the organization."
+              }
+            }
+          },
+          "platforms": {
+            "type": "array",
+            "description": "The platforms the plan lets the organization publish to. Empty when no subscription entitles it.",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "description": "A platform a plan can grant publishing to, spelled as a content item's `data.platform`.",
+              "enum": [
+                "linkedin",
+                "x",
+                "reddit",
+                "hn",
+                "slack",
+                "bluesky",
+                "github",
+                "blog"
+              ]
+            }
+          },
+          "browserAutomation": {
+            "type": "boolean",
+            "description": "Whether the plan lets the organization publish through browser automation."
+          },
+          "scheduler": {
+            "type": "boolean",
+            "description": "Whether the plan lets the organization run scheduled publishes."
+          },
+          "publishApprovalRequired": {
+            "type": "boolean",
+            "description": "Whether the plan has publish approval, so a write by an AI app under an inherited approval policy lands held, with a pending request a person decides in the app. False until a plan grants publish approval."
+          },
+          "profiles": {
+            "type": "object",
+            "description": "A cap and how much of it is in use.",
+            "additionalProperties": false,
+            "required": [
+              "limit",
+              "used"
+            ],
+            "properties": {
+              "limit": {
+                "type": "integer",
+                "nullable": true,
+                "minimum": 0,
+                "description": "The cap; null when there is no cap, 0 when nothing is granted."
+              },
+              "used": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "How much is in use now. It can exceed `limit` when the cap was lowered."
+              }
+            }
+          },
+          "devicesPerSeat": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "description": "Computers each seat may publish from; null when the plan sets no cap, 0 when it grants none."
+          },
+          "aiAppDailyItems": {
+            "type": "object",
+            "description": "A per-UTC-day cap, how much of it is used today, and when the count resets.",
+            "additionalProperties": false,
+            "required": [
+              "limit",
+              "used",
+              "resetsAt"
+            ],
+            "properties": {
+              "limit": {
+                "type": "integer",
+                "nullable": true,
+                "minimum": 0,
+                "description": "The cap per UTC day; null when there is no cap."
+              },
+              "used": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "How much was used since 00:00 UTC today."
+              },
+              "resetsAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When the count resets, the next 00:00 UTC."
+              }
+            }
+          },
+          "mediaPendingPerPerson": {
+            "type": "object",
+            "description": "A cap and how much of it is in use.",
+            "additionalProperties": false,
+            "required": [
+              "limit",
+              "used"
+            ],
+            "properties": {
+              "limit": {
+                "type": "integer",
+                "nullable": true,
+                "minimum": 0,
+                "description": "The cap; null when there is no cap, 0 when nothing is granted."
+              },
+              "used": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "How much is in use now. It can exceed `limit` when the cap was lowered."
+              }
+            }
+          },
+          "mediaPendingPerClient": {
+            "allOf": [
+              {
+                "type": "object",
+                "description": "A cap and how much of it is in use.",
+                "additionalProperties": false,
+                "required": [
+                  "limit",
+                  "used"
+                ],
+                "properties": {
+                  "limit": {
+                    "type": "integer",
+                    "nullable": true,
+                    "minimum": 0,
+                    "description": "The cap; null when there is no cap, 0 when nothing is granted."
+                  },
+                  "used": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "How much is in use now. It can exceed `limit` when the cap was lowered."
+                  }
+                }
+              }
+            ],
+            "nullable": true,
+            "description": "The cap on unfinished (`pending`) media uploads one AI app may hold in the organization for the caller, and how many it holds. Null when the call does not come from an AI app."
+          }
+        }
+      },
+      "EntitlementPlan": {
+        "type": "object",
+        "nullable": true,
+        "description": "The plan that entitles the organization; null when no active or trialing subscription does.",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The plan ID.",
+            "x-go-type": "uuid.UUID",
+            "x-go-type-import": {
+              "path": "github.com/gofrs/uuid"
+            },
+            "x-go-name": "ID"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "The plan's display name as the provider names it. Not limited to PlanName, which lists only some plans."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "trialing"
+            ],
+            "description": "The status of the subscription that entitles the organization."
+          }
+        }
+      },
+      "EntitlementPlatform": {
+        "type": "string",
+        "description": "A platform a plan can grant publishing to, spelled as a content item's `data.platform`.",
+        "enum": [
+          "linkedin",
+          "x",
+          "reddit",
+          "hn",
+          "slack",
+          "bluesky",
+          "github",
+          "blog"
+        ]
+      },
+      "EntitlementUsage": {
+        "type": "object",
+        "description": "A cap and how much of it is in use.",
+        "additionalProperties": false,
+        "required": [
+          "limit",
+          "used"
+        ],
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "description": "The cap; null when there is no cap, 0 when nothing is granted."
+          },
+          "used": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How much is in use now. It can exceed `limit` when the cap was lowered."
+          }
+        }
+      },
+      "EntitlementDailyUsage": {
+        "type": "object",
+        "description": "A per-UTC-day cap, how much of it is used today, and when the count resets.",
+        "additionalProperties": false,
+        "required": [
+          "limit",
+          "used",
+          "resetsAt"
+        ],
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "description": "The cap per UTC day; null when there is no cap."
+          },
+          "used": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How much was used since 00:00 UTC today."
+          },
+          "resetsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the count resets, the next 00:00 UTC."
+          }
+        }
       }
     }
   }

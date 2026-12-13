@@ -36,6 +36,8 @@ const config = require("./lib/config");
 const paths = require("./lib/paths");
 const { commandExists } = require("./lib/exec");
 const { writeGeneratedHelperFile } = require("./lib/generated-go-helpers");
+const generatedOutputs = require("./lib/generated-outputs");
+const { formatGoFile, requireGofmt } = require("./lib/gofmt");
 
 let oapiCodegenBinary = "oapi-codegen";
 
@@ -1804,6 +1806,8 @@ function checkPrerequisites() {
   }
 
   oapiCodegenBinary = resolved;
+  // Generated Go must be gofmt-clean as generated.
+  requireGofmt(logger);
 }
 
 /**
@@ -1817,8 +1821,8 @@ async function main() {
     process.chdir(paths.getProjectRoot());
 
     // Add Go bin to PATH
-    const goPath = process.env.GOPATH || `${process.env.HOME}/go`;
-    process.env.PATH = `${goPath}/bin:${process.env.PATH}`;
+    const goPath = process.env.GOPATH || `${process.env.HOME || process.env.USERPROFILE}/go`;
+    process.env.PATH = `${path.join(goPath, "bin")}${path.delimiter}${process.env.PATH}`;
 
     logger.header("🔧 Starting Go code generation...");
 
@@ -1859,6 +1863,14 @@ async function main() {
     // Generate Go models for all packages
     for (const pkg of schemaPackages) {
       await generateGoModels(pkg);
+    }
+
+    // A filtered run does not regenerate every package, so only a full run
+    // decides which output is orphaned.
+    if (!packageFilter) {
+      for (const dir of generatedOutputs.pruneOrphanedGoOutputs(paths.getProjectRoot())) {
+        logger.info(`Removed output of removed construct: ${dir}`);
+      }
     }
 
     // Summary

@@ -1,0 +1,13 @@
+id: 00000000-0000-0000-0000-000000000000
+status: pending_verification
+email: user@example.com
+clientName: my-client
+verification:
+  method: code
+  channel: email
+  attemptsRemaining: 5
+  resendsRemaining: 3
+  resendAvailableAt: "2026-01-01T00:00:00Z"
+expiresAt: "2026-01-01T01:00:00Z"
+createdAt: "2026-01-01T00:00:00Z"
+updatedAt: "2026-01-01T00:00:00Z"
