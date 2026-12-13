@@ -26,6 +26,7 @@ var featureNameTitles = map[FeatureName]string{
 	BlowhornPlatformBluesky:    "Blowhorn publishing to Bluesky",
 	BlowhornPlatformGitHub:     "Blowhorn publishing to GitHub",
 	BlowhornPlatformBlog:       "Blowhorn publishing to a blog",
+	SchedulesPerDay:            "Schedules created per day",
 }
 
 // Title is the feature's name in human terms, for a sentence a person reads

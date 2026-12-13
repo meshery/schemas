@@ -336,7 +336,7 @@ type Schedule struct {
 	// DryRun Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.
 	DryRun *bool `db:"dry_run" json:"dryRun,omitempty" yaml:"dryRun,omitempty"`
 
-	// CreatedByClient OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created.
+	// CreatedByClient OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client.
 	CreatedByClient *string `db:"created_by_client" json:"createdByClient,omitempty" yaml:"createdByClient,omitempty"`
 
 	// LastOutcome The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
@@ -363,8 +363,8 @@ type ScheduleLastOutcome string
 // that act on an audience the person did not queue content for: an
 // action mapped to an empty list is always ad-hoc, and an action mapped
 // to argument names is ad-hoc when `args` carries any of them. A server
-// validates a write against these maps, and an AI app's ad-hoc write
-// that is not a dry run follows the approval rule (createSchedule).
+// validates a write against these maps, and a live ad-hoc write (not a dry
+// run) follows the approval rule (createSchedule).
 type ScheduleAction string
 
 // ScheduleArgs The action's own options, in camelCase; the posting client maps
@@ -792,8 +792,8 @@ type SchedulePayload struct {
 	// that act on an audience the person did not queue content for: an
 	// action mapped to an empty list is always ad-hoc, and an action mapped
 	// to argument names is ad-hoc when `args` carries any of them. A server
-	// validates a write against these maps, and an AI app's ad-hoc write
-	// that is not a dry run follows the approval rule (createSchedule).
+	// validates a write against these maps, and a live ad-hoc write (not a dry
+	// run) follows the approval rule (createSchedule).
 	Action ScheduleAction `json:"action" yaml:"action"`
 
 	// DryRun `true` makes every run a rehearsal: the posting client walks the

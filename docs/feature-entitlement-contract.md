@@ -16,7 +16,7 @@ which kind it is.
 
 | Kind | Reading | Examples |
 | --- | --- | --- |
-| Cap | `quantity` is the maximum. `999999999999` is the unlimited sentinel. | `ComponentsInDesign`, `BlowhornProfiles`, `BlowhornDevicesPerSeat` |
+| Cap | `quantity` is the maximum. `999999999999` is the unlimited sentinel. | `ComponentsInDesign`, `BlowhornProfiles`, `BlowhornDevicesPerSeat`, `SchedulesPerDay` |
 | Capability | Any `quantity` greater than `0` grants it. `0` refuses it. | `BlowhornBrowserAutomation`, `BlowhornScheduler`, every `BlowhornPlatform*` |
 
 Two rules hold for both kinds:
@@ -49,6 +49,19 @@ flag column is the name `outbox/entitlement.py` maps each value to.
 | `BlowhornPlatformBluesky` | Capability | `platforms` (`bluesky`) |
 | `BlowhornPlatformGitHub` | Capability | `platforms` (`github`) |
 | `BlowhornPlatformBlog` | Capability | `platforms` (`blog`) |
+
+## The daily schedule limit
+
+`SchedulesPerDay` ("Schedules created per day") is a cap: the most schedules an
+organization may create in one UTC day. A server counts every create in the
+organization since UTC midnight, deleted schedules included, whoever made it,
+and refuses the next create with `429` once the count reaches `quantity`; no
+permission key lifts it, an Organization Admin's included. An organization
+whose plan does not list the feature gets the plan-miss refusal below, since a
+feature a plan does not list is not granted. A quantity limit is an
+entitlement set by the subscription plan, never a permission key: no key
+exists to tell levels of consumption apart. The schedule `429` is described in
+[schedule-contract.md](schedule-contract.md).
 
 ## Consumers
 

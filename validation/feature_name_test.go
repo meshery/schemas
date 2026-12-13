@@ -56,6 +56,12 @@ var blowhornFeatureNames = []string{
 	"BlowhornPlatformBlog",
 }
 
+// scheduleFeatureNames are caps meshery-cloud enforces itself; the posting
+// client does not read them.
+var scheduleFeatureNames = []string{
+	"SchedulesPerDay",
+}
+
 func featureNameSchema(t *testing.T) any {
 	t.Helper()
 
@@ -70,9 +76,10 @@ func featureNameSchema(t *testing.T) any {
 func TestFeatureNameEnumKeepsPublishedValuesAndCarriesBlowhornSet(t *testing.T) {
 	got := stringSliceOf(mustLookup(t, featureNameSchema(t), "enum"))
 
-	want := make([]string, 0, len(publishedFeatureNames)+len(blowhornFeatureNames))
+	want := make([]string, 0, len(publishedFeatureNames)+len(blowhornFeatureNames)+len(scheduleFeatureNames))
 	want = append(want, publishedFeatureNames...)
 	want = append(want, blowhornFeatureNames...)
+	want = append(want, scheduleFeatureNames...)
 
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Errorf("FeatureName enum = %v, want %v in that order. Published values keep "+
