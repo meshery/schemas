@@ -1050,7 +1050,7 @@ const ScheduleSchema: Record<string, unknown> = {
                           },
                           "createdByClient": {
                             "type": "string",
-                            "description": "OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created.\n",
+                            "description": "OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client.\n",
                             "maxLength": 255,
                             "x-oapi-codegen-extra-tags": {
                               "db": "created_by_client",
@@ -1346,7 +1346,7 @@ const ScheduleSchema: Record<string, unknown> = {
           "expose": true,
           "title": "Create a schedule",
           "scope": "schedule:write",
-          "description": "Creates a schedule: one action that a signed-in desktop app of the organization runs when it is due. Send `name`, `action` (`post`, `invite`, `connect`, `accept`, `withdraw`, `reconcile`, `follow`, `comment`, `analytics`, `report` or `watch`) and `params`: `profile` (required unless the action is `report`), `platform` (omit for every platform the action supports) and `args`, the action's own options; a key the action does not accept, a platform it does not run on, or `params.rowNumber` answers 400. For a one-time run leave `recurrence` empty and set `runAt`; a `runAt` of now runs as soon as a desktop app of the organization picks it up, usually within about a minute, while one is online and the organization is not paused or stopped. For a recurring run set `recurrence` (`hourly`, `daily`, `weekly`, `monthly` or `every:<minutes>`) and `timezone`. Set `dryRun` to true to rehearse the action without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. A `post` schedule posts every approved, due queue item of its profile and platform; `targetType` and `targetId` are stored but not acted on until the desktop app supports a `content_item` target. When the organization's plan has publish approval, an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 for an AI app: a person creates it in the app. Send an `Idempotency-Key` so a retry is safe: the same key with the same request returns the first result, and with a different request answers 422. A `reddit`, `all` or platformless `watch` needs `platforms:read`, else 403. A per-organization daily limit on schedules created by AI apps answers 429. Follow a run with `getScheduleById`: `status`, `lastOutcome`, `lastError` and `lastOutcomeEventId`. An `X-Current-Orgid` that is not a UUID answers 400."
+          "description": "Creates a schedule: one action that a signed-in desktop app of the organization runs when it is due. Send `name`, `action` (`post`, `invite`, `connect`, `accept`, `withdraw`, `reconcile`, `follow`, `comment`, `analytics`, `report` or `watch`) and `params`: `profile` (required unless the action is `report`), `platform` (omit for every platform the action supports) and `args`, the action's own options; a key the action does not accept, a platform it does not run on, or `params.rowNumber` answers 400. For a one-time run leave `recurrence` empty and set `runAt`; a `runAt` of now runs as soon as a desktop app of the organization picks it up, usually within about a minute, while one is online and the organization is not paused or stopped. For a recurring run set `recurrence` (`hourly`, `daily`, `weekly`, `monthly` or `every:<minutes>`) and `timezone`. Set `dryRun` to true to rehearse the action without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. A `post` schedule posts every approved, due queue item of its profile and platform; `targetType` and `targetId` are stored but not acted on until the desktop app supports a `content_item` target. When the organization's plan has publish approval, a write that arms a live ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, a `post` with `args.amplify`; not a dry run) answers 403 without the key Decide Content Item Approvals. An `Idempotency-Key` makes a retry safe: the same request returns the first result, a different one 422. A `reddit`, `all` or platformless `watch` needs `platforms:read`, else 403. The plan's SchedulesPerDay quantity reached (every create since UTC midnight counts, deleted included) answers 429. Follow a run with `getScheduleById`: `status`, `lastOutcome`, `lastError` and `lastOutcomeEventId`. An `X-Current-Orgid` that is not a UUID answers 400."
         },
         "parameters": [
           {
@@ -1373,7 +1373,7 @@ const ScheduleSchema: Record<string, unknown> = {
             }
           }
         ],
-        "description": "Creates a schedule in the organization of the authenticated session,\nowned by the session user (`createdBy`). `status` accepts only\n`pending`, `scheduled` and `cancelled`; omitted, the server picks\n`scheduled` when the schedule has a due time and `pending` otherwise.\n`nextRunAt` defaults to `runAt`. A `targetId` must name a live\nresource of `targetType` in the organization, else 400. Send\n`paused: true` to create the schedule already paused. `visibility`\ndefaults to `public`. `createdByClient` is set from the access\ntoken's OAuth client.\n`params.rowNumber` is assigned by the server in the same transaction\nas the insert: one more than the highest row number the\norganization's schedules have used, counting soft-deleted schedules,\nso concurrent creates never receive the same number. A payload that\ncarries `params.rowNumber` is refused with 400. `action`, `params`\nand the action's `args` are validated against the schedulable\ncommands (`ScheduleAction` and the `x-args-schema` and `x-platforms`\nmaps on it): an unknown action, an argument the action does not\naccept, a missing required argument, a platform the action does not\nrun on, a missing `params.profile` (unless the action is `report`),\na profile list or `all` for an action that acts as one profile, and\n`args.subreddit` or `args.window` unless `platform` is `reddit`, and\n`args.window` unless `args.sort` is `top` are each refused with 400,\nso a schedule the posting client would skip as invalid is never\nstored.\nApproval: when the organization's plan has publish approval, a write\nby an AI app (an OAuth client) that stores an ad-hoc engagement\nschedule (`ScheduleAction` `x-ad-hoc`) with `dryRun` false is refused\nwith 403 and nothing is stored; a person's write, and any write when\nthe plan has no publish approval, is stored. A per-organization daily\nlimit on the schedules created by AI apps (counted by\n`createdByClient`) answers 429.\nA `watch` whose `platform` is `reddit`, `all` or omitted also needs the Read\nReddit key (scope `platforms:read`) of the writer, for an AI app and a\nperson alike and for a dry run too; without it the write answers 403\nand nothing is stored. `args.redditConsent` is deprecated and ignored.\nThe optional `Idempotency-Key` header makes the create safe to\nretry: within 24 hours the same key with the same request hash\nreturns the first response without creating another schedule, and\nthe same key with a different request hash answers 422 and creates\nnothing. A retry with the same key that arrives while the first request\nwith that key is still being processed answers 409 and creates nothing.\nOnce the first request has finished without a 5xx, a retry receives the\nstored response; after a 5xx, a retry is processed as new.\n",
+        "description": "Creates a schedule in the organization of the authenticated session,\nowned by the session user (`createdBy`). `status` accepts only\n`pending`, `scheduled` and `cancelled`; omitted, the server picks\n`scheduled` when the schedule has a due time and `pending` otherwise.\n`nextRunAt` defaults to `runAt`. A `targetId` must name a live\nresource of `targetType` in the organization, else 400. Send\n`paused: true` to create the schedule already paused. `visibility`\ndefaults to `public`. `createdByClient` is set from the access\ntoken's OAuth client; it records provenance only and decides nothing.\n`params.rowNumber` is assigned by the server in the same transaction\nas the insert: one more than the highest row number the\norganization's schedules have used, counting soft-deleted schedules,\nso concurrent creates never receive the same number. A payload that\ncarries `params.rowNumber` is refused with 400. `action`, `params`\nand the action's `args` are validated against the schedulable\ncommands (`ScheduleAction` and the `x-args-schema` and `x-platforms`\nmaps on it): an unknown action, an argument the action does not\naccept, a missing required argument, a platform the action does not\nrun on, a missing `params.profile` (unless the action is `report`),\na profile list or `all` for an action that acts as one profile, and\n`args.subreddit` or `args.window` unless `platform` is `reddit`, and\n`args.window` unless `args.sort` is `top` are each refused with 400,\nso a schedule the posting client would skip as invalid is never\nstored.\nApproval: when the organization's plan has publish approval, a write\nthat stores a live ad-hoc engagement schedule (`ScheduleAction`\n`x-ad-hoc`) with `dryRun` false is refused with 403 and nothing is\nstored unless the caller holds the Decide Content Item Approvals key;\na token's scopes narrow the key like any other, so a token whose\nscopes do not carry it does not hold it. Any write when the plan has\nno publish approval, and any dry run, is stored. The daily limit is a\nplan entitlement, not a permission: `SchedulesPerDay` is the\nmost schedules the organization may create per UTC day, counting\nevery create since UTC midnight, deleted schedules included, whoever\nmade it. At the quantity a create answers 429 for any caller, and no\nkey lifts it.\nA `watch` whose `platform` is `reddit`, `all` or omitted also needs the Read\nReddit key (scope `platforms:read`) of the writer, for every caller\nand for a dry run too; without it the write answers 403\nand nothing is stored. `args.redditConsent` is deprecated and ignored.\nThe optional `Idempotency-Key` header makes the create safe to\nretry: within 24 hours the same key with the same request hash\nreturns the first response without creating another schedule, and\nthe same key with a different request hash answers 422 and creates\nnothing. A retry with the same key that arrives while the first request\nwith that key is still being processed answers 409 and creates nothing.\nOnce the first request has finished without a 5xx, a retry receives the\nstored response; after a 5xx, a retry is processed as new.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -1419,7 +1419,7 @@ const ScheduleSchema: Record<string, unknown> = {
                   },
                   "action": {
                     "type": "string",
-                    "description": "The command the posting client runs when it holds the schedule's\nclaim: one of its schedulable commands. Commands that are not here\n(unfollow, find, star, send, session checks, sign-in) cannot be\nscheduled. Three maps keyed by action carry the rest of the\ncontract as data: `x-args-schema` names the component schema of the\naction's `args` (the keys it accepts, their types and the ones it\nrequires), `x-platforms` lists the platforms it may run on (`all`\namong them where it may run on every platform it supports), and\n`x-multi-profile` lists the actions whose `params.profile` may be a\ncomma-separated list or `all`; every other action acts as one\nprofile. `x-ad-hoc` marks the ad-hoc engagement schedules, the ones\nthat act on an audience the person did not queue content for: an\naction mapped to an empty list is always ad-hoc, and an action mapped\nto argument names is ad-hoc when `args` carries any of them. A server\nvalidates a write against these maps, and an AI app's ad-hoc write\nthat is not a dry run follows the approval rule (createSchedule).\n",
+                    "description": "The command the posting client runs when it holds the schedule's\nclaim: one of its schedulable commands. Commands that are not here\n(unfollow, find, star, send, session checks, sign-in) cannot be\nscheduled. Three maps keyed by action carry the rest of the\ncontract as data: `x-args-schema` names the component schema of the\naction's `args` (the keys it accepts, their types and the ones it\nrequires), `x-platforms` lists the platforms it may run on (`all`\namong them where it may run on every platform it supports), and\n`x-multi-profile` lists the actions whose `params.profile` may be a\ncomma-separated list or `all`; every other action acts as one\nprofile. `x-ad-hoc` marks the ad-hoc engagement schedules, the ones\nthat act on an audience the person did not queue content for: an\naction mapped to an empty list is always ad-hoc, and an action mapped\nto argument names is ad-hoc when `args` carries any of them. A server\nvalidates a write against these maps, and a live ad-hoc write (not a dry\nrun) follows the approval rule (createSchedule).\n",
                     "enum": [
                       "post",
                       "invite",
@@ -2844,7 +2844,7 @@ const ScheduleSchema: Record<string, unknown> = {
                     },
                     "createdByClient": {
                       "type": "string",
-                      "description": "OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created.\n",
+                      "description": "OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client.\n",
                       "maxLength": 255,
                       "x-oapi-codegen-extra-tags": {
                         "db": "created_by_client",
@@ -2912,8 +2912,117 @@ const ScheduleSchema: Record<string, unknown> = {
             }
           },
           "403": {
-            "description": "Forbidden",
+            "description": "Forbidden - the caller lacks the Create schedule key; or the plan has publish approval and the write arms a live ad-hoc engagement schedule (`dryRun` false) for a caller without the Decide Content Item Approvals key (narrowed by a token's scopes); or a `watch` on `reddit`, `all` or no platform needs the Read Reddit key the caller lacks. Nothing is stored. When the organization's plan does not list `SchedulesPerDay`, the refusal is a plan miss: a `MeshkitError` body that carries `planRequirement`.",
             "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
               "text/plain": {
                 "schema": {
                   "type": "string"
@@ -4104,7 +4213,7 @@ const ScheduleSchema: Record<string, unknown> = {
                     },
                     "createdByClient": {
                       "type": "string",
-                      "description": "OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created.\n",
+                      "description": "OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client.\n",
                       "maxLength": 255,
                       "x-oapi-codegen-extra-tags": {
                         "db": "created_by_client",
@@ -4397,9 +4506,9 @@ const ScheduleSchema: Record<string, unknown> = {
           "title": "Change, pause, cancel or re-run a schedule",
           "scope": "schedule:write",
           "destructive": true,
-          "description": "Changes the schedule with the given ID. Send `name` and `action` on every call; any other field you omit keeps its stored value. Send `expectedUpdatedAt` with the `updatedAt` of your latest read: a stale value answers 412 and changes nothing. `params`, when sent, replaces the stored params as a whole, so send `profile`, `platform` and `args` together; never send `params.rowNumber`, which the server keeps (sending it answers 400). Pause or resume the schedule with `paused` (and an optional `pauseReason`). Cancel it with `status` `cancelled`: it is never claimed again, a run already in progress finishes, and it stays readable; cancelling needs the Cancel schedule permission. Run a schedule again now with `status` `scheduled`, `nextRunAt` now and `retryCount` 0; a desktop app of the organization usually picks it up within about a minute. Set `dryRun` to rehearse runs without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. When the organization's plan has publish approval, a change that leaves an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 for an AI app when the write adds or re-arms engagement (it changes `action`, `params`, `dryRun`, `runAt` or `nextRunAt`, or sets `status` scheduled or pending, `paused` false or `enabled` true); a write that only cancels, pauses or disables is never refused for approval. A change that adds or re-arms a `watch` on `reddit`, `all` or no platform (the same writes) also needs the Read Reddit permission (scope `platforms:read`) and answers 403 without it. An `X-Current-Orgid` that is not a UUID answers 400."
+          "description": "Changes the schedule with the given ID. Send `name` and `action` on every call; any other field you omit keeps its stored value. Send `expectedUpdatedAt` with the `updatedAt` of your latest read: a stale value answers 412 and changes nothing. `params`, when sent, replaces the stored params as a whole, so send `profile`, `platform` and `args` together; never send `params.rowNumber`, which the server keeps (sending it answers 400). Pause or resume the schedule with `paused` (and an optional `pauseReason`). Cancel it with `status` `cancelled`: it is never claimed again, a run already in progress finishes, and it stays readable; cancelling needs the Cancel schedule permission. Run a schedule again now with `status` `scheduled`, `nextRunAt` now and `retryCount` 0; a desktop app of the organization usually picks it up within about a minute. Set `dryRun` to rehearse runs without acting on any platform. `posture` and `visibility` are schedule fields, never args; a server that does not store them yet answers 400, so retry without them. When the organization's plan has publish approval, a change that leaves an ad-hoc engagement schedule (`follow`, `invite`, `connect`, `accept`, a `comment` with `args.message`, or a `post` with `args.amplify`) that is not a dry run answers 403 unless the caller holds Decide Content Item Approvals (a token's scopes narrow it) when the write adds or re-arms engagement (it changes `action`, `params`, `dryRun`, `runAt` or `nextRunAt`, or sets `status` scheduled or pending, `paused` false or `enabled` true); a write that only cancels, pauses or disables is never refused for approval. A change that adds or re-arms a `watch` on `reddit`, `all` or no platform (the same writes) also needs the Read Reddit permission (scope `platforms:read`) and answers 403 without it. An `X-Current-Orgid` that is not a UUID answers 400."
         },
-        "description": "Updates the client-settable fields present in the payload; an\nomitted optional field keeps its stored value, and `null` clears a\nnullable one (`workspaceId`, `runAt`, `nextRunAt`, and `targetType`\nwith `targetId`). `name` and `action` are sent on every update.\n`params`, when present, replaces the stored params as a whole except\n`params.rowNumber`, which the server keeps; a payload that carries\n`params.rowNumber` is refused with 400. `action`, `params` and the\naction's `args` are validated as on create. `status` accepts only\n`pending`, `scheduled` and `cancelled`. A write that moves a\nschedule into `cancelled` also requires the Cancel schedule key\n(403 otherwise, and nothing is written); it clears `nextRunAt`, the\nschedule is never claimed again while it stays cancelled, and a\nclaim already held runs to its release, which leaves the schedule\n`cancelled`. Re-arm a cancelled or finished schedule with `status`\n`scheduled` and a `nextRunAt` (and `retryCount` 0). Pause or resume\nthe schedule by setting `paused` (with an optional `pauseReason`);\nthe server then records `pausedAt` and `pausedBy`. Pausing a paused\nschedule keeps its original `pausedAt`; omitting `paused` leaves the\npause unchanged.\nA write that leaves a `watch` on `platform` `reddit`, `all` or omitted and\nadds or re-arms it also needs the Read Reddit key (scope\n`platforms:read`) of the writer, for an AI app and a person alike and\nfor a dry run too: it changes `action`, `params`, `dryRun`, `runAt` or\n`nextRunAt`, or sets `status` scheduled or pending, `paused` false or\n`enabled` true. Without the key it answers 403 and nothing is written.\nA write that only cancels, pauses or disables never needs it.\nApproval: when the organization's plan has publish approval, a write\nby an AI app that leaves the schedule an ad-hoc engagement schedule\nwith `dryRun` false is refused with 403 and nothing is written, but\nonly when the write adds or re-arms engagement: it changes `action`,\n`params`, `dryRun`, `runAt` or `nextRunAt`, or sets `status`\nscheduled or pending, `paused` false or `enabled` true. A write that\nonly cancels (`status` cancelled, guarded by Cancel schedule), pauses\n(`paused` true) or disables (`enabled` false) is never refused for\napproval.\nTwo preconditions make the write conditional, and either may be\nsent: the optional `If-Match` header carries the entity tag the\nschedule had when it was read, and the optional `expectedUpdatedAt`\nbody field carries its `updatedAt`. When the one sent no longer\nmatches, the request is refused with 412 and nothing is written.\nWithout either the write is unconditional. A tool sends\n`expectedUpdatedAt`; `If-Match` is for HTTP clients that read the\n`ETag` header.\n",
+        "description": "Updates the client-settable fields present in the payload; an\nomitted optional field keeps its stored value, and `null` clears a\nnullable one (`workspaceId`, `runAt`, `nextRunAt`, and `targetType`\nwith `targetId`). `name` and `action` are sent on every update.\n`params`, when present, replaces the stored params as a whole except\n`params.rowNumber`, which the server keeps; a payload that carries\n`params.rowNumber` is refused with 400. `action`, `params` and the\naction's `args` are validated as on create. `status` accepts only\n`pending`, `scheduled` and `cancelled`. A write that moves a\nschedule into `cancelled` also requires the Cancel schedule key\n(403 otherwise, and nothing is written); it clears `nextRunAt`, the\nschedule is never claimed again while it stays cancelled, and a\nclaim already held runs to its release, which leaves the schedule\n`cancelled`. Re-arm a cancelled or finished schedule with `status`\n`scheduled` and a `nextRunAt` (and `retryCount` 0). Pause or resume\nthe schedule by setting `paused` (with an optional `pauseReason`);\nthe server then records `pausedAt` and `pausedBy`. Pausing a paused\nschedule keeps its original `pausedAt`; omitting `paused` leaves the\npause unchanged.\nA write that leaves a `watch` on `platform` `reddit`, `all` or omitted and\nadds or re-arms it also needs the Read Reddit key (scope\n`platforms:read`) of the writer, for every caller and\nfor a dry run too: it changes `action`, `params`, `dryRun`, `runAt` or\n`nextRunAt`, or sets `status` scheduled or pending, `paused` false or\n`enabled` true. Without the key it answers 403 and nothing is written.\nA write that only cancels, pauses or disables never needs it.\nApproval: when the organization's plan has publish approval, a write\nthat leaves the schedule a live ad-hoc engagement schedule with\n`dryRun` false is refused with 403 and nothing is written unless the\ncaller holds the Decide Content Item Approvals key (narrowed by a\ntoken's scopes), but\nonly when the write adds or re-arms engagement: it changes `action`,\n`params`, `dryRun`, `runAt` or `nextRunAt`, or sets `status`\nscheduled or pending, `paused` false or `enabled` true. A write that\nonly cancels (`status` cancelled, guarded by Cancel schedule), pauses\n(`paused` true) or disables (`enabled` false) is never refused for\napproval.\nTwo preconditions make the write conditional, and either may be\nsent: the optional `If-Match` header carries the entity tag the\nschedule had when it was read, and the optional `expectedUpdatedAt`\nbody field carries its `updatedAt`. When the one sent no longer\nmatches, the request is refused with 412 and nothing is written.\nWithout either the write is unconditional. A tool sends\n`expectedUpdatedAt`; `If-Match` is for HTTP clients that read the\n`ETag` header.\n",
         "parameters": [
           {
             "name": "scheduleId",
@@ -4484,7 +4593,7 @@ const ScheduleSchema: Record<string, unknown> = {
                   },
                   "action": {
                     "type": "string",
-                    "description": "The command the posting client runs when it holds the schedule's\nclaim: one of its schedulable commands. Commands that are not here\n(unfollow, find, star, send, session checks, sign-in) cannot be\nscheduled. Three maps keyed by action carry the rest of the\ncontract as data: `x-args-schema` names the component schema of the\naction's `args` (the keys it accepts, their types and the ones it\nrequires), `x-platforms` lists the platforms it may run on (`all`\namong them where it may run on every platform it supports), and\n`x-multi-profile` lists the actions whose `params.profile` may be a\ncomma-separated list or `all`; every other action acts as one\nprofile. `x-ad-hoc` marks the ad-hoc engagement schedules, the ones\nthat act on an audience the person did not queue content for: an\naction mapped to an empty list is always ad-hoc, and an action mapped\nto argument names is ad-hoc when `args` carries any of them. A server\nvalidates a write against these maps, and an AI app's ad-hoc write\nthat is not a dry run follows the approval rule (createSchedule).\n",
+                    "description": "The command the posting client runs when it holds the schedule's\nclaim: one of its schedulable commands. Commands that are not here\n(unfollow, find, star, send, session checks, sign-in) cannot be\nscheduled. Three maps keyed by action carry the rest of the\ncontract as data: `x-args-schema` names the component schema of the\naction's `args` (the keys it accepts, their types and the ones it\nrequires), `x-platforms` lists the platforms it may run on (`all`\namong them where it may run on every platform it supports), and\n`x-multi-profile` lists the actions whose `params.profile` may be a\ncomma-separated list or `all`; every other action acts as one\nprofile. `x-ad-hoc` marks the ad-hoc engagement schedules, the ones\nthat act on an audience the person did not queue content for: an\naction mapped to an empty list is always ad-hoc, and an action mapped\nto argument names is ad-hoc when `args` carries any of them. A server\nvalidates a write against these maps, and a live ad-hoc write (not a dry\nrun) follows the approval rule (createSchedule).\n",
                     "enum": [
                       "post",
                       "invite",
@@ -5909,7 +6018,7 @@ const ScheduleSchema: Record<string, unknown> = {
                     },
                     "createdByClient": {
                       "type": "string",
-                      "description": "OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created.\n",
+                      "description": "OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client.\n",
                       "maxLength": 255,
                       "x-oapi-codegen-extra-tags": {
                         "db": "created_by_client",
@@ -5977,7 +6086,7 @@ const ScheduleSchema: Record<string, unknown> = {
             }
           },
           "403": {
-            "description": "Forbidden",
+            "description": "Forbidden - the caller lacks the Edit schedule key; or the plan has publish approval and the write arms a live ad-hoc engagement schedule (`dryRun` false) for a caller without the Decide Content Item Approvals key (narrowed by a token's scopes); or a write that cancels needs the Cancel schedule key, or a `watch` write needs the Read Reddit key the caller lacks. Nothing is written.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -7390,7 +7499,7 @@ const ScheduleSchema: Record<string, unknown> = {
                           },
                           "createdByClient": {
                             "type": "string",
-                            "description": "OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created.\n",
+                            "description": "OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client.\n",
                             "maxLength": 255,
                             "x-oapi-codegen-extra-tags": {
                               "db": "created_by_client",
@@ -8530,7 +8639,7 @@ const ScheduleSchema: Record<string, unknown> = {
                     },
                     "createdByClient": {
                       "type": "string",
-                      "description": "OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created.\n",
+                      "description": "OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client.\n",
                       "maxLength": 255,
                       "x-oapi-codegen-extra-tags": {
                         "db": "created_by_client",
@@ -10695,7 +10804,7 @@ const ScheduleSchema: Record<string, unknown> = {
           },
           "createdByClient": {
             "type": "string",
-            "description": "OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created.\n",
+            "description": "OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client.\n",
             "maxLength": 255,
             "x-oapi-codegen-extra-tags": {
               "db": "created_by_client",
@@ -10817,7 +10926,7 @@ const ScheduleSchema: Record<string, unknown> = {
       },
       "ScheduleAction": {
         "type": "string",
-        "description": "The command the posting client runs when it holds the schedule's\nclaim: one of its schedulable commands. Commands that are not here\n(unfollow, find, star, send, session checks, sign-in) cannot be\nscheduled. Three maps keyed by action carry the rest of the\ncontract as data: `x-args-schema` names the component schema of the\naction's `args` (the keys it accepts, their types and the ones it\nrequires), `x-platforms` lists the platforms it may run on (`all`\namong them where it may run on every platform it supports), and\n`x-multi-profile` lists the actions whose `params.profile` may be a\ncomma-separated list or `all`; every other action acts as one\nprofile. `x-ad-hoc` marks the ad-hoc engagement schedules, the ones\nthat act on an audience the person did not queue content for: an\naction mapped to an empty list is always ad-hoc, and an action mapped\nto argument names is ad-hoc when `args` carries any of them. A server\nvalidates a write against these maps, and an AI app's ad-hoc write\nthat is not a dry run follows the approval rule (createSchedule).\n",
+        "description": "The command the posting client runs when it holds the schedule's\nclaim: one of its schedulable commands. Commands that are not here\n(unfollow, find, star, send, session checks, sign-in) cannot be\nscheduled. Three maps keyed by action carry the rest of the\ncontract as data: `x-args-schema` names the component schema of the\naction's `args` (the keys it accepts, their types and the ones it\nrequires), `x-platforms` lists the platforms it may run on (`all`\namong them where it may run on every platform it supports), and\n`x-multi-profile` lists the actions whose `params.profile` may be a\ncomma-separated list or `all`; every other action acts as one\nprofile. `x-ad-hoc` marks the ad-hoc engagement schedules, the ones\nthat act on an audience the person did not queue content for: an\naction mapped to an empty list is always ad-hoc, and an action mapped\nto argument names is ad-hoc when `args` carries any of them. A server\nvalidates a write against these maps, and a live ad-hoc write (not a dry\nrun) follows the approval rule (createSchedule).\n",
         "enum": [
           "post",
           "invite",
@@ -12085,7 +12194,7 @@ const ScheduleSchema: Record<string, unknown> = {
           },
           "action": {
             "type": "string",
-            "description": "The command the posting client runs when it holds the schedule's\nclaim: one of its schedulable commands. Commands that are not here\n(unfollow, find, star, send, session checks, sign-in) cannot be\nscheduled. Three maps keyed by action carry the rest of the\ncontract as data: `x-args-schema` names the component schema of the\naction's `args` (the keys it accepts, their types and the ones it\nrequires), `x-platforms` lists the platforms it may run on (`all`\namong them where it may run on every platform it supports), and\n`x-multi-profile` lists the actions whose `params.profile` may be a\ncomma-separated list or `all`; every other action acts as one\nprofile. `x-ad-hoc` marks the ad-hoc engagement schedules, the ones\nthat act on an audience the person did not queue content for: an\naction mapped to an empty list is always ad-hoc, and an action mapped\nto argument names is ad-hoc when `args` carries any of them. A server\nvalidates a write against these maps, and an AI app's ad-hoc write\nthat is not a dry run follows the approval rule (createSchedule).\n",
+            "description": "The command the posting client runs when it holds the schedule's\nclaim: one of its schedulable commands. Commands that are not here\n(unfollow, find, star, send, session checks, sign-in) cannot be\nscheduled. Three maps keyed by action carry the rest of the\ncontract as data: `x-args-schema` names the component schema of the\naction's `args` (the keys it accepts, their types and the ones it\nrequires), `x-platforms` lists the platforms it may run on (`all`\namong them where it may run on every platform it supports), and\n`x-multi-profile` lists the actions whose `params.profile` may be a\ncomma-separated list or `all`; every other action acts as one\nprofile. `x-ad-hoc` marks the ad-hoc engagement schedules, the ones\nthat act on an audience the person did not queue content for: an\naction mapped to an empty list is always ad-hoc, and an action mapped\nto argument names is ad-hoc when `args` carries any of them. A server\nvalidates a write against these maps, and a live ad-hoc write (not a dry\nrun) follows the approval rule (createSchedule).\n",
             "enum": [
               "post",
               "invite",
@@ -13522,7 +13631,7 @@ const ScheduleSchema: Record<string, unknown> = {
                 },
                 "createdByClient": {
                   "type": "string",
-                  "description": "OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created.\n",
+                  "description": "OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client.\n",
                   "maxLength": 255,
                   "x-oapi-codegen-extra-tags": {
                     "db": "created_by_client",

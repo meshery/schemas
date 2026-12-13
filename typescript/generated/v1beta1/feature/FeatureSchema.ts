@@ -259,7 +259,8 @@ const FeatureSchema: Record<string, unknown> = {
                           "BlowhornPlatformSlack",
                           "BlowhornPlatformBluesky",
                           "BlowhornPlatformGitHub",
-                          "BlowhornPlatformBlog"
+                          "BlowhornPlatformBlog",
+                          "SchedulesPerDay"
                         ],
                         "x-enumDescriptions": {
                           "ComponentsInDesign": "Maximum number of components in a single design; 999999999999 is unlimited.",
@@ -279,7 +280,8 @@ const FeatureSchema: Record<string, unknown> = {
                           "BlowhornPlatformSlack": "The client may publish to Slack; granted when quantity is greater than 0.",
                           "BlowhornPlatformBluesky": "The client may publish to Bluesky; granted when quantity is greater than 0.",
                           "BlowhornPlatformGitHub": "The client may publish to GitHub; granted when quantity is greater than 0.",
-                          "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0."
+                          "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0.",
+                          "SchedulesPerDay": "Maximum number of schedules an organization may create per UTC day, counting every create since UTC midnight (deleted schedules included) by whoever made it; 999999999999 is unlimited."
                         },
                         "x-enumTitles": {
                           "ComponentsInDesign": "Components per design",
@@ -299,7 +301,8 @@ const FeatureSchema: Record<string, unknown> = {
                           "BlowhornPlatformSlack": "Blowhorn publishing to Slack",
                           "BlowhornPlatformBluesky": "Blowhorn publishing to Bluesky",
                           "BlowhornPlatformGitHub": "Blowhorn publishing to GitHub",
-                          "BlowhornPlatformBlog": "Blowhorn publishing to a blog"
+                          "BlowhornPlatformBlog": "Blowhorn publishing to a blog",
+                          "SchedulesPerDay": "Schedules created per day"
                         }
                       },
                       "quantity": {
@@ -624,7 +627,8 @@ const FeatureSchema: Record<string, unknown> = {
                           "BlowhornPlatformSlack",
                           "BlowhornPlatformBluesky",
                           "BlowhornPlatformGitHub",
-                          "BlowhornPlatformBlog"
+                          "BlowhornPlatformBlog",
+                          "SchedulesPerDay"
                         ],
                         "x-enumDescriptions": {
                           "ComponentsInDesign": "Maximum number of components in a single design; 999999999999 is unlimited.",
@@ -644,7 +648,8 @@ const FeatureSchema: Record<string, unknown> = {
                           "BlowhornPlatformSlack": "The client may publish to Slack; granted when quantity is greater than 0.",
                           "BlowhornPlatformBluesky": "The client may publish to Bluesky; granted when quantity is greater than 0.",
                           "BlowhornPlatformGitHub": "The client may publish to GitHub; granted when quantity is greater than 0.",
-                          "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0."
+                          "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0.",
+                          "SchedulesPerDay": "Maximum number of schedules an organization may create per UTC day, counting every create since UTC midnight (deleted schedules included) by whoever made it; 999999999999 is unlimited."
                         },
                         "x-enumTitles": {
                           "ComponentsInDesign": "Components per design",
@@ -664,7 +669,8 @@ const FeatureSchema: Record<string, unknown> = {
                           "BlowhornPlatformSlack": "Blowhorn publishing to Slack",
                           "BlowhornPlatformBluesky": "Blowhorn publishing to Bluesky",
                           "BlowhornPlatformGitHub": "Blowhorn publishing to GitHub",
-                          "BlowhornPlatformBlog": "Blowhorn publishing to a blog"
+                          "BlowhornPlatformBlog": "Blowhorn publishing to a blog",
+                          "SchedulesPerDay": "Schedules created per day"
                         }
                       },
                       "quantity": {
@@ -1051,7 +1057,8 @@ const FeatureSchema: Record<string, unknown> = {
               "BlowhornPlatformSlack",
               "BlowhornPlatformBluesky",
               "BlowhornPlatformGitHub",
-              "BlowhornPlatformBlog"
+              "BlowhornPlatformBlog",
+              "SchedulesPerDay"
             ],
             "x-enumDescriptions": {
               "ComponentsInDesign": "Maximum number of components in a single design; 999999999999 is unlimited.",
@@ -1071,7 +1078,8 @@ const FeatureSchema: Record<string, unknown> = {
               "BlowhornPlatformSlack": "The client may publish to Slack; granted when quantity is greater than 0.",
               "BlowhornPlatformBluesky": "The client may publish to Bluesky; granted when quantity is greater than 0.",
               "BlowhornPlatformGitHub": "The client may publish to GitHub; granted when quantity is greater than 0.",
-              "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0."
+              "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0.",
+              "SchedulesPerDay": "Maximum number of schedules an organization may create per UTC day, counting every create since UTC midnight (deleted schedules included) by whoever made it; 999999999999 is unlimited."
             },
             "x-enumTitles": {
               "ComponentsInDesign": "Components per design",
@@ -1091,7 +1099,8 @@ const FeatureSchema: Record<string, unknown> = {
               "BlowhornPlatformSlack": "Blowhorn publishing to Slack",
               "BlowhornPlatformBluesky": "Blowhorn publishing to Bluesky",
               "BlowhornPlatformGitHub": "Blowhorn publishing to GitHub",
-              "BlowhornPlatformBlog": "Blowhorn publishing to a blog"
+              "BlowhornPlatformBlog": "Blowhorn publishing to a blog",
+              "SchedulesPerDay": "Schedules created per day"
             }
           },
           "quantity": {
@@ -1154,7 +1163,8 @@ const FeatureSchema: Record<string, unknown> = {
           "BlowhornPlatformSlack",
           "BlowhornPlatformBluesky",
           "BlowhornPlatformGitHub",
-          "BlowhornPlatformBlog"
+          "BlowhornPlatformBlog",
+          "SchedulesPerDay"
         ],
         "x-enumDescriptions": {
           "ComponentsInDesign": "Maximum number of components in a single design; 999999999999 is unlimited.",
@@ -1174,7 +1184,8 @@ const FeatureSchema: Record<string, unknown> = {
           "BlowhornPlatformSlack": "The client may publish to Slack; granted when quantity is greater than 0.",
           "BlowhornPlatformBluesky": "The client may publish to Bluesky; granted when quantity is greater than 0.",
           "BlowhornPlatformGitHub": "The client may publish to GitHub; granted when quantity is greater than 0.",
-          "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0."
+          "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0.",
+          "SchedulesPerDay": "Maximum number of schedules an organization may create per UTC day, counting every create since UTC midnight (deleted schedules included) by whoever made it; 999999999999 is unlimited."
         },
         "x-enumTitles": {
           "ComponentsInDesign": "Components per design",
@@ -1194,7 +1205,8 @@ const FeatureSchema: Record<string, unknown> = {
           "BlowhornPlatformSlack": "Blowhorn publishing to Slack",
           "BlowhornPlatformBluesky": "Blowhorn publishing to Bluesky",
           "BlowhornPlatformGitHub": "Blowhorn publishing to GitHub",
-          "BlowhornPlatformBlog": "Blowhorn publishing to a blog"
+          "BlowhornPlatformBlog": "Blowhorn publishing to a blog",
+          "SchedulesPerDay": "Schedules created per day"
         },
         "description": "Enumeration of feature names that can be granted by a plan. A feature is either a cap, where `quantity` is the maximum and 999999999999 denotes unlimited, or a capability, where any `quantity` greater than 0 grants it. A feature a plan does not list is not granted."
       },
@@ -1393,7 +1405,8 @@ const FeatureSchema: Record<string, unknown> = {
                 "BlowhornPlatformSlack",
                 "BlowhornPlatformBluesky",
                 "BlowhornPlatformGitHub",
-                "BlowhornPlatformBlog"
+                "BlowhornPlatformBlog",
+                "SchedulesPerDay"
               ],
               "x-enumDescriptions": {
                 "ComponentsInDesign": "Maximum number of components in a single design; 999999999999 is unlimited.",
@@ -1413,7 +1426,8 @@ const FeatureSchema: Record<string, unknown> = {
                 "BlowhornPlatformSlack": "The client may publish to Slack; granted when quantity is greater than 0.",
                 "BlowhornPlatformBluesky": "The client may publish to Bluesky; granted when quantity is greater than 0.",
                 "BlowhornPlatformGitHub": "The client may publish to GitHub; granted when quantity is greater than 0.",
-                "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0."
+                "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0.",
+                "SchedulesPerDay": "Maximum number of schedules an organization may create per UTC day, counting every create since UTC midnight (deleted schedules included) by whoever made it; 999999999999 is unlimited."
               },
               "x-enumTitles": {
                 "ComponentsInDesign": "Components per design",
@@ -1433,7 +1447,8 @@ const FeatureSchema: Record<string, unknown> = {
                 "BlowhornPlatformSlack": "Blowhorn publishing to Slack",
                 "BlowhornPlatformBluesky": "Blowhorn publishing to Bluesky",
                 "BlowhornPlatformGitHub": "Blowhorn publishing to GitHub",
-                "BlowhornPlatformBlog": "Blowhorn publishing to a blog"
+                "BlowhornPlatformBlog": "Blowhorn publishing to a blog",
+                "SchedulesPerDay": "Schedules created per day"
               }
             },
             "quantity": {

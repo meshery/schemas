@@ -3173,7 +3173,8 @@ export type GetFeaturesApiResponse = /** status 200 Features response */ {
     | "BlowhornPlatformSlack"
     | "BlowhornPlatformBluesky"
     | "BlowhornPlatformGitHub"
-    | "BlowhornPlatformBlog";
+    | "BlowhornPlatformBlog"
+    | "SchedulesPerDay";
   /** Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability. */
   quantity: number;
   /** Timestamp when the resource was created. */
@@ -3228,7 +3229,8 @@ export type GetFeaturesByOrganizationApiResponse = /** status 200 Features respo
     | "BlowhornPlatformSlack"
     | "BlowhornPlatformBluesky"
     | "BlowhornPlatformGitHub"
-    | "BlowhornPlatformBlog";
+    | "BlowhornPlatformBlog"
+    | "SchedulesPerDay";
   /** Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability. */
   quantity: number;
   /** Timestamp when the resource was created. */
@@ -23780,7 +23782,8 @@ export type GetProviderCapabilitiesApiResponse = /** status 200 The capabilities
         | "BlowhornPlatformSlack"
         | "BlowhornPlatformBluesky"
         | "BlowhornPlatformGitHub"
-        | "BlowhornPlatformBlog";
+        | "BlowhornPlatformBlog"
+        | "SchedulesPerDay";
       /** Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability. */
       quantity: number;
       /** Timestamp when the resource was created. */
@@ -24378,7 +24381,7 @@ export type ListSchedulesApiResponse = /** status 200 Schedules page */ {
     /** Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.
      */
     dryRun?: boolean;
-    /** OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created.
+    /** OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client.
      */
     createdByClient?: string;
     /** The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
@@ -24664,7 +24667,7 @@ export type CreateScheduleApiResponse = /** status 201 Schedule created */ {
   /** Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.
    */
   dryRun?: boolean;
-  /** OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created.
+  /** OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client.
    */
   createdByClient?: string;
   /** The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
@@ -24699,8 +24702,8 @@ export type CreateScheduleApiArg = {
         that act on an audience the person did not queue content for: an
         action mapped to an empty list is always ad-hoc, and an action mapped
         to argument names is ad-hoc when `args` carries any of them. A server
-        validates a write against these maps, and an AI app's ad-hoc write
-        that is not a dry run follows the approval rule (createSchedule).
+        validates a write against these maps, and a live ad-hoc write (not a dry
+        run) follows the approval rule (createSchedule).
          */
     action:
       | "post"
@@ -25158,7 +25161,7 @@ export type GetScheduleByIdApiResponse = /** status 200 Schedule response */ {
   /** Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.
    */
   dryRun?: boolean;
-  /** OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created.
+  /** OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client.
    */
   createdByClient?: string;
   /** The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
@@ -25424,7 +25427,7 @@ export type UpdateScheduleApiResponse = /** status 200 Schedule updated */ {
   /** Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.
    */
   dryRun?: boolean;
-  /** OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created.
+  /** OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client.
    */
   createdByClient?: string;
   /** The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
@@ -25461,8 +25464,8 @@ export type UpdateScheduleApiArg = {
         that act on an audience the person did not queue content for: an
         action mapped to an empty list is always ad-hoc, and an action mapped
         to argument names is ad-hoc when `args` carries any of them. A server
-        validates a write against these maps, and an AI app's ad-hoc write
-        that is not a dry run follows the approval rule (createSchedule).
+        validates a write against these maps, and a live ad-hoc write (not a dry
+        run) follows the approval rule (createSchedule).
          */
     action:
       | "post"
@@ -25933,7 +25936,7 @@ export type GetSchedulesOfWorkspaceApiResponse = /** status 200 Schedules page *
     /** Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.
      */
     dryRun?: boolean;
-    /** OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created.
+    /** OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client.
      */
     createdByClient?: string;
     /** The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
@@ -26217,7 +26220,7 @@ export type AssignScheduleToWorkspaceApiResponse = /** status 200 The linked sch
   /** Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.
    */
   dryRun?: boolean;
-  /** OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created.
+  /** OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client.
    */
   createdByClient?: string;
   /** The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
