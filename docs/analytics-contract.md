@@ -153,7 +153,8 @@ page is a contract a consumer cannot call. Cloud is to:
 - Port the activity result join from the posting client and share fixtures
   with it.
 - Compute the summary from the entitling subscriptions, the profile count, the
-  daily AI app count and the pending media counts.
+  organization's daily content item count and the calling member's pending media
+  uploads.
 
 ## Tests
 

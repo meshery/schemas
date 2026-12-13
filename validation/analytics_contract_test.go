@@ -308,9 +308,9 @@ func TestAnalyticsExamplePayloads(t *testing.T) {
 		})
 	}
 
-	// Edge cases a server answers: no entitling subscription, no cap.
+	// Edge case a server answers: no entitling subscription, so every limit is 0.
 	summary := schemaOf(t, loadSpec(t, "schemas/constructs/v1beta3/plan/api.yml"), "EntitlementSummary")
-	none := decodeExample(t, `{"organizationId":"11111111-1111-4111-8111-111111111111","plan":null,"platforms":[],"browserAutomation":false,"scheduler":false,"publishApprovalRequired":false,"profiles":{"limit":0,"used":1},"devicesPerSeat":null,"contentItemsPerDay":{"limit":null,"used":0,"resetsAt":"2026-12-02T00:00:00Z"},"mediaPendingPerMember":{"limit":null,"used":0}}`)
+	none := decodeExample(t, `{"organizationId":"11111111-1111-4111-8111-111111111111","plan":null,"platforms":[],"browserAutomation":false,"scheduler":false,"publishApprovalRequired":false,"profiles":{"limit":0,"used":1},"devicesPerSeat":null,"contentItemsPerDay":{"limit":0,"used":0,"resetsAt":"2026-12-02T00:00:00Z"},"mediaPendingPerMember":{"limit":0,"used":0}}`)
 	if err := summary.VisitJSON(none); err != nil {
 		t.Errorf("summary with no subscription refused: %v", err)
 	}

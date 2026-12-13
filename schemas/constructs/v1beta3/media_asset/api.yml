@@ -166,7 +166,18 @@ paths:
         "401":
           $ref: "#/components/responses/401"
         "403":
-          $ref: "#/components/responses/403"
+          description: >-
+            Forbidden - the caller lacks the Create Content Item key. Nothing
+            is recorded. When the organization's plan does not list
+            `PendingMediaUploadsPerMember`, the refusal is a plan miss: a
+            `MeshkitError` body that carries `planRequirement`.
+          content:
+            application/json:
+              schema:
+                $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+            text/plain:
+              schema:
+                type: string
         "404":
           $ref: "#/components/responses/404"
         "409":
