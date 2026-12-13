@@ -126,13 +126,15 @@ It needs neither View Events nor View Content Items.
 subscription), `platforms` (the platform capabilities its plan grants, spelled
 as `data.platform`), `browserAutomation`, `scheduler`,
 `publishApprovalRequired`, `profiles` (cap and count), `devicesPerSeat`,
-`aiAppDailyItems` (cap, today's count, `resetsAt`), `mediaPendingPerPerson`
-and `mediaPendingPerClient` (null unless an OAuth client calls). A `limit` of
+`contentItemsPerDay` (the plan's `ContentItemsPerDay` quantity, today's count
+of every create whoever made it, `resetsAt`) and `mediaPendingPerMember` (the
+plan's `PendingMediaUploadsPerMember` quantity and the caller's pending uploads
+whichever caller started them). A `limit` of
 null means no cap. Features are read as `getFeaturesByOrganization` reads them:
 absent means not granted (0), the larger of two quantities wins,
 `999999999999` is no cap. `publishApprovalRequired` is the answer the content
-item writes use for an AI app's write under an inherited policy; it stays
-false until a plan grants publish approval. The platforms are `Platform` values
+item writes use under an inherited policy for a writer without Decide Content
+Item Approvals; it stays false until a plan grants publish approval. The platforms are `Platform` values
 (`v1beta3/platform`), and every platform a `FeatureName` can grant is one of
 them (`TestEntitlementPlatformsCoverThePlatformFeatures`).
 

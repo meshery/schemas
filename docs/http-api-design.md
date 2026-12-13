@@ -508,8 +508,8 @@ scope is a keychain. Full contract:
   `updateContentItemFields`, `retractContentItem`) and the media asset uploads
   (`createMediaAsset`, `completeMediaAsset`) are the `x-mcp` writes
   (`content:write`). The content writes follow the two-gate rule (an item
-  posts once marked ready and not held; whether an AI app's write is held
-  follows the plan), never approve, and retract instead of deleting; see
+  posts once marked ready and not held; whether a write is held
+  follows the plan and the writer's key), never approve, and retract instead of deleting; see
   [`mcp-operation-contract.md`](mcp-operation-contract.md) and
   [`content-item-contract.md`](content-item-contract.md).
 - A merge that changes some fields of a resource and keeps the rest is a `PUT`

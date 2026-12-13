@@ -16,7 +16,7 @@ which kind it is.
 
 | Kind | Reading | Examples |
 | --- | --- | --- |
-| Cap | `quantity` is the maximum. `999999999999` is the unlimited sentinel. | `ComponentsInDesign`, `BlowhornProfiles`, `BlowhornDevicesPerSeat`, `SchedulesPerDay` |
+| Cap | `quantity` is the maximum. `999999999999` is the unlimited sentinel. | `ComponentsInDesign`, `BlowhornProfiles`, `BlowhornDevicesPerSeat`, `SchedulesPerDay`, `ContentItemsPerDay`, `PendingMediaUploadsPerMember` |
 | Capability | Any `quantity` greater than `0` grants it. `0` refuses it. | `BlowhornBrowserAutomation`, `BlowhornScheduler`, every `BlowhornPlatform*` |
 
 Two rules hold for both kinds:
@@ -62,6 +62,26 @@ feature a plan does not list is not granted. A quantity limit is an
 entitlement set by the subscription plan, never a permission key: no key
 exists to tell levels of consumption apart. The schedule `429` is described in
 [schedule-contract.md](schedule-contract.md).
+
+## The daily content item limit
+
+`ContentItemsPerDay` ("Content items created per day") is a cap: the most
+content items an organization may create in one UTC day. A server counts every
+create in the organization since UTC midnight, deleted items included, whoever
+made them, and refuses the next insert with `429` once the count reaches
+`quantity`. No permission key lifts it, and `createdByClient` is provenance
+only. It replaces the fixed 100 an AI app could create. The `429` is described
+in [content-item-contract.md](content-item-contract.md).
+
+## The pending media upload limit
+
+`PendingMediaUploadsPerMember` ("Pending media uploads per member") is a cap:
+the most `pending` media assets one member may hold in an organization. A
+server counts the member's live `pending` assets whichever caller started them,
+a person in the app or an OAuth client acting for them, and refuses the next
+create with `429` once the count reaches `quantity`. No permission key lifts
+it. It replaces the per-app and per-person server settings. The `429` is
+described in [media-asset-contract.md](media-asset-contract.md).
 
 ## Consumers
 

@@ -173,9 +173,11 @@ properties:
   createdByClient:
     type: string
     description: >
-      OAuth client ID of the AI app that created the item. Server-set from
-      the access token, never client-settable, and never changed by an
-      update. Empty or omitted on an item a person created.
+      OAuth client ID of the AI app that created the item. Provenance only:
+      it takes no part in any rule, the daily creation limit and the approval
+      hold included. Server-set from the access token, never
+      client-settable, and never changed by an update. Empty or omitted on an
+      item a person created.
     maxLength: 255
     x-oapi-codegen-extra-tags:
       db: created_by_client
@@ -190,8 +192,9 @@ properties:
       workspace, profile), hierarchy defined in
       https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until
       the upstream policies exist, `inherit` or absent resolves by the
-      organization's plan: to `required` for a write by an AI app when the
-      plan has publish approval, and to `not_required` for every other write.
+      organization's plan: to `required` when the plan has publish approval
+      and the writer lacks Decide Content Item Approvals (narrowed by the
+      token's scopes), and to `not_required` otherwise.
       Only a person with Decide Content Item Approvals may write
       a value that changes the stored one; an AI app never can. Changing it
       alone re-resolves the approval. A change whose result is required
@@ -220,9 +223,9 @@ properties:
       `approvalPolicy` alone re-resolves it; a higher-level setting alone does
       not, and the next content edit resolves it again. Interim: until the upstream
       policies exist, an absent or `inherit` policy resolves with approval
-      source `fallback`, to `true` for a write by an AI app when the
-      organization's plan has publish approval and to `false` for every
-      other write. Absent on items inserted before this
+      source `fallback`, to `true` when the organization's plan has publish
+      approval and the writer lacks Decide Content Item Approvals, and to
+      `false` otherwise. Absent on items inserted before this
       field shipped.
     x-oapi-codegen-extra-tags:
       db: approval_required
