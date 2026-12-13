@@ -99,9 +99,9 @@ paths:
         - Organizations
       summary: Get organization by domain
       description: >-
-        Unauthenticated lookup. Servers MUST omit `preferences.schedulePause` from
-        this response; the organization-wide pause is read through
-        getOrgPreferences.
+        Unauthenticated lookup. Servers MUST omit `preferences.schedulePause`
+        and `preferences.riskDefaults` from this response; both are read
+        through getOrgPreferences.
       operationId: getOrgByDomain
       parameters:
         - name: domain
@@ -189,9 +189,9 @@ paths:
         - jwt: []
       summary: Update an organization
       description: >-
-        Updates the organization. Changing `preferences.schedulePause` is
-        restricted to organization admins (otherwise 403); omitting
-        `schedulePause` keeps the current pause unchanged.
+        Updates the organization. Changing `preferences.schedulePause` or
+        `preferences.riskDefaults` is restricted to organization admins
+        (otherwise 403); omitting either keeps its current value unchanged.
       operationId: updateOrg
       parameters:
         - $ref: "#/components/parameters/orgId"
@@ -338,8 +338,8 @@ paths:
         omitted stays unchanged. An empty body changes nothing and returns the
         current preferences. Members may not be null. Authorization is the same
         as updating the organization (updateOrg) for every member, and changing
-        `schedulePause` is additionally restricted to organization admins
-        (otherwise 403, and nothing is written). Lifting the pause clears its
+        `schedulePause` or `riskDefaults` is additionally restricted to
+        organization admins (otherwise 403, and nothing is written). Lifting the pause clears its
         reason and server-recorded fields exactly as updateOrg does. The
         optional `If-Match` header makes the write conditional on the entity
         tag the preferences carried when they were read (see the `ETag`
@@ -973,6 +973,15 @@ components:
             it under the Pause schedules key instead. Omitting schedulePause
             from a preferences write keeps the current pause unchanged; it does
             not lift the pause.
+        riskDefaults:
+          x-go-type: "RiskDefaults"
+          $ref: "#/components/schemas/RiskDefaults"
+          description: >-
+            The organization's Risk Profile preset per platform. Changing it
+            through updateOrg or patchOrgPreferences requires organization
+            admin; a write from anyone else that changes it is refused with
+            403. Omitting riskDefaults from a preferences write keeps the
+            current value unchanged; it does not clear any platform's preset.
 
     SchedulePause:
       type: object
@@ -1022,9 +1031,107 @@ components:
           maxLength: 1000
           description: Reason given for the pause. Cleared when the pause is lifted.
 
+    RiskDefaultsPlatforms:
+      type: object
+      additionalProperties: false
+      description: One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform).
+      properties:
+          linkedin:
+            $ref: "../../v1beta3/posture/api.yml#/components/schemas/Posture"
+            x-go-type: "*posturev1beta3.Posture"
+            x-go-type-import:
+              path: github.com/meshery/schemas/models/v1beta3/posture
+              name: posturev1beta3
+          x:
+            $ref: "../../v1beta3/posture/api.yml#/components/schemas/Posture"
+            x-go-type: "*posturev1beta3.Posture"
+            x-go-type-import:
+              path: github.com/meshery/schemas/models/v1beta3/posture
+              name: posturev1beta3
+          bluesky:
+            $ref: "../../v1beta3/posture/api.yml#/components/schemas/Posture"
+            x-go-type: "*posturev1beta3.Posture"
+            x-go-type-import:
+              path: github.com/meshery/schemas/models/v1beta3/posture
+              name: posturev1beta3
+          reddit:
+            $ref: "../../v1beta3/posture/api.yml#/components/schemas/Posture"
+            x-go-type: "*posturev1beta3.Posture"
+            x-go-type-import:
+              path: github.com/meshery/schemas/models/v1beta3/posture
+              name: posturev1beta3
+          hn:
+            $ref: "../../v1beta3/posture/api.yml#/components/schemas/Posture"
+            x-go-type: "*posturev1beta3.Posture"
+            x-go-type-import:
+              path: github.com/meshery/schemas/models/v1beta3/posture
+              name: posturev1beta3
+          slack:
+            $ref: "../../v1beta3/posture/api.yml#/components/schemas/Posture"
+            x-go-type: "*posturev1beta3.Posture"
+            x-go-type-import:
+              path: github.com/meshery/schemas/models/v1beta3/posture
+              name: posturev1beta3
+          github:
+            $ref: "../../v1beta3/posture/api.yml#/components/schemas/Posture"
+            x-go-type: "*posturev1beta3.Posture"
+            x-go-type-import:
+              path: github.com/meshery/schemas/models/v1beta3/posture
+              name: posturev1beta3
+
+    RiskDefaults:
+      type: object
+      additionalProperties: false
+      description: >-
+        The organization's Risk Profile preset per platform, stored in
+        organization.metadata.preferences under `riskDefaults`: "LinkedIn runs
+        cautious for every profile". Every client that runs the organization's
+        work reads it, so a choice made on one computer holds on all of them. A
+        platform absent from `platforms` has no choice of its own, and its
+        profiles fall through to their own choice or to the account default.
+        Where a platform's choice and a profile's own choice both exist, the
+        client applies the more careful of the two; a per-profile,
+        per-platform binding still overrides both. Set it by updating the
+        organization's preferences; there is no route of its own. Unset is
+        treated as no platform having a choice. Each preset is a Posture
+        value; each key is a Platform value (v1beta3/platform), as pinned by
+        validation/platform_contract_test.go.
+      required:
+        - platforms
+      properties:
+        platforms:
+          x-go-type: "RiskDefaultsPlatforms"
+          $ref: "#/components/schemas/RiskDefaultsPlatforms"
+        updatedAt:
+          type: string
+          format: date-time
+          description: Time the map last changed. Server-managed.
+        updatedBy:
+          type: string
+          maxLength: 255
+          description: Identity that last changed the map. Server-managed.
+
+    RiskDefaultsPayload:
+      type: object
+      additionalProperties: false
+      description: >-
+        Client-settable organization Risk Profile defaults: the member a client
+        sends under `riskDefaults` in an organization preferences write.
+        Carries only `platforms`, the whole map, which replaces the stored
+        one; a client reads the map, changes one platform and sends it back
+        under the read's ETag. `updatedAt` and `updatedBy` are recorded by the
+        server and refused here. Only organization admins may change it, as
+        with the schedule pause.
+      required:
+        - platforms
+      properties:
+        platforms:
+          x-go-type: "RiskDefaultsPlatforms"
+          $ref: "#/components/schemas/RiskDefaultsPlatforms"
+
     PreferencesPayload:
       type: object
-      description: Client-settable organization preferences. Identical to Preferences except that schedulePause is SchedulePausePayload.
+      description: Client-settable organization preferences. Identical to Preferences except that schedulePause is SchedulePausePayload and riskDefaults is RiskDefaultsPayload.
       required:
         - theme
         - dashboard
@@ -1057,6 +1164,15 @@ components:
             it under the Pause schedules key instead. Omitting schedulePause
             from a preferences write keeps the current pause unchanged; it does
             not lift the pause.
+        riskDefaults:
+          x-go-type: "RiskDefaultsPayload"
+          $ref: "#/components/schemas/RiskDefaultsPayload"
+          description: >-
+            The organization's Risk Profile preset per platform. Changing it
+            through updateOrg or patchOrgPreferences requires organization
+            admin; a write from anyone else that changes it is refused with
+            403. Omitting riskDefaults from a preferences write keeps the
+            current value unchanged; it does not clear any platform's preset.
 
     PreferencesPatchPayload:
       type: object
@@ -1094,6 +1210,14 @@ components:
             else that changes it is refused with 403. updateOrgSchedulePause sets
             it under the Pause schedules key instead. Omitted keeps the current
             pause unchanged; it does not lift the pause.
+        riskDefaults:
+          x-go-type: "RiskDefaultsPayload"
+          $ref: "#/components/schemas/RiskDefaultsPayload"
+          description: >-
+            The organization's Risk Profile preset per platform, replaced as a
+            whole when present. Changing it requires organization admin; a
+            write from anyone else that changes it is refused with 403.
+            Omitted keeps the current value unchanged.
 
     OrgMetadata:
       type: object

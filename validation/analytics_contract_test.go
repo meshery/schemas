@@ -152,27 +152,34 @@ func TestListRunsScopeParameter(t *testing.T) {
 	}
 }
 
-// The summary's platforms are exactly the platforms a plan feature can grant
-// (FeatureName's platform capabilities), spelled as a content item's
-// data.platform, so a model can compare the two directly.
-func TestEntitlementPlatformsMatchThePlatformFeatures(t *testing.T) {
+// The summary's platforms are Platform values, spelled as a content item's
+// data.platform, and every platform a plan feature can grant is one of them.
+func TestEntitlementPlatformsCoverThePlatformFeatures(t *testing.T) {
 	root := repoRootDir(t)
 	features := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta1/feature/api.yml"))
 	spelling := map[string]string{"HackerNews": "hn"}
-	var want []string
+	shared := map[string]bool{}
+	for _, v := range enumStrings(t, loadYAMLMap(t, "schemas/constructs/v1beta3/platform/platform.yaml"), "Platform") {
+		shared[v] = true
+	}
 	for _, name := range anyStrings(mustLookup(t, features, "components", "schemas", "FeatureName", "enum")) {
 		const prefix = "BlowhornPlatform"
-		if rest, ok := strings.CutPrefix(name, prefix); ok {
-			if s, ok := spelling[rest]; ok {
-				want = append(want, s)
-			} else {
-				want = append(want, strings.ToLower(rest))
-			}
+		rest, ok := strings.CutPrefix(name, prefix)
+		if !ok {
+			continue
+		}
+		platform, ok := spelling[rest]
+		if !ok {
+			platform = strings.ToLower(rest)
+		}
+		if !shared[platform] {
+			t.Errorf("feature %s grants platform %q, which is not a Platform value", name, platform)
 		}
 	}
 	plan := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta3/plan/api.yml"))
-	if got := anyStrings(mustLookup(t, plan, "components", "schemas", "EntitlementPlatform", "enum")); !reflect.DeepEqual(got, want) {
-		t.Errorf("EntitlementPlatform enum = %v, want the platform features %v", got, want)
+	items := mustLookup(t, plan, "components", "schemas", "EntitlementSummary", "properties", "platforms", "items", "$ref")
+	if items != platformComponentRef {
+		t.Errorf("EntitlementSummary.platforms items $ref = %v, want %s", items, platformComponentRef)
 	}
 }
 

@@ -213,6 +213,7 @@ Long-form reference material lives in `docs/` to keep this file concise. Consult
 - **[`docs/release-procedure-skill.md`](docs/release-procedure-skill.md)** - using the `meshery-schemas-release` skill, verification commands, troubleshooting.
 - **[`docs/environment-purpose-contract.md`](docs/environment-purpose-contract.md)** - what `Environment.purpose` means, why it is not client-settable, and what each consumer must enforce for that to hold.
 - **[`docs/profile-contract.md`](docs/profile-contract.md)** - the profile construct, its workspace assignment, and its permission keys.
+- **[`docs/platform-contract.md`](docs/platform-contract.md)** - the shared `Platform` value, how each platform enum relates to it, the documented extras and aliases, and how a platform is added.
 - **[`docs/mention-alias-contract.md`](docs/mention-alias-contract.md)** - the mention alias construct: who's who per platform, its unique key, the upsert, and the keys that guard it.
 - **[`docs/token-scoping-contract.md`](docs/token-scoping-contract.md)** - `Token.keychainIds` (unrestricted only when `keychainScoped` is false and `keychainIds` is empty) and `expiresAt`, set through `TokenCreatePayload`, and the effective-keys rule every token kind must enforce.
 - **[`docs/oauth-consent-contract.md`](docs/oauth-consent-contract.md)** - the OAuth consent construct: list and revoke a user's connected apps by `clientId`.
