@@ -323,6 +323,35 @@ billing_id:
   pattern: '^[A-Za-z0-9_\-]+$'
 ```
 
+## Operation and Parameter Documentation
+
+Alongside the per-property rules, the validator enforces two advisory documentation rules on operations and parameters. Like Rules 37–42 they are advisory by default and blocking under `--strict`.
+
+| Rule | What it checks |
+|---|---|
+| 50 | Every operation has a `summary` or a `description` |
+| 51 | Every `path`, `query`, and `header` parameter has a `description` |
+
+Rule 51 checks inline parameters where they are declared and shared parameters at their definition under `components.parameters`. A local `$ref` (`#/components/parameters/...`) is not re-checked at the use site, because its definition in the same file is already checked. An external `$ref` (`../core/api.yml#/components/parameters/page`) is checked through the resolved parameter and reported once per file: only the latest version of each construct is audited, so the referenced definition may not be checked anywhere else. `cookie` parameters are out of scope.
+
+```yaml
+paths:
+  /api/identity/tokens:
+    get:
+      summary: Get tokens
+      description: Retrieves tokens associated with the authenticated user.
+      parameters:
+      - $ref: '#/components/parameters/page'
+components:
+  parameters:
+    page:
+      name: page
+      in: query
+      description: Page number to retrieve.
+      schema:
+        type: integer
+```
+
 The annotation is self-documenting: the exemption lives with the schema property where the domain knowledge is, not in a hardcoded allowlist. Use it only for properties that genuinely hold non-UUID external identifiers.
 
 ## Canonical RJSF form schemas

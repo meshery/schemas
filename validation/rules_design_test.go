@@ -915,3 +915,305 @@ func TestCheckRule47_Valid205(t *testing.T) {
 		t.Errorf("expected 0 violations for 205 response without content, got %d", len(vs))
 	}
 }
+
+// ---------------------------------------------------------------------------
+// Rule 50: Operations must have a summary or description
+// ---------------------------------------------------------------------------
+
+func makeDocWithOperation(summary, description string) *openapi3.T {
+	op := &openapi3.Operation{
+		Summary:     summary,
+		Description: description,
+		Responses:   openapi3.NewResponses(),
+	}
+	doc := &openapi3.T{
+		OpenAPI: "3.0.0",
+		Info:    &openapi3.Info{Title: "Test", Version: "v1"},
+		Paths:   openapi3.NewPaths(),
+	}
+	doc.Paths.Set("/api/items", &openapi3.PathItem{Get: op})
+	return doc
+}
+
+func TestCheckRule50_MissingBoth(t *testing.T) {
+	doc := makeDocWithOperation("", "")
+	vs := checkRule50("api.yml", doc, AuditOptions{})
+	if len(vs) != 1 {
+		t.Fatalf("expected 1 violation when summary and description are both empty, got %d", len(vs))
+	}
+	if vs[0].RuleNumber != 50 {
+		t.Errorf("expected rule 50, got %d", vs[0].RuleNumber)
+	}
+	if vs[0].Severity != SeverityAdvisory {
+		t.Errorf("expected advisory severity by default")
+	}
+}
+
+func TestCheckRule50_SummaryOnly(t *testing.T) {
+	doc := makeDocWithOperation("List items", "")
+	vs := checkRule50("api.yml", doc, AuditOptions{})
+	if len(vs) != 0 {
+		t.Errorf("expected 0 violations with a summary, got %d", len(vs))
+	}
+}
+
+func TestCheckRule50_DescriptionOnly(t *testing.T) {
+	doc := makeDocWithOperation("", "Returns all items.")
+	vs := checkRule50("api.yml", doc, AuditOptions{})
+	if len(vs) != 0 {
+		t.Errorf("expected 0 violations with a description, got %d", len(vs))
+	}
+}
+
+func TestCheckRule50_WhitespaceOnlyCountsAsMissing(t *testing.T) {
+	doc := makeDocWithOperation("   ", "\n\t")
+	vs := checkRule50("api.yml", doc, AuditOptions{})
+	if len(vs) != 1 {
+		t.Fatalf("expected 1 violation for whitespace-only summary/description, got %d", len(vs))
+	}
+}
+
+func TestCheckRule50_StrictIsBlocking(t *testing.T) {
+	doc := makeDocWithOperation("", "")
+	vs := checkRule50("api.yml", doc, AuditOptions{Strict: true})
+	if len(vs) != 1 || vs[0].Severity != SeverityBlocking {
+		t.Fatalf("expected 1 blocking violation in strict mode, got %d", len(vs))
+	}
+}
+
+func TestCheckRule50_NilDoc(t *testing.T) {
+	if vs := checkRule50("api.yml", nil, AuditOptions{}); len(vs) != 0 {
+		t.Errorf("expected 0 violations for nil doc, got %d", len(vs))
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Rule 51: Path, query, and header parameters must have a description
+// ---------------------------------------------------------------------------
+
+func paramRef(name, in, description string) *openapi3.ParameterRef {
+	return &openapi3.ParameterRef{Value: &openapi3.Parameter{Name: name, In: in, Description: description}}
+}
+
+func TestCheckRule51_ComponentParamMissingDescription(t *testing.T) {
+	doc := &openapi3.T{
+		OpenAPI:    "3.0.0",
+		Info:       &openapi3.Info{Title: "Test", Version: "v1"},
+		Paths:      openapi3.NewPaths(),
+		Components: &openapi3.Components{Parameters: openapi3.ParametersMap{"tokenId": paramRef("tokenId", "path", "")}},
+	}
+	vs := checkRule51("api.yml", doc, AuditOptions{})
+	if len(vs) != 1 {
+		t.Fatalf("expected 1 violation for undocumented component parameter, got %d", len(vs))
+	}
+	if vs[0].RuleNumber != 51 {
+		t.Errorf("expected rule 51, got %d", vs[0].RuleNumber)
+	}
+	if !strings.Contains(vs[0].Message, "tokenId") {
+		t.Errorf("expected message to name the parameter, got %q", vs[0].Message)
+	}
+}
+
+func TestCheckRule51_ComponentParamWithDescription(t *testing.T) {
+	doc := &openapi3.T{
+		OpenAPI:    "3.0.0",
+		Info:       &openapi3.Info{Title: "Test", Version: "v1"},
+		Paths:      openapi3.NewPaths(),
+		Components: &openapi3.Components{Parameters: openapi3.ParametersMap{"tokenId": paramRef("tokenId", "path", "Token ID")}},
+	}
+	if vs := checkRule51("api.yml", doc, AuditOptions{}); len(vs) != 0 {
+		t.Errorf("expected 0 violations for documented component parameter, got %d", len(vs))
+	}
+}
+
+// externalParamRef returns a parameter reached through an external $ref, as
+// kin-openapi leaves it after resolving: Ref keeps the pointer, Value the target.
+func externalParamRef(description string) *openapi3.ParameterRef {
+	ref := paramRef("page", "query", description)
+	ref.Ref = "../../v1alpha1/core/api.yml#/components/parameters/page"
+	return ref
+}
+
+func TestCheckRule51_ExternalRefComponentParamMissingDescription(t *testing.T) {
+	// The referenced file is not necessarily audited (only the latest version
+	// of each construct is walked), so an external ref is checked through its
+	// resolved value.
+	doc := &openapi3.T{
+		OpenAPI:    "3.0.0",
+		Info:       &openapi3.Info{Title: "Test", Version: "v1"},
+		Paths:      openapi3.NewPaths(),
+		Components: &openapi3.Components{Parameters: openapi3.ParametersMap{"page": externalParamRef("")}},
+	}
+	vs := checkRule51("api.yml", doc, AuditOptions{})
+	if len(vs) != 1 {
+		t.Fatalf("expected 1 violation for undocumented external $ref'd component parameter, got %d", len(vs))
+	}
+	if !strings.Contains(vs[0].Message, "v1alpha1/core/api.yml#/components/parameters/page") {
+		t.Errorf("expected message to name the external ref, got %q", vs[0].Message)
+	}
+}
+
+func TestCheckRule51_ExternalRefComponentParamWithDescription(t *testing.T) {
+	doc := &openapi3.T{
+		OpenAPI:    "3.0.0",
+		Info:       &openapi3.Info{Title: "Test", Version: "v1"},
+		Paths:      openapi3.NewPaths(),
+		Components: &openapi3.Components{Parameters: openapi3.ParametersMap{"page": externalParamRef("Page number.")}},
+	}
+	if vs := checkRule51("api.yml", doc, AuditOptions{}); len(vs) != 0 {
+		t.Errorf("expected 0 violations for documented external $ref'd component parameter, got %d", len(vs))
+	}
+}
+
+func TestCheckRule51_ExternalRefOperationParamMissingDescription(t *testing.T) {
+	doc := &openapi3.T{
+		OpenAPI: "3.0.0",
+		Info:    &openapi3.Info{Title: "Test", Version: "v1"},
+		Paths:   openapi3.NewPaths(),
+	}
+	doc.Paths.Set("/api/teams", &openapi3.PathItem{
+		Get: &openapi3.Operation{Parameters: openapi3.Parameters{externalParamRef("")}, Responses: openapi3.NewResponses()},
+	})
+	if vs := checkRule51("api.yml", doc, AuditOptions{}); len(vs) != 1 {
+		t.Fatalf("expected 1 violation for undocumented external $ref'd operation parameter, got %d", len(vs))
+	}
+}
+
+func TestCheckRule51_ExternalRefOperationParamWithDescription(t *testing.T) {
+	doc := &openapi3.T{
+		OpenAPI: "3.0.0",
+		Info:    &openapi3.Info{Title: "Test", Version: "v1"},
+		Paths:   openapi3.NewPaths(),
+	}
+	doc.Paths.Set("/api/teams", &openapi3.PathItem{
+		Get: &openapi3.Operation{Parameters: openapi3.Parameters{externalParamRef("Page number.")}, Responses: openapi3.NewResponses()},
+	})
+	if vs := checkRule51("api.yml", doc, AuditOptions{}); len(vs) != 0 {
+		t.Errorf("expected 0 violations for documented external $ref'd operation parameter, got %d", len(vs))
+	}
+}
+
+func TestCheckRule51_ExternalRefReportedOncePerFile(t *testing.T) {
+	// The same undocumented external parameter used by several operations is
+	// one problem at one definition, so it is reported once.
+	doc := &openapi3.T{
+		OpenAPI: "3.0.0",
+		Info:    &openapi3.Info{Title: "Test", Version: "v1"},
+		Paths:   openapi3.NewPaths(),
+	}
+	doc.Paths.Set("/api/teams", &openapi3.PathItem{
+		Get: &openapi3.Operation{Parameters: openapi3.Parameters{externalParamRef("")}, Responses: openapi3.NewResponses()},
+	})
+	doc.Paths.Set("/api/teams/{teamId}/users", &openapi3.PathItem{
+		Get: &openapi3.Operation{Parameters: openapi3.Parameters{externalParamRef("")}, Responses: openapi3.NewResponses()},
+	})
+	if vs := checkRule51("api.yml", doc, AuditOptions{}); len(vs) != 1 {
+		t.Fatalf("expected the shared external parameter to be reported once, got %d", len(vs))
+	}
+}
+
+func TestCheckRule51_LocalRefComponentParamNotDuplicated(t *testing.T) {
+	// An operation using a local ref to an undocumented component parameter
+	// yields one finding, at the components.parameters entry.
+	local := paramRef("page", "query", "")
+	local.Ref = "#/components/parameters/page"
+	doc := &openapi3.T{
+		OpenAPI:    "3.0.0",
+		Info:       &openapi3.Info{Title: "Test", Version: "v1"},
+		Paths:      openapi3.NewPaths(),
+		Components: &openapi3.Components{Parameters: openapi3.ParametersMap{"page": paramRef("page", "query", "")}},
+	}
+	doc.Paths.Set("/api/items", &openapi3.PathItem{
+		Get: &openapi3.Operation{Parameters: openapi3.Parameters{local}, Responses: openapi3.NewResponses()},
+	})
+	vs := checkRule51("api.yml", doc, AuditOptions{})
+	if len(vs) != 1 {
+		t.Fatalf("expected exactly 1 violation (at the definition), got %d", len(vs))
+	}
+	if !strings.Contains(vs[0].Message, "components.parameters.page") {
+		t.Errorf("expected the finding at the component definition, got %q", vs[0].Message)
+	}
+}
+
+func TestCheckRule51_InlineOperationParamMissingDescription(t *testing.T) {
+	doc := &openapi3.T{
+		OpenAPI: "3.0.0",
+		Info:    &openapi3.Info{Title: "Test", Version: "v1"},
+		Paths:   openapi3.NewPaths(),
+	}
+	doc.Paths.Set("/api/items", &openapi3.PathItem{
+		Get: &openapi3.Operation{
+			Parameters: openapi3.Parameters{paramRef("search", "query", "")},
+			Responses:  openapi3.NewResponses(),
+		},
+	})
+	vs := checkRule51("api.yml", doc, AuditOptions{})
+	if len(vs) != 1 {
+		t.Fatalf("expected 1 violation for undocumented inline operation parameter, got %d", len(vs))
+	}
+	if !strings.Contains(vs[0].Message, "GET /api/items") {
+		t.Errorf("expected message to carry the operation label, got %q", vs[0].Message)
+	}
+}
+
+func TestCheckRule51_InlinePathItemParamMissingDescription(t *testing.T) {
+	doc := &openapi3.T{
+		OpenAPI: "3.0.0",
+		Info:    &openapi3.Info{Title: "Test", Version: "v1"},
+		Paths:   openapi3.NewPaths(),
+	}
+	doc.Paths.Set("/api/items/{itemId}", &openapi3.PathItem{
+		Parameters: openapi3.Parameters{paramRef("itemId", "path", "")},
+		Get:        &openapi3.Operation{Responses: openapi3.NewResponses()},
+	})
+	if vs := checkRule51("api.yml", doc, AuditOptions{}); len(vs) != 1 {
+		t.Fatalf("expected 1 violation for undocumented path-item parameter, got %d", len(vs))
+	}
+}
+
+func TestCheckRule51_RefdInlineParamSkipped(t *testing.T) {
+	ref := paramRef("page", "query", "")
+	ref.Ref = "#/components/parameters/page"
+	doc := &openapi3.T{
+		OpenAPI: "3.0.0",
+		Info:    &openapi3.Info{Title: "Test", Version: "v1"},
+		Paths:   openapi3.NewPaths(),
+	}
+	doc.Paths.Set("/api/items", &openapi3.PathItem{
+		Get: &openapi3.Operation{Parameters: openapi3.Parameters{ref}, Responses: openapi3.NewResponses()},
+	})
+	if vs := checkRule51("api.yml", doc, AuditOptions{}); len(vs) != 0 {
+		t.Errorf("expected 0 violations for $ref'd inline parameter, got %d", len(vs))
+	}
+}
+
+func TestCheckRule51_CookieParamExcluded(t *testing.T) {
+	doc := &openapi3.T{
+		OpenAPI:    "3.0.0",
+		Info:       &openapi3.Info{Title: "Test", Version: "v1"},
+		Paths:      openapi3.NewPaths(),
+		Components: &openapi3.Components{Parameters: openapi3.ParametersMap{"session": paramRef("session", "cookie", "")}},
+	}
+	if vs := checkRule51("api.yml", doc, AuditOptions{}); len(vs) != 0 {
+		t.Errorf("expected cookie parameters to be out of scope, got %d violations", len(vs))
+	}
+}
+
+func TestCheckRule51_StrictIsBlocking(t *testing.T) {
+	doc := &openapi3.T{
+		OpenAPI:    "3.0.0",
+		Info:       &openapi3.Info{Title: "Test", Version: "v1"},
+		Paths:      openapi3.NewPaths(),
+		Components: &openapi3.Components{Parameters: openapi3.ParametersMap{"tokenId": paramRef("tokenId", "path", "")}},
+	}
+	vs := checkRule51("api.yml", doc, AuditOptions{Strict: true})
+	if len(vs) != 1 || vs[0].Severity != SeverityBlocking {
+		t.Fatalf("expected 1 blocking violation in strict mode, got %d", len(vs))
+	}
+}
+
+func TestCheckRule51_NilDoc(t *testing.T) {
+	if vs := checkRule51("api.yml", nil, AuditOptions{}); len(vs) != 0 {
+		t.Errorf("expected 0 violations for nil doc, got %d", len(vs))
+	}
+}

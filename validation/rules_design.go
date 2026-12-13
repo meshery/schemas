@@ -706,3 +706,117 @@ func checkRule47(filePath string, doc *openapi3.T, opts AuditOptions) []Violatio
 	}
 	return out
 }
+
+// --- Rule 50: Operations must have a summary or description ---
+
+func checkRule50(filePath string, doc *openapi3.T, opts AuditOptions) []Violation {
+	if doc == nil || doc.Paths == nil {
+		return nil
+	}
+	var out []Violation
+	for path, item := range doc.Paths.Map() {
+		for _, method := range httpMethods {
+			op := getOperation(item, method)
+			if op == nil {
+				continue
+			}
+			label := fmt.Sprintf("%s %s", strings.ToUpper(method), path)
+			if strings.TrimSpace(op.Summary) == "" && strings.TrimSpace(op.Description) == "" {
+				out = append(out, Violation{File: filePath,
+					Message:  fmt.Sprintf("%s — operation is missing both `summary` and `description`. At least one is required for readable API documentation.", label),
+					Severity: classifyDesignIssue(opts), RuleNumber: 50})
+			}
+		}
+	}
+	return out
+}
+
+// --- Rule 51: Path, query, and header parameters must have a description ---
+
+// documentedParamLocations are the parameter locations Rule 51 checks. Cookie
+// parameters are intentionally excluded, matching the issue scope.
+var documentedParamLocations = map[string]bool{"path": true, "query": true, "header": true}
+
+func checkRule51(filePath string, doc *openapi3.T, opts AuditOptions) []Violation {
+	if doc == nil {
+		return nil
+	}
+	c := paramDescriptionCheck{filePath: filePath, opts: opts, seenExternal: map[string]bool{}}
+
+	// Shared parameters under components.parameters. An entry that is itself a
+	// $ref is checked through its resolved value when the ref is external; a
+	// local ref points at another entry of this map, which is checked directly.
+	if doc.Components != nil {
+		for name, ref := range doc.Components.Parameters {
+			c.check(ref, "components.parameters."+name)
+		}
+	}
+
+	// Parameters declared on path items and operations, inline or via $ref.
+	if doc.Paths != nil {
+		for path, item := range doc.Paths.Map() {
+			for _, ref := range item.Parameters {
+				c.check(ref, path)
+			}
+			for _, method := range httpMethods {
+				op := getOperation(item, method)
+				if op == nil {
+					continue
+				}
+				label := fmt.Sprintf("%s %s", strings.ToUpper(method), path)
+				for _, ref := range op.Parameters {
+					c.check(ref, label)
+				}
+			}
+		}
+	}
+	return c.out
+}
+
+// paramDescriptionCheck accumulates Rule 51 findings for one file.
+type paramDescriptionCheck struct {
+	filePath     string
+	opts         AuditOptions
+	seenExternal map[string]bool
+	out          []Violation
+}
+
+// check reports ref when it resolves to a path, query, or header parameter
+// without a description.
+//
+// Local refs ("#/components/parameters/...") are skipped: their target is a
+// components.parameters entry of this same file, which is checked on its own,
+// so checking the usage too would duplicate the finding.
+//
+// External refs ("../core/api.yml#/components/parameters/page") are checked
+// through the value kin-openapi resolved. The referenced file is not
+// necessarily audited itself: only the latest version of each construct is
+// walked, and specs reference older versions (e.g. v1beta2/team uses
+// v1alpha1/core parameters), so skipping them would let an undocumented
+// parameter bypass this rule. Each external ref is reported once per file.
+func (c *paramDescriptionCheck) check(ref *openapi3.ParameterRef, label string) {
+	if ref == nil || ref.Value == nil {
+		return
+	}
+	if ref.Ref != "" {
+		if isLocalRef(ref.Ref) || c.seenExternal[ref.Ref] {
+			return
+		}
+		c.seenExternal[ref.Ref] = true
+	}
+	p := ref.Value
+	if !documentedParamLocations[p.In] || strings.TrimSpace(p.Description) != "" {
+		return
+	}
+	msg := fmt.Sprintf("%s — %s parameter %q is missing a `description`.", label, p.In, p.Name)
+	if ref.Ref != "" {
+		msg = fmt.Sprintf("%s parameter %q referenced via %q is missing a `description` at its definition.", p.In, p.Name, ref.Ref)
+	}
+	c.out = append(c.out, Violation{File: c.filePath, Message: msg,
+		Severity: classifyDesignIssue(c.opts), RuleNumber: 51})
+}
+
+// isLocalRef reports whether a $ref points into the same document.
+func isLocalRef(ref string) bool {
+	return strings.HasPrefix(ref, "#")
+}
