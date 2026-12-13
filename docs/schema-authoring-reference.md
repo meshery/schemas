@@ -323,6 +323,8 @@ billing_id:
   pattern: '^[A-Za-z0-9_\-]+$'
 ```
 
+The annotation is self-documenting: the exemption lives with the schema property where the domain knowledge is, not in a hardcoded allowlist. Use it only for properties that genuinely hold non-UUID external identifiers.
+
 ## Operation and Parameter Documentation
 
 Alongside the per-property rules, the validator enforces two advisory documentation rules on operations and parameters. Like Rules 37–42 they are advisory by default and blocking under `--strict`.
@@ -351,8 +353,6 @@ components:
       schema:
         type: integer
 ```
-
-The annotation is self-documenting: the exemption lives with the schema property where the domain knowledge is, not in a hardcoded allowlist. Use it only for properties that genuinely hold non-UUID external identifiers.
 
 ## Canonical RJSF form schemas
 
