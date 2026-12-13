@@ -325,6 +325,35 @@ billing_id:
 
 The annotation is self-documenting: the exemption lives with the schema property where the domain knowledge is, not in a hardcoded allowlist. Use it only for properties that genuinely hold non-UUID external identifiers.
 
+## Operation and Parameter Documentation
+
+Alongside the per-property rules, the validator enforces two advisory documentation rules on operations and parameters. Like Rules 37-42 they are advisory by default and blocking under `--strict-consistency`.
+
+| Rule | What it checks |
+|---|---|
+| 50 | Every operation has a `summary` or a `description` |
+| 51 | Every `path`, `query`, and `header` parameter has a `description` |
+
+Rule 51 checks each parameter definition once per file. Inline parameters are checked where they are declared and shared ones at their definition under `components.parameters`, so a local `$ref` to one of those entries is not re-checked at the use site. Any other `$ref` is checked through the resolved parameter: an external one (`../core/api.yml#/components/parameters/page`), because only the latest version of each construct is audited and the referenced definition may not be checked anywhere else, and a local one whose target is not among this file's `components.parameters`. Repeated uses of one definition are reported once. `cookie` parameters are out of scope.
+
+```yaml
+paths:
+  /api/identity/tokens:
+    get:
+      summary: Get tokens
+      description: Retrieves tokens associated with the authenticated user.
+      parameters:
+      - $ref: '#/components/parameters/page'
+components:
+  parameters:
+    page:
+      name: page
+      in: query
+      description: Page number to retrieve.
+      schema:
+        type: integer
+```
+
 ## Canonical RJSF form schemas
 
 [`@rjsf/core`](https://github.com/rjsf-team/react-jsonschema-form) form
