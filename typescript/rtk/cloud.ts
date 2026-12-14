@@ -25345,6 +25345,8 @@ export type ListRunsApiResponse = /** status 200 A page of run records */ {
     logPath?: string | null;
     /** Host name of the computer that ran it; empty when unknown. */
     host: string;
+    /** One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`. */
+    note?: string | null;
   }[];
   /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
   nextCursor: string | null;

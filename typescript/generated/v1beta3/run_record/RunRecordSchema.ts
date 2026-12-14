@@ -45,7 +45,7 @@ const RunRecordSchema: Record<string, unknown> = {
           "expose": true,
           "title": "Read run history",
           "scope": "events:read",
-          "description": "Read-only. Returns the posting client's run records, newest first: one row per action run and profile and platform (`kind` run) or per scheduler tick (`kind` tick), with `command` (such as post, comment or analytics), `profile`, `platform`, `source` (cli, scheduler or desktop), `scheduleRow` (the schedule that started it), `dryRun`, `status` (ok, failed, error, cancelled or noop), `counts` (attempted, confirmed, skipped, failed, unconfirmed), `error`, `durationS`, `host` (the computer) and `ts` (when it ended, UTC). Filter by `profile`, `platform`, `status`, `kind`, `command`, and `since` and `until` times (RFC 3339, inclusive). Scope `user` (the default) lists the runs the signed-in person's computers recorded in the organization. Scope `organization` lists every member's runs and needs organization administration permission (Edit Organization) in the organization; no AI app scope carries that permission, so through an AI app it answers 403: read scope `user` instead. Send `nextCursor` back as `cursor`, with the same filters, until it is null. Runs appear only after the computer that ran them is online and synced. For one content item's delivery, read `getActivityResult`. An `X-Current-Orgid` that is not a UUID, a malformed time, `since` after `until` or a cursor the server did not issue answers 400."
+          "description": "Read-only. Returns the posting client's run records, newest first: one row per action run and profile and platform (`kind` run) or per scheduler tick (`kind` tick), with `command` (such as post, comment or analytics), `profile`, `platform`, `source` (cli, scheduler or desktop), `scheduleRow` (the schedule that started it), `dryRun`, `status` (ok, failed, error, cancelled or noop), `counts` (attempted, confirmed, skipped, failed, unconfirmed), `error`, `note` (one plain sentence beside a clean run that did less than its counts suggest, such as a page with no invite credits left), `durationS`, `host` (the computer) and `ts` (when it ended, UTC). Filter by `profile`, `platform`, `status`, `kind`, `command`, and `since` and `until` times (RFC 3339, inclusive). Scope `user` (the default) lists the runs the signed-in person's computers recorded in the organization. Scope `organization` lists every member's runs and needs organization administration permission (Edit Organization) in the organization; no AI app scope carries that permission, so through an AI app it answers 403: read scope `user` instead. Send `nextCursor` back as `cursor`, with the same filters, until it is null. Runs appear only after the computer that ran them is online and synced. For one content item's delivery, read `getActivityResult`. An `X-Current-Orgid` that is not a UUID, a malformed time, `since` after `until` or a cursor the server did not issue answers 400."
         },
         "description": "Returns the run records of the session organization, newest `ts`\nfirst, then by `runId`, `profile` and `platform`. Each row is the\n`metadata` of an event with category `blowhorn` and action `run`,\nmapped to camelCase. A record whose `organization_id` differs from\nits event's organization is left out, and of two records with the\nsame (runId, kind, ts, profile, platform) only the first recorded is\nanswered. The text filters match exactly; `since` and `until` bound\n`ts`, both inclusive.\n`scope` `user` (the default) answers the records of events the\ncaller owns in the session organization; `organization` answers\nevery member's, and requires organization administration permission\nin the session organization (Edit Organization), as `getEvents`\nrequires for its own `organization` scope: a caller whose effective\nkeys lack it receives a 403. An OAuth client's token never carries\nthat key, because no scope's keychain does.\nPaging is by cursor (docs/http-api-design.md, cursor paging). An\n`X-Current-Orgid` that is not a UUID, a malformed time, `since`\nafter `until`, or a cursor the server did not issue for these\nfilters answers 400.\n",
         "parameters": [
@@ -426,6 +426,16 @@ const RunRecordSchema: Record<string, unknown> = {
                               "db": "host"
                             },
                             "x-order": 18
+                          },
+                          "note": {
+                            "type": "string",
+                            "nullable": true,
+                            "maxLength": 4096,
+                            "description": "One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "note"
+                            },
+                            "x-order": 19
                           }
                         }
                       }
@@ -1296,6 +1306,16 @@ const RunRecordSchema: Record<string, unknown> = {
               "db": "host"
             },
             "x-order": 18
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 4096,
+            "description": "One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "note"
+            },
+            "x-order": 19
           }
         }
       },
@@ -1455,6 +1475,12 @@ const RunRecordSchema: Record<string, unknown> = {
             "type": "string",
             "maxLength": 255,
             "description": "Host name of the computer that ran it; empty when unknown."
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 4096,
+            "description": "One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`."
           }
         }
       },
@@ -1730,6 +1756,16 @@ const RunRecordSchema: Record<string, unknown> = {
                     "db": "host"
                   },
                   "x-order": 18
+                },
+                "note": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 4096,
+                  "description": "One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "note"
+                  },
+                  "x-order": 19
                 }
               }
             }
