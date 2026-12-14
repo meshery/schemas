@@ -242,7 +242,7 @@ components:
           description: Whether the plan lets the organization run scheduled publishes.
         publishApprovalRequired:
           type: boolean
-          description: Whether the plan has publish approval, so a content item written under an inherited approval policy by a writer without Decide Content Item Approvals lands held, with a pending request a person decides in the app. A plan fact only, not accounting for the caller's key, so a caller holding Decide Content Item Approvals can read true and still not be held. False until a plan grants publish approval.
+          description: Whether the plan has publish approval, so a content item written under an inherited approval policy by a writer without Decide Content Item Approvals lands held, with a pending request a person decides in the app. A plan fact only, not accounting for the caller's key, so a caller holding Decide Content Item Approvals can read true and still not be held under an inherited policy. False until a plan grants publish approval.
         profiles:
           $ref: '#/components/schemas/EntitlementUsage'
         devicesPerSeat:

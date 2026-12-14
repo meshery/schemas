@@ -136,7 +136,7 @@ absent means not granted (0), the larger of two quantities wins,
 item writes use under an inherited policy for a writer without Decide Content
 Item Approvals; it stays false until a plan grants publish approval. It is a
 plan fact, not computed per caller: a caller who holds that key reads the same
-value and is still not held. The platforms are `Platform` values
+value and, under an inherited policy, is still not held. The platforms are `Platform` values
 (`v1beta3/platform`), and every platform a `FeatureName` can grant is one of
 them (`TestEntitlementPlatformsCoverThePlatformFeatures`).
 
