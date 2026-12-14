@@ -7,7 +7,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Brief: a current key wins over a legacy duplicate.
+// A model carrying both spellings of a key keeps the current key's value.
 func TestModelDefinitionCurrentKeyWinsOverLegacyKey(t *testing.T) {
 	const doc = `{
   "name": "kubernetes",
@@ -35,9 +35,9 @@ func TestModelDefinitionCurrentKeyWinsOverLegacyKey(t *testing.T) {
 	}
 }
 
-// Brief: when registrantId is absent but the registrant object has its id, use
-// it. Saves that dropped connection_id wrote the nil UUID in its place, which
-// names no registrant either.
+// A model that names no registrantId takes its registrant's id. Saves that
+// dropped connection_id wrote the nil UUID in its place, which names no
+// registrant either.
 func TestModelDefinitionTakesRegistrantIdFromRegistrant(t *testing.T) {
 	cases := map[string]string{
 		"absent": `{"name": "kubernetes", "registrant": {"id": "44444444-4444-4444-8444-444444444444"}}`,

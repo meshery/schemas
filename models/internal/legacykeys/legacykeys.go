@@ -19,7 +19,6 @@ package legacykeys
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -36,24 +35,19 @@ type Rename struct {
 }
 
 // JSON decodes each legacy key of the JSON object data into its target, unless
-// the object also carries the current key. A document that is not an object,
-// such as null, is left to the caller's own decode.
+// the object also carries the current key. Keys are matched as encoding/json
+// matches struct fields: exactly, or else case-insensitively. A document that
+// is not an object, such as null, is left to the caller's own decode.
 func JSON(data []byte, renames []Rename) error {
-	fields, ok, err := Fields(data)
-	if err != nil || !ok {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
 		return err
 	}
-	return FromFields(fields, renames)
-}
-
-// FromFields is JSON for an object already split by Fields. Keys are matched
-// as encoding/json matches struct fields: exactly, or else case-insensitively.
-func FromFields(fields map[string]json.RawMessage, renames []Rename) error {
 	for _, r := range renames {
-		if _, current := Lookup(fields, r.Current); current {
+		if _, current := lookup(fields, r.Current); current {
 			continue
 		}
-		raw, legacy := Lookup(fields, r.Legacy)
+		raw, legacy := lookup(fields, r.Legacy)
 		if !legacy {
 			continue
 		}
@@ -64,24 +58,11 @@ func FromFields(fields map[string]json.RawMessage, renames []Rename) error {
 	return nil
 }
 
-// Fields splits a JSON object into its raw values by key. ok is false when
-// data is not an object.
-func Fields(data []byte) (fields map[string]json.RawMessage, ok bool, err error) {
-	if err := json.Unmarshal(data, &fields); err != nil {
-		var typeErr *json.UnmarshalTypeError
-		if errors.As(err, &typeErr) {
-			return nil, false, nil
-		}
-		return nil, false, err
-	}
-	return fields, fields != nil, nil
-}
-
-// Lookup finds the value encoding/json would decode into a field tagged key:
+// lookup finds the value encoding/json would decode into a field tagged key:
 // the exact key if present, otherwise a case-insensitive match. When several
 // keys match case-insensitively the smallest one is used, so the result does
 // not depend on map order.
-func Lookup(fields map[string]json.RawMessage, key string) (json.RawMessage, bool) {
+func lookup(fields map[string]json.RawMessage, key string) (json.RawMessage, bool) {
 	if raw, ok := fields[key]; ok {
 		return raw, true
 	}
@@ -107,15 +88,17 @@ func Lookup(fields map[string]json.RawMessage, key string) (json.RawMessage, boo
 // merges while decoding the generated struct, and designs are not written with
 // merge keys.
 func YAML(node *yaml.Node, renames []Rename) error {
-	mapping := Mapping(node)
-	if mapping == nil {
+	for node != nil && node.Kind == yaml.AliasNode {
+		node = node.Alias
+	}
+	if node == nil || node.Kind != yaml.MappingNode {
 		return nil
 	}
 	for _, r := range renames {
-		if ValueOf(mapping, r.Current) != nil {
+		if valueOf(node, r.Current) != nil {
 			continue
 		}
-		value := ValueOf(mapping, r.Legacy)
+		value := valueOf(node, r.Legacy)
 		if value == nil {
 			continue
 		}
@@ -126,20 +109,8 @@ func YAML(node *yaml.Node, renames []Rename) error {
 	return nil
 }
 
-// Mapping returns the mapping node behind node, following an alias, or nil
-// when node is not a mapping.
-func Mapping(node *yaml.Node) *yaml.Node {
-	for node != nil && node.Kind == yaml.AliasNode {
-		node = node.Alias
-	}
-	if node == nil || node.Kind != yaml.MappingNode {
-		return nil
-	}
-	return node
-}
-
-// ValueOf returns the value node of key in a mapping node, or nil.
-func ValueOf(mapping *yaml.Node, key string) *yaml.Node {
+// valueOf returns the value node of key in a mapping node, or nil.
+func valueOf(mapping *yaml.Node, key string) *yaml.Node {
 	for i := 0; i+1 < len(mapping.Content); i += 2 {
 		if mapping.Content[i].Value == key {
 			return mapping.Content[i+1]

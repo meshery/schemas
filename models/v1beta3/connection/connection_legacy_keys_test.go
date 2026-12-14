@@ -39,8 +39,9 @@ const legacyRegistrantJSON = `{
   ]
 }`
 
-// Issue: a design saved before the rename (MEC-186) lost its registrant's
-// owner and timestamps, and its environments' organization and timestamps.
+// A registrant written as a v1beta1 connection keeps its owner, timestamps,
+// subtype and credential, and its environments keep their organization and
+// timestamps, when decoded into the v1beta3 connection.
 func TestConnectionReadsLegacyKeys(t *testing.T) {
 	for format, decode := range decoders(t, legacyRegistrantJSON) {
 		t.Run(format, func(t *testing.T) {
@@ -71,7 +72,7 @@ func TestConnectionReadsLegacyKeys(t *testing.T) {
 	}
 }
 
-// Brief: a current key wins over a legacy duplicate.
+// A registrant carrying both spellings of a key keeps the current key's value.
 func TestConnectionCurrentKeyWinsOverLegacyKey(t *testing.T) {
 	const doc = `{
   "id": "56fc1fd1-f0c1-21ab-983f-9efa8fec5b2f",
@@ -103,7 +104,7 @@ func TestConnectionCurrentKeyWinsOverLegacyKey(t *testing.T) {
 	}
 }
 
-// Brief: encoding writes only the current keys.
+// A registrant read from legacy keys is encoded with current keys only.
 func TestConnectionWritesOnlyCurrentKeys(t *testing.T) {
 	var c Connection
 	if err := json.Unmarshal([]byte(legacyRegistrantJSON), &c); err != nil {

@@ -509,7 +509,7 @@ decoders read them:
 | v1beta3 `Connection` | `models/v1beta3/connection/connection_legacy_keys_helper.go` | `user_id` | `owner` |
 | | | `created_at`, `updated_at`, `deleted_at` | `createdAt`, `updatedAt`, `deletedAt` |
 | | | `sub_type`, `credential_id` | `subType`, `credentialId` |
-| each of a `Connection`'s `environments` | same file | `organization_id` | `organizationId` |
+| v1beta3 `Environment`, as a `Connection`'s `environments` | `models/v1beta3/environment/environment_legacy_keys_helper.go` | `organization_id` | `organizationId` |
 | | | `created_at`, `updated_at`, `deleted_at` | `createdAt`, `updatedAt`, `deletedAt` |
 
 `sub_type` and `credential_id` predate the v1beta1 connection; published

@@ -68,8 +68,8 @@ var saves = []struct {
 	{"json.Marshal", func(p *design.PatternFile) ([]byte, error) { return json.Marshal(p) }},
 }
 
-// Issue: a design saved before the rename (MEC-186) lost its model and
-// registrant keys the first time it was decoded and saved again.
+// A design written with the legacy model and registrant keys keeps their values,
+// under the current keys, when it is decoded and saved.
 func TestSavingADesignKeepsItsLegacyModelAndRegistrantKeys(t *testing.T) {
 	fixtures := []string{
 		"legacy_keys_catalog_flowchart.json",
@@ -96,8 +96,9 @@ func TestSavingADesignKeepsItsLegacyModelAndRegistrantKeys(t *testing.T) {
 	}
 }
 
-// Brief: decoding and saving a current design loses nothing. Each fixture is
-// rewritten with current keys only before it is decoded and saved.
+// A design written with current keys only keeps every model and registrant
+// value when it is decoded and saved. Each fixture is rewritten with current
+// keys only first.
 func TestSavingACurrentDesignKeepsItsModelAndRegistrantValues(t *testing.T) {
 	for _, name := range []string{"legacy_keys_catalog_nginx.json", "legacy_keys_v1beta1_model.yaml"} {
 		for format, in := range designForms(t, name) {

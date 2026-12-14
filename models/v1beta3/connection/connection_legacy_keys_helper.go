@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 
 	"github.com/meshery/schemas/models/internal/legacykeys"
-	environmentv1beta3 "github.com/meshery/schemas/models/v1beta3/environment"
 	"gopkg.in/yaml.v3"
 )
 
@@ -14,7 +13,9 @@ import (
 // connection spell some registrant keys differently, and published Meshery
 // releases still send them that way. The decoders below read those spellings so
 // that decoding and saving such a design keeps the values; encoding writes only
-// the current keys. See docs/schema-authoring-reference.md#reading-keys-an-earlier-version-spelled-differently.
+// the current keys. The registrant's environments read their own legacy keys
+// through the v1beta3 Environment decoders.
+// See docs/schema-authoring-reference.md#reading-keys-an-earlier-version-spelled-differently.
 
 // connectionFields has Connection's fields without its methods, so the
 // decoders below can run the generated decode without calling themselves.
@@ -34,77 +35,18 @@ func (c *Connection) legacyKeys() []legacykeys.Rename {
 	}
 }
 
-// legacyEnvironmentKeys are the keys a v1beta1 environment, embedded in a
-// v1beta1 connection's environments, spelled differently from the v1beta3
-// environment a Connection now embeds.
-func legacyEnvironmentKeys(e *environmentv1beta3.Environment) []legacykeys.Rename {
-	return []legacykeys.Rename{
-		{Legacy: "organization_id", Current: "organizationId", Target: &e.OrganizationID},
-		{Legacy: "created_at", Current: "createdAt", Target: &e.CreatedAt},
-		{Legacy: "updated_at", Current: "updatedAt", Target: &e.UpdatedAt},
-		{Legacy: "deleted_at", Current: "deletedAt", Target: &e.DeletedAt},
-	}
-}
-
-// UnmarshalJSON decodes a Connection, also reading the legacy keys of the
-// connection and of each of its environments.
+// UnmarshalJSON decodes a Connection, also reading its legacy keys.
 func (c *Connection) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, (*connectionFields)(c)); err != nil {
 		return err
 	}
-	fields, ok, err := legacykeys.Fields(data)
-	if err != nil || !ok {
-		return err
-	}
-	if err := legacykeys.FromFields(fields, c.legacyKeys()); err != nil {
-		return err
-	}
-	raw, ok := legacykeys.Lookup(fields, "environments")
-	if !ok {
-		return nil
-	}
-	var environments []json.RawMessage
-	if err := json.Unmarshal(raw, &environments); err != nil {
-		return err
-	}
-	for i, environment := range environments {
-		if i >= len(c.Environments) || c.Environments[i] == nil {
-			continue
-		}
-		if err := legacykeys.JSON(environment, legacyEnvironmentKeys(c.Environments[i])); err != nil {
-			return err
-		}
-	}
-	return nil
+	return legacykeys.JSON(data, c.legacyKeys())
 }
 
-// UnmarshalYAML decodes a Connection, also reading the legacy keys of the
-// connection and of each of its environments.
+// UnmarshalYAML decodes a Connection, also reading its legacy keys.
 func (c *Connection) UnmarshalYAML(node *yaml.Node) error {
 	if err := node.Decode((*connectionFields)(c)); err != nil {
 		return err
 	}
-	if err := legacykeys.YAML(node, c.legacyKeys()); err != nil {
-		return err
-	}
-	mapping := legacykeys.Mapping(node)
-	if mapping == nil {
-		return nil
-	}
-	environments := legacykeys.ValueOf(mapping, "environments")
-	for environments != nil && environments.Kind == yaml.AliasNode {
-		environments = environments.Alias
-	}
-	if environments == nil || environments.Kind != yaml.SequenceNode {
-		return nil
-	}
-	for i, environment := range environments.Content {
-		if i >= len(c.Environments) || c.Environments[i] == nil {
-			continue
-		}
-		if err := legacykeys.YAML(environment, legacyEnvironmentKeys(c.Environments[i])); err != nil {
-			return err
-		}
-	}
-	return nil
+	return legacykeys.YAML(node, c.legacyKeys())
 }
