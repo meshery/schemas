@@ -145,7 +145,7 @@ func walkSchemaConstraints(filePath, scope string, schema *openapi3.Schema, opts
 			}
 
 			// Rule 39: numeric bounds. A `const` value is inherently bounded.
-			if p.Type != nil && (p.Type.Is("integer") || p.Type.Is("number")) {
+			if p.Type != nil && (p.Type.Is("integer") || p.Type.Is("number")) && propRef.Ref == "" {
 				_, hasConst := p.Extensions["const"]
 				hasBound := p.Min != nil || p.Max != nil ||
 					p.ExclusiveMin.IsTrue() || p.ExclusiveMin.Value != nil ||
@@ -177,7 +177,7 @@ func walkSchemaConstraints(filePath, scope string, schema *openapi3.Schema, opts
 			}
 
 			// Rule 41: page-size minimum.
-			if pageSizeNames[propName] && p.Type != nil && (p.Type.Is("integer") || p.Type.Is("number")) {
+			if pageSizeNames[propName] && propRef.Ref == "" && p.Type != nil && (p.Type.Is("integer") || p.Type.Is("number")) {
 				if p.Min == nil || *p.Min < 1.0 {
 					*out = append(*out, Violation{File: filePath,
 						Message:  fmt.Sprintf(`Schema %q — page-size property %q must have minimum: 1.`, scope, propName),
@@ -185,32 +185,36 @@ func walkSchemaConstraints(filePath, scope string, schema *openapi3.Schema, opts
 				}
 			}
 
-			// Recurse into nested properties.
-			walkSchemaConstraints(filePath, fullScope, p, opts, out, onPath)
+			// Recurse into inline nested properties (skip $ref targets, which are
+			// validated at their own definition).
+			if propRef.Ref == "" {
+				walkSchemaConstraints(filePath, fullScope, p, opts, out, onPath)
+			}
 		}
 	}
 
-	// Recurse into combiners.
+	// Recurse into inline combiners, items, and additionalProperties (skipping $ref
+	// targets so referenced schemas are not double-reported under the referrer).
 	for i, sub := range schema.AllOf {
-		if sub != nil && sub.Value != nil {
+		if sub != nil && sub.Ref == "" && sub.Value != nil {
 			walkSchemaConstraints(filePath, fmt.Sprintf("%s.allOf[%d]", scope, i), sub.Value, opts, out, onPath)
 		}
 	}
 	for i, sub := range schema.OneOf {
-		if sub != nil && sub.Value != nil {
+		if sub != nil && sub.Ref == "" && sub.Value != nil {
 			walkSchemaConstraints(filePath, fmt.Sprintf("%s.oneOf[%d]", scope, i), sub.Value, opts, out, onPath)
 		}
 	}
 	for i, sub := range schema.AnyOf {
-		if sub != nil && sub.Value != nil {
+		if sub != nil && sub.Ref == "" && sub.Value != nil {
 			walkSchemaConstraints(filePath, fmt.Sprintf("%s.anyOf[%d]", scope, i), sub.Value, opts, out, onPath)
 		}
 	}
-	if schema.Items != nil && schema.Items.Value != nil {
+	if schema.Items != nil && schema.Items.Ref == "" && schema.Items.Value != nil {
 		walkSchemaConstraints(filePath, scope+".items", schema.Items.Value, opts, out, onPath)
 	}
 	// Recurse into additionalProperties schema (for map/object value types).
-	if schema.AdditionalProperties.Schema != nil && schema.AdditionalProperties.Schema.Value != nil {
+	if schema.AdditionalProperties.Schema != nil && schema.AdditionalProperties.Schema.Ref == "" && schema.AdditionalProperties.Schema.Value != nil {
 		walkSchemaConstraints(filePath, scope+".additionalProperties", schema.AdditionalProperties.Schema.Value, opts, out, onPath)
 	}
 }
