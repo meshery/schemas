@@ -242,7 +242,7 @@ var analyticsExamples = []analyticsExample{
 	},
 	{
 		spec: "schemas/constructs/v1beta3/run_record/api.yml", schema: "RunRecordPage",
-		valid: `{"runs":[{"organizationId":"11111111-1111-4111-8111-111111111111","version":1,"ts":"2026-12-01T09:30:00Z","kind":"run","runId":"r-20261201-093000-1234","command":"post","profile":"alice","platform":"linkedin","source":"scheduler","scheduleRow":7,"dryRun":false,"status":"failed","exitCode":1,"durationS":12.5,"counts":{"attempted":1,"confirmed":0,"skipped":0,"failed":1,"unconfirmed":0},"error":"composer did not open","logPath":null,"host":"studio-mac","note":"Sent 0: Kanvas has no invite credits right now (LinkedIn refills December 1, 2026)."}],"nextCursor":null}`,
+		valid: `{"runs":[{"organizationId":"11111111-1111-4111-8111-111111111111","version":1,"ts":"2026-12-01T09:30:00Z","kind":"run","runId":"r-20261201-093000-1234","command":"post","profile":"alice","platform":"linkedin","source":"scheduler","scheduleRow":7,"dryRun":false,"status":"ok","exitCode":0,"durationS":12.5,"counts":{"attempted":1,"confirmed":0,"skipped":1,"failed":0,"unconfirmed":0},"error":null,"logPath":null,"host":"studio-mac","note":"Sent 0: Kanvas has no invite credits right now (LinkedIn refills December 1, 2026)."}],"nextCursor":null}`,
 		breaks: map[string]func(map[string]any){
 			"unknown status":  func(b map[string]any) { firstRow(b, "runs")["status"] = "partial" },
 			"unknown kind":    func(b map[string]any) { firstRow(b, "runs")["kind"] = "job" },
