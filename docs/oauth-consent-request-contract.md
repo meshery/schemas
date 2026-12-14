@@ -21,8 +21,8 @@ consents a user can list and revoke afterwards are a separate construct.
 | `POST /api/identity/oauth/consent-requests/reject` | `rejectOauthConsentRequest` | `200` `OauthConsentRedirect` |
 
 Both decisions take `OauthConsentDecisionPayload` (`consentChallenge`
-required, `remember` optional, default `false`; reject reads only
-`consentChallenge`). The challenge is a required query parameter on the read,
+required, `remember` optional, default `false`, `grantScopes` optional; reject
+reads only `consentChallenge`). The challenge is a required query parameter on the read,
 not a path segment, because identity provider challenges are long opaque
 strings. It is printable ASCII with no spaces, 1 to 8192 characters.
 
@@ -41,7 +41,7 @@ response of the authentication middleware.
 
 | Code | Meaning |
 | --- | --- |
-| `400` | Malformed body, or a missing or blank challenge. |
+| `400` | Malformed body, or a missing or blank challenge. On accept, also a `grantScopes` that names a scope not requested, a granted scope string the server's scope map does not know, or a first consent that names no keychain scope. The request is not decided. A re-consent that names no keychain scope is not a `400`: it revokes; see [Choosing the granted scopes](#choosing-the-granted-scopes). |
 | `401` | Not signed in. |
 | `403` | The challenge was issued for a different user than the caller. |
 | `404` | The challenge is unknown, has expired, or was already accepted or rejected. |
@@ -55,13 +55,15 @@ response of the authentication middleware.
   shows or decides anything; any other user gets `403`.
 - **Single use.** A challenge is decided once. After an accept or a reject,
   and after it expires, every operation on it answers `404`.
-- **Exact grant.** An accept grants only what the client requested, never
-  more: the request's `requestedScopes`, and any audience the client asked the
-  identity provider for. The page does not show the audience, and the
-  construct does not carry it. The payload carries no scopes, so a client
-  cannot widen the grant through the page. `remember: true` asks the identity
-  provider to remember the grant so the same client asking for the same scopes
-  is not shown the page again while the grant is remembered.
+- **Narrow, never widen.** An accept grants only what the client requested,
+  never more. The user may narrow the scopes on the page; see
+  [Choosing the granted scopes](#choosing-the-granted-scopes). Any audience the
+  client asked the identity provider for is granted as requested: the page does
+  not show the audience, and the construct does not carry it. `remember: true`
+  asks the identity provider to remember the grant, so a later request from the
+  same client that asks only for scopes the remembered grant holds is not shown
+  the page again while the grant is remembered, and is granted only those
+  scopes.
 - **Navigate to `redirectTo`.** Both decisions answer `OauthConsentRedirect`.
   The browser must navigate to `redirectTo` (an absolute URL issued by the
   identity provider) to finish: after an accept it continues the authorization,
@@ -101,6 +103,52 @@ response of the authentication middleware.
   self-asserted, `logoUri` is never sent for one: no logo URL the browser would
   fetch from a host the client chose, and no client-chosen home page, is
   carried.
+
+## Choosing the granted scopes
+
+`grantScopes` on `OauthConsentDecisionPayload` carries the scopes the user
+chose to grant. It is read on accept and ignored on reject.
+
+- **Omitted grants every requested scope.** An accept without `grantScopes`
+  grants the whole `requestedScopes` list, as before the field existed, so a
+  page that was loaded before it shipped, or that offers no choice, keeps
+  working.
+- **Present grants exactly those scopes.** Every entry must be one of the
+  request's `requestedScopes`, as the identity provider recorded it. The server
+  answers `400` when any entry is not, so the body can narrow the grant and
+  never widen it. The schema cannot express this rule, because it does not know
+  the request; the server checks it against the request it reads from the
+  identity provider.
+- **Non-empty, unique, well formed.** The schema refuses an empty list
+  (`minItems: 1`), a repeated scope (`uniqueItems`) and an entry that is not an
+  RFC 6749 scope token (the same pattern and length as `requestedScopes`), and
+  allows at most 100 entries. To grant nothing, the page calls
+  `rejectOauthConsentRequest`.
+- **A refused accept decides nothing.** After any of these `400` answers the
+  challenge is still pending, so the page can let the user choose again.
+- **The consent rules still apply to the effective grant.** The effective
+  grant is `grantScopes` when sent and `requestedScopes` otherwise. The server
+  records it under the rules of
+  [oauth-consent-contract.md](oauth-consent-contract.md), whichever way it was
+  chosen:
+  - a scope string the server's scope map does not know answers `400` and
+    changes nothing
+    ([Scopes must name a keychain](oauth-consent-contract.md#scopes-must-name-a-keychain));
+  - a first consent that names no keychain scope answers `400` and stores
+    nothing;
+  - a re-consent that names no keychain scope is never stored: it revokes the
+    user's live consent to the client and every token issued to the client for
+    that user
+    ([Scope changes and existing tokens](oauth-consent-contract.md#scope-changes-and-existing-tokens)).
+    Unticking every keychain scope on a re-consent therefore disconnects the
+    client, as `deleteOauthConsent` would.
+- **No required scope.** The construct does not mark any scope as one the user
+  cannot untick; the server decides only whether the chosen set is allowed.
+
+The granted set, not the requested one, is what the user's consent records as
+its `scopes` ([oauth-consent-contract.md](oauth-consent-contract.md)) and what
+a token issued under it is limited to
+([token-scoping-contract.md](token-scoping-contract.md)).
 
 ## The client the page names
 
@@ -201,5 +249,6 @@ This is the read-through exception to Rule 1 in
 [the authoring reference](schema-authoring-reference.md#read-through-constructs-have-no-stored-row).
 
 `validation/oauth_consent_request_contract_test.go` pins the operations and
-their tags, the required query parameter, the payload fields and the declared
-responses, and runs the schemas against request and response bodies.
+their tags, the required query parameter, the payload fields (including that
+`grantScopes` items match `requestedScopes` items) and the declared responses,
+and runs the schemas against request and response bodies.
