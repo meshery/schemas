@@ -69,7 +69,7 @@ exists to tell levels of consumption apart. The schedule `429` is described in
 content items an organization may create in one UTC day. A server counts every
 create in the organization since UTC midnight, deleted items included, whoever
 made them, and refuses the next insert with `429` once the count reaches
-`quantity`. No permission key lifts it, and `createdByClient` is provenance
+a positive `quantity`. No permission key lifts it, and `createdByClient` is provenance
 only. It replaces the fixed 100 an AI app could create. An organization whose
 plan does not list the feature, or lists it with `quantity` `0`, gets the
 plan-miss refusal (`403` with `planRequirement`, below): a cap of 0 is not
@@ -81,7 +81,7 @@ granted, so the `429` is never the first answer. The `429` is described in [cont
 the most `pending` media assets one member may hold in an organization. A
 server counts the member's live `pending` assets whichever caller started them,
 a person in the app or an OAuth client acting for them, and refuses the next
-create with `429` once the count reaches `quantity`. No permission key lifts
+create with `429` once the count reaches a positive `quantity`. No permission key lifts
 it. It replaces the per-app and per-person server settings. An organization whose plan does not
 list the feature, or lists it with `quantity` `0`, gets the plan-miss refusal
 (`403` with `planRequirement`, below): a cap of 0 is not granted. The `429` is described in

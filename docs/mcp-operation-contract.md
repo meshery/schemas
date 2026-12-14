@@ -314,7 +314,7 @@ The rules the schema states and a test pins:
   `updateContentItemFields` requires it.
 - The organization's plan limit of content items created per UTC day (the
   `ContentItemsPerDay` quantity, counting every create whoever made it) answers
-  `429` on `insertContentItem`, which declares it (every operation declares the shared `429` for rate limits).
+  `429` on `insertContentItem` once a positive quantity is reached; a plan that does not list the feature or lists it with quantity `0` answers the plan-miss `403`. The operation declares the `429` (every operation declares the shared `429` for rate limits).
 - All four accept `X-Current-Orgid`. Where more than one organization
   qualifies and none is named, the `409` carries the
   `OrganizationSelectionRequiredError` body: `insertContentItem` adds it to the

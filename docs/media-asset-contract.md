@@ -185,7 +185,7 @@ when the bytes are not stored yet, so retry; completing a `ready` asset is
 idempotent); then put the asset id in the `mediaAssetIds` of `insertContentItem`
 or `updateContentItem`, which answer `400` for an asset that is not `ready`
 (see "Content items reference only `ready` assets" below).
-A member who holds as many `pending` assets as the plan allows gets `429` on create.
+A member who holds as many `pending` assets as the plan's positive quantity allows gets `429` on create; a plan that does not list the feature or lists it with quantity `0` gets the plan-miss `403` with `planRequirement`.
 
 Four operations are not tools:
 
