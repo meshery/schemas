@@ -178,7 +178,7 @@ export interface components {
                 status: "active" | "trialing";
             } | null;
             /** @description The platforms the plan lets the organization publish to. Empty when no subscription entitles it. */
-            platforms: ("linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog")[];
+            platforms: ("linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog" | "youtube" | "tiktok" | "instagram" | "facebook" | "whatsapp" | "layer5" | "meshery")[];
             /** @description Whether the plan lets the organization publish through browser automation. */
             browserAutomation: boolean;
             /** @description Whether the plan lets the organization run scheduled publishes. */
@@ -236,11 +236,6 @@ export interface components {
              */
             status: "active" | "trialing";
         } | null;
-        /**
-         * @description A platform a plan can grant publishing to, spelled as a content item's `data.platform`.
-         * @enum {string}
-         */
-        EntitlementPlatform: "linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog";
         /** @description A cap and how much of it is in use. */
         EntitlementUsage: {
             /** @description The cap; null when there is no cap, 0 when nothing is granted. */
@@ -517,7 +512,7 @@ export interface operations {
                             status: "active" | "trialing";
                         } | null;
                         /** @description The platforms the plan lets the organization publish to. Empty when no subscription entitles it. */
-                        platforms: ("linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog")[];
+                        platforms: ("linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog" | "youtube" | "tiktok" | "instagram" | "facebook" | "whatsapp" | "layer5" | "meshery")[];
                         /** @description Whether the plan lets the organization publish through browser automation. */
                         browserAutomation: boolean;
                         /** @description Whether the plan lets the organization run scheduled publishes. */

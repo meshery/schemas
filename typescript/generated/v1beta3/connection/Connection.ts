@@ -797,10 +797,26 @@ export interface components {
          */
         CoreKind: "meshery" | "kubernetes" | "prometheus" | "grafana" | "github";
         /**
-         * @description A connection kind that names a publishing destination. A connection of this kind carries the destination's absolute https URL in `metadata.url` and references its secret through `credentialId`. The `kind` field itself remains an open-ended string.
-         * @enum {string}
+         * @description The known keys of `metadata` on a publishing-destination connection
+         *     (a connection whose kind is a Platform value). `url` is the public
+         *     URL of the target (profile, page, channel, repository, blog), an
+         *     absolute https URL. `userId` is the platform's durable identifier
+         *     for the account when known (a LinkedIn member URN, an X user id, a
+         *     Reddit id, a Bluesky DID, a GitHub numeric id, or the equivalent on
+         *     another destination), not an organization member id. A reader that
+         *     has both prefers `userId` over the handle taken from `url`, so a
+         *     renamed handle still names the same account. Other keys may be
+         *     present. The secret stays in the credential named by `credentialId`
+         *     and never appears here.
          */
-        DestinationKind: "linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog" | "youtube" | "tiktok" | "instagram" | "facebook";
+        DestinationConnectionMetadata: {
+            /** @description Absolute https URL of the destination account page, channel, repository or blog. */
+            url?: string;
+            /** @description The platform's durable identifier for the account this connection is for, when known. Always a string, even when the platform writes the identifier as a number. Absent until it is first observed; once recorded it is the account the connection is for. */
+            userId?: string;
+        } & {
+            [key: string]: unknown;
+        };
         /** @description A connection definition is an uninitialized connection, authored per-model (in a model's `connections/` folder) and registered into the registry alongside components and relationships. It conforms to the connection schema; the dynamic, kind-specific shape is carried in `metadata`. The `model` association scopes the definition to its owning model. */
         ConnectionDefinition: unknown;
         /** @description Represents a page of connection definitions with meta information about the total count */

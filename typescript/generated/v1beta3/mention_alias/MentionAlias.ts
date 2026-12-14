@@ -100,10 +100,11 @@ export interface components {
             /** @description The tag as written after `@`, without the `@` (`kate`). Compared ignoring case: `Kate` and `kate` are the same entity, and the alias keeps the casing of the write that last stored it. The pattern is the tag grammar a message is read with: letters, digits, `_`, `.` and `-`, starting and ending with a letter, digit or `_`. */
             entity: string;
             /**
-             * @description A platform whose messages can tag an entity: `linkedin`, `x`, `bluesky`, `reddit` or `slack`. A server refuses any other value with 400. A platform joins by adding a value here.
+             * Platform Schema
+             * @description The platform this alias names the entity on.
              * @enum {string}
              */
-            platform: "linkedin" | "x" | "bluesky" | "reddit" | "slack";
+            platform: "linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog" | "youtube" | "tiktok" | "instagram" | "facebook" | "whatsapp" | "layer5" | "meshery";
             /** @description The entity's form on `platform`, stored as confirmed: `@kate_ops` on X, `@kate.example.org` on Bluesky, `u/kate` or `r/kate` on Reddit, a member ID such as `U012AB3CD` on Slack, or a plain-text name on LinkedIn. An empty string is a confirmed answer, not a missing one: it means the entity is sent as its name in plain text on that platform. The server checks length and surrounding whitespace only; whether a value is a valid handle on its platform is the client's check. */
             handle: string;
             /**
@@ -122,11 +123,6 @@ export interface components {
              */
             updatedAt: string;
         };
-        /**
-         * @description A platform whose messages can tag an entity: `linkedin`, `x`, `bluesky`, `reddit` or `slack`. A server refuses any other value with 400. A platform joins by adding a value here.
-         * @enum {string}
-         */
-        MentionAliasPlatform: "linkedin" | "x" | "bluesky" | "reddit" | "slack";
         /** @description Paginated collection of mention aliases. */
         MentionAliasPage: {
             /** @description Current page number of the result set. */
@@ -150,10 +146,11 @@ export interface components {
                 /** @description The tag as written after `@`, without the `@` (`kate`). Compared ignoring case: `Kate` and `kate` are the same entity, and the alias keeps the casing of the write that last stored it. The pattern is the tag grammar a message is read with: letters, digits, `_`, `.` and `-`, starting and ending with a letter, digit or `_`. */
                 entity: string;
                 /**
-                 * @description A platform whose messages can tag an entity: `linkedin`, `x`, `bluesky`, `reddit` or `slack`. A server refuses any other value with 400. A platform joins by adding a value here.
+                 * Platform Schema
+                 * @description The platform this alias names the entity on.
                  * @enum {string}
                  */
-                platform: "linkedin" | "x" | "bluesky" | "reddit" | "slack";
+                platform: "linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog" | "youtube" | "tiktok" | "instagram" | "facebook" | "whatsapp" | "layer5" | "meshery";
                 /** @description The entity's form on `platform`, stored as confirmed: `@kate_ops` on X, `@kate.example.org` on Bluesky, `u/kate` or `r/kate` on Reddit, a member ID such as `U012AB3CD` on Slack, or a plain-text name on LinkedIn. An empty string is a confirmed answer, not a missing one: it means the entity is sent as its name in plain text on that platform. The server checks length and surrounding whitespace only; whether a value is a valid handle on its platform is the client's check. */
                 handle: string;
                 /**
@@ -178,10 +175,11 @@ export interface components {
             /** @description The tag as written after `@`, without the `@`. Compared ignoring case; the stored alias keeps this casing. */
             entity: string;
             /**
-             * @description A platform whose messages can tag an entity: `linkedin`, `x`, `bluesky`, `reddit` or `slack`. A server refuses any other value with 400. A platform joins by adding a value here.
+             * Platform Schema
+             * @description The platform this alias names the entity on.
              * @enum {string}
              */
-            platform: "linkedin" | "x" | "bluesky" | "reddit" | "slack";
+            platform: "linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog" | "youtube" | "tiktok" | "instagram" | "facebook" | "whatsapp" | "layer5" | "meshery";
             /** @description The entity's form on `platform`. Required, because the write replaces the stored handle: an empty string is the confirmed answer "send the name as plain text", never "keep what is stored". */
             handle: string;
         };
@@ -192,10 +190,11 @@ export interface components {
                 /** @description The tag as written after `@`, without the `@`. Compared ignoring case; the stored alias keeps this casing. */
                 entity: string;
                 /**
-                 * @description A platform whose messages can tag an entity: `linkedin`, `x`, `bluesky`, `reddit` or `slack`. A server refuses any other value with 400. A platform joins by adding a value here.
+                 * Platform Schema
+                 * @description The platform this alias names the entity on.
                  * @enum {string}
                  */
-                platform: "linkedin" | "x" | "bluesky" | "reddit" | "slack";
+                platform: "linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog" | "youtube" | "tiktok" | "instagram" | "facebook" | "whatsapp" | "layer5" | "meshery";
                 /** @description The entity's form on `platform`. Required, because the write replaces the stored handle: an empty string is the confirmed answer "send the name as plain text", never "keep what is stored". */
                 handle: string;
             }[];
@@ -339,7 +338,7 @@ export interface components {
         /** @description Return only the aliases of these entities (repeatable), each compared ignoring case. */
         entity: string[];
         /** @description Return only the aliases on these platforms (repeatable). */
-        platform: ("linkedin" | "x" | "bluesky" | "reddit" | "slack")[];
+        platform: ("linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog" | "youtube" | "tiktok" | "instagram" | "facebook" | "whatsapp" | "layer5" | "meshery")[];
         /** @description Mention alias ID */
         mentionAliasId: string;
     };
@@ -363,7 +362,7 @@ export interface operations {
                 /** @description Return only the aliases of these entities (repeatable), each compared ignoring case. */
                 entity?: string[];
                 /** @description Return only the aliases on these platforms (repeatable). */
-                platform?: ("linkedin" | "x" | "bluesky" | "reddit" | "slack")[];
+                platform?: ("linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog" | "youtube" | "tiktok" | "instagram" | "facebook" | "whatsapp" | "layer5" | "meshery")[];
             };
             header?: {
                 /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
@@ -402,10 +401,11 @@ export interface operations {
                             /** @description The tag as written after `@`, without the `@` (`kate`). Compared ignoring case: `Kate` and `kate` are the same entity, and the alias keeps the casing of the write that last stored it. The pattern is the tag grammar a message is read with: letters, digits, `_`, `.` and `-`, starting and ending with a letter, digit or `_`. */
                             entity: string;
                             /**
-                             * @description A platform whose messages can tag an entity: `linkedin`, `x`, `bluesky`, `reddit` or `slack`. A server refuses any other value with 400. A platform joins by adding a value here.
+                             * Platform Schema
+                             * @description The platform this alias names the entity on.
                              * @enum {string}
                              */
-                            platform: "linkedin" | "x" | "bluesky" | "reddit" | "slack";
+                            platform: "linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog" | "youtube" | "tiktok" | "instagram" | "facebook" | "whatsapp" | "layer5" | "meshery";
                             /** @description The entity's form on `platform`, stored as confirmed: `@kate_ops` on X, `@kate.example.org` on Bluesky, `u/kate` or `r/kate` on Reddit, a member ID such as `U012AB3CD` on Slack, or a plain-text name on LinkedIn. An empty string is a confirmed answer, not a missing one: it means the entity is sent as its name in plain text on that platform. The server checks length and surrounding whitespace only; whether a value is a valid handle on its platform is the client's check. */
                             handle: string;
                             /**
@@ -566,10 +566,11 @@ export interface operations {
                         /** @description The tag as written after `@`, without the `@`. Compared ignoring case; the stored alias keeps this casing. */
                         entity: string;
                         /**
-                         * @description A platform whose messages can tag an entity: `linkedin`, `x`, `bluesky`, `reddit` or `slack`. A server refuses any other value with 400. A platform joins by adding a value here.
+                         * Platform Schema
+                         * @description The platform this alias names the entity on.
                          * @enum {string}
                          */
-                        platform: "linkedin" | "x" | "bluesky" | "reddit" | "slack";
+                        platform: "linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog" | "youtube" | "tiktok" | "instagram" | "facebook" | "whatsapp" | "layer5" | "meshery";
                         /** @description The entity's form on `platform`. Required, because the write replaces the stored handle: an empty string is the confirmed answer "send the name as plain text", never "keep what is stored". */
                         handle: string;
                     }[];
@@ -597,10 +598,11 @@ export interface operations {
                         /** @description The tag as written after `@`, without the `@` (`kate`). Compared ignoring case: `Kate` and `kate` are the same entity, and the alias keeps the casing of the write that last stored it. The pattern is the tag grammar a message is read with: letters, digits, `_`, `.` and `-`, starting and ending with a letter, digit or `_`. */
                         entity: string;
                         /**
-                         * @description A platform whose messages can tag an entity: `linkedin`, `x`, `bluesky`, `reddit` or `slack`. A server refuses any other value with 400. A platform joins by adding a value here.
+                         * Platform Schema
+                         * @description The platform this alias names the entity on.
                          * @enum {string}
                          */
-                        platform: "linkedin" | "x" | "bluesky" | "reddit" | "slack";
+                        platform: "linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog" | "youtube" | "tiktok" | "instagram" | "facebook" | "whatsapp" | "layer5" | "meshery";
                         /** @description The entity's form on `platform`, stored as confirmed: `@kate_ops` on X, `@kate.example.org` on Bluesky, `u/kate` or `r/kate` on Reddit, a member ID such as `U012AB3CD` on Slack, or a plain-text name on LinkedIn. An empty string is a confirmed answer, not a missing one: it means the entity is sent as its name in plain text on that platform. The server checks length and surrounding whitespace only; whether a value is a valid handle on its platform is the client's check. */
                         handle: string;
                         /**
