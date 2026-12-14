@@ -126,6 +126,9 @@ type RunRecord struct {
 
 	// Host Host name of the computer that ran it; empty when unknown.
 	Host string `db:"host" json:"host" yaml:"host"`
+
+	// Note One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`.
+	Note *string `db:"note" json:"note" yaml:"note"`
 }
 
 // RunRecordKind An action run (`run`), one record per profile and platform it acted for, or a scheduler tick (`tick`).
@@ -195,6 +198,9 @@ type RunRecordPayload struct {
 
 	// LogPath The run's log file, on the computer that ran it; null when unknown.
 	LogPath *string `json:"logPath" yaml:"logPath"`
+
+	// Note One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`.
+	Note *string `json:"note" yaml:"note"`
 
 	// OrganizationID The organization the run belongs to.
 	OrganizationID uuid.UUID `json:"organizationId" yaml:"organizationId"`
