@@ -41,7 +41,7 @@ response of the authentication middleware.
 
 | Code | Meaning |
 | --- | --- |
-| `400` | Malformed body, or a missing or blank challenge. On accept, also a `grantScopes` that names a scope not requested, a granted scope string the server's scope map does not know, or a first consent that names no keychain scope. The request is not decided. A re-consent that names no keychain scope is not a `400`: it revokes; see [Choosing the granted scopes](#choosing-the-granted-scopes). |
+| `400` | Malformed body, or a missing or blank challenge. On accept, also a `grantScopes` that names a scope not requested, or a first consent whose `grantScopes` leaves out every keychain scope the client requested. The request is not decided. A re-consent that does so is not a `400`: it ends the client's access; see [Choosing the granted scopes](#choosing-the-granted-scopes). A scope is never refused for being unknown to the server's scope map. |
 | `401` | Not signed in. |
 | `403` | The challenge was issued for a different user than the caller. |
 | `404` | The challenge is unknown, has expired, or was already accepted or rejected. |
@@ -130,18 +130,33 @@ chose to grant. It is read on accept and ignored on reject.
   grant is `grantScopes` when sent and `requestedScopes` otherwise. The server
   records it under the rules of
   [oauth-consent-contract.md](oauth-consent-contract.md), whichever way it was
-  chosen:
-  - a scope string the server's scope map does not know answers `400` and
-    changes nothing
-    ([Scopes must name a keychain](oauth-consent-contract.md#scopes-must-name-a-keychain));
-  - a first consent that names no keychain scope answers `400` and stores
-    nothing;
-  - a re-consent that names no keychain scope is never stored: it revokes the
-    user's live consent to the client and every token issued to the client for
-    that user
-    ([Scope changes and existing tokens](oauth-consent-contract.md#scope-changes-and-existing-tokens)).
-    Unticking every keychain scope on a re-consent therefore disconnects the
-    client, as `deleteOauthConsent` would.
+  chosen. A *keychain scope* is one the server's scope map maps to a keychain;
+  every other scope, such as `openid`, `offline_access` or a scope the scope
+  map does not know, reaches no data
+  ([Keychain scopes and other scopes](oauth-consent-contract.md#keychain-scopes-and-other-scopes)):
+  - **Every requested keychain scope left out.** When the client requested at
+    least one keychain scope and the effective grant holds none of them, the
+    grant would reach no data. A first consent (the user holds no consent to
+    the client) answers `400` and decides nothing. A re-consent is never
+    stored: it revokes the user's consent to the client and every token issued
+    to the client for that user
+    ([Scope changes and existing tokens](oauth-consent-contract.md#scope-changes-and-existing-tokens)),
+    then finishes the authorization with `access_denied`, so the accept
+    answers `200` with a `redirectTo` that returns the user to the client with
+    that error. Unticking every keychain scope on a re-consent therefore
+    disconnects the client, as `deleteOauthConsent` would. Only a
+    `grantScopes` that leaves scopes out can meet this rule: an accept without
+    it, or naming every requested scope, grants each requested keychain scope.
+  - **A request with no keychain scope is granted.** When the client requested
+    no keychain scope, such as a client asking only for `openid` and
+    `offline_access` to sign in and stay signed in, the accept grants the
+    effective grant, whole or narrowed, and the rule above does not apply. Its
+    tokens hold no keys.
+  - **No scope is refused for being unmapped.** A requested scope the scope map
+    does not know, such as an operator-managed client's own scope, is never the
+    reason for a `400`. It never counts as a keychain scope, so an effective
+    grant that holds it but leaves out every requested keychain scope still
+    meets the first rule.
 - **No required scope.** The construct does not mark any scope as one the user
   cannot untick; the server decides only whether the chosen set is allowed.
 

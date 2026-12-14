@@ -41,9 +41,11 @@ in the generic `request` construct.
 - The ids reference keychains (`schemas/constructs/v1beta1/keychain`). An id
   that names no keychain, or a keychain the caller cannot see, is refused with
   `400` at creation.
-- An OAuth scope string names one keychain, so a scope granted at consent
-  becomes one entry of `keychainIds` on the token issued for it. The consents
-  that record those scopes are in [oauth-consent-contract.md](oauth-consent-contract.md).
+- An OAuth keychain scope names one keychain, so a keychain scope granted at
+  consent becomes one entry of `keychainIds` on the token issued for it. Any
+  other granted scope, such as `openid` or `offline_access`, adds no entry. The
+  consents that record those scopes are in
+  [oauth-consent-contract.md](oauth-consent-contract.md#keychain-scopes-and-other-scopes).
 
 ### Re-consent and existing tokens
 
