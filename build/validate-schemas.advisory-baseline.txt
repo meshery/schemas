@@ -893,10 +893,12 @@ schemas/constructs/v1beta2/core/api.yml	No security schemes declared. api.yml fi
 schemas/constructs/v1beta2/core/api.yml	Schema "McpToolError" — integer property "httpStatus" has no bounds (minimum/maximum).
 schemas/constructs/v1beta2/core/api.yml	Schema "McpToolError.choices.items" — string property "description" has no validation constraint (minLength, maxLength, pattern, or format).
 schemas/constructs/v1beta2/core/api.yml	Schema "McpToolError.choices.items" — string property "name" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/core/api.yml	Schema "Number" — integer schema has no bounds (minimum/maximum).
 schemas/constructs/v1beta2/core/api.yml	Schema "OrganizationSelectionChoice" — string property "description" has no validation constraint (minLength, maxLength, pattern, or format).
 schemas/constructs/v1beta2/core/api.yml	Schema "OrganizationSelectionChoice" — string property "name" has no validation constraint (minLength, maxLength, pattern, or format).
 schemas/constructs/v1beta2/core/api.yml	Schema "OrganizationSelectionRequiredError.choices.items" — string property "description" has no validation constraint (minLength, maxLength, pattern, or format).
 schemas/constructs/v1beta2/core/api.yml	Schema "OrganizationSelectionRequiredError.choices.items" — string property "name" has no validation constraint (minLength, maxLength, pattern, or format).
+schemas/constructs/v1beta2/core/api.yml	Schema "Price" — integer schema has no bounds (minimum/maximum).
 schemas/constructs/v1beta2/credential/api.yml	/api/integrations/credentials - header parameter "X-Current-Orgid" starts with uppercase (must be camelCase, not PascalCase). Use camelCase instead: "xCurrentOrgid".
 schemas/constructs/v1beta2/credential/api.yml	GET "/api/integrations/credentials" (operationId "getUserCredentials") is missing the "#/components/parameters/orgIdQuery" parameter ref, while sibling list endpoints in the v1beta2 directory declare it. Partial parity across sibling list endpoints is the drift class that dropped the workspaces-orgId query in production. Either add the ref here, or remove it from the sibling for consistency. See docs/casing-rules.md.
 schemas/constructs/v1beta2/credential/api.yml	POST /api/integrations/credentials/{credentialId}/transfer — response 200 description contains the word "successfully". Use neutral wording.

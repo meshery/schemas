@@ -340,16 +340,31 @@ func TestWalkSchemaConstraints_SkipsRefTargetsAndHandlesCycles(t *testing.T) {
 
 	vs := checkPropertyConstraints("test.yml", doc, AuditOptions{})
 	sharedCount := 0
+	pageSizeDefCount := 0
+	referrerPageSizeR41Count := 0
 	for _, v := range vs {
 		if contains(v.Message, "Referrer") {
-			t.Errorf("unexpected violation under Referrer scope for $ref target (rule %d): %s", v.RuleNumber, v.Message)
+			if v.RuleNumber == 41 && contains(v.Message, "pageSize") {
+				referrerPageSizeR41Count++
+			} else {
+				t.Errorf("unexpected violation under Referrer scope for $ref target (rule %d): %s", v.RuleNumber, v.Message)
+			}
 		}
 		if contains(v.Message, `"Shared"`) && contains(v.Message, "unbounded") {
 			sharedCount++
 		}
+		if contains(v.Message, `"PageSize"`) && v.RuleNumber == 39 {
+			pageSizeDefCount++
+		}
 	}
 	if sharedCount != 1 {
 		t.Errorf("expected Shared.unbounded to be reported once, got %d (%+v)", sharedCount, vs)
+	}
+	if pageSizeDefCount != 1 {
+		t.Errorf("expected PageSize scalar component Rule 39 violation once, got %d (%+v)", pageSizeDefCount, vs)
+	}
+	if referrerPageSizeR41Count != 1 {
+		t.Errorf("expected Referrer.pageSize Rule 41 violation once, got %d (%+v)", referrerPageSizeR41Count, vs)
 	}
 }
 
