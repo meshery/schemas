@@ -265,7 +265,5 @@ func (a ComponentDefinition_Metadata) MarshalJSON() ([]byte, error) {
 // MarshalYAML encodes AdditionalProperties as MarshalJSON does.
 func (a ComponentDefinition_Metadata) MarshalYAML() (interface{}, error) {
 	type yamlFields ComponentDefinition_Metadata
-	fields := yamlFields(a)
-	fields.AdditionalProperties = nil
-	return additionalprops.MarshalYAML(fields, a.AdditionalProperties)
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

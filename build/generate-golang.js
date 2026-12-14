@@ -139,12 +139,13 @@ const ADDITIONAL_PROPS_IMPORT =
  *    struct field claims into an inline map and write it back on encode. A
  *    struct may have one inline map; a generated struct has at most one
  *    AdditionalProperties field.
- * 2. Adds a MarshalYAML to the struct. yaml.v3 panics when an inline map holds
- *    a key a struct field also has, while MarshalJSON lets the map's value
- *    replace the field's; consumers do put declared keys in the map, so the
- *    method encodes through models/internal/additionalprops, which applies the
- *    MarshalJSON rule. It has a value receiver, as MarshalJSON does, so a
- *    struct-valued field uses it too.
+ * 2. Adds a MarshalYAML to the struct. yaml.v3 and yaml.v2 panic when an
+ *    inline map holds a key a struct field also has, while MarshalJSON lets the
+ *    map's value replace the field's; consumers do put declared keys in the
+ *    map, so the method encodes through models/internal/additionalprops, which
+ *    applies the MarshalJSON rule and returns only plain values, since every
+ *    YAML library calls the same method. It has a value receiver, as
+ *    MarshalJSON does, so a struct-valued field uses it too.
  *
  * @param {string} filePath - Generated Go file, after addYamlTags
  */
@@ -178,9 +179,7 @@ function addAdditionalPropertiesYaml(filePath) {
 // MarshalYAML encodes AdditionalProperties as MarshalJSON does.
 func (a ${name}) MarshalYAML() (interface{}, error) {
 	type yamlFields ${name}
-	fields := yamlFields(a)
-	fields.AdditionalProperties = nil
-	return additionalprops.MarshalYAML(fields, a.AdditionalProperties)
+	return additionalprops.MarshalYAML(yamlFields(a))
 }
 `,
   );

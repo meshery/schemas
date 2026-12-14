@@ -346,7 +346,5 @@ func (a SystemSessionSync) MarshalJSON() ([]byte, error) {
 // MarshalYAML encodes AdditionalProperties as MarshalJSON does.
 func (a SystemSessionSync) MarshalYAML() (interface{}, error) {
 	type yamlFields SystemSessionSync
-	fields := yamlFields(a)
-	fields.AdditionalProperties = nil
-	return additionalprops.MarshalYAML(fields, a.AdditionalProperties)
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

@@ -560,7 +560,5 @@ func (a RelationshipMetadata) MarshalJSON() ([]byte, error) {
 // MarshalYAML encodes AdditionalProperties as MarshalJSON does.
 func (a RelationshipMetadata) MarshalYAML() (interface{}, error) {
 	type yamlFields RelationshipMetadata
-	fields := yamlFields(a)
-	fields.AdditionalProperties = nil
-	return additionalprops.MarshalYAML(fields, a.AdditionalProperties)
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

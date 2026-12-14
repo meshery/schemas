@@ -33,6 +33,7 @@ import (
 	designv1beta3 "github.com/meshery/schemas/models/v1beta3/design"
 	eventv1beta3 "github.com/meshery/schemas/models/v1beta3/event"
 	relationshipv1beta3 "github.com/meshery/schemas/models/v1beta3/relationship"
+	yamlv2 "gopkg.in/yaml.v2"
 	"gopkg.in/yaml.v3"
 )
 
@@ -90,6 +91,40 @@ var additionalPropertyValue = map[string]any{
 	"position":           map[string]any{"x": 376.8899731217291, "y": 385.74284342372664},
 }
 
+// yamlEncoders are the YAML libraries that encode these types. They all call
+// the same MarshalYAML method: meshkit uses yaml.v3, and Meshery Server's
+// design clone and mesheryctl's design deploy use yaml.v2.
+var yamlEncoders = []struct {
+	name   string
+	encode func(any) ([]byte, error)
+}{
+	{"gopkg.in/yaml.v3", yaml.Marshal},
+	{"gopkg.in/yaml.v2", yamlv2.Marshal},
+}
+
+// encodeWithEachLibrary encodes v with every YAML library, checks they all
+// write the same document, and returns it.
+func encodeWithEachLibrary(t *testing.T, v any) map[string]any {
+	t.Helper()
+	var first map[string]any
+	for i, e := range yamlEncoders {
+		encoded, err := e.encode(v)
+		if err != nil {
+			t.Fatalf("%s encode: %v", e.name, err)
+		}
+		var written map[string]any
+		if err := yaml.Unmarshal(encoded, &written); err != nil {
+			t.Fatalf("decode the %s encoding %q: %v", e.name, encoded, err)
+		}
+		if i == 0 {
+			first = written
+		} else if got, want := jsonForm(t, written), jsonForm(t, first); got != want {
+			t.Fatalf("%s wrote %s, %s wrote %s", e.name, got, yamlEncoders[0].name, want)
+		}
+	}
+	return first
+}
+
 // Every generated type with additionalProperties keeps an undeclared key when
 // it is decoded from YAML, the same as from JSON, and writes it back when it is
 // encoded to YAML. meshkit's encoding.Unmarshal decodes every YAML document,
@@ -124,14 +159,7 @@ func TestAdditionalPropertiesSurviveYAML(t *testing.T) {
 				t.Fatalf("yaml decode kept %s=%s, want %s as the json decode does", additionalPropertyKey, got, want)
 			}
 
-			encoded, err := yaml.Marshal(fromYAML)
-			if err != nil {
-				t.Fatalf("yaml encode: %v", err)
-			}
-			var written map[string]any
-			if err := yaml.Unmarshal(encoded, &written); err != nil {
-				t.Fatalf("decode the yaml encoding: %v", err)
-			}
+			written := encodeWithEachLibrary(t, fromYAML)
 			if got := jsonForm(t, written[additionalPropertyKey]); got != want {
 				t.Fatalf("yaml encode wrote %s=%s, want %s", additionalPropertyKey, got, want)
 			}
@@ -141,7 +169,7 @@ func TestAdditionalPropertiesSurviveYAML(t *testing.T) {
 
 // An additional property whose key a declared field also has replaces that
 // field's value in the YAML encoding, as it does in the JSON encoding, instead
-// of making yaml.v3 panic. Consumers put declared keys in the map: meshkit's
+// of making the YAML library panic. Consumers put declared keys in the map: meshkit's
 // model CSV import keeps an svgColor it could not resize there.
 func TestAnAdditionalPropertyReplacesItsDeclaredFieldInYAML(t *testing.T) {
 	want := jsonForm(t, additionalPropertyValue)
@@ -164,14 +192,7 @@ func TestAnAdditionalPropertyReplacesItsDeclaredFieldInYAML(t *testing.T) {
 				t.Fatalf("json encode wrote %s=%s, want %s", key, got, want)
 			}
 
-			asYAML, err := yaml.Marshal(v)
-			if err != nil {
-				t.Fatalf("yaml encode: %v", err)
-			}
-			var yamlWritten map[string]any
-			if err := yaml.Unmarshal(asYAML, &yamlWritten); err != nil {
-				t.Fatal(err)
-			}
+			yamlWritten := encodeWithEachLibrary(t, v)
 			if got := jsonForm(t, yamlWritten[key]); got != want {
 				t.Fatalf("yaml encode wrote %s=%s, want %s as the json encode does", key, got, want)
 			}

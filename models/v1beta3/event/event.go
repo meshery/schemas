@@ -1425,23 +1425,17 @@ func (a EventsFilter) MarshalJSON() ([]byte, error) {
 // MarshalYAML encodes AdditionalProperties as MarshalJSON does.
 func (a EventPayload) MarshalYAML() (interface{}, error) {
 	type yamlFields EventPayload
-	fields := yamlFields(a)
-	fields.AdditionalProperties = nil
-	return additionalprops.MarshalYAML(fields, a.AdditionalProperties)
+	return additionalprops.MarshalYAML(yamlFields(a))
 }
 
 // MarshalYAML encodes AdditionalProperties as MarshalJSON does.
 func (a EventsAggregate) MarshalYAML() (interface{}, error) {
 	type yamlFields EventsAggregate
-	fields := yamlFields(a)
-	fields.AdditionalProperties = nil
-	return additionalprops.MarshalYAML(fields, a.AdditionalProperties)
+	return additionalprops.MarshalYAML(yamlFields(a))
 }
 
 // MarshalYAML encodes AdditionalProperties as MarshalJSON does.
 func (a EventsFilter) MarshalYAML() (interface{}, error) {
 	type yamlFields EventsFilter
-	fields := yamlFields(a)
-	fields.AdditionalProperties = nil
-	return additionalprops.MarshalYAML(fields, a.AdditionalProperties)
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

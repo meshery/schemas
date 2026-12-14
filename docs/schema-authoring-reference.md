@@ -562,9 +562,15 @@ the YAML path has to keep those keys on its own. `build/generate-golang.js`
 - It adds a `MarshalYAML` that encodes through
   `models/internal/additionalprops`. When the map holds a key a declared field
   also has, the map's value replaces the field's, as `MarshalJSON` does.
-  Without the method, yaml.v3 panics on that key. Code outside this module
-  does put declared keys in the map; meshkit's model CSV import keeps an
+  Without the method, yaml.v3 and yaml.v2 panic on that key. Code outside this
+  module does put declared keys in the map; meshkit's model CSV import keeps an
   `svgColor` it could not resize there.
+- Every YAML library calls that same method: meshkit encodes with yaml.v3,
+  while Meshery Server's design clone and mesheryctl's design deploy use
+  yaml.v2. So the method returns only plain values that each library encodes
+  the same way: the struct itself when no key collides, and a
+  `map[string]any` when one does. It never returns a library's own node type,
+  which another library would write out field by field.
 
 Before this, the generator mirrored the `json:"-"` tag as `yaml:"-"`. A YAML
 design lost every undeclared key of its model metadata (`styleOverrides`,
@@ -580,10 +586,11 @@ a string, and YAML converted from JSON quotes every string that would read as
 another type.
 
 `validation/additional_properties_yaml_test.go` checks every generated type with
-the map. It fails when generation adds or removes one until its table is
-updated. `models/v1beta3/design/additional_properties_test.go` saves published
-catalog designs through meshkit's decode in JSON and YAML and checks every
-model metadata key.
+the map, encoding with yaml.v3 and yaml.v2. It fails when generation adds or
+removes one until its table is updated.
+`models/v1beta3/design/additional_properties_test.go` saves published catalog
+designs through meshkit's decode in JSON and YAML, with `encoding.Marshal`,
+`json.Marshal` and yaml.v2 `Marshal`, and checks every model metadata key.
 
 ## x-internal annotation
 

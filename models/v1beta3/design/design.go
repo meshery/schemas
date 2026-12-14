@@ -1022,31 +1022,23 @@ func (t *MesheryPatternImportRequestBody) UnmarshalJSON(b []byte) error {
 // MarshalYAML encodes AdditionalProperties as MarshalJSON does.
 func (a CatalogContentClass) MarshalYAML() (interface{}, error) {
 	type yamlFields CatalogContentClass
-	fields := yamlFields(a)
-	fields.AdditionalProperties = nil
-	return additionalprops.MarshalYAML(fields, a.AdditionalProperties)
+	return additionalprops.MarshalYAML(yamlFields(a))
 }
 
 // MarshalYAML encodes AdditionalProperties as MarshalJSON does.
 func (a DesignSourceLocation) MarshalYAML() (interface{}, error) {
 	type yamlFields DesignSourceLocation
-	fields := yamlFields(a)
-	fields.AdditionalProperties = nil
-	return additionalprops.MarshalYAML(fields, a.AdditionalProperties)
+	return additionalprops.MarshalYAML(yamlFields(a))
 }
 
 // MarshalYAML encodes AdditionalProperties as MarshalJSON does.
 func (a GithubImportPath) MarshalYAML() (interface{}, error) {
 	type yamlFields GithubImportPath
-	fields := yamlFields(a)
-	fields.AdditionalProperties = nil
-	return additionalprops.MarshalYAML(fields, a.AdditionalProperties)
+	return additionalprops.MarshalYAML(yamlFields(a))
 }
 
 // MarshalYAML encodes AdditionalProperties as MarshalJSON does.
 func (a PatternFile_Metadata) MarshalYAML() (interface{}, error) {
 	type yamlFields PatternFile_Metadata
-	fields := yamlFields(a)
-	fields.AdditionalProperties = nil
-	return additionalprops.MarshalYAML(fields, a.AdditionalProperties)
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

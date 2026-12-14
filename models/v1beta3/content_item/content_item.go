@@ -1073,15 +1073,11 @@ func (t *InsertConflict) UnmarshalJSON(b []byte) error {
 // MarshalYAML encodes AdditionalProperties as MarshalJSON does.
 func (a ContentItemData) MarshalYAML() (interface{}, error) {
 	type yamlFields ContentItemData
-	fields := yamlFields(a)
-	fields.AdditionalProperties = nil
-	return additionalprops.MarshalYAML(fields, a.AdditionalProperties)
+	return additionalprops.MarshalYAML(yamlFields(a))
 }
 
 // MarshalYAML encodes AdditionalProperties as MarshalJSON does.
 func (a ContentItemDataExtra) MarshalYAML() (interface{}, error) {
 	type yamlFields ContentItemDataExtra
-	fields := yamlFields(a)
-	fields.AdditionalProperties = nil
-	return additionalprops.MarshalYAML(fields, a.AdditionalProperties)
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

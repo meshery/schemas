@@ -1052,7 +1052,5 @@ func (a DestinationConnectionMetadata) MarshalJSON() ([]byte, error) {
 // MarshalYAML encodes AdditionalProperties as MarshalJSON does.
 func (a DestinationConnectionMetadata) MarshalYAML() (interface{}, error) {
 	type yamlFields DestinationConnectionMetadata
-	fields := yamlFields(a)
-	fields.AdditionalProperties = nil
-	return additionalprops.MarshalYAML(fields, a.AdditionalProperties)
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

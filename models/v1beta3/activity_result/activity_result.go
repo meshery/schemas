@@ -579,7 +579,5 @@ func (a ActivityMetrics) MarshalJSON() ([]byte, error) {
 // MarshalYAML encodes AdditionalProperties as MarshalJSON does.
 func (a ActivityMetrics) MarshalYAML() (interface{}, error) {
 	type yamlFields ActivityMetrics
-	fields := yamlFields(a)
-	fields.AdditionalProperties = nil
-	return additionalprops.MarshalYAML(fields, a.AdditionalProperties)
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

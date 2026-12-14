@@ -518,7 +518,5 @@ func (t *ImportBody) UnmarshalJSON(b []byte) error {
 // MarshalYAML encodes AdditionalProperties as MarshalJSON does.
 func (a ModelDefinition_Metadata) MarshalYAML() (interface{}, error) {
 	type yamlFields ModelDefinition_Metadata
-	fields := yamlFields(a)
-	fields.AdditionalProperties = nil
-	return additionalprops.MarshalYAML(fields, a.AdditionalProperties)
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

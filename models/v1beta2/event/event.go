@@ -202,7 +202,5 @@ func (a EventsAggregate) MarshalJSON() ([]byte, error) {
 // MarshalYAML encodes AdditionalProperties as MarshalJSON does.
 func (a EventsAggregate) MarshalYAML() (interface{}, error) {
 	type yamlFields EventsAggregate
-	fields := yamlFields(a)
-	fields.AdditionalProperties = nil
-	return additionalprops.MarshalYAML(fields, a.AdditionalProperties)
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

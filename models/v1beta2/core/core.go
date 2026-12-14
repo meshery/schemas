@@ -3281,31 +3281,23 @@ func (t *RelationshipStyles) UnmarshalJSON(b []byte) error {
 // MarshalYAML encodes AdditionalProperties as MarshalJSON does.
 func (a ComponentStyles) MarshalYAML() (interface{}, error) {
 	type yamlFields ComponentStyles
-	fields := yamlFields(a)
-	fields.AdditionalProperties = nil
-	return additionalprops.MarshalYAML(fields, a.AdditionalProperties)
+	return additionalprops.MarshalYAML(yamlFields(a))
 }
 
 // MarshalYAML encodes AdditionalProperties as MarshalJSON does.
 func (a EdgeStyles) MarshalYAML() (interface{}, error) {
 	type yamlFields EdgeStyles
-	fields := yamlFields(a)
-	fields.AdditionalProperties = nil
-	return additionalprops.MarshalYAML(fields, a.AdditionalProperties)
+	return additionalprops.MarshalYAML(yamlFields(a))
 }
 
 // MarshalYAML encodes AdditionalProperties as MarshalJSON does.
 func (a RelationshipStyles1) MarshalYAML() (interface{}, error) {
 	type yamlFields RelationshipStyles1
-	fields := yamlFields(a)
-	fields.AdditionalProperties = nil
-	return additionalprops.MarshalYAML(fields, a.AdditionalProperties)
+	return additionalprops.MarshalYAML(yamlFields(a))
 }
 
 // MarshalYAML encodes AdditionalProperties as MarshalJSON does.
 func (a Styles) MarshalYAML() (interface{}, error) {
 	type yamlFields Styles
-	fields := yamlFields(a)
-	fields.AdditionalProperties = nil
-	return additionalprops.MarshalYAML(fields, a.AdditionalProperties)
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

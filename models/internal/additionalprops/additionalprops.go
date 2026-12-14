@@ -4,58 +4,86 @@
 // YAML the way its generated MarshalJSON encodes them to JSON.
 //
 // The Go generator tags each AdditionalProperties map `yaml:",inline"`, so
-// gopkg.in/yaml.v3 decodes every key no struct field claims into it and
-// writes the map back beside the declared fields. yaml.v3 panics when an
-// inline map holds a key a struct field also has, while MarshalJSON lets the
-// map's value replace the field's. Code outside this module puts declared keys
-// in AdditionalProperties (an svgColor that could not be resized, for one), so
-// the generator gives each such type a MarshalYAML that calls MarshalYAML here.
+// gopkg.in/yaml.v3 and gopkg.in/yaml.v2 decode every key no struct field claims
+// into it and write the map back beside the declared fields. Both panic when
+// the inline map holds a key a struct field also has, while MarshalJSON lets
+// the map's value replace the field's. Code outside this module puts declared
+// keys in AdditionalProperties (an svgColor that could not be resized, for
+// one), so the generator gives each such type a MarshalYAML that calls
+// MarshalYAML here.
+//
+// yaml.v2, yaml.v3 and their go.yaml.in forks all call the same
+// MarshalYAML() (interface{}, error) method, so it returns only plain values
+// each of them encodes the same way: never a library's own node type, which
+// another library would write out as an ordinary struct.
 package additionalprops
 
 import (
 	"fmt"
-	"sort"
+	"reflect"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
 
-// MarshalYAML returns the YAML form of fields, a method-less copy of a
-// generated struct with its AdditionalProperties map cleared, with each entry
-// of additional set on it: an entry whose key a declared field also has
-// replaces that field's value, and every other entry follows the declared
-// fields in key order.
-func MarshalYAML[V any](fields any, additional map[string]V) (any, error) {
-	if len(additional) == 0 {
+const mapField = "AdditionalProperties"
+
+// MarshalYAML returns what a generated struct's MarshalYAML hands the YAML
+// encoder. fields is a method-less copy of the struct, its AdditionalProperties
+// map included. When no map key is also a declared field's YAML key, fields is
+// returned as is and the encoder writes the map inline after the declared
+// fields. Otherwise it returns a map of the declared fields' YAML values with
+// every map entry set on it, an entry replacing the declared field of the same
+// key, as MarshalJSON does.
+func MarshalYAML(fields any) (any, error) {
+	value := reflect.ValueOf(fields)
+	if value.Kind() != reflect.Struct {
+		return nil, fmt.Errorf("additionalprops: %T is not a struct", fields)
+	}
+	additional := value.FieldByName(mapField)
+	if !additional.IsValid() || additional.Kind() != reflect.Map || additional.Type().Key().Kind() != reflect.String {
+		return nil, fmt.Errorf("additionalprops: %T has no %s map with string keys", fields, mapField)
+	}
+	if additional.Len() == 0 || !collides(value.Type(), additional) {
 		return fields, nil
 	}
-	var node yaml.Node
-	if err := node.Encode(fields); err != nil {
+
+	declared := reflect.New(value.Type()).Elem()
+	declared.Set(value)
+	declared.FieldByName(mapField).SetZero()
+	encoded, err := yaml.Marshal(declared.Interface())
+	if err != nil {
 		return nil, err
 	}
-	if node.Kind != yaml.MappingNode {
-		return nil, fmt.Errorf("additionalprops: %T encodes to YAML kind %d, not a mapping", fields, node.Kind)
+	merged := map[string]any{}
+	if err := yaml.Unmarshal(encoded, &merged); err != nil {
+		return nil, err
 	}
+	iter := additional.MapRange()
+	for iter.Next() {
+		merged[iter.Key().String()] = iter.Value().Interface()
+	}
+	return merged, nil
+}
 
-	keys := make([]string, 0, len(additional))
-	for key := range additional {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-
-	declared := make(map[string]int, len(node.Content)/2)
-	for i := 0; i+1 < len(node.Content); i += 2 {
-		declared[node.Content[i].Value] = i + 1
-	}
-	for _, key := range keys {
-		value := &yaml.Node{}
-		if err := value.Encode(additional[key]); err != nil {
-			return nil, fmt.Errorf("error marshaling '%s': %w", key, err)
-		}
-		if at, ok := declared[key]; ok {
-			node.Content[at] = value
+// collides reports whether a key of the map is also the YAML key of one of the
+// struct's declared fields.
+func collides(st reflect.Type, additional reflect.Value) bool {
+	for i := 0; i < st.NumField(); i++ {
+		field := st.Field(i)
+		if field.Name == mapField || !field.IsExported() {
 			continue
 		}
-		node.Content = append(node.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: key}, value)
+		key, _, _ := strings.Cut(field.Tag.Get("yaml"), ",")
+		if key == "-" {
+			continue
+		}
+		if key == "" {
+			key = strings.ToLower(field.Name)
+		}
+		if additional.MapIndex(reflect.ValueOf(key).Convert(additional.Type().Key())).IsValid() {
+			return true
+		}
 	}
-	return &node, nil
+	return false
 }
