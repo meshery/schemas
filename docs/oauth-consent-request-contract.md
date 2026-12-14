@@ -41,7 +41,7 @@ response of the authentication middleware.
 
 | Code | Meaning |
 | --- | --- |
-| `400` | Malformed body, or a missing or blank challenge. On accept, also a `grantScopes` that names a scope not requested or no keychain scope; the request is not decided. |
+| `400` | Malformed body, or a missing or blank challenge. On accept, also a `grantScopes` that names a scope not requested, and the consent refusals of [Choosing the granted scopes](#choosing-the-granted-scopes); the request is not decided. |
 | `401` | Not signed in. |
 | `403` | The challenge was issued for a different user than the caller. |
 | `404` | The challenge is unknown, has expired, or was already accepted or rejected. |
@@ -124,13 +124,24 @@ chose to grant. It is read on accept and ignored on reject.
   RFC 6749 scope token (the same pattern and length as `requestedScopes`), and
   allows at most 100 entries. To grant nothing, the page calls
   `rejectOauthConsentRequest`.
-- **A keychain scope is still required.** A scope names one keychain, and a
-  consent that names no keychain scope is refused
-  ([oauth-consent-contract.md](oauth-consent-contract.md#scopes-must-name-a-keychain)).
-  An accept whose `grantScopes` names no scope that maps to a keychain answers
-  `400`.
 - **A refused accept decides nothing.** After any of these `400` answers the
   challenge is still pending, so the page can let the user choose again.
+- **The consent rules still apply to the effective grant.** The effective
+  grant is `grantScopes` when sent and `requestedScopes` otherwise. The server
+  records it under the rules of
+  [oauth-consent-contract.md](oauth-consent-contract.md), whichever way it was
+  chosen:
+  - a scope string the server's scope map does not know answers `400` and
+    changes nothing
+    ([Scopes must name a keychain](oauth-consent-contract.md#scopes-must-name-a-keychain));
+  - a first consent that names no keychain scope answers `400` and stores
+    nothing;
+  - a re-consent that names no keychain scope is never stored: it revokes the
+    user's live consent to the client and every token issued to the client for
+    that user
+    ([Scope changes and existing tokens](oauth-consent-contract.md#scope-changes-and-existing-tokens)).
+    Unticking every keychain scope on a re-consent therefore disconnects the
+    client, as `deleteOauthConsent` would.
 - **No required scope.** The construct does not mark any scope as one the user
   cannot untick; the server decides only whether the chosen set is allowed.
 

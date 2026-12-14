@@ -148,9 +148,16 @@ paths:
         A challenge the identity provider does not know, that has expired, or
         that was already accepted or rejected answers 404. A malformed body,
         or a missing or blank `consentChallenge`, answers 400. A
-        `grantScopes` that is empty, repeats a scope, names a scope not in
-        `requestedScopes`, or names no scope that maps to a keychain answers
-        400, and the request is not decided, so the user can choose again.
+        `grantScopes` that is empty, repeats a scope, is malformed, or names
+        a scope not in `requestedScopes` answers 400, and the request is not
+        decided, so the user can choose again. The effective grant
+        (`grantScopes` when sent, otherwise every requested scope) then
+        follows the consent rules of the oauth_consent construct: a scope
+        string the server's scope map does not know answers 400 and changes
+        nothing; a first consent that names no keychain scope answers 400 and
+        stores nothing; and a re-consent that names no keychain scope revokes
+        the user's live consent to the client and every token issued to the
+        client for that user.
         A 503 leaves the outcome unknown; the 503 response says how to retry.
       requestBody:
         required: true
@@ -481,11 +488,15 @@ components:
             On accept, the scopes the user chose to grant, each one of the
             `requestedScopes` of getOauthConsentRequest; the grant holds only
             these. Omitted means every requested scope is granted, so a page
-            that sends no scope list keeps working. The server answers 400,
-            and does not decide the request, when an entry is not in
-            `requestedScopes` or when no entry maps to a keychain. The schema
-            refuses an empty list, a repeated scope and a malformed scope
-            token; to grant nothing, reject the request instead. Ignored on
+            that sends no scope list keeps working. The schema refuses an
+            empty list, a repeated scope and a malformed scope token, and the
+            server answers 400 when an entry is not in `requestedScopes`; in
+            each case the request is not decided. To grant nothing, reject
+            the request instead. The granted scopes then follow the consent
+            rules of the oauth_consent construct, as for an accept without
+            this list: an unknown scope string or a first consent with no
+            keychain scope answers 400, and a re-consent with no keychain
+            scope revokes the consent and the client's tokens. Ignored on
             reject.
           minItems: 1
           maxItems: 100
