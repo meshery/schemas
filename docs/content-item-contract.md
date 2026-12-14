@@ -540,9 +540,11 @@ quantity ("Content items created per day", see
 [`feature-entitlement-contract.md`](feature-entitlement-contract.md)), an
 entitlement of the organization's subscription plan and never a permission:
 no key lifts it. The count is every create in the organization since UTC
-midnight, deleted items included, whoever made them. An insert once the count
-has reached the quantity answers `429` with a `Retry-After` that reaches the
-next midnight UTC, and inserts nothing. `createdByClient` is provenance only
+midnight, deleted items included, whoever made them. When the quantity is
+above 0, an insert once the count has reached it answers `429` with a `Retry-After` that reaches the
+next midnight UTC, and inserts nothing. A plan that does not list the feature
+or lists it with quantity `0` answers the plan-miss `403` instead.
+`createdByClient` is provenance only
 and takes no part in the count.
 
 ### Migrating from the `Approved?` column

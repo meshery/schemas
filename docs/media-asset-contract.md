@@ -94,8 +94,9 @@ uploading, so it can refuse a file by name instead of meeting a `400`:
   `pending` assets in the organization. It is a plan entitlement, never a
   permission: no key lifts it. The server counts the member's live `pending`
   assets whichever caller started them, a person in the app or an OAuth client
-  acting for them, and a create once the count has reached the quantity
-  answers `429` (`MeshkitError429`).
+  acting for them. When the quantity is above 0, a create once the count has
+  reached it answers `429` (`MeshkitError429`); a plan that does not list the
+  feature or lists it with quantity `0` answers the plan-miss `403` instead.
 
 Per-platform limits (for example a platform's own image size limit) are the
 posting client's to check before posting. They are not part of this

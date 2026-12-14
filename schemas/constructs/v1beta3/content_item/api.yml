@@ -182,8 +182,10 @@ paths:
         The organization's plan limits how many content items may be
         created per UTC day (the `ContentItemsPerDay` quantity). Every
         create since 00:00 UTC counts, deleted items included, whoever made
-        it; an insert once the count has reached the quantity answers 429
-        with a `Retry-After` that reaches the next midnight UTC. No
+        it; when the quantity is above 0, an insert once the count has
+        reached it answers 429 with a `Retry-After` that reaches the next
+        midnight UTC. A plan that does not list the feature or lists it with
+        quantity 0 answers the plan-miss 403 instead. No
         permission key lifts it. `createdByClient` is provenance only and
         takes no part in the count.
         The optional `Idempotency-Key` header makes the insert safe to
@@ -239,7 +241,8 @@ paths:
             Forbidden - the caller lacks the Create Content Item key, or sent
             an `approvalPolicy` of `required` or `not_required` without
             Decide Content Item Approvals. Nothing is inserted. When the
-            organization's plan does not list `ContentItemsPerDay`, the
+            organization's plan does not list `ContentItemsPerDay` or lists it
+            with `quantity` `0`, the
             refusal is a plan miss: a `MeshkitError` body that carries
             `planRequirement`.
           content:

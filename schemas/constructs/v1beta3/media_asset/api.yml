@@ -140,8 +140,10 @@ paths:
         as the plan's `PendingMediaUploadsPerMember` quantity allows. The
         count is the member's live `pending` assets, whichever caller (a
         person in the app or an OAuth client acting for them) started
-        them; a create once the count has reached the quantity is refused
-        with 429 (`MeshkitError429`). No permission key lifts it.
+        them; when the quantity is above 0, a create once the count has
+        reached it is refused with 429 (`MeshkitError429`). A plan that does
+        not list the feature or lists it with quantity 0 answers the
+        plan-miss 403 instead. No permission key lifts it.
         `createdByClient` is provenance only and takes no part in the count.
         Every create is a new asset; nothing is deduplicated by `sha256`. A
         create that is never completed is reaped when its upload window
@@ -169,7 +171,7 @@ paths:
           description: >-
             Forbidden - the caller lacks the Create Content Item key. Nothing
             is recorded. When the organization's plan does not list
-            `PendingMediaUploadsPerMember`, the refusal is a plan miss: a
+            `PendingMediaUploadsPerMember` or lists it with `quantity` `0`, the refusal is a plan miss: a
             `MeshkitError` body that carries `planRequirement`.
           content:
             application/json:
