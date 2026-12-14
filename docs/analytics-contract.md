@@ -132,9 +132,9 @@ null means no cap. Features are read as `getFeaturesByOrganization` reads them:
 absent means not granted (0), the larger of two quantities wins,
 `999999999999` is no cap. `publishApprovalRequired` is the answer the content
 item writes use for an AI app's write under an inherited policy; it stays
-false until a plan grants publish approval. `EntitlementPlatform` is pinned to
-the platform values of `FeatureName`
-(`TestEntitlementPlatformsMatchThePlatformFeatures`).
+false until a plan grants publish approval. The platforms are `Platform` values
+(`v1beta3/platform`), and every platform a `FeatureName` can grant is one of
+them (`TestEntitlementPlatformsCoverThePlatformFeatures`).
 
 ## What a server must do
 

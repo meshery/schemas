@@ -31,7 +31,7 @@ export interface paths {
          *     resource of `targetType` in the organization, else 400. Send
          *     `paused: true` to create the schedule already paused. `visibility`
          *     defaults to `public`. `createdByClient` is set from the access
-         *     token's OAuth client.
+         *     token's OAuth client; it records provenance only and decides nothing.
          *     `params.rowNumber` is assigned by the server in the same transaction
          *     as the insert: one more than the highest row number the
          *     organization's schedules have used, counting soft-deleted schedules,
@@ -48,12 +48,21 @@ export interface paths {
          *     so a schedule the posting client would skip as invalid is never
          *     stored.
          *     Approval: when the organization's plan has publish approval, a write
-         *     by an AI app (an OAuth client) that stores an ad-hoc engagement
-         *     schedule (`ScheduleAction` `x-ad-hoc`) with `dryRun` false is refused
-         *     with 403 and nothing is stored; a person's write, and any write when
-         *     the plan has no publish approval, is stored. A per-organization daily
-         *     limit on the schedules created by AI apps (counted by
-         *     `createdByClient`) answers 429.
+         *     that stores a live ad-hoc engagement schedule (`ScheduleAction`
+         *     `x-ad-hoc`) with `dryRun` false is refused with 403 and nothing is
+         *     stored unless the caller holds the Decide Content Item Approvals key;
+         *     a token's scopes narrow the key like any other, so a token whose
+         *     scopes do not carry it does not hold it. Any write when the plan has
+         *     no publish approval, and any dry run, is stored. The daily limit is a
+         *     plan entitlement, not a permission: `SchedulesPerDay` is the
+         *     most schedules the organization may create per UTC day, counting
+         *     every create since UTC midnight, deleted schedules included, whoever
+         *     made it. At the quantity a create answers 429 for any caller, and no
+         *     key lifts it.
+         *     A `watch` whose `platform` is `reddit`, `all` or omitted also needs the Read
+         *     Reddit key (scope `platforms:read`) of the writer, for every caller
+         *     and for a dry run too; without it the write answers 403
+         *     and nothing is stored. `args.redditConsent` is deprecated and ignored.
          *     The optional `Idempotency-Key` header makes the create safe to
          *     retry: within 24 hours the same key with the same request hash
          *     returns the first response without creating another schedule, and
@@ -104,9 +113,18 @@ export interface paths {
          *     the server then records `pausedAt` and `pausedBy`. Pausing a paused
          *     schedule keeps its original `pausedAt`; omitting `paused` leaves the
          *     pause unchanged.
+         *     A write that leaves a `watch` on `platform` `reddit`, `all` or omitted and
+         *     adds or re-arms it also needs the Read Reddit key (scope
+         *     `platforms:read`) of the writer, for every caller and
+         *     for a dry run too: it changes `action`, `params`, `dryRun`, `runAt` or
+         *     `nextRunAt`, or sets `status` scheduled or pending, `paused` false or
+         *     `enabled` true. Without the key it answers 403 and nothing is written.
+         *     A write that only cancels, pauses or disables never needs it.
          *     Approval: when the organization's plan has publish approval, a write
-         *     by an AI app that leaves the schedule an ad-hoc engagement schedule
-         *     with `dryRun` false is refused with 403 and nothing is written, but
+         *     that leaves the schedule a live ad-hoc engagement schedule with
+         *     `dryRun` false is refused with 403 and nothing is written unless the
+         *     caller holds the Decide Content Item Approvals key (narrowed by a
+         *     token's scopes), but
          *     only when the write adds or re-arms engagement: it changes `action`,
          *     `params`, `dryRun`, `runAt` or `nextRunAt`, or sets `status`
          *     scheduled or pending, `paused` false or `enabled` true. A write that
@@ -365,9 +383,12 @@ export interface components {
                      */
                     window?: "hour" | "day" | "week" | "month" | "year" | "all";
                     /**
-                     * @description For `watch`, permission to read Reddit when the schedule runs.
-                     *     Without it the posting client holds the Reddit leg and reads
-                     *     nothing there; the other platforms run as usual.
+                     * @deprecated
+                     * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                     *     Still accepted so existing clients are not refused, and slated
+                     *     for removal in a later API version. Whether Reddit is read is
+                     *     decided by the Read Reddit permission key (scope `platforms:read`)
+                     *     alone; see docs/schedule-contract.md.
                      */
                     redditConsent?: boolean;
                 };
@@ -586,7 +607,7 @@ export interface components {
              * @default false
              */
             dryRun: boolean;
-            /** @description OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created. */
+            /** @description OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client. */
             createdByClient?: string;
             /**
              * @description The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
@@ -677,8 +698,8 @@ export interface components {
          *     that act on an audience the person did not queue content for: an
          *     action mapped to an empty list is always ad-hoc, and an action mapped
          *     to argument names is ad-hoc when `args` carries any of them. A server
-         *     validates a write against these maps, and an AI app's ad-hoc write
-         *     that is not a dry run follows the approval rule (createSchedule).
+         *     validates a write against these maps, and a live ad-hoc write (not a dry
+         *     run) follows the approval rule (createSchedule).
          * @enum {string}
          */
         ScheduleAction: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch";
@@ -796,9 +817,12 @@ export interface components {
                  */
                 window?: "hour" | "day" | "week" | "month" | "year" | "all";
                 /**
-                 * @description For `watch`, permission to read Reddit when the schedule runs.
-                 *     Without it the posting client holds the Reddit leg and reads
-                 *     nothing there; the other platforms run as usual.
+                 * @deprecated
+                 * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                 *     Still accepted so existing clients are not refused, and slated
+                 *     for removal in a later API version. Whether Reddit is read is
+                 *     decided by the Read Reddit permission key (scope `platforms:read`)
+                 *     alone; see docs/schedule-contract.md.
                  */
                 redditConsent?: boolean;
             };
@@ -906,9 +930,12 @@ export interface components {
                  */
                 window?: "hour" | "day" | "week" | "month" | "year" | "all";
                 /**
-                 * @description For `watch`, permission to read Reddit when the schedule runs.
-                 *     Without it the posting client holds the Reddit leg and reads
-                 *     nothing there; the other platforms run as usual.
+                 * @deprecated
+                 * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                 *     Still accepted so existing clients are not refused, and slated
+                 *     for removal in a later API version. Whether Reddit is read is
+                 *     decided by the Read Reddit permission key (scope `platforms:read`)
+                 *     alone; see docs/schedule-contract.md.
                  */
                 redditConsent?: boolean;
             };
@@ -980,9 +1007,12 @@ export interface components {
              */
             window?: "hour" | "day" | "week" | "month" | "year" | "all";
             /**
-             * @description For `watch`, permission to read Reddit when the schedule runs.
-             *     Without it the posting client holds the Reddit leg and reads
-             *     nothing there; the other platforms run as usual.
+             * @deprecated
+             * @description Deprecated and ignored: it grants nothing and withholds nothing.
+             *     Still accepted so existing clients are not refused, and slated
+             *     for removal in a later API version. Whether Reddit is read is
+             *     decided by the Read Reddit permission key (scope `platforms:read`)
+             *     alone; see docs/schedule-contract.md.
              */
             redditConsent?: boolean;
         };
@@ -1144,7 +1174,10 @@ export interface components {
             window?: "hour" | "day" | "week" | "month" | "year" | "all";
             /** @description The most results each platform reads per run, 1 to 100; the posting client reads 25 when it is left out. */
             limit?: number;
-            /** @description Permission to read Reddit when the schedule runs; without it the Reddit leg is held. */
+            /**
+             * @deprecated
+             * @description Deprecated and ignored; still accepted, slated for removal. The Read Reddit key (scope `platforms:read`) alone decides whether Reddit is read.
+             */
             redditConsent?: boolean;
             /** @description Run the browser without a window (true) or with one (false); omitted lets the app choose. */
             headless?: boolean;
@@ -1205,8 +1238,8 @@ export interface components {
              *     that act on an audience the person did not queue content for: an
              *     action mapped to an empty list is always ad-hoc, and an action mapped
              *     to argument names is ad-hoc when `args` carries any of them. A server
-             *     validates a write against these maps, and an AI app's ad-hoc write
-             *     that is not a dry run follows the approval rule (createSchedule).
+             *     validates a write against these maps, and a live ad-hoc write (not a dry
+             *     run) follows the approval rule (createSchedule).
              * @enum {string}
              */
             action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch";
@@ -1323,9 +1356,12 @@ export interface components {
                      */
                     window?: "hour" | "day" | "week" | "month" | "year" | "all";
                     /**
-                     * @description For `watch`, permission to read Reddit when the schedule runs.
-                     *     Without it the posting client holds the Reddit leg and reads
-                     *     nothing there; the other platforms run as usual.
+                     * @deprecated
+                     * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                     *     Still accepted so existing clients are not refused, and slated
+                     *     for removal in a later API version. Whether Reddit is read is
+                     *     decided by the Read Reddit permission key (scope `platforms:read`)
+                     *     alone; see docs/schedule-contract.md.
                      */
                     redditConsent?: boolean;
                 };
@@ -1575,9 +1611,12 @@ export interface components {
                          */
                         window?: "hour" | "day" | "week" | "month" | "year" | "all";
                         /**
-                         * @description For `watch`, permission to read Reddit when the schedule runs.
-                         *     Without it the posting client holds the Reddit leg and reads
-                         *     nothing there; the other platforms run as usual.
+                         * @deprecated
+                         * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                         *     Still accepted so existing clients are not refused, and slated
+                         *     for removal in a later API version. Whether Reddit is read is
+                         *     decided by the Read Reddit permission key (scope `platforms:read`)
+                         *     alone; see docs/schedule-contract.md.
                          */
                         redditConsent?: boolean;
                     };
@@ -1796,7 +1835,7 @@ export interface components {
                  * @default false
                  */
                 dryRun: boolean;
-                /** @description OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created. */
+                /** @description OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client. */
                 createdByClient?: string;
                 /**
                  * @description The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
@@ -2343,9 +2382,12 @@ export interface operations {
                                      */
                                     window?: "hour" | "day" | "week" | "month" | "year" | "all";
                                     /**
-                                     * @description For `watch`, permission to read Reddit when the schedule runs.
-                                     *     Without it the posting client holds the Reddit leg and reads
-                                     *     nothing there; the other platforms run as usual.
+                                     * @deprecated
+                                     * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                                     *     Still accepted so existing clients are not refused, and slated
+                                     *     for removal in a later API version. Whether Reddit is read is
+                                     *     decided by the Read Reddit permission key (scope `platforms:read`)
+                                     *     alone; see docs/schedule-contract.md.
                                      */
                                     redditConsent?: boolean;
                                 };
@@ -2564,7 +2606,7 @@ export interface operations {
                              * @default false
                              */
                             dryRun: boolean;
-                            /** @description OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created. */
+                            /** @description OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client. */
                             createdByClient?: string;
                             /**
                              * @description The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
@@ -2737,8 +2779,8 @@ export interface operations {
                      *     that act on an audience the person did not queue content for: an
                      *     action mapped to an empty list is always ad-hoc, and an action mapped
                      *     to argument names is ad-hoc when `args` carries any of them. A server
-                     *     validates a write against these maps, and an AI app's ad-hoc write
-                     *     that is not a dry run follows the approval rule (createSchedule).
+                     *     validates a write against these maps, and a live ad-hoc write (not a dry
+                     *     run) follows the approval rule (createSchedule).
                      * @enum {string}
                      */
                     action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch";
@@ -2855,9 +2897,12 @@ export interface operations {
                              */
                             window?: "hour" | "day" | "week" | "month" | "year" | "all";
                             /**
-                             * @description For `watch`, permission to read Reddit when the schedule runs.
-                             *     Without it the posting client holds the Reddit leg and reads
-                             *     nothing there; the other platforms run as usual.
+                             * @deprecated
+                             * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                             *     Still accepted so existing clients are not refused, and slated
+                             *     for removal in a later API version. Whether Reddit is read is
+                             *     decided by the Read Reddit permission key (scope `platforms:read`)
+                             *     alone; see docs/schedule-contract.md.
                              */
                             redditConsent?: boolean;
                         };
@@ -3109,9 +3154,12 @@ export interface operations {
                                  */
                                 window?: "hour" | "day" | "week" | "month" | "year" | "all";
                                 /**
-                                 * @description For `watch`, permission to read Reddit when the schedule runs.
-                                 *     Without it the posting client holds the Reddit leg and reads
-                                 *     nothing there; the other platforms run as usual.
+                                 * @deprecated
+                                 * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                                 *     Still accepted so existing clients are not refused, and slated
+                                 *     for removal in a later API version. Whether Reddit is read is
+                                 *     decided by the Read Reddit permission key (scope `platforms:read`)
+                                 *     alone; see docs/schedule-contract.md.
                                  */
                                 redditConsent?: boolean;
                             };
@@ -3330,7 +3378,7 @@ export interface operations {
                          * @default false
                          */
                         dryRun: boolean;
-                        /** @description OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created. */
+                        /** @description OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client. */
                         createdByClient?: string;
                         /**
                          * @description The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
@@ -3363,12 +3411,50 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description Forbidden */
+            /** @description Forbidden - the caller lacks the Create schedule key; or the plan has publish approval and the write arms a live ad-hoc engagement schedule (`dryRun` false) for a caller without the Decide Content Item Approvals key (narrowed by a token's scopes); or a `watch` on `reddit`, `all` or no platform needs the Read Reddit key the caller lacks. Nothing is stored. When the organization's plan does not list `SchedulesPerDay`, the refusal is a plan miss: a `MeshkitError` body that carries `planRequirement`. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                     "text/plain": string;
                 };
             };
@@ -3639,9 +3725,12 @@ export interface operations {
                                  */
                                 window?: "hour" | "day" | "week" | "month" | "year" | "all";
                                 /**
-                                 * @description For `watch`, permission to read Reddit when the schedule runs.
-                                 *     Without it the posting client holds the Reddit leg and reads
-                                 *     nothing there; the other platforms run as usual.
+                                 * @deprecated
+                                 * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                                 *     Still accepted so existing clients are not refused, and slated
+                                 *     for removal in a later API version. Whether Reddit is read is
+                                 *     decided by the Read Reddit permission key (scope `platforms:read`)
+                                 *     alone; see docs/schedule-contract.md.
                                  */
                                 redditConsent?: boolean;
                             };
@@ -3860,7 +3949,7 @@ export interface operations {
                          * @default false
                          */
                         dryRun: boolean;
-                        /** @description OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created. */
+                        /** @description OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client. */
                         createdByClient?: string;
                         /**
                          * @description The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
@@ -4035,8 +4124,8 @@ export interface operations {
                      *     that act on an audience the person did not queue content for: an
                      *     action mapped to an empty list is always ad-hoc, and an action mapped
                      *     to argument names is ad-hoc when `args` carries any of them. A server
-                     *     validates a write against these maps, and an AI app's ad-hoc write
-                     *     that is not a dry run follows the approval rule (createSchedule).
+                     *     validates a write against these maps, and a live ad-hoc write (not a dry
+                     *     run) follows the approval rule (createSchedule).
                      * @enum {string}
                      */
                     action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch";
@@ -4153,9 +4242,12 @@ export interface operations {
                              */
                             window?: "hour" | "day" | "week" | "month" | "year" | "all";
                             /**
-                             * @description For `watch`, permission to read Reddit when the schedule runs.
-                             *     Without it the posting client holds the Reddit leg and reads
-                             *     nothing there; the other platforms run as usual.
+                             * @deprecated
+                             * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                             *     Still accepted so existing clients are not refused, and slated
+                             *     for removal in a later API version. Whether Reddit is read is
+                             *     decided by the Read Reddit permission key (scope `platforms:read`)
+                             *     alone; see docs/schedule-contract.md.
                              */
                             redditConsent?: boolean;
                         };
@@ -4407,9 +4499,12 @@ export interface operations {
                                  */
                                 window?: "hour" | "day" | "week" | "month" | "year" | "all";
                                 /**
-                                 * @description For `watch`, permission to read Reddit when the schedule runs.
-                                 *     Without it the posting client holds the Reddit leg and reads
-                                 *     nothing there; the other platforms run as usual.
+                                 * @deprecated
+                                 * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                                 *     Still accepted so existing clients are not refused, and slated
+                                 *     for removal in a later API version. Whether Reddit is read is
+                                 *     decided by the Read Reddit permission key (scope `platforms:read`)
+                                 *     alone; see docs/schedule-contract.md.
                                  */
                                 redditConsent?: boolean;
                             };
@@ -4628,7 +4723,7 @@ export interface operations {
                          * @default false
                          */
                         dryRun: boolean;
-                        /** @description OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created. */
+                        /** @description OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client. */
                         createdByClient?: string;
                         /**
                          * @description The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
@@ -4661,7 +4756,7 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description Forbidden */
+            /** @description Forbidden - the caller lacks the Edit schedule key; or the plan has publish approval and the write arms a live ad-hoc engagement schedule (`dryRun` false) for a caller without the Decide Content Item Approvals key (narrowed by a token's scopes); or a write that cancels needs the Cancel schedule key, or a `watch` write needs the Read Reddit key the caller lacks. Nothing is written. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5037,9 +5132,12 @@ export interface operations {
                                      */
                                     window?: "hour" | "day" | "week" | "month" | "year" | "all";
                                     /**
-                                     * @description For `watch`, permission to read Reddit when the schedule runs.
-                                     *     Without it the posting client holds the Reddit leg and reads
-                                     *     nothing there; the other platforms run as usual.
+                                     * @deprecated
+                                     * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                                     *     Still accepted so existing clients are not refused, and slated
+                                     *     for removal in a later API version. Whether Reddit is read is
+                                     *     decided by the Read Reddit permission key (scope `platforms:read`)
+                                     *     alone; see docs/schedule-contract.md.
                                      */
                                     redditConsent?: boolean;
                                 };
@@ -5258,7 +5356,7 @@ export interface operations {
                              * @default false
                              */
                             dryRun: boolean;
-                            /** @description OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created. */
+                            /** @description OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client. */
                             createdByClient?: string;
                             /**
                              * @description The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
@@ -5510,9 +5608,12 @@ export interface operations {
                                  */
                                 window?: "hour" | "day" | "week" | "month" | "year" | "all";
                                 /**
-                                 * @description For `watch`, permission to read Reddit when the schedule runs.
-                                 *     Without it the posting client holds the Reddit leg and reads
-                                 *     nothing there; the other platforms run as usual.
+                                 * @deprecated
+                                 * @description Deprecated and ignored: it grants nothing and withholds nothing.
+                                 *     Still accepted so existing clients are not refused, and slated
+                                 *     for removal in a later API version. Whether Reddit is read is
+                                 *     decided by the Read Reddit permission key (scope `platforms:read`)
+                                 *     alone; see docs/schedule-contract.md.
                                  */
                                 redditConsent?: boolean;
                             };
@@ -5731,7 +5832,7 @@ export interface operations {
                          * @default false
                          */
                         dryRun: boolean;
-                        /** @description OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created. */
+                        /** @description OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client. */
                         createdByClient?: string;
                         /**
                          * @description The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.

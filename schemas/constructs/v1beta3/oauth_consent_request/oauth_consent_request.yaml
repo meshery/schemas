@@ -50,8 +50,9 @@ properties:
     description: >-
       Scopes the client asks for, as the identity provider recorded them. An
       accept grants only what the client requested, never more: these scopes,
-      and any audience the client asked the identity provider for. Empty when
-      the client asks for none.
+      or the subset the user chose in `grantScopes` of
+      OauthConsentDecisionPayload, and any audience the client asked the
+      identity provider for. Empty when the client asks for none.
     items:
       type: string
       description: One OAuth scope token (RFC 6749 section 3.3).

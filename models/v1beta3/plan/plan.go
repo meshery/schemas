@@ -8,6 +8,7 @@ import (
 
 	"github.com/gofrs/uuid"
 	core "github.com/meshery/schemas/models/core"
+	platformv1beta3 "github.com/meshery/schemas/models/v1beta3/platform"
 )
 
 // Defines values for Currency.
@@ -19,18 +20,6 @@ const (
 const (
 	Active   EntitlementPlanStatus = "active"
 	Trialing EntitlementPlanStatus = "trialing"
-)
-
-// Defines values for EntitlementPlatform.
-const (
-	Blog     EntitlementPlatform = "blog"
-	Bluesky  EntitlementPlatform = "bluesky"
-	Github   EntitlementPlatform = "github"
-	Hn       EntitlementPlatform = "hn"
-	Linkedin EntitlementPlatform = "linkedin"
-	Reddit   EntitlementPlatform = "reddit"
-	Slack    EntitlementPlatform = "slack"
-	X        EntitlementPlatform = "x"
 )
 
 // Defines values for PlanCadence.
@@ -84,9 +73,6 @@ type EntitlementPlan struct {
 // EntitlementPlanStatus The status of the subscription that entitles the organization.
 type EntitlementPlanStatus string
 
-// EntitlementPlatform A platform a plan can grant publishing to, spelled as a content item's `data.platform`.
-type EntitlementPlatform string
-
 // EntitlementSummary What the session organization's plan grants, the caps it and the server apply, and how much of each is in use. Computed per request; nothing is stored.
 type EntitlementSummary struct {
 	// AiAppDailyItems A per-UTC-day cap, how much of it is used today, and when the count resets.
@@ -111,7 +97,7 @@ type EntitlementSummary struct {
 	Plan *EntitlementPlan `json:"plan" yaml:"plan"`
 
 	// Platforms The platforms the plan lets the organization publish to. Empty when no subscription entitles it.
-	Platforms []EntitlementPlatform `json:"platforms" yaml:"platforms"`
+	Platforms []platformv1beta3.Platform `json:"platforms" yaml:"platforms"`
 
 	// Profiles A cap and how much of it is in use.
 	Profiles EntitlementUsage `json:"profiles" yaml:"profiles"`

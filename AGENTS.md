@@ -80,14 +80,14 @@ Always run `make build`, `go test ./...`, and `npm run build` before committing 
   another branch), work there, and release it with `treehouse return <path>` once the change
   has merged. `treehouse status` lists the pool. Never make one with `git worktree add` or a
   second clone.
-- **Land every change through no-mistakes, at most three runs per pull request.** Commit in
+- **Land every change through no-mistakes.** Commit in
   the worktree, then run `no-mistakes axi run --intent "<goal>"` (a clone without a
   `no-mistakes` remote needs `no-mistakes init` once). `no-mistakes axi status` shows the step
   and its findings, and `no-mistakes axi respond` answers a review gate. The pipeline reviews,
   tests, pushes and opens the pull request. Drive it with the vendored skill at
-  `.agents/skills/no-mistakes/SKILL.md`. After the third run, open an issue for anything
-  still flagged and hand the pull request to a human. A run that stopped on a usage limit
-  counts; one cancelled before it did anything does not. Three runs do not waive the merge gate.
+  `.agents/skills/no-mistakes/SKILL.md`. Run as many times as needed. If repeated runs keep
+  flagging the same issue, open an issue and hand the pull request to a human. Rerunning does
+  not waive the merge gate.
 - **A pull request that changes any path outside documentation, the website, and CI merges only with a green no-mistakes run on its current head.** Documentation is `docs/**`. The website (`schemas.meshery.io`) is `site/**`, root `CNAME`, `_config.yml`, `Gemfile`, and `Gemfile.lock`. CI is `.github/workflows/**`. The check is `PR must be raised via no-mistakes`: `review`, `test`, and `document` must each be `completed` in a head-bound attestation.
 
 ### Where skills live
@@ -213,6 +213,7 @@ Long-form reference material lives in `docs/` to keep this file concise. Consult
 - **[`docs/release-procedure-skill.md`](docs/release-procedure-skill.md)** - using the `meshery-schemas-release` skill, verification commands, troubleshooting.
 - **[`docs/environment-purpose-contract.md`](docs/environment-purpose-contract.md)** - what `Environment.purpose` means, why it is not client-settable, and what each consumer must enforce for that to hold.
 - **[`docs/profile-contract.md`](docs/profile-contract.md)** - the profile construct, its workspace assignment, and its permission keys.
+- **[`docs/platform-contract.md`](docs/platform-contract.md)** - the shared `Platform` value, how each platform enum relates to it, the documented extras and aliases, and how a platform is added.
 - **[`docs/mention-alias-contract.md`](docs/mention-alias-contract.md)** - the mention alias construct: who's who per platform, its unique key, the upsert, and the keys that guard it.
 - **[`docs/token-scoping-contract.md`](docs/token-scoping-contract.md)** - `Token.keychainIds` (unrestricted only when `keychainScoped` is false and `keychainIds` is empty) and `expiresAt`, set through `TokenCreatePayload`, and the effective-keys rule every token kind must enforce.
 - **[`docs/oauth-consent-contract.md`](docs/oauth-consent-contract.md)** - the OAuth consent construct: list and revoke a user's connected apps by `clientId`.
