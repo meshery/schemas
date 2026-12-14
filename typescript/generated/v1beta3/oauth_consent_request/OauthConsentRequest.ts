@@ -73,12 +73,19 @@ export interface paths {
          *     a scope not in `requestedScopes` answers 400, and the request is not
          *     decided, so the user can choose again. The effective grant
          *     (`grantScopes` when sent, otherwise every requested scope) then
-         *     follows the consent rules of the oauth_consent construct: a scope
-         *     string the server's scope map does not know answers 400 and changes
-         *     nothing; a first consent that names no keychain scope answers 400 and
-         *     stores nothing; and a re-consent that names no keychain scope revokes
-         *     the user's live consent to the client and every token issued to the
-         *     client for that user.
+         *     follows the consent rules of the oauth_consent construct. A keychain
+         *     scope is one the server's scope map maps to a keychain. When the
+         *     client requested at least one keychain scope and the effective grant
+         *     holds none of them, a first consent answers 400 and stores nothing,
+         *     and a re-consent revokes the user's live consent to the client and
+         *     every token issued to the client for that user, then finishes the
+         *     authorization with access_denied (the answer is 200 and its
+         *     `redirectTo` returns the user to the client with that error). Only a
+         *     `grantScopes` that leaves scopes out can meet that rule. A request
+         *     that names no keychain scope, such as one for only `openid` and
+         *     `offline_access`, is granted as chosen, and a requested scope is
+         *     never refused for being unknown to the scope map; it never counts as
+         *     a keychain scope.
          *     A 503 leaves the outcome unknown; the 503 response says how to retry.
          */
         post: operations["acceptOauthConsentRequest"];
@@ -209,7 +216,7 @@ export interface components {
              * @default false
              */
             remember?: boolean;
-            /** @description On accept, the scopes the user chose to grant, each one of the `requestedScopes` of getOauthConsentRequest; the grant holds only these. Omitted means every requested scope is granted, so a page that sends no scope list keeps working. The schema refuses an empty list, a repeated scope and a malformed scope token, and the server answers 400 when an entry is not in `requestedScopes`; in each case the request is not decided. To grant nothing, reject the request instead. The granted scopes then follow the consent rules of the oauth_consent construct, as for an accept without this list: an unknown scope string or a first consent with no keychain scope answers 400, and a re-consent with no keychain scope revokes the consent and the client's tokens. Ignored on reject. */
+            /** @description On accept, the scopes the user chose to grant, each one of the `requestedScopes` of getOauthConsentRequest; the grant holds only these. Omitted means every requested scope is granted, so a page that sends no scope list keeps working. The schema refuses an empty list, a repeated scope and a malformed scope token, and the server answers 400 when an entry is not in `requestedScopes`; in each case the request is not decided. To grant nothing, reject the request instead. The granted scopes then follow the consent rules of the oauth_consent construct, as for an accept without this list: when the client requested a keychain scope and the list leaves every one out, a first consent answers 400 and a re-consent revokes the consent and the client's tokens. A request with no keychain scope is granted as chosen, and a scope is never refused for being unknown to the server's scope map. Ignored on reject. */
             grantScopes?: string[];
         };
         /** @description Where the browser goes after a consent decision. The consent page must navigate the browser to `redirectTo`; the authorization does not finish until it does. */
@@ -776,7 +783,7 @@ export interface operations {
                      * @default false
                      */
                     remember?: boolean;
-                    /** @description On accept, the scopes the user chose to grant, each one of the `requestedScopes` of getOauthConsentRequest; the grant holds only these. Omitted means every requested scope is granted, so a page that sends no scope list keeps working. The schema refuses an empty list, a repeated scope and a malformed scope token, and the server answers 400 when an entry is not in `requestedScopes`; in each case the request is not decided. To grant nothing, reject the request instead. The granted scopes then follow the consent rules of the oauth_consent construct, as for an accept without this list: an unknown scope string or a first consent with no keychain scope answers 400, and a re-consent with no keychain scope revokes the consent and the client's tokens. Ignored on reject. */
+                    /** @description On accept, the scopes the user chose to grant, each one of the `requestedScopes` of getOauthConsentRequest; the grant holds only these. Omitted means every requested scope is granted, so a page that sends no scope list keeps working. The schema refuses an empty list, a repeated scope and a malformed scope token, and the server answers 400 when an entry is not in `requestedScopes`; in each case the request is not decided. To grant nothing, reject the request instead. The granted scopes then follow the consent rules of the oauth_consent construct, as for an accept without this list: when the client requested a keychain scope and the list leaves every one out, a first consent answers 400 and a re-consent revokes the consent and the client's tokens. A request with no keychain scope is granted as chosen, and a scope is never refused for being unknown to the server's scope map. Ignored on reject. */
                     grantScopes?: string[];
                 };
             };
@@ -1055,7 +1062,7 @@ export interface operations {
                      * @default false
                      */
                     remember?: boolean;
-                    /** @description On accept, the scopes the user chose to grant, each one of the `requestedScopes` of getOauthConsentRequest; the grant holds only these. Omitted means every requested scope is granted, so a page that sends no scope list keeps working. The schema refuses an empty list, a repeated scope and a malformed scope token, and the server answers 400 when an entry is not in `requestedScopes`; in each case the request is not decided. To grant nothing, reject the request instead. The granted scopes then follow the consent rules of the oauth_consent construct, as for an accept without this list: an unknown scope string or a first consent with no keychain scope answers 400, and a re-consent with no keychain scope revokes the consent and the client's tokens. Ignored on reject. */
+                    /** @description On accept, the scopes the user chose to grant, each one of the `requestedScopes` of getOauthConsentRequest; the grant holds only these. Omitted means every requested scope is granted, so a page that sends no scope list keeps working. The schema refuses an empty list, a repeated scope and a malformed scope token, and the server answers 400 when an entry is not in `requestedScopes`; in each case the request is not decided. To grant nothing, reject the request instead. The granted scopes then follow the consent rules of the oauth_consent construct, as for an accept without this list: when the client requested a keychain scope and the list leaves every one out, a first consent answers 400 and a re-consent revokes the consent and the client's tokens. A request with no keychain scope is granted as chosen, and a scope is never refused for being unknown to the server's scope map. Ignored on reject. */
                     grantScopes?: string[];
                 };
             };
