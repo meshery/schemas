@@ -114,10 +114,11 @@ properties:
     type: array
     description: >-
       Scopes the user granted the client, as the strings the authorization
-      server issues. A scope names one keychain, so the client's tokens are
-      limited to the keys of those keychains (see the token scoping contract).
-      When the client requested a keychain scope (one the server's scope map
-      maps to a keychain), at least one granted scope is a keychain scope: the
+      server issues. A keychain scope (one the server's scope map maps to a
+      keychain) names one keychain, so the client's tokens are limited to the
+      keys of those keychains (see the token scoping contract); any other
+      scope adds no key. When the client requested a keychain scope, at least
+      one granted scope is a keychain scope: the
       server refuses (`400`, nothing stored) a first consent that grants none
       of them, and a re-consent that grants none revokes the consent and the
       client's tokens. A client that requested no keychain scope, such as one
