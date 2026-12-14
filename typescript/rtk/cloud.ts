@@ -22410,7 +22410,7 @@ export type GetOauthConsentRequestApiResponse = /** status 200 The pending OAuth
     /** The name of the verified-client list entry that every redirect URI of a dynamically registered client exactly matches. It names the vendor platform the code returns to, not a connector or server on it. Sent only when `verified` is true for that reason; never the client's self-asserted name. Omitted for every other client (an operator-managed client's `clientName` is already operator-set). The consent page shows it in place of `clientName`. */
     verifiedName?: string;
   };
-  /** Scopes the client asks for, as the identity provider recorded them. An accept grants only what the client requested, never more: these scopes, and any audience the client asked the identity provider for. Empty when the client asks for none. */
+  /** Scopes the client asks for, as the identity provider recorded them. An accept grants only what the client requested, never more: these scopes, or the subset the user chose in `grantScopes` of OauthConsentDecisionPayload, and any audience the client asked the identity provider for. Empty when the client asks for none. */
   requestedScopes: string[];
 };
 export type GetOauthConsentRequestApiArg = {
@@ -22425,8 +22425,10 @@ export type AcceptOauthConsentRequestApiArg = {
   body: {
     /** The challenge of the request being decided, as getOauthConsentRequest returned it. A blank value answers 400. */
     consentChallenge: string;
-    /** On accept, true asks the identity provider to remember the grant, so a later request from the same client for the same scopes is not shown again while the grant is remembered. False or omitted grants this request only. Ignored on reject. */
+    /** On accept, true asks the identity provider to remember the grant, so a later request from the same client that asks only for scopes the remembered grant holds is not shown again while the grant is remembered. False or omitted grants this request only. Ignored on reject. */
     remember?: boolean;
+    /** On accept, the scopes the user chose to grant, each one of the `requestedScopes` of getOauthConsentRequest; the grant holds only these. Omitted means every requested scope is granted, so a page that sends no scope list keeps working. The schema refuses an empty list, a repeated scope and a malformed scope token, and the server answers 400 when an entry is not in `requestedScopes`; in each case the request is not decided. To grant nothing, reject the request instead. The granted scopes then follow the consent rules of the oauth_consent construct, as for an accept without this list: an unknown scope string or a first consent with no keychain scope answers 400, and a re-consent with no keychain scope revokes the consent and the client's tokens. Ignored on reject. */
+    grantScopes?: string[];
   };
 };
 export type RejectOauthConsentRequestApiResponse = /** status 200 Consent request denied; navigate to redirectTo */ {
@@ -22437,8 +22439,10 @@ export type RejectOauthConsentRequestApiArg = {
   body: {
     /** The challenge of the request being decided, as getOauthConsentRequest returned it. A blank value answers 400. */
     consentChallenge: string;
-    /** On accept, true asks the identity provider to remember the grant, so a later request from the same client for the same scopes is not shown again while the grant is remembered. False or omitted grants this request only. Ignored on reject. */
+    /** On accept, true asks the identity provider to remember the grant, so a later request from the same client that asks only for scopes the remembered grant holds is not shown again while the grant is remembered. False or omitted grants this request only. Ignored on reject. */
     remember?: boolean;
+    /** On accept, the scopes the user chose to grant, each one of the `requestedScopes` of getOauthConsentRequest; the grant holds only these. Omitted means every requested scope is granted, so a page that sends no scope list keeps working. The schema refuses an empty list, a repeated scope and a malformed scope token, and the server answers 400 when an entry is not in `requestedScopes`; in each case the request is not decided. To grant nothing, reject the request instead. The granted scopes then follow the consent rules of the oauth_consent construct, as for an accept without this list: an unknown scope string or a first consent with no keychain scope answers 400, and a re-consent with no keychain scope revokes the consent and the client's tokens. Ignored on reject. */
+    grantScopes?: string[];
   };
 };
 export type GetPatternResourcesApiResponse = /** status 200 Pattern resources page */ {

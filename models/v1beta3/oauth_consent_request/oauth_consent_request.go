@@ -31,13 +31,16 @@ type OauthConsentClient struct {
 	VerifiedName *string `json:"verifiedName,omitempty" yaml:"verifiedName,omitempty"`
 }
 
-// OauthConsentDecisionPayload Names the pending consent request to allow (acceptOauthConsentRequest) or deny (rejectOauthConsentRequest). The grant is always what the client requested, so the body carries no scopes.
+// OauthConsentDecisionPayload Names the pending consent request to allow (acceptOauthConsentRequest) or deny (rejectOauthConsentRequest). On accept, the optional `grantScopes` narrows the grant to the scopes the user chose; without it the grant is every scope the client requested. The body can never widen the grant.
 type OauthConsentDecisionPayload struct {
 	// ConsentChallenge The challenge of the request being decided, as getOauthConsentRequest returned it. A blank value answers 400.
 	ConsentChallenge string `json:"consentChallenge" yaml:"consentChallenge"`
 
-	// Remember On accept, true asks the identity provider to remember the grant, so a later request from the same client for the same scopes is not shown again while the grant is remembered. False or omitted grants this request only. Ignored on reject.
+	// Remember On accept, true asks the identity provider to remember the grant, so a later request from the same client that asks only for scopes the remembered grant holds is not shown again while the grant is remembered. False or omitted grants this request only. Ignored on reject.
 	Remember *bool `json:"remember,omitempty" yaml:"remember,omitempty"`
+
+	// GrantScopes On accept, the scopes the user chose to grant, each one of the `requestedScopes` of getOauthConsentRequest; the grant holds only these. Omitted means every requested scope is granted, so a page that sends no scope list keeps working. The schema refuses an empty list, a repeated scope and a malformed scope token, and the server answers 400 when an entry is not in `requestedScopes`; in each case the request is not decided. To grant nothing, reject the request instead. The granted scopes then follow the consent rules of the oauth_consent construct, as for an accept without this list: an unknown scope string or a first consent with no keychain scope answers 400, and a re-consent with no keychain scope revokes the consent and the client's tokens. Ignored on reject.
+	GrantScopes *[]string `json:"grantScopes,omitempty" yaml:"grantScopes,omitempty"`
 }
 
 // OauthConsentRedirect Where the browser goes after a consent decision. The consent page must navigate the browser to `redirectTo`; the authorization does not finish until it does.
@@ -77,7 +80,7 @@ type OauthConsentRequest struct {
 	// Client The OAuth client that asks for consent, as the consent page names it: its ID and registered name, where it can send the user afterwards (`redirectHosts` for http and https redirects, `appSchemes` for any other scheme), an optional `logoUri`, and the `verified` mark. The client is one of two kinds. A dynamically registered client registered itself (RFC 7591), so its name is self-asserted. An operator-managed client was created by an operator through the identity provider's admin API, never through dynamic registration; it still gets the consent page, is not first-party and is not auto-accepted, and its name and logo are operator-set. `verified` marks trust and never blocks: for a dynamically registered client it is true only when every redirect URI exactly matches an https redirect URI of one entry of the canonical verified-client list (build/oauth-verified-clients.json), and `verifiedName` then carries that entry's name. A client that registers any loopback or custom-scheme redirect URI is not verified, even beside listed URIs, and a client with no redirect URI is not verified. The mark attests only that the authorization code returns to that vendor's platform, not which connector or server on that platform uses the token. For an operator-managed client it is true when the operator set the verified mark in the client's identity-provider metadata (admin-only; a client can never set or clear it). It is never derived from a self-asserted name or from the client ID, and an unverified client may still be allowed. The server classifies each registered redirect URI by its scheme into exactly one of the two lists, and at least one of them is non-empty. For a dynamically registered client the registration policy limits what can appear: https and loopback http redirects, and allowlisted private-use schemes. For an operator-managed client there is no extra constraint (the identity provider's exact-match redirect check is the only gate): an http or https redirect is listed in `redirectHosts`, any other scheme in `appSchemes`. This is display only, so the page never shows an app as a host.
 	Client OauthConsentClient `json:"client" yaml:"client"`
 
-	// RequestedScopes Scopes the client asks for, as the identity provider recorded them. An accept grants only what the client requested, never more: these scopes, and any audience the client asked the identity provider for. Empty when the client asks for none.
+	// RequestedScopes Scopes the client asks for, as the identity provider recorded them. An accept grants only what the client requested, never more: these scopes, or the subset the user chose in `grantScopes` of OauthConsentDecisionPayload, and any audience the client asked the identity provider for. Empty when the client asks for none.
 	RequestedScopes []string `json:"requestedScopes" yaml:"requestedScopes"`
 }
 
