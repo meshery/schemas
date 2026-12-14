@@ -66,7 +66,12 @@ how a model tells stale figures from fresh ones.
 `listRuns` filters by `profile`, `platform`, `status`, `kind`, `command` and a
 `since` and `until` time (inclusive, on `ts`), newest first. It drops a record
 whose `organization_id` differs from its event's organization, and keeps one
-of two records with the same (runId, kind, ts, profile, platform).
+of two records with the same (runId, kind, ts, profile, platform). A row's
+`note` is one plain sentence beside a run that went through cleanly but did
+less than its counts suggest (for example, a page with no invite credits
+left), stored in the metadata under `note` like every other field; it is
+information, never an error, so the status stays `ok`, and it is null when
+the run carried none.
 
 ## Cursor paging
 
