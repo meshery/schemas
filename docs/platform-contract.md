@@ -17,7 +17,8 @@ and a mention alias's `platform` reference `Platform` directly and accept all
 15 names, so a platform joins all three by being added to `Platform`. The
 generated Go and TypeScript lose the per-list types and constants
 (`DestinationKind*`, `MentionAliasPlatform*`, `EntitlementPlatform`,
-`DestinationConnectionKinds`, `MentionAliasPlatforms`); use `Platform` in Go and the `Platforms` constant (with the `Platform` type) in TypeScript.
+`DestinationConnectionKinds`, `MentionAliasPlatforms`); use `Platform` in Go and
+the `Platforms` constant (with the `Platform` type) in TypeScript.
 
 Six hold a value that is not a platform name, so a `$ref` would refuse values
 clients send today. Each is **checked against** `Platform` by
