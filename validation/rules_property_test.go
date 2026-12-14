@@ -286,19 +286,51 @@ func TestWalkSchemaConstraints_SkipsRefTargetsAndHandlesCycles(t *testing.T) {
 			},
 		},
 	}
-	// Introduce an inline cycle on shared to verify cycle guard terminates.
+	// Inline cycle and cyclic $ref on shared to verify termination.
 	shared.Properties["self"] = &openapi3.SchemaRef{Value: shared}
+	shared.Properties["selfRef"] = &openapi3.SchemaRef{Ref: "#/components/schemas/Shared", Value: shared}
+
+	pageSize := &openapi3.Schema{
+		Type:        &openapi3.Types{"integer"},
+		Description: "Page size",
+	}
+	plainString := &openapi3.Schema{
+		Type:        &openapi3.Types{"string"},
+		Description: "Plain string",
+	}
 
 	doc := &openapi3.T{
 		Components: &openapi3.Components{
 			Schemas: openapi3.Schemas{
-				"Shared": &openapi3.SchemaRef{Value: shared},
+				"Shared":      &openapi3.SchemaRef{Value: shared},
+				"PageSize":    &openapi3.SchemaRef{Value: pageSize},
+				"PlainString": &openapi3.SchemaRef{Value: plainString},
 				"Referrer": &openapi3.SchemaRef{
 					Value: &openapi3.Schema{
 						Type:  &openapi3.Types{"object"},
 						AllOf: openapi3.SchemaRefs{{Ref: "#/components/schemas/Shared", Value: shared}},
+						OneOf: openapi3.SchemaRefs{{Ref: "#/components/schemas/Shared", Value: shared}},
+						AnyOf: openapi3.SchemaRefs{{Ref: "#/components/schemas/Shared", Value: shared}},
 						Properties: openapi3.Schemas{
-							"refProp": {Ref: "#/components/schemas/Shared", Value: shared},
+							"refProp":  {Ref: "#/components/schemas/Shared", Value: shared},
+							"pageSize": {Ref: "#/components/schemas/PageSize", Value: pageSize},
+							"refStr":   {Ref: "#/components/schemas/PlainString", Value: plainString},
+							"refArray": {
+								Value: &openapi3.Schema{
+									Type:        &openapi3.Types{"array"},
+									Description: "Array of shared",
+									Items:       &openapi3.SchemaRef{Ref: "#/components/schemas/Shared", Value: shared},
+								},
+							},
+							"refMap": {
+								Value: &openapi3.Schema{
+									Type:        &openapi3.Types{"object"},
+									Description: "Map of shared",
+									AdditionalProperties: openapi3.AdditionalProperties{
+										Schema: &openapi3.SchemaRef{Ref: "#/components/schemas/Shared", Value: shared},
+									},
+								},
+							},
 						},
 					},
 				},
@@ -309,8 +341,8 @@ func TestWalkSchemaConstraints_SkipsRefTargetsAndHandlesCycles(t *testing.T) {
 	vs := checkPropertyConstraints("test.yml", doc, AuditOptions{})
 	sharedCount := 0
 	for _, v := range vs {
-		if contains(v.Message, "Referrer") && contains(v.Message, "unbounded") {
-			t.Errorf("unexpected duplicate violation under Referrer scope for $ref target: %s", v.Message)
+		if contains(v.Message, "Referrer") {
+			t.Errorf("unexpected violation under Referrer scope for $ref target (rule %d): %s", v.RuleNumber, v.Message)
 		}
 		if contains(v.Message, `"Shared"`) && contains(v.Message, "unbounded") {
 			sharedCount++
