@@ -443,7 +443,7 @@ func TestOauthConsentEntityShape(t *testing.T) {
 		{"clientId need not be a uuid", withFields(valid, map[string]any{"clientId": "not-a-uuid"}), false},
 		{"missing clientId", without("clientId"), true},
 		{"missing scopes", without("scopes"), true},
-		{"empty scopes: a consent always names a keychain scope", withFields(valid, map[string]any{"scopes": []any{}}), true},
+		{"empty scopes: a consent grants at least one scope", withFields(valid, map[string]any{"scopes": []any{}}), true},
 		{"missing organizationId", without("organizationId"), true},
 		{"scope with whitespace", withFields(valid, map[string]any{"scopes": []any{"a b"}}), true},
 		{"organizationId not a uuid", withFields(valid, map[string]any{"organizationId": "x"}), true},
@@ -562,8 +562,9 @@ func TestOauthConsentListIsSessionOnly(t *testing.T) {
 
 // The templates are example instances of the entity: each validates against
 // the OauthConsent schema, and clientUri and logoUri are omitted or valid
-// absolute URIs, never empty strings. A template names a keychain scope, so it
-// does not use a standard non-keychain scope, which a first consent refuses.
+// absolute URIs, never empty strings. A template is the example of a consent
+// that reaches data, so it names only keychain scopes and none of the standard
+// scopes (openid, offline_access, profile, email), which give a client no key.
 func TestOauthConsentTemplatesAreValid(t *testing.T) {
 	doc := loadSpec(t, oauthConsentSpec)
 	entity := schemaOf(t, doc, "OauthConsent")
@@ -585,7 +586,7 @@ func TestOauthConsentTemplatesAreValid(t *testing.T) {
 		scopes, _ := body["scopes"].([]any)
 		for _, scope := range scopes {
 			if scope == "openid" || scope == "offline_access" || scope == "profile" || scope == "email" {
-				t.Errorf("%s template names the standard non-keychain scope %q, which a first consent refuses", name, scope)
+				t.Errorf("%s template names the standard scope %q, which gives a client no key", name, scope)
 			}
 		}
 		for _, key := range []string{"clientUri", "logoUri"} {
