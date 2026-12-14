@@ -1084,25 +1084,25 @@ components:
       required:
         - organizationId
       properties:
-        id:
+        id: &pattern-id
           $ref: "../../v1beta2/core/api.yml#/components/schemas/Id"
           description: Server-generated design ID.
-        name:
+        name: &pattern-name
           $ref: "../../v1beta2/core/api.yml#/components/schemas/Text"
           description: Human-readable design name.
-        catalogData:
+        catalogData: &pattern-catalogData
           $ref: "../../v1beta2/catalog/api.yml#/components/schemas/CatalogData"
           description: Catalog metadata attached to the design when published.
           x-go-type: catalogv1alpha2.CatalogData
           x-go-type-import:
             path: github.com/meshery/schemas/models/v1alpha2/catalog
             name: catalogv1alpha2
-        userId:
+        userId: &pattern-userId
           $ref: "../../v1beta2/core/api.yml#/components/schemas/Id"
           description: Owning user ID.
           x-oapi-codegen-extra-tags:
             db: owner
-        organizationId:
+        organizationId: &pattern-organizationId
           $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
           description: >
             The organization the design belongs to. The server sets it from
@@ -1131,13 +1131,13 @@ components:
             name: userV1beta
           x-oapi-codegen-extra-tags:
             db: "-"
-        location:
+        location: &pattern-location
           $ref: "../../v1beta2/core/api.yml#/components/schemas/MapObject"
           description: >
             Optional structured location metadata (branch, host, path, ...).
             For a design bound to a GitHub source the keys are those of
             DesignSourceLocation, including commitSha.
-        patternFile:
+        patternFile: &pattern-patternFile
           type: string
           description: >
             Raw design body as it is persisted in the meshery_patterns
@@ -1152,7 +1152,7 @@ components:
           maxLength: 16777216
           x-oapi-codegen-extra-tags:
             db: pattern_file
-        visibility:
+        visibility: &pattern-visibility
           type: string
           description: >
             Who may view the design. `private` is limited to its owner,
@@ -1193,7 +1193,7 @@ components:
           x-oapi-codegen-extra-tags:
             db: "-"
             json: "canShare,omitempty"
-        designType:
+        designType: &pattern-designType
           type: string
           description: >
             Discriminator identifying the source format of the design body,
@@ -1213,7 +1213,7 @@ components:
           maxLength: 64
           x-oapi-codegen-extra-tags:
             db: source_type
-        sourceContent:
+        sourceContent: &pattern-sourceContent
           type: string
           format: byte
           nullable: true
@@ -1229,7 +1229,7 @@ components:
           x-oapi-codegen-extra-tags:
             db: source_content
             json: "sourceContent,omitempty"
-        viewCount:
+        viewCount: &pattern-viewCount
           type: integer
           description: >
             Server-aggregated count of views on this design in the catalog.
@@ -1240,7 +1240,7 @@ components:
           x-oapi-codegen-extra-tags:
             db: view_count
             json: "viewCount,omitempty"
-        downloadCount:
+        downloadCount: &pattern-downloadCount
           type: integer
           description: >
             Server-aggregated count of downloads of this design from the
@@ -1250,7 +1250,7 @@ components:
           x-oapi-codegen-extra-tags:
             db: download_count
             json: "downloadCount,omitempty"
-        cloneCount:
+        cloneCount: &pattern-cloneCount
           type: integer
           description: >
             Server-aggregated count of times this design has been cloned from
@@ -1260,7 +1260,7 @@ components:
           x-oapi-codegen-extra-tags:
             db: clone_count
             json: "cloneCount,omitempty"
-        deploymentCount:
+        deploymentCount: &pattern-deploymentCount
           type: integer
           description: >
             Server-aggregated count of deployments originated from this
@@ -1270,7 +1270,7 @@ components:
           x-oapi-codegen-extra-tags:
             db: deployment_count
             json: "deploymentCount,omitempty"
-        shareCount:
+        shareCount: &pattern-shareCount
           type: integer
           description: >
             Server-aggregated count of share events for this design.
@@ -1280,16 +1280,83 @@ components:
           x-oapi-codegen-extra-tags:
             db: share_count
             json: "shareCount,omitempty"
-        createdAt:
+        createdAt: &pattern-createdAt
           $ref: "../../v1beta2/core/api.yml#/components/schemas/Time"
           description: Timestamp of design creation.
           x-oapi-codegen-extra-tags:
             db: created_at
-        updatedAt:
+        updatedAt: &pattern-updatedAt
           $ref: "../../v1beta2/core/api.yml#/components/schemas/Time"
           description: Timestamp of last design modification.
           x-oapi-codegen-extra-tags:
             db: updated_at
+
+    CatalogAuthor:
+      type: object
+      additionalProperties: false
+      description: >-
+        Author projection served by the public design catalog. Email and
+        account-internal fields are excluded.
+      required:
+        - id
+      properties:
+        id:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: Unique identifier for the user.
+          x-go-name: ID
+        firstName:
+          type: string
+          maxLength: 200
+          description: >-
+            User's first name. Real names are permitted on public catalog
+            responses under the Cloud privacy ruling.
+          x-go-type-skip-optional-pointer: true
+        lastName:
+          type: string
+          maxLength: 300
+          description: >-
+            User's last name. Real names are permitted on public catalog
+            responses under the Cloud privacy ruling.
+          x-go-type-skip-optional-pointer: true
+        avatarUrl:
+          type: string
+          format: uri
+          maxLength: 500
+          description: URL to the user's avatar image.
+          x-go-type-skip-optional-pointer: true
+
+    CatalogDesign:
+      type: object
+      description: Published design with the catalog's public author projection.
+      required:
+        - organizationId
+      properties:
+        id: *pattern-id
+        name: *pattern-name
+        catalogData: *pattern-catalogData
+        userId: *pattern-userId
+        organizationId: *pattern-organizationId
+        user:
+          $ref: "#/components/schemas/CatalogAuthor"
+          description: Public author details joined by the catalog handler.
+          nullable: true
+          x-go-type: "*CatalogAuthor"
+        location: *pattern-location
+        patternFile: *pattern-patternFile
+        visibility:
+          <<: *pattern-visibility
+          x-go-type: MesheryPatternVisibility
+        designType:
+          <<: *pattern-designType
+          x-go-type: MesheryPatternDesignType
+        sourceContent: *pattern-sourceContent
+        viewCount: *pattern-viewCount
+        downloadCount: *pattern-downloadCount
+        cloneCount: *pattern-cloneCount
+        deploymentCount: *pattern-deploymentCount
+        shareCount: *pattern-shareCount
+        createdAt: *pattern-createdAt
+        updatedAt: *pattern-updatedAt
 
     MesheryPatternPage:
       type: object
@@ -1785,7 +1852,7 @@ components:
         patterns:
           type: array
           items:
-            $ref: "#/components/schemas/MesheryPattern"
+            $ref: "#/components/schemas/CatalogDesign"
           description: Published designs included on this page.
         filters:
           type: array
