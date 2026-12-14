@@ -484,6 +484,66 @@ see [`model-identity-contract.md`](model-identity-contract.md).
 
 Use `x-generate-db-helpers: true` on a schema component to auto-generate `Scan`/`Value` SQL driver methods for types stored as JSON blobs in a single DB column. Do NOT use this for types mapped to full DB tables.
 
+## Reading keys an earlier version spelled differently
+
+A version bump that recases a property changes the key it writes, but
+documents written under the older version stay stored with the older key. When
+those documents are decoded into the newer type, the generated decoder ignores
+the older key and the value is lost on the next save. Where a newer type is
+embedded in a stored document, give it hand-written decoders that also read the
+older keys. Encoding is not changed: the generated struct tags decide every key
+that is written, so a document read with an older key is saved with the current
+one.
+
+The design component is the case today. Designs embed each component's model,
+and the component moved from the v1beta1 model and v1beta1 connection to the
+v1beta2 model with a v1beta3 connection as its registrant. Stored designs, and
+designs sent by releases still on the older types, use the older keys. These
+decoders read them:
+
+| Type | Helper file | Older key | Current key |
+|---|---|---|---|
+| v1beta2 `ModelDefinition` | `models/v1beta2/model/model_legacy_keys_helper.go` | `connection_id` | `registrantId` |
+| | | `components_count`, `relationships_count` | `componentsCount`, `relationshipsCount` |
+| | | `created_at`, `updated_at` | `createdAt`, `updatedAt` |
+| v1beta3 `Connection` | `models/v1beta3/connection/connection_legacy_keys_helper.go` | `user_id` | `owner` |
+| | | `created_at`, `updated_at`, `deleted_at` | `createdAt`, `updatedAt`, `deletedAt` |
+| | | `sub_type`, `credential_id` | `subType`, `credentialId` |
+| v1beta3 `Environment`, as a `Connection`'s `environments` | `models/v1beta3/environment/environment_legacy_keys_helper.go` | `organization_id` | `organizationId` |
+| | | `created_at`, `updated_at`, `deleted_at` | `createdAt`, `updatedAt`, `deletedAt` |
+
+`sub_type` and `credential_id` predate the v1beta1 connection; published
+Meshery catalog designs still carry them.
+
+The rules every such decoder follows:
+
+- It implements both `UnmarshalJSON` and `UnmarshalYAML`. meshkit's
+  `encoding.Unmarshal`, which `patterns.GetPatternFormat` uses, tries
+  `encoding/json` and then `gopkg.in/yaml.v3`, and yaml.v3 does not go through
+  `UnmarshalJSON`.
+- It first runs the generated decode through a method-less copy of the type
+  (`type connectionFields Connection`), then reads the older keys with
+  `models/internal/legacykeys`.
+- A current key wins over an older duplicate. JSON keys are matched as
+  `encoding/json` matches fields (exactly, else case-insensitively); YAML keys
+  exactly, as yaml.v3 does.
+- A v1beta2 model whose `registrantId` is absent or the nil UUID takes the id of
+  its embedded `registrant`. Saves that dropped `connection_id` wrote the nil
+  UUID in its place, and the registrant still held the id.
+- It lives in a `*_helper.go` file, which the generators never rewrite, so
+  regeneration keeps it. Removing the construct removes it with the construct.
+
+Two consequences for consumers. A struct that embeds one of these types
+anonymously inherits its `UnmarshalJSON` and `UnmarshalYAML`, so decoding that
+struct decodes only the embedded type; embed it as a named field instead when
+the struct is decoded. A caller's `json.Decoder` settings, such as
+`DisallowUnknownFields` or `UseNumber`, do not reach the nested decode, as with
+any type that has its own decoder.
+
+`models/v1beta3/design/legacy_keys_test.go` decodes published catalog designs
+with meshkit's decode and saves them with `encoding.Marshal` and `json.Marshal`,
+the calls Meshery Cloud and Meshery Server make, in JSON and YAML.
+
 ## x-internal annotation
 
 **Required on every operation.** The bundler and validate-schemas Rule 14 reject operations that omit it. Use the annotation to declare which bundled outputs include the path:
