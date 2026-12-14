@@ -139,7 +139,7 @@ const TokenSchema: Record<string, unknown> = {
                         "x-go-type": "UserToken",
                         "type": "object",
                         "additionalProperties": false,
-                        "description": "Represents a user-owned API token or OAuth session. A token may carry two optional limits. `keychainIds` restricts which keys it may use, and `expiresAt` ends its life. A token with neither is unrestricted and never expires, which is what every token issued before these fields existed is. A token with neither limit set is unrestricted only when keychainScoped is false or absent. `keychainScoped` is the server's stored record of whether the token is limited to its keychains' keys. See the token scoping contract in docs/token-scoping-contract.md.",
+                        "description": "Represents a user-owned API token or OAuth session. A token may carry two optional limits. `keychainIds` restricts which keys it may use, and `expiresAt` ends its life. A token with neither is unrestricted and never expires, which is what every token issued before these fields existed is. A token with neither limit set is unrestricted only when keychainScoped is false or absent. `keychainScoped` is the server's stored record of whether the token is limited to its keychains' keys. An OAuth session (isOauth true) never carries either limit or an organizationId: it acts in the organization each request names, so a signed-in browser can switch organizations. See the token scoping contract in docs/token-scoping-contract.md.",
                         "required": [
                           "id",
                           "owner",
@@ -491,7 +491,7 @@ const TokenSchema: Record<string, unknown> = {
                         "x-go-type": "UserToken",
                         "type": "object",
                         "additionalProperties": false,
-                        "description": "Represents a user-owned API token or OAuth session. A token may carry two optional limits. `keychainIds` restricts which keys it may use, and `expiresAt` ends its life. A token with neither is unrestricted and never expires, which is what every token issued before these fields existed is. A token with neither limit set is unrestricted only when keychainScoped is false or absent. `keychainScoped` is the server's stored record of whether the token is limited to its keychains' keys. See the token scoping contract in docs/token-scoping-contract.md.",
+                        "description": "Represents a user-owned API token or OAuth session. A token may carry two optional limits. `keychainIds` restricts which keys it may use, and `expiresAt` ends its life. A token with neither is unrestricted and never expires, which is what every token issued before these fields existed is. A token with neither limit set is unrestricted only when keychainScoped is false or absent. `keychainScoped` is the server's stored record of whether the token is limited to its keychains' keys. An OAuth session (isOauth true) never carries either limit or an organizationId: it acts in the organization each request names, so a signed-in browser can switch organizations. See the token scoping contract in docs/token-scoping-contract.md.",
                         "required": [
                           "id",
                           "owner",
@@ -809,7 +809,7 @@ const TokenSchema: Record<string, unknown> = {
                         "x-go-type": "UserToken",
                         "type": "object",
                         "additionalProperties": false,
-                        "description": "Represents a user-owned API token or OAuth session. A token may carry two optional limits. `keychainIds` restricts which keys it may use, and `expiresAt` ends its life. A token with neither is unrestricted and never expires, which is what every token issued before these fields existed is. A token with neither limit set is unrestricted only when keychainScoped is false or absent. `keychainScoped` is the server's stored record of whether the token is limited to its keychains' keys. See the token scoping contract in docs/token-scoping-contract.md.",
+                        "description": "Represents a user-owned API token or OAuth session. A token may carry two optional limits. `keychainIds` restricts which keys it may use, and `expiresAt` ends its life. A token with neither is unrestricted and never expires, which is what every token issued before these fields existed is. A token with neither limit set is unrestricted only when keychainScoped is false or absent. `keychainScoped` is the server's stored record of whether the token is limited to its keychains' keys. An OAuth session (isOauth true) never carries either limit or an organizationId: it acts in the organization each request names, so a signed-in browser can switch organizations. See the token scoping contract in docs/token-scoping-contract.md.",
                         "required": [
                           "id",
                           "owner",
@@ -1106,7 +1106,7 @@ const TokenSchema: Record<string, unknown> = {
                 "schema": {
                   "type": "object",
                   "additionalProperties": false,
-                  "description": "Represents a user-owned API token or OAuth session. A token may carry two optional limits. `keychainIds` restricts which keys it may use, and `expiresAt` ends its life. A token with neither is unrestricted and never expires, which is what every token issued before these fields existed is. A token with neither limit set is unrestricted only when keychainScoped is false or absent. `keychainScoped` is the server's stored record of whether the token is limited to its keychains' keys. See the token scoping contract in docs/token-scoping-contract.md.",
+                  "description": "Represents a user-owned API token or OAuth session. A token may carry two optional limits. `keychainIds` restricts which keys it may use, and `expiresAt` ends its life. A token with neither is unrestricted and never expires, which is what every token issued before these fields existed is. A token with neither limit set is unrestricted only when keychainScoped is false or absent. `keychainScoped` is the server's stored record of whether the token is limited to its keychains' keys. An OAuth session (isOauth true) never carries either limit or an organizationId: it acts in the organization each request names, so a signed-in browser can switch organizations. See the token scoping contract in docs/token-scoping-contract.md.",
                   "required": [
                     "id",
                     "owner",
@@ -1394,7 +1394,7 @@ const TokenSchema: Record<string, unknown> = {
                         "x-go-type": "UserToken",
                         "type": "object",
                         "additionalProperties": false,
-                        "description": "Represents a user-owned API token or OAuth session. A token may carry two optional limits. `keychainIds` restricts which keys it may use, and `expiresAt` ends its life. A token with neither is unrestricted and never expires, which is what every token issued before these fields existed is. A token with neither limit set is unrestricted only when keychainScoped is false or absent. `keychainScoped` is the server's stored record of whether the token is limited to its keychains' keys. See the token scoping contract in docs/token-scoping-contract.md.",
+                        "description": "Represents a user-owned API token or OAuth session. A token may carry two optional limits. `keychainIds` restricts which keys it may use, and `expiresAt` ends its life. A token with neither is unrestricted and never expires, which is what every token issued before these fields existed is. A token with neither limit set is unrestricted only when keychainScoped is false or absent. `keychainScoped` is the server's stored record of whether the token is limited to its keychains' keys. An OAuth session (isOauth true) never carries either limit or an organizationId: it acts in the organization each request names, so a signed-in browser can switch organizations. See the token scoping contract in docs/token-scoping-contract.md.",
                         "required": [
                           "id",
                           "owner",
@@ -1872,7 +1872,7 @@ const TokenSchema: Record<string, unknown> = {
                 "schema": {
                   "type": "object",
                   "additionalProperties": false,
-                  "description": "Represents a user-owned API token or OAuth session. A token may carry two optional limits. `keychainIds` restricts which keys it may use, and `expiresAt` ends its life. A token with neither is unrestricted and never expires, which is what every token issued before these fields existed is. A token with neither limit set is unrestricted only when keychainScoped is false or absent. `keychainScoped` is the server's stored record of whether the token is limited to its keychains' keys. See the token scoping contract in docs/token-scoping-contract.md.",
+                  "description": "Represents a user-owned API token or OAuth session. A token may carry two optional limits. `keychainIds` restricts which keys it may use, and `expiresAt` ends its life. A token with neither is unrestricted and never expires, which is what every token issued before these fields existed is. A token with neither limit set is unrestricted only when keychainScoped is false or absent. `keychainScoped` is the server's stored record of whether the token is limited to its keychains' keys. An OAuth session (isOauth true) never carries either limit or an organizationId: it acts in the organization each request names, so a signed-in browser can switch organizations. See the token scoping contract in docs/token-scoping-contract.md.",
                   "required": [
                     "id",
                     "owner",
@@ -2697,7 +2697,7 @@ const TokenSchema: Record<string, unknown> = {
       "UserToken": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Represents a user-owned API token or OAuth session. A token may carry two optional limits. `keychainIds` restricts which keys it may use, and `expiresAt` ends its life. A token with neither is unrestricted and never expires, which is what every token issued before these fields existed is. A token with neither limit set is unrestricted only when keychainScoped is false or absent. `keychainScoped` is the server's stored record of whether the token is limited to its keychains' keys. See the token scoping contract in docs/token-scoping-contract.md.",
+        "description": "Represents a user-owned API token or OAuth session. A token may carry two optional limits. `keychainIds` restricts which keys it may use, and `expiresAt` ends its life. A token with neither is unrestricted and never expires, which is what every token issued before these fields existed is. A token with neither limit set is unrestricted only when keychainScoped is false or absent. `keychainScoped` is the server's stored record of whether the token is limited to its keychains' keys. An OAuth session (isOauth true) never carries either limit or an organizationId: it acts in the organization each request names, so a signed-in browser can switch organizations. See the token scoping contract in docs/token-scoping-contract.md.",
         "required": [
           "id",
           "owner",
@@ -3215,7 +3215,7 @@ const TokenSchema: Record<string, unknown> = {
               "x-go-type": "UserToken",
               "type": "object",
               "additionalProperties": false,
-              "description": "Represents a user-owned API token or OAuth session. A token may carry two optional limits. `keychainIds` restricts which keys it may use, and `expiresAt` ends its life. A token with neither is unrestricted and never expires, which is what every token issued before these fields existed is. A token with neither limit set is unrestricted only when keychainScoped is false or absent. `keychainScoped` is the server's stored record of whether the token is limited to its keychains' keys. See the token scoping contract in docs/token-scoping-contract.md.",
+              "description": "Represents a user-owned API token or OAuth session. A token may carry two optional limits. `keychainIds` restricts which keys it may use, and `expiresAt` ends its life. A token with neither is unrestricted and never expires, which is what every token issued before these fields existed is. A token with neither limit set is unrestricted only when keychainScoped is false or absent. `keychainScoped` is the server's stored record of whether the token is limited to its keychains' keys. An OAuth session (isOauth true) never carries either limit or an organizationId: it acts in the organization each request names, so a signed-in browser can switch organizations. See the token scoping contract in docs/token-scoping-contract.md.",
               "required": [
                 "id",
                 "owner",
