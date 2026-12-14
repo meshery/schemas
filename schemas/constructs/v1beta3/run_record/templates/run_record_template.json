@@ -16,5 +16,6 @@
   "counts": {},
   "error": null,
   "logPath": null,
-  "host": ""
+  "host": "",
+  "note": null
 }
