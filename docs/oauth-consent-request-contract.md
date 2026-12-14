@@ -153,9 +153,10 @@ chose to grant. It is read on accept and ignored on reject.
     effective grant, whole or narrowed, and the rule above does not apply. Its
     tokens hold no keys.
   - **No scope is refused for being unmapped.** A requested scope the scope map
-    does not know, such as an operator-managed client's own scope, is granted
-    when the effective grant holds it. It never answers `400` and never counts
-    as a keychain scope.
+    does not know, such as an operator-managed client's own scope, is never the
+    reason for a `400`. It never counts as a keychain scope, so an effective
+    grant that holds it but leaves out every requested keychain scope still
+    meets the first rule.
 - **No required scope.** The construct does not mark any scope as one the user
   cannot untick; the server decides only whether the chosen set is allowed.
 

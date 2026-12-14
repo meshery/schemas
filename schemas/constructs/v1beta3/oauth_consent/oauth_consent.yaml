@@ -26,9 +26,9 @@ description: |
   consent with `400` and nothing stored, and a re-consent revokes (below). A
   client that requested no keychain scope, such as one asking only for
   `openid` and `offline_access` to sign in and stay signed in, gets a consent
-  holding the scopes the user granted. A requested scope the scope map does not
-  know is granted when the user grants it: it is never refused with `400`,
-  never dropped silently, and never counts as a keychain scope. The schema
+  holding the scopes the user granted. A requested scope is never refused for
+  being unknown to the scope map and never dropped silently; it never counts as
+  a keychain scope. The schema
   cannot state these rules: `scopes` has minItems 1, which stops only an empty
   list. The server enforces them against the scope map. A token issued under a
   consent that holds no keychain scope is limited to no keychains, so it holds
@@ -123,8 +123,8 @@ properties:
       of them, and a re-consent that grants none revokes the consent and the
       client's tokens. A client that requested no keychain scope, such as one
       asking only for `openid` and `offline_access`, gets the scopes the user
-      granted. A scope the scope map does not know is never refused and never
-      counts as a keychain scope. The schema enforces only that the list is
+      granted. A scope is never refused for being unknown to the scope map,
+      and such a scope never counts as a keychain scope. The schema enforces only that the list is
       not empty; the rules are enforced by the server against the scope map.
       See the description of this schema.
     minItems: 1

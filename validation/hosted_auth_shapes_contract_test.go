@@ -563,8 +563,9 @@ func TestOauthConsentListIsSessionOnly(t *testing.T) {
 // The templates are example instances of the entity: each validates against
 // the OauthConsent schema, and clientUri and logoUri are omitted or valid
 // absolute URIs, never empty strings. A template is the example of a consent
-// that reaches data, so it names only keychain scopes and none of the standard
-// scopes (openid, offline_access, profile, email), which give a client no key.
+// that reaches data, so every scope it names is a keychain scope: a key of the
+// scope map, build/oauth-scopes.json. A standard scope such as openid, or an
+// unmapped one, gives a client no key.
 func TestOauthConsentTemplatesAreValid(t *testing.T) {
 	doc := loadSpec(t, oauthConsentSpec)
 	entity := schemaOf(t, doc, "OauthConsent")
@@ -578,6 +579,7 @@ func TestOauthConsentTemplatesAreValid(t *testing.T) {
 		t.Fatalf("parse json template: %v", err)
 	}
 	fromYAML := loadYAMLMap(t, "schemas/constructs/v1beta3/oauth_consent/templates/oauth_consent_template.yaml")
+	scopeMap := readScopeFile(t, root).Scopes
 
 	for name, body := range map[string]map[string]any{"json": fromJSON, "yaml": fromYAML} {
 		if err := entity.VisitJSON(body); err != nil {
@@ -585,8 +587,9 @@ func TestOauthConsentTemplatesAreValid(t *testing.T) {
 		}
 		scopes, _ := body["scopes"].([]any)
 		for _, scope := range scopes {
-			if scope == "openid" || scope == "offline_access" || scope == "profile" || scope == "email" {
-				t.Errorf("%s template names the standard scope %q, which gives a client no key", name, scope)
+			s, _ := scope.(string)
+			if _, ok := scopeMap[s]; !ok {
+				t.Errorf("%s template names %q, which is not a keychain scope in build/oauth-scopes.json", name, scope)
 			}
 		}
 		for _, key := range []string{"clientUri", "logoUri"} {

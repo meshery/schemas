@@ -48,8 +48,9 @@ against the scope map; the schema states none of them beyond `minItems: 1` on
   `offline_access` to sign in and stay signed in, gets a consent holding the
   scopes the user granted.
 - **A scope is never refused for being unmapped.** A requested scope the scope
-  map does not know is granted when the user grants it, and never answers
-  `400`. It never counts as a keychain scope and adds no keychain to a token.
+  map does not know is never the reason for a `400`. It never counts as a
+  keychain scope and adds no keychain to a token, so a grant that holds it
+  but leaves out every requested keychain scope still meets the first rule.
 - **Nothing is dropped silently.** The consent holds exactly the scopes the
   user granted, so it never ends up with fewer scopes than the user chose
   without the user or the client seeing why.
