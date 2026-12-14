@@ -268,13 +268,13 @@ var analyticsExamples = []analyticsExample{
 	},
 	{
 		spec: "schemas/constructs/v1beta3/plan/api.yml", schema: "EntitlementSummary",
-		valid: `{"organizationId":"11111111-1111-4111-8111-111111111111","plan":{"id":"22222222-2222-4222-8222-222222222222","name":"Solo","status":"trialing"},"platforms":["linkedin","x","bluesky"],"browserAutomation":true,"scheduler":true,"publishApprovalRequired":false,"profiles":{"limit":5,"used":2},"devicesPerSeat":2,"aiAppDailyItems":{"limit":100,"used":7,"resetsAt":"2026-12-02T00:00:00Z"},"mediaPendingPerPerson":{"limit":25,"used":0},"mediaPendingPerClient":{"limit":10,"used":1}}`,
+		valid: `{"organizationId":"11111111-1111-4111-8111-111111111111","plan":{"id":"22222222-2222-4222-8222-222222222222","name":"Solo","status":"trialing"},"platforms":["linkedin","x","bluesky"],"browserAutomation":true,"scheduler":true,"publishApprovalRequired":false,"profiles":{"limit":5,"used":2},"devicesPerSeat":2,"contentItemsPerDay":{"limit":100,"used":7,"resetsAt":"2026-12-02T00:00:00Z"},"mediaPendingPerMember":{"limit":25,"used":1}}`,
 		breaks: map[string]func(map[string]any){
 			"unknown platform":      func(b map[string]any) { b["platforms"] = []any{"myspace"} },
 			"negative usage":        func(b map[string]any) { b["profiles"].(map[string]any)["used"] = -1 },
 			"canceled subscription": func(b map[string]any) { b["plan"].(map[string]any)["status"] = "canceled" },
 			"missing approval":      func(b map[string]any) { delete(b, "publishApprovalRequired") },
-			"missing reset":         func(b map[string]any) { delete(b["aiAppDailyItems"].(map[string]any), "resetsAt") },
+			"missing reset":         func(b map[string]any) { delete(b["contentItemsPerDay"].(map[string]any), "resetsAt") },
 			"unknown field":         func(b map[string]any) { b["seats"] = 3 },
 		},
 	},
@@ -308,10 +308,9 @@ func TestAnalyticsExamplePayloads(t *testing.T) {
 		})
 	}
 
-	// Edge cases a server answers: no entitling subscription, no cap, a call
-	// that is not from an AI app.
+	// Edge case a server answers: no entitling subscription, so every limit is 0.
 	summary := schemaOf(t, loadSpec(t, "schemas/constructs/v1beta3/plan/api.yml"), "EntitlementSummary")
-	none := decodeExample(t, `{"organizationId":"11111111-1111-4111-8111-111111111111","plan":null,"platforms":[],"browserAutomation":false,"scheduler":false,"publishApprovalRequired":false,"profiles":{"limit":0,"used":1},"devicesPerSeat":null,"aiAppDailyItems":{"limit":null,"used":0,"resetsAt":"2026-12-02T00:00:00Z"},"mediaPendingPerPerson":{"limit":null,"used":0},"mediaPendingPerClient":null}`)
+	none := decodeExample(t, `{"organizationId":"11111111-1111-4111-8111-111111111111","plan":null,"platforms":[],"browserAutomation":false,"scheduler":false,"publishApprovalRequired":false,"profiles":{"limit":0,"used":1},"devicesPerSeat":0,"contentItemsPerDay":{"limit":0,"used":0,"resetsAt":"2026-12-02T00:00:00Z"},"mediaPendingPerMember":{"limit":0,"used":0}}`)
 	if err := summary.VisitJSON(none); err != nil {
 		t.Errorf("summary with no subscription refused: %v", err)
 	}
