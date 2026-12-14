@@ -1498,6 +1498,7 @@ components:
           maxLength: 2048
           description: Absolute https URL of the destination account page, channel, repository or blog.
         userId:
+          x-id-format: external
           type: string
           minLength: 1
           maxLength: 512
