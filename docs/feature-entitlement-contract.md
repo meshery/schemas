@@ -71,9 +71,9 @@ create in the organization since UTC midnight, deleted items included, whoever
 made them, and refuses the next insert with `429` once the count reaches
 `quantity`. No permission key lifts it, and `createdByClient` is provenance
 only. It replaces the fixed 100 an AI app could create. An organization whose
-plan does not list the feature gets the plan-miss refusal (`403` with
-`planRequirement`, below), since a feature a plan does not list is not granted.
-The `429` is described in [content-item-contract.md](content-item-contract.md).
+plan does not list the feature, or lists it with `quantity` `0`, gets the
+plan-miss refusal (`403` with `planRequirement`, below): a cap of 0 is not
+granted, so the `429` is never the first answer. The `429` is described in [content-item-contract.md](content-item-contract.md).
 
 ## The pending media upload limit
 
@@ -83,8 +83,8 @@ server counts the member's live `pending` assets whichever caller started them,
 a person in the app or an OAuth client acting for them, and refuses the next
 create with `429` once the count reaches `quantity`. No permission key lifts
 it. It replaces the per-app and per-person server settings. An organization whose plan does not
-list the feature gets the plan-miss refusal (`403` with `planRequirement`,
-below). The `429` is described in
+list the feature, or lists it with `quantity` `0`, gets the plan-miss refusal
+(`403` with `planRequirement`, below): a cap of 0 is not granted. The `429` is described in
 [media-asset-contract.md](media-asset-contract.md).
 
 ## Consumers
