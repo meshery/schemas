@@ -133,6 +133,7 @@ credential meant for one organization (the sending worker of
   schema already says `additionalProperties: false`): an unknown field is refused
   with `400`. A server that ignored unknown fields would silently drop an
   `organizationId` it does not know and mint an unbound token.
+- **OAuth sessions.** An OAuth session (isOauth true) never carries either limit or an organizationId: it acts in the organization each request names, so a signed-in browser can switch organizations.
 
 ## `TokenStanding`
 
