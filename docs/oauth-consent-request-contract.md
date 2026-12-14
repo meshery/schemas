@@ -41,7 +41,7 @@ response of the authentication middleware.
 
 | Code | Meaning |
 | --- | --- |
-| `400` | Malformed body, or a missing or blank challenge. On accept, also a `grantScopes` that names a scope not requested, and the consent refusals of [Choosing the granted scopes](#choosing-the-granted-scopes); the request is not decided. |
+| `400` | Malformed body, or a missing or blank challenge. On accept, also a `grantScopes` that names a scope not requested, a granted scope string the server's scope map does not know, or a first consent that names no keychain scope. The request is not decided. A re-consent that names no keychain scope is not a `400`: it revokes; see [Choosing the granted scopes](#choosing-the-granted-scopes). |
 | `401` | Not signed in. |
 | `403` | The challenge was issued for a different user than the caller. |
 | `404` | The challenge is unknown, has expired, or was already accepted or rejected. |
