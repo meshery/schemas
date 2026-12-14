@@ -75,20 +75,17 @@ type EntitlementPlanStatus string
 
 // EntitlementSummary What the session organization's plan grants, the caps it and the server apply, and how much of each is in use. Computed per request; nothing is stored.
 type EntitlementSummary struct {
-	// AiAppDailyItems A per-UTC-day cap, how much of it is used today, and when the count resets.
-	AiAppDailyItems EntitlementDailyUsage `json:"aiAppDailyItems" yaml:"aiAppDailyItems"`
-
 	// BrowserAutomation Whether the plan lets the organization publish through browser automation.
 	BrowserAutomation bool `json:"browserAutomation" yaml:"browserAutomation"`
+
+	// ContentItemsPerDay The plan's `ContentItemsPerDay` quantity, how many content items the organization created since 00:00 UTC today (deleted ones included, whoever made them) and when the count resets.
+	ContentItemsPerDay EntitlementDailyUsage `json:"contentItemsPerDay" yaml:"contentItemsPerDay"`
 
 	// DevicesPerSeat Computers each seat may publish from; null when the plan sets no cap, 0 when it grants none.
 	DevicesPerSeat *int `json:"devicesPerSeat" yaml:"devicesPerSeat"`
 
-	// MediaPendingPerClient The cap on unfinished (`pending`) media uploads one AI app may hold in the organization for the caller, and how many it holds. Null when the call does not come from an AI app.
-	MediaPendingPerClient *EntitlementUsage `json:"mediaPendingPerClient" yaml:"mediaPendingPerClient"`
-
-	// MediaPendingPerPerson A cap and how much of it is in use.
-	MediaPendingPerPerson EntitlementUsage `json:"mediaPendingPerPerson" yaml:"mediaPendingPerPerson"`
+	// MediaPendingPerMember The plan's `PendingMediaUploadsPerMember` quantity, and how many unfinished (`pending`) media uploads the calling member holds in the organization, whichever caller started them.
+	MediaPendingPerMember EntitlementUsage `json:"mediaPendingPerMember" yaml:"mediaPendingPerMember"`
 
 	// OrganizationID The organization the summary describes.
 	OrganizationID uuid.UUID `json:"organizationId" yaml:"organizationId"`
@@ -102,7 +99,7 @@ type EntitlementSummary struct {
 	// Profiles A cap and how much of it is in use.
 	Profiles EntitlementUsage `json:"profiles" yaml:"profiles"`
 
-	// PublishApprovalRequired Whether the plan has publish approval, so a write by an AI app under an inherited approval policy lands held, with a pending request a person decides in the app. False until a plan grants publish approval.
+	// PublishApprovalRequired Whether the plan has publish approval, so a content item written under an inherited approval policy by a writer without Decide Content Item Approvals lands held, with a pending request a person decides in the app. A plan fact only, not accounting for the caller's key, so a caller holding Decide Content Item Approvals can read true and still not be held under an inherited policy, while an explicit approvalPolicy of required still holds it. False until a plan grants publish approval.
 	PublishApprovalRequired bool `json:"publishApprovalRequired" yaml:"publishApprovalRequired"`
 
 	// Scheduler Whether the plan lets the organization run scheduled publishes.

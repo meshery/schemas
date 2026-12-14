@@ -82,9 +82,10 @@ const (
 // `approved`; this value only says whether approval is needed.
 // Interim: until the upstream platform, workspace and profile policies
 // exist, `inherit` and an absent value resolve with approval source
-// `fallback`, by the organization's plan: to `required` for a write by
-// an AI app (an OAuth client) when the plan has publish approval, and to
-// `not_required` for every other write, a person's write included. The
+// `fallback`, by the organization's plan: to `required` when the plan has
+// publish approval and the writer lacks Decide Content Item Approvals
+// (read in the session organization, narrowed by the token's scopes),
+// and to `not_required` otherwise, a person holding the key included. The
 // user preference `agentsActWithoutApproval` is not consulted during the
 // interim.
 type ApprovalPolicy string
@@ -151,7 +152,7 @@ type ContentItem struct {
 	// Approved Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
 	Approved bool `db:"approved" json:"approved" yaml:"approved"`
 
-	// CreatedByClient OAuth client ID of the AI app that created the item. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
+	// CreatedByClient OAuth client ID of the AI app that created the item. Provenance only: it takes no part in any rule, the daily creation limit and the approval hold included. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
 	CreatedByClient *string `db:"created_by_client" json:"createdByClient,omitempty" yaml:"createdByClient,omitempty"`
 
 	// ApprovalPolicy Whether an item needs a person's approval before it runs. `required`
@@ -166,14 +167,15 @@ type ContentItem struct {
 	// `approved`; this value only says whether approval is needed.
 	// Interim: until the upstream platform, workspace and profile policies
 	// exist, `inherit` and an absent value resolve with approval source
-	// `fallback`, by the organization's plan: to `required` for a write by
-	// an AI app (an OAuth client) when the plan has publish approval, and to
-	// `not_required` for every other write, a person's write included. The
+	// `fallback`, by the organization's plan: to `required` when the plan has
+	// publish approval and the writer lacks Decide Content Item Approvals
+	// (read in the session organization, narrowed by the token's scopes),
+	// and to `not_required` otherwise, a person holding the key included. The
 	// user preference `agentsActWithoutApproval` is not consulted during the
 	// interim.
 	ApprovalPolicy *ApprovalPolicy `db:"approval_policy" json:"approvalPolicy,omitempty" yaml:"approvalPolicy,omitempty"`
 
-	// ApprovalRequired Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` for a write by an AI app when the organization's plan has publish approval and to `false` for every other write. Absent on items inserted before this field shipped.
+	// ApprovalRequired Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
 	ApprovalRequired *bool `db:"approval_required" json:"approvalRequired,omitempty" yaml:"approvalRequired,omitempty"`
 
 	// ApprovalPolicySource Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
@@ -359,9 +361,10 @@ type ContentItemFieldsPayload struct {
 	// `approved`; this value only says whether approval is needed.
 	// Interim: until the upstream platform, workspace and profile policies
 	// exist, `inherit` and an absent value resolve with approval source
-	// `fallback`, by the organization's plan: to `required` for a write by
-	// an AI app (an OAuth client) when the plan has publish approval, and to
-	// `not_required` for every other write, a person's write included. The
+	// `fallback`, by the organization's plan: to `required` when the plan has
+	// publish approval and the writer lacks Decide Content Item Approvals
+	// (read in the session organization, narrowed by the token's scopes),
+	// and to `not_required` otherwise, a person holding the key included. The
 	// user preference `agentsActWithoutApproval` is not consulted during the
 	// interim.
 	ApprovalPolicy *ApprovalPolicy `json:"approvalPolicy,omitempty" yaml:"approvalPolicy,omitempty"`
@@ -463,9 +466,10 @@ type ContentItemPayload struct {
 	// `approved`; this value only says whether approval is needed.
 	// Interim: until the upstream platform, workspace and profile policies
 	// exist, `inherit` and an absent value resolve with approval source
-	// `fallback`, by the organization's plan: to `required` for a write by
-	// an AI app (an OAuth client) when the plan has publish approval, and to
-	// `not_required` for every other write, a person's write included. The
+	// `fallback`, by the organization's plan: to `required` when the plan has
+	// publish approval and the writer lacks Decide Content Item Approvals
+	// (read in the session organization, narrowed by the token's scopes),
+	// and to `not_required` otherwise, a person holding the key included. The
 	// user preference `agentsActWithoutApproval` is not consulted during the
 	// interim.
 	ApprovalPolicy *ApprovalPolicy `json:"approvalPolicy,omitempty" yaml:"approvalPolicy,omitempty"`

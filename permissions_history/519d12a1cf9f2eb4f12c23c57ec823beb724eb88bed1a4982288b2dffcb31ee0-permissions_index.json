@@ -4217,11 +4217,11 @@
     {
       "name": "CatalogManagementDecideContentItemApprovals",
       "uuid": "c7bbef80-dd16-4396-b028-152f1f85f080",
-      "feature": "Approve or deny held content items, and arm live engagement schedules where the plan has publish approval",
+      "feature": "Approve or deny held content items, write content items without a hold, and arm live engagement schedules, where the plan has publish approval",
       "category": "Catalog Management",
       "subcategory": "Content Items",
       "function": "Decide Content Item Approvals",
-      "description": "Approve or deny held content items, and arm live engagement schedules where the plan has publish approval"
+      "description": "Approve or deny held content items, write content items without a hold, and arm live engagement schedules, where the plan has publish approval"
     },
     {
       "name": "EventsManagementChangeEventReadStatus",

@@ -5188,14 +5188,14 @@ export const Keys = {
   },
 
   /**
-   * Approve or deny held content items, and arm live engagement schedules where the plan has publish approval
+   * Approve or deny held content items, write content items without a hold, and arm live engagement schedules, where the plan has publish approval
    */
   CatalogManagementDecideContentItemApprovals: {
     id: "c7bbef80-dd16-4396-b028-152f1f85f080" as PermissionKey,
     category: "Catalog Management",
     subcategory: "Content Items",
     function: "Decide Content Item Approvals",
-    description: "Approve or deny held content items, and arm live engagement schedules where the plan has publish approval"
+    description: "Approve or deny held content items, write content items without a hold, and arm live engagement schedules, where the plan has publish approval"
   },
 
   /**
@@ -7622,7 +7622,7 @@ export const PermissionKeys = {
   WorkflowManagementViewRequests: "471f38b7-c09a-4ff8-9620-0e5f5fdc822a" as PermissionKey,
 
   /**
-   * Approve or deny held content items, and arm live engagement schedules where the plan has publish approval
+   * Approve or deny held content items, write content items without a hold, and arm live engagement schedules, where the plan has publish approval
    */
   CatalogManagementDecideContentItemApprovals: "c7bbef80-dd16-4396-b028-152f1f85f080" as PermissionKey,
 
