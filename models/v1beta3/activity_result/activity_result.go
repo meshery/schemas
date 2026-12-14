@@ -10,6 +10,7 @@ import (
 
 	"github.com/gofrs/uuid"
 	core "github.com/meshery/schemas/models/core"
+	additionalprops "github.com/meshery/schemas/models/internal/additionalprops"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
@@ -249,7 +250,7 @@ type ActivityMetrics struct {
 
 	// Views Views, for media activities.
 	Views                *float32               `json:"views" yaml:"views"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // ActivityReception How the activity was received. Measured figures with the date they were
@@ -573,4 +574,12 @@ func (a ActivityMetrics) MarshalJSON() ([]byte, error) {
 		}
 	}
 	return json.Marshal(object)
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a ActivityMetrics) MarshalYAML() (interface{}, error) {
+	type yamlFields ActivityMetrics
+	fields := yamlFields(a)
+	fields.AdditionalProperties = nil
+	return additionalprops.MarshalYAML(fields, a.AdditionalProperties)
 }

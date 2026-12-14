@@ -10,6 +10,7 @@ import (
 
 	"github.com/gofrs/uuid"
 	"github.com/meshery/schemas/models/core"
+	additionalprops "github.com/meshery/schemas/models/internal/additionalprops"
 	errorcodev1beta3 "github.com/meshery/schemas/models/v1beta3/errorcode"
 )
 
@@ -429,7 +430,7 @@ type EventPayload struct {
 
 	// EventVisibility Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. Clients such as Blowhorn decide whether to mark their own events public.
 	EventVisibility      *EventVisibility       `json:"visibility,omitempty" yaml:"visibility,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // EventResult EventResult entity schema.
@@ -568,7 +569,7 @@ type EventVisibility string
 type EventsAggregate struct {
 	// Audit Count of audit-category events.
 	Audit                *int                   `json:"audit,omitempty" yaml:"audit,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // EventsFilter JSON shape of the `filter` query parameter on getEvents, sent as a JSON-encoded string. Every field is optional; an omitted field does not filter on it. Unknown fields are ignored. `createdAfter` and `createdBefore` bound `createdAt` so a client can page one time window instead of the whole history; the server applies the bounds once meshkit and Cloud add the fields (meshery/schemas#1397), and until then they are accepted and ignored. The other fields mirror meshkit `models/events.EventsFilter` as it exists today.
@@ -617,7 +618,7 @@ type EventsFilter struct {
 
 	// SystemID UUIDs of systems to filter events by.
 	SystemID             *[]uuid.UUID           `json:"systemId,omitempty" yaml:"systemId,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // EventsPage Paginated list of events.
@@ -1419,4 +1420,28 @@ func (a EventsFilter) MarshalJSON() ([]byte, error) {
 		}
 	}
 	return json.Marshal(object)
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a EventPayload) MarshalYAML() (interface{}, error) {
+	type yamlFields EventPayload
+	fields := yamlFields(a)
+	fields.AdditionalProperties = nil
+	return additionalprops.MarshalYAML(fields, a.AdditionalProperties)
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a EventsAggregate) MarshalYAML() (interface{}, error) {
+	type yamlFields EventsAggregate
+	fields := yamlFields(a)
+	fields.AdditionalProperties = nil
+	return additionalprops.MarshalYAML(fields, a.AdditionalProperties)
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a EventsFilter) MarshalYAML() (interface{}, error) {
+	type yamlFields EventsFilter
+	fields := yamlFields(a)
+	fields.AdditionalProperties = nil
+	return additionalprops.MarshalYAML(fields, a.AdditionalProperties)
 }

@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	core "github.com/meshery/schemas/models/core"
+	additionalprops "github.com/meshery/schemas/models/internal/additionalprops"
 	catalogv1beta1 "github.com/meshery/schemas/models/v1beta1/catalog"
 	component "github.com/meshery/schemas/models/v1beta1/component"
 	relationship "github.com/meshery/schemas/models/v1beta2/relationship"
@@ -24,7 +25,7 @@ type DesignPreferences struct {
 type CatalogContentClass struct {
 	Class                *string                `json:"class,omitempty" yaml:"class,omitempty"`
 	Description          *string                `json:"description,omitempty" yaml:"description,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // CatalogContentItem defines model for CatalogContentItem.
@@ -157,7 +158,7 @@ type PatternFile struct {
 type PatternFile_Metadata struct {
 	// ResolvedAliases Map of resolved aliases present in the design
 	ResolvedAliases      *map[string]core.ResolvedAlias `json:"resolvedAliases,omitempty" yaml:"resolvedAliases,omitempty"`
-	AdditionalProperties map[string]interface{}         `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{}         `json:"-" yaml:",inline"`
 }
 
 // ResourceAccessActorsResponse defines model for ResourceAccessActorsResponse.
@@ -400,4 +401,20 @@ func (t MesheryPatternImportRequestBody) MarshalJSON() ([]byte, error) {
 func (t *MesheryPatternImportRequestBody) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a CatalogContentClass) MarshalYAML() (interface{}, error) {
+	type yamlFields CatalogContentClass
+	fields := yamlFields(a)
+	fields.AdditionalProperties = nil
+	return additionalprops.MarshalYAML(fields, a.AdditionalProperties)
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a PatternFile_Metadata) MarshalYAML() (interface{}, error) {
+	type yamlFields PatternFile_Metadata
+	fields := yamlFields(a)
+	fields.AdditionalProperties = nil
+	return additionalprops.MarshalYAML(fields, a.AdditionalProperties)
 }

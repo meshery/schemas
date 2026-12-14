@@ -10,6 +10,7 @@ import (
 
 	"github.com/gofrs/uuid"
 	"github.com/meshery/schemas/models/core"
+	additionalprops "github.com/meshery/schemas/models/internal/additionalprops"
 	modelv1beta1 "github.com/meshery/schemas/models/v1beta1/model"
 	environmentv1beta3 "github.com/meshery/schemas/models/v1beta3/environment"
 )
@@ -665,7 +666,7 @@ type DestinationConnectionMetadata struct {
 
 	// UserId The platform's durable identifier for the account this connection is for, when known. Always a string, even when the platform writes the identifier as a number. Absent until it is first observed; once recorded it is the account the connection is for.
 	UserId               *string                `json:"userId,omitempty" yaml:"userId,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // GDriveCallbackError Reason on `/connect/gdrive?gdriveError=<reason>` when a Google Drive authorization attempt does not store a connection.
@@ -1046,4 +1047,12 @@ func (a DestinationConnectionMetadata) MarshalJSON() ([]byte, error) {
 		}
 	}
 	return json.Marshal(object)
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a DestinationConnectionMetadata) MarshalYAML() (interface{}, error) {
+	type yamlFields DestinationConnectionMetadata
+	fields := yamlFields(a)
+	fields.AdditionalProperties = nil
+	return additionalprops.MarshalYAML(fields, a.AdditionalProperties)
 }

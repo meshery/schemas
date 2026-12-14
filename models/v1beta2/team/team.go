@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"github.com/meshery/schemas/models/core"
+	additionalprops "github.com/meshery/schemas/models/internal/additionalprops"
 )
 
 // Team A Team is a group of one or more users. Teams are often used as a grouping mechanism for assigning permissions, whether in the context of an organization, a workspace, or some other domain within Meshery. Learn more at https://docs.meshery.io/concepts/logical/teams
@@ -37,7 +38,7 @@ type Team struct {
 type TeamMember struct {
 	// JoinedAt SQL null Timestamp to handle null values of time.
 	JoinedAt             core.NullTime          `db:"joined_at" json:"joinedAt" yaml:"joinedAt,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // TeamMembersPage Paginated list of team members.
@@ -210,4 +211,12 @@ func (a TeamMember) MarshalJSON() ([]byte, error) {
 		}
 	}
 	return json.Marshal(object)
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a TeamMember) MarshalYAML() (interface{}, error) {
+	type yamlFields TeamMember
+	fields := yamlFields(a)
+	fields.AdditionalProperties = nil
+	return additionalprops.MarshalYAML(fields, a.AdditionalProperties)
 }
