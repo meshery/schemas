@@ -228,7 +228,11 @@ components:
           description: The platforms the plan lets the organization publish to. Empty when no subscription entitles it.
           uniqueItems: true
           items:
-            $ref: '#/components/schemas/EntitlementPlatform'
+            $ref: '../platform/api.yml#/components/schemas/Platform'
+            x-go-type: "platformv1beta3.Platform"
+            x-go-type-import:
+              path: github.com/meshery/schemas/models/v1beta3/platform
+              name: platformv1beta3
         browserAutomation:
           type: boolean
           description: Whether the plan lets the organization publish through browser automation.
@@ -283,18 +287,6 @@ components:
           - active
           - trialing
           description: The status of the subscription that entitles the organization.
-    EntitlementPlatform:
-      type: string
-      description: A platform a plan can grant publishing to, spelled as a content item's `data.platform`.
-      enum:
-      - linkedin
-      - x
-      - reddit
-      - hn
-      - slack
-      - bluesky
-      - github
-      - blog
     EntitlementUsage:
       type: object
       description: A cap and how much of it is in use.

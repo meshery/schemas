@@ -225,7 +225,11 @@ components:
       schema:
         type: array
         items:
-          $ref: "#/components/schemas/MentionAliasPlatform"
+          $ref: "../platform/api.yml#/components/schemas/Platform"
+          x-go-type: "platformv1beta3.Platform"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/platform
+            name: platformv1beta3
     mentionAliasId:
       name: mentionAliasId
       in: path
@@ -237,28 +241,6 @@ components:
   schemas:
     MentionAlias:
       $ref: "./mention_alias.yaml"
-
-    MentionAliasPlatform:
-      type: string
-      description: >
-        A platform whose messages can tag an entity: `linkedin`, `x`,
-        `bluesky`, `reddit` or `slack`. A server refuses any other value with
-        400. A platform joins by adding a value here.
-      enum:
-        - linkedin
-        - x
-        - bluesky
-        - reddit
-        - slack
-      x-ts-const: MentionAliasPlatforms
-      # oapi-codegen would otherwise emit bare package constants such as
-      # `mention_alias.X`, which says nothing about what it is.
-      x-enum-varnames:
-        - MentionAliasPlatformLinkedin
-        - MentionAliasPlatformX
-        - MentionAliasPlatformBluesky
-        - MentionAliasPlatformReddit
-        - MentionAliasPlatformSlack
 
     MentionAliasPage:
       type: object
@@ -309,7 +291,11 @@ components:
           maxLength: 100
           pattern: '^[A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?$'
         platform:
-          $ref: "#/components/schemas/MentionAliasPlatform"
+          $ref: "../platform/api.yml#/components/schemas/Platform"
+          x-go-type: "platformv1beta3.Platform"
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/v1beta3/platform
+            name: platformv1beta3
           description: The platform this alias names the entity on.
         handle:
           type: string
