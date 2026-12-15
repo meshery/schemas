@@ -1431,7 +1431,7 @@ var (
 	// WorkflowManagementViewRequests - See the requests of the organization, such as AI app writes waiting for approval, and who decided each
 	WorkflowManagementViewRequests = PermissionKey(uuid.Must(uuid.FromString("471f38b7-c09a-4ff8-9620-0e5f5fdc822a")))
 
-	// CatalogManagementDecideContentItemApprovals - Approve or deny held content items, write content items without a hold, and arm live engagement schedules, where the plan has publish approval
+	// CatalogManagementDecideContentItemApprovals - Approve or deny held content items, and arm live engagement schedules where the plan has publish approval
 	CatalogManagementDecideContentItemApprovals = PermissionKey(uuid.Must(uuid.FromString("c7bbef80-dd16-4396-b028-152f1f85f080")))
 
 	// EventsManagementChangeEventReadStatus - Mark your own events read or unread, one at a time or all at once. Changes only the read status; never deletes an event or alters what it records.
