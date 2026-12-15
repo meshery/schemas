@@ -195,7 +195,10 @@ Generates Go structs from the bundled OpenAPI specifications.
 
 **What it does:**
 1. Reads bundled OpenAPI JSON files from `_openapi_build/constructs/`
-2. Generates Go structs with JSON and YAML struct tags using `oapi-codegen`
+2. Generates Go structs with JSON and YAML struct tags using `oapi-codegen`.
+   An `AdditionalProperties` map is tagged `yaml:",inline"` and its struct gets
+   a `MarshalYAML`, so YAML keeps undeclared keys as the generated JSON methods
+   do (see [`additionalProperties` in JSON and YAML](../docs/schema-authoring-reference.md#additionalproperties-in-json-and-yaml))
 3. Outputs Go files to `models/<version>/<package>/`
 4. Runs `gofmt -w` (via `lib/gofmt.js`) on every file it emits, as the final
    step, so generated Go is gofmt-clean as generated

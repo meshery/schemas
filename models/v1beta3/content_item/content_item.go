@@ -10,6 +10,7 @@ import (
 
 	"github.com/lib/pq"
 	core "github.com/meshery/schemas/models/core"
+	additionalprops "github.com/meshery/schemas/models/internal/additionalprops"
 	"github.com/oapi-codegen/runtime"
 )
 
@@ -307,7 +308,7 @@ type ContentItemData struct {
 	// VideoUrl An http or https link to the video to attach on X or LinkedIn,
 	// or to upload to YouTube, fetched without credentials.
 	VideoUrl             *string                `json:"video_url" yaml:"video_url"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // ContentItemDataExtra Values beside the posting columns: the YouTube settings, the record
@@ -329,7 +330,7 @@ type ContentItemDataExtra struct {
 
 	// Visibility YouTube only. Who can see the upload.
 	Visibility           *ContentItemDataExtraVisibility `json:"Visibility" yaml:"Visibility"`
-	AdditionalProperties map[string]interface{}          `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{}          `json:"-" yaml:",inline"`
 }
 
 // ContentItemDataExtraCommunity YouTube only. Whether the upload is shared to the channel's community.
@@ -1067,4 +1068,16 @@ func (t InsertConflict) MarshalJSON() ([]byte, error) {
 func (t *InsertConflict) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a ContentItemData) MarshalYAML() (interface{}, error) {
+	type yamlFields ContentItemData
+	return additionalprops.MarshalYAML(yamlFields(a))
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a ContentItemDataExtra) MarshalYAML() (interface{}, error) {
+	type yamlFields ContentItemDataExtra
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

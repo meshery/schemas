@@ -12,6 +12,7 @@ import (
 
 	"github.com/meshery/meshkit/encoding"
 	design "github.com/meshery/schemas/models/v1beta3/design"
+	yamlv2 "gopkg.in/yaml.v2"
 	"gopkg.in/yaml.v3"
 )
 
@@ -57,15 +58,17 @@ func getPatternFormat(in string) (*design.PatternFile, error) {
 	return &p, nil
 }
 
-// saves are the two ways Meshery Cloud writes a design it decoded with
-// patterns.GetPatternFormat: encoding.Marshal on save and clone, json.Marshal
-// on URL import.
+// saves are the ways Meshery Cloud and Meshery write a design they decoded with
+// patterns.GetPatternFormat: encoding.Marshal on save and clone and json.Marshal
+// on URL import in Meshery Cloud, and gopkg.in/yaml.v2 Marshal on Meshery
+// Server's design clone and mesheryctl's design deploy.
 var saves = []struct {
 	name string
 	save func(*design.PatternFile) ([]byte, error)
 }{
 	{"encoding.Marshal", func(p *design.PatternFile) ([]byte, error) { return encoding.Marshal(p) }},
 	{"json.Marshal", func(p *design.PatternFile) ([]byte, error) { return json.Marshal(p) }},
+	{"yaml.v2.Marshal", func(p *design.PatternFile) ([]byte, error) { return yamlv2.Marshal(p) }},
 }
 
 // A design written with the legacy model and registrant keys keeps their values,
