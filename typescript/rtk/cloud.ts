@@ -22221,7 +22221,7 @@ export type ScanGithubRepositoryApiArg = {
   pageSize?: number;
 };
 export type VerifyGithubRepositoryWorkflowApiResponse = /** status 200 Workflow presence. */ {
-  /** `ok` when no workflow is present; `error` when one is (`fileUrl` names it) or the check failed (`error` says why). */
+  /** `ok` when no workflow is present; `error` when one already exists (`fileUrl` names it). A check GitHub refused or did not answer is the `502` response, not a status. */
   status: "ok" | "error";
   /** URL of the workflow file already present. */
   fileUrl?: string;
