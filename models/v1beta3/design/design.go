@@ -9,6 +9,7 @@ import (
 
 	"github.com/gofrs/uuid"
 	meshcore "github.com/meshery/schemas/models/core"
+	additionalprops "github.com/meshery/schemas/models/internal/additionalprops"
 	catalogv1alpha2 "github.com/meshery/schemas/models/v1alpha2/catalog"
 	component "github.com/meshery/schemas/models/v1beta2/component"
 	corev1beta2 "github.com/meshery/schemas/models/v1beta2/core"
@@ -110,7 +111,7 @@ type CatalogContentClass struct {
 
 	// Description Description of the catalogcontentclass.
 	Description          *string                `json:"description,omitempty" yaml:"description,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // CatalogContentItem defines model for CatalogContentItem.
@@ -280,7 +281,7 @@ type DesignSourceLocation struct {
 
 	// Type Source kind; `github` for a design bound to a GitHub file.
 	Type                 *string                `json:"type,omitempty" yaml:"type,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // GithubBranch One branch of a GitHub repository.
@@ -316,7 +317,7 @@ type GithubImportPath struct {
 
 	// Type Tree item kind; a directory is imported recursively.
 	Type                 GithubImportPathType   `json:"type" yaml:"type"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // GithubImportPathType Tree item kind; a directory is imported recursively.
@@ -553,7 +554,7 @@ type PatternFile struct {
 type PatternFile_Metadata struct {
 	// ResolvedAliases Map of resolved aliases present in the design
 	ResolvedAliases      *map[string]corev1beta2.ResolvedAlias `json:"resolvedAliases,omitempty" yaml:"resolvedAliases,omitempty"`
-	AdditionalProperties map[string]interface{}                `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{}                `json:"-" yaml:",inline"`
 }
 
 // ResourceAccessActorsResponse defines model for ResourceAccessActorsResponse.
@@ -1016,4 +1017,28 @@ func (t MesheryPatternImportRequestBody) MarshalJSON() ([]byte, error) {
 func (t *MesheryPatternImportRequestBody) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a CatalogContentClass) MarshalYAML() (interface{}, error) {
+	type yamlFields CatalogContentClass
+	return additionalprops.MarshalYAML(yamlFields(a))
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a DesignSourceLocation) MarshalYAML() (interface{}, error) {
+	type yamlFields DesignSourceLocation
+	return additionalprops.MarshalYAML(yamlFields(a))
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a GithubImportPath) MarshalYAML() (interface{}, error) {
+	type yamlFields GithubImportPath
+	return additionalprops.MarshalYAML(yamlFields(a))
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a PatternFile_Metadata) MarshalYAML() (interface{}, error) {
+	type yamlFields PatternFile_Metadata
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

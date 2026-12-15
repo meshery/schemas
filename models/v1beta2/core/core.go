@@ -12,6 +12,7 @@ import (
 
 	"github.com/gofrs/uuid"
 	meshcore "github.com/meshery/schemas/models/core"
+	additionalprops "github.com/meshery/schemas/models/internal/additionalprops"
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
@@ -443,7 +444,7 @@ type ComponentStyles struct {
 
 	// ZIndex An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index.
 	ZIndex               *int                   `json:"zIndex,omitempty" yaml:"zIndex,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // ComponentStylesBackgroundClip How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'.
@@ -579,7 +580,7 @@ type EdgeStyles struct {
 
 	// ZIndex An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index.
 	ZIndex               *int                   `json:"zIndex,omitempty" yaml:"zIndex,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // EdgeStylesCurveStyle The curving method used to separate two or more edges between two nodes; may be haystack (very fast, bundled straight edges for which loops and compounds are unsupported), straight (straight edges with all arrows supported), bezier (bundled curved edges), unbundled-bezier (curved edges for use with manual control points), segments (a series of straight lines), taxi (right-angled lines, hierarchically bundled). Note that haystack edges work best with ellipse, rectangle, or similar nodes. Smaller node shapes, like triangle, will not be as aesthetically pleasing. Also note that edge endpoint arrows are unsupported for haystack edges.
@@ -880,7 +881,7 @@ type RelationshipStyles1 struct {
 
 	// ZIndex An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index.
 	ZIndex               *int                   `json:"zIndex,omitempty" yaml:"zIndex,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // RelationshipStyles1TextTransform A transformation to apply to the label text
@@ -986,7 +987,7 @@ type Styles struct {
 
 	// ZIndex An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index.
 	ZIndex               *int                   `json:"zIndex,omitempty" yaml:"zIndex,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // StylesTextTransform A transformation to apply to the label text
@@ -3275,4 +3276,28 @@ func (t RelationshipStyles) MarshalJSON() ([]byte, error) {
 func (t *RelationshipStyles) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a ComponentStyles) MarshalYAML() (interface{}, error) {
+	type yamlFields ComponentStyles
+	return additionalprops.MarshalYAML(yamlFields(a))
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a EdgeStyles) MarshalYAML() (interface{}, error) {
+	type yamlFields EdgeStyles
+	return additionalprops.MarshalYAML(yamlFields(a))
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a RelationshipStyles1) MarshalYAML() (interface{}, error) {
+	type yamlFields RelationshipStyles1
+	return additionalprops.MarshalYAML(yamlFields(a))
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a Styles) MarshalYAML() (interface{}, error) {
+	type yamlFields Styles
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

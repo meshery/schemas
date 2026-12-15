@@ -544,6 +544,54 @@ any type that has its own decoder.
 with meshkit's decode and saves them with `encoding.Marshal` and `json.Marshal`,
 the calls Meshery Cloud and Meshery Server make, in JSON and YAML.
 
+## `additionalProperties` in JSON and YAML
+
+A schema object with `additionalProperties` generates a Go struct with an
+`AdditionalProperties map[string]T` field beside its declared fields, and
+oapi-codegen gives it `UnmarshalJSON` and `MarshalJSON` methods that read every
+undeclared key into the map and write the map back. gopkg.in/yaml.v3 calls
+neither method. meshkit's `encoding.Unmarshal`, which
+`patterns.GetPatternFormat` uses, decodes every YAML document with yaml.v3, so
+the YAML path has to keep those keys on its own. `build/generate-golang.js`
+(`addAdditionalPropertiesYaml`) does that for every generated struct:
+
+- It tags the map `json:"-" yaml:",inline"`. yaml.v3 decodes each key no
+  declared field claims into an inline map and writes the map back after the
+  declared fields. Keys match exactly in both directions, as the generated JSON
+  methods match them.
+- It adds a `MarshalYAML` that encodes through
+  `models/internal/additionalprops`. When the map holds a key a declared field
+  also has, the map's value replaces the field's, as `MarshalJSON` does.
+  Without the method, yaml.v3 and yaml.v2 panic on that key. Code outside this
+  module does put declared keys in the map; meshkit's model CSV import keeps an
+  `svgColor` it could not resize there.
+- Every YAML library calls that same method: meshkit encodes with yaml.v3,
+  while Meshery Server's design clone and mesheryctl's design deploy use
+  yaml.v2. So the method returns only plain values that each library encodes
+  the same way: the struct itself when no key collides, and a
+  `map[string]any` when one does. It never returns a library's own node type,
+  which another library would write out field by field.
+
+Before this, the generator mirrored the `json:"-"` tag as `yaml:"-"`. A YAML
+design lost every undeclared key of its model metadata (`styleOverrides`,
+`source_uri`, `subCategory`, `published` in published Meshery catalog designs)
+on decode, and every YAML encode of these types dropped the map, while JSON
+kept both.
+
+A YAML value in the map keeps the type yaml.v3 gives it. An integer is an
+`int` where the JSON decode gives a `float64`; both encode to the same JSON. An
+unquoted YAML timestamp is a `time.Time`, which encodes to JSON in RFC 3339
+form, so `2024-01-01` is saved as `2024-01-01T00:00:00Z`. A quoted value stays
+a string, and YAML converted from JSON quotes every string that would read as
+another type.
+
+`validation/additional_properties_yaml_test.go` checks every generated type with
+the map, encoding with yaml.v3 and yaml.v2. It fails when generation adds or
+removes one until its table is updated.
+`models/v1beta3/design/additional_properties_test.go` saves published catalog
+designs through meshkit's decode in JSON and YAML, with `encoding.Marshal`,
+`json.Marshal` and yaml.v2 `Marshal`, and checks every model metadata key.
+
 ## x-internal annotation
 
 **Required on every operation.** The bundler and validate-schemas Rule 14 reject operations that omit it. Use the annotation to declare which bundled outputs include the path:
