@@ -1729,6 +1729,7 @@ async function main() {
 }
 
 module.exports = {
+  addSchemaExtraTags,
   addYamlTags,
   buildImportMappings,
   collectRefs,
