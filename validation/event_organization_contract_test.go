@@ -71,22 +71,23 @@ func TestEventOrganizationIDIsServerAssigned(t *testing.T) {
 	if len(params) == 0 {
 		t.Fatalf("createEvent declares no parameters, want the X-Current-Orgid reference")
 	}
-	if got := mustValue(params[0], "$ref"); got != "#/components/parameters/createEventCurrentOrgId" {
-		t.Errorf("createEvent parameters[0] = %v, want the createEventCurrentOrgId reference", got)
-	}
-	header := mustLookup(t, doc, "components", "parameters", "createEventCurrentOrgId")
+	header := params[0]
 	if got := mustValue(header, "name"); got != "X-Current-Orgid" {
-		t.Errorf("createEventCurrentOrgId name = %v, want X-Current-Orgid", got)
+		t.Errorf("createEvent parameters[0] name = %v, want X-Current-Orgid", got)
 	}
 	if got := mustValue(header, "in"); got != "header" {
-		t.Errorf("createEventCurrentOrgId in = %v, want header", got)
+		t.Errorf("createEvent X-Current-Orgid in = %v, want header", got)
 	}
 	if got := mustValue(header, "required"); got != false {
-		t.Errorf("createEventCurrentOrgId required = %v, want false", got)
+		t.Errorf("createEvent X-Current-Orgid required = %v, want false", got)
 	}
-	// `all` is a documented value, so the declaration is a string, not a UUID.
+	// `all` is a documented value, so the declaration is a plain string: a
+	// `format: uuid` would refuse it.
 	if got := mustLookup(t, header, "schema", "type"); got != "string" {
-		t.Errorf("createEventCurrentOrgId schema type = %v, want string", got)
+		t.Errorf("createEvent X-Current-Orgid schema type = %v, want string", got)
+	}
+	if _, has := mappingValue(mustLookup(t, header, "schema"), "format"); has {
+		t.Errorf("createEvent X-Current-Orgid schema declares a format, but the value may be `all`")
 	}
 	// The create is never refused over its organization: no 404 or 409 answer.
 	responses := mustLookup(t, create, "responses")

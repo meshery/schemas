@@ -261,7 +261,22 @@ paths:
       operationId: createEvent
       summary: Create a new event
       parameters:
-      - $ref: '#/components/parameters/createEventCurrentOrgId'
+      - name: X-Current-Orgid
+        in: header
+        required: false
+        description: >-
+          Organization the created event is stored in, by ID (a UUID), for a
+          signed-in caller who is a live member of it. A header naming an
+          organization the caller is not in is not refused and gives no
+          organization; an empty or malformed value counts as no header. A
+          holder of View All Organizations may name any organization. `all` is
+          accepted only from that holder on the canonical host, and then stores
+          the event in the organization its own fields resolve to, even over the
+          caller's selection. The public special token's requests ignore the
+          header. The full order is in docs/event-organization-contract.md. This
+          create never answers 404 or 409 over the organization.
+        schema:
+          type: string
       requestBody:
         required: true
         content:
@@ -305,7 +320,8 @@ paths:
         most one open event per key; the server enforces that atomically. The
         organization is part of that scope, so an occurrence or a resolution whose
         resolved organization differs from the open event's does not match it. A
-        different `X-Current-Orgid` alone does not change the scope.
+        different header value keeps the scope when it resolves to the same
+        organization, and changes it when it resolves to another.
         For a payload without `resolvedAt`: when that caller has an open
         event with the key, no event is recorded; that event's
         `occurrenceCount` grows by the payload's `occurrenceCount` (1 when
@@ -597,22 +613,6 @@ components:
   parameters:
     currentOrgId:
       $ref: '../../v1beta2/core/api.yml#/components/parameters/currentOrgId'
-    createEventCurrentOrgId:
-      name: X-Current-Orgid
-      in: header
-      required: false
-      description: >-
-        Organization the created event is stored in, by ID (a UUID), or `all`
-        for a holder of View All Organizations on the canonical host, for a
-        signed-in caller who is a live member of it. A header naming an
-        organization the caller is not in is not refused and gives no
-        organization; an empty or malformed value counts as no header; a holder
-        of View All Organizations may name any organization. The public special
-        token's requests ignore it. The full order is in
-        docs/event-organization-contract.md. This create never answers 404 or
-        409 over the organization.
-      schema:
-        type: string
     eventId:
       name: eventId
       in: path
