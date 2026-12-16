@@ -51,6 +51,8 @@ this order:
    A server MAY instead answer a legacy create, one carrying neither
    `correlationKey` nor `idempotencyKey`, with `200` and
    `Event-Disposition: created` (see [Event-Disposition](#event-disposition)).
+   A server MAY answer a public special token call with `200` and no body,
+   whichever keys it carries.
 3. **`correlationKey` without `resolvedAt`**, only when the call identifies a
    user:
    - When the caller has an **open** event with that key (one with no

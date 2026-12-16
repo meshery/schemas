@@ -276,8 +276,8 @@ paths:
           header. The full order is in docs/event-organization-contract.md. This
           create never answers 404 or 409 over the organization, so a mistyped
           or stale ID is detectable only in the returned `organizationId`, which
-          a signed-in caller's create answers. A public special token call gets
-          no body and cannot read it back.
+          a signed-in caller's create answers. A public special token call may get
+          no body (see the create's 200 response), so it cannot read it back.
         schema:
           type: string
       requestBody:
@@ -390,7 +390,10 @@ paths:
             returning the event it just recorded, for compatibility with
             released Meshery Servers that treat any non-200 answer as failure.
             Clients accept any 2xx and read `Event-Disposition` rather than
-            the status code to tell created from replayed.
+            the status code to tell created from replayed. A server MAY answer
+            a public special token call with 200 and no body, whichever keys
+            it carries; that call then cannot read back the organization its
+            event was stored in.
           headers:
             Event-Disposition:
               $ref: '#/components/headers/EventDisposition'
