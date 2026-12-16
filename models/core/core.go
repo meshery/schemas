@@ -11,6 +11,7 @@ import (
 	"database/sql"
 
 	"github.com/gofrs/uuid"
+	additionalprops "github.com/meshery/schemas/models/internal/additionalprops"
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
@@ -209,7 +210,6 @@ type Endpoint = Text
 type IaCFileTypes string
 
 // Id defines model for Id.
-// Id defines model for id.
 type Id = uuid.UUID
 
 // IdempotencyKeyInFlightError A retry whose Idempotency-Key is still in flight. Nothing was created by this request. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new.
@@ -552,7 +552,7 @@ type ComponentStyles struct {
 
 	// ZIndex An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index.
 	ZIndex               *int                   `json:"z-index,omitempty" yaml:"z-index,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // ComponentStylesBorderStyle The style of the node's border
@@ -578,6 +578,9 @@ type CredentialID = uuid.UUID
 
 // DeletedAt Timestamp when the resource was deleted.
 type DeletedAt = NullTime
+
+// DesignId defines model for design_id.
+type DesignId = uuid.UUID
 
 // EdgeStyles defines model for edgeStyles.
 type EdgeStyles struct {
@@ -673,7 +676,7 @@ type EdgeStyles struct {
 
 	// ZIndex An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index.
 	ZIndex               *int                   `json:"z-index,omitempty" yaml:"z-index,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // EdgeStylesCurveStyle The curving method used to separate two or more edges between two nodes; may be haystack (very fast, bundled straight edges for which loops and compounds are unsupported), straight (straight edges with all arrows supported), bezier (bundled curved edges), unbundled-bezier (curved edges for use with manual control points), segments (a series of straight lines), taxi (right-angled lines, hierarchically bundled). Note that haystack edges work best with ellipse, rectangle, or similar nodes. Smaller node shapes, like triangle, will not be as aesthetically pleasing. Also note that edge endpoint arrows are unsupported for haystack edges.
@@ -809,7 +812,7 @@ type RelationshipStyles1 struct {
 
 	// ZIndex An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index.
 	ZIndex               *int                   `json:"z-index,omitempty" yaml:"z-index,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // RelationshipStyles1TextTransform A transformation to apply to the label text
@@ -884,7 +887,7 @@ type Styles struct {
 
 	// ZIndex An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index.
 	ZIndex               *int                   `json:"z-index,omitempty" yaml:"z-index,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // StylesTextTransform A transformation to apply to the label text
@@ -922,6 +925,9 @@ type ViewId = uuid.UUID
 
 // WorkspaceId defines model for workspace_id.
 type WorkspaceId = uuid.UUID
+
+// ActorType defines model for actorType.
+type ActorType = string
 
 // All defines model for all.
 type All = bool
@@ -967,6 +973,9 @@ type Page = string
 
 // Pagesize defines model for pagesize.
 type Pagesize = string
+
+// PagesizeWithAll defines model for pagesizeWithAll.
+type PagesizeWithAll = string
 
 // Playground defines model for playground.
 type Playground = string
@@ -3119,4 +3128,28 @@ func (t RelationshipStyles) MarshalJSON() ([]byte, error) {
 func (t *RelationshipStyles) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a ComponentStyles) MarshalYAML() (interface{}, error) {
+	type yamlFields ComponentStyles
+	return additionalprops.MarshalYAML(yamlFields(a))
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a EdgeStyles) MarshalYAML() (interface{}, error) {
+	type yamlFields EdgeStyles
+	return additionalprops.MarshalYAML(yamlFields(a))
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a RelationshipStyles1) MarshalYAML() (interface{}, error) {
+	type yamlFields RelationshipStyles1
+	return additionalprops.MarshalYAML(yamlFields(a))
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a Styles) MarshalYAML() (interface{}, error) {
+	type yamlFields Styles
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

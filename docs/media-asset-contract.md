@@ -88,9 +88,15 @@ uploading, so it can refuse a file by name instead of meeting a `400`:
   session organization (`id` and `name`), empty when none. It is server-set,
   and lets a client that holds only the content scopes pick a `connectionId`
   without `connections:read`.
-- A per-client cap: an OAuth client (an AI app) may hold at most a
-  provider-set number of `pending` assets per organization. A create past it
-  answers `429` (`MeshkitError429`). The server counts by `createdByClient`.
+- A per-member limit: a member may hold at most the plan's
+  `PendingMediaUploadsPerMember` quantity ("Pending media uploads per member",
+  see [`feature-entitlement-contract.md`](feature-entitlement-contract.md)) of
+  `pending` assets in the organization. It is a plan entitlement, never a
+  permission: no key lifts it. The server counts the member's live `pending`
+  assets whichever caller started them, a person in the app or an OAuth client
+  acting for them. When the quantity is above 0, a create once the count has
+  reached it answers `429` (`MeshkitError429`); a plan that does not list the
+  feature or lists it with quantity `0` answers the plan-miss `403` instead.
 
 Per-platform limits (for example a platform's own image size limit) are the
 posting client's to check before posting. They are not part of this
@@ -143,7 +149,8 @@ example a video whose location the client could not remove.
   `connectionId` when the caller has none. A storage provider that cannot
   start the upload answers `502`.
 - `createdByClient` is the OAuth client ID of the AI app that created the
-  asset. It is server-set from the access token, read-only, absent from
+  asset. It is provenance only: it takes no part in the pending limit. It is
+  server-set from the access token, read-only, absent from
   `MediaAssetPayload`, empty on an asset a person created, and mirrors
   `ContentItem.createdByClient`.
 - Every operation declares `429` (`MeshkitError429`), as the other posting-client route families do.
@@ -178,7 +185,7 @@ when the bytes are not stored yet, so retry; completing a `ready` asset is
 idempotent); then put the asset id in the `mediaAssetIds` of `insertContentItem`
 or `updateContentItem`, which answer `400` for an asset that is not `ready`
 (see "Content items reference only `ready` assets" below).
-An AI app that holds too many `pending` assets gets `429` on create.
+A member who holds as many `pending` assets as the plan's positive quantity allows gets `429` on create; a plan that does not list the feature or lists it with quantity `0` gets the plan-miss `403` with `planRequirement`.
 
 Four operations are not tools:
 

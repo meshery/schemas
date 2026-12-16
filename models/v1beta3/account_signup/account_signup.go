@@ -135,7 +135,7 @@ type AccountSignupCompletion struct {
 	// UserID ID of the new user.
 	UserID uuid.UUID `json:"userId" yaml:"userId"`
 
-	// Token Represents a user-owned API token or OAuth session. A token may carry two optional limits. `keychainIds` restricts which keys it may use, and `expiresAt` ends its life. A token with neither is unrestricted and never expires, which is what every token issued before these fields existed is. A token with neither limit set is unrestricted only when keychainScoped is false or absent. `keychainScoped` is the server's stored record of whether the token is limited to its keychains' keys. See the token scoping contract in docs/token-scoping-contract.md.
+	// Token Represents a user-owned API token or OAuth session. A token may carry two optional limits. `keychainIds` restricts which keys it may use, and `expiresAt` ends its life. A token with neither is unrestricted and never expires, which is what every token issued before these fields existed is. A token with neither limit set is unrestricted only when keychainScoped is false or absent. `keychainScoped` is the server's stored record of whether the token is limited to its keychains' keys. An OAuth session (isOauth true) never carries either limit or an organizationId: it acts in the organization each request names, so a signed-in browser can switch organizations. See the token scoping contract in docs/token-scoping-contract.md.
 	Token tokenv1beta3.UserToken `json:"token" yaml:"token"`
 }
 

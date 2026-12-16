@@ -456,7 +456,7 @@ const MediaAssetSchema: Record<string, unknown> = {
                           },
                           "createdByClient": {
                             "type": "string",
-                            "description": "OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. A provider counts an app's `pending` assets by it.\n",
+                            "description": "OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.\n",
                             "maxLength": 255,
                             "x-oapi-codegen-extra-tags": {
                               "db": "created_by_client",
@@ -728,9 +728,9 @@ const MediaAssetSchema: Record<string, unknown> = {
           "expose": true,
           "title": "Create a media asset and get its one-file upload URL",
           "scope": "content:write",
-          "description": "Starts the upload of an image or video file so a content item can post it. Read `getMediaAssetQuota` first and pick a backend from its `backends`; send `backend`, `contentType`, `bytes` and the file's `sha256`, and send `locationStripped` `false` unless you removed location metadata before hashing. For `gdrive`, omit `connectionId` to use the caller's single live Google Drive connection, or pass one id from the quota's `driveConnections` when there are several; never pass `connectionId` with `r2`. The answer carries an `upload` object. Send the file's bytes in one request, using `upload.method` to `upload.url` with exactly `upload.headers`, before `upload.expiresAt`. `upload.url` is a secret that grants one file transfer: never store, log, show or post it. Then call `completeMediaAsset` with the asset id. When the asset is `ready`, reference its id in the `mediaAssetIds` of `insertContentItem` or `updateContentItem`, which answer 400 for an asset that is not `ready`. A create that is never completed lapses when the upload window ends, and an AI app may hold only a limited number of `pending` assets per organization. A 400 means the type, size, backend, `connectionId` or `retainUntil` is not accepted, or `gdrive` was named with no `connectionId` while several Google Drive connections exist; a 404 means no live Google Drive connection, or a `connectionId` that is not the caller's own; a 409 means the organization is past its storage limit or no organization was named and several qualify (repeat with one of `choices[].id` as the `organizationId` argument); a 429 means the app holds too many `pending` assets or is rate limited; a 502 means the storage provider could not start the upload."
+          "description": "Starts the upload of an image or video file so a content item can post it. Read `getMediaAssetQuota` first and pick a backend from its `backends`; send `backend`, `contentType`, `bytes` and the file's `sha256`, and send `locationStripped` `false` unless you removed location metadata before hashing. For `gdrive`, omit `connectionId` to use the caller's single live Google Drive connection, or pass one id from the quota's `driveConnections` when there are several; never pass `connectionId` with `r2`. The answer carries an `upload` object. Send the file's bytes in one request, using `upload.method` to `upload.url` with exactly `upload.headers`, before `upload.expiresAt`. `upload.url` is a secret that grants one file transfer: never store, log, show or post it. Then call `completeMediaAsset` with the asset id. When the asset is `ready`, reference its id in the `mediaAssetIds` of `insertContentItem` or `updateContentItem`, which answer 400 for an asset that is not `ready`. A create that is never completed lapses when the upload window ends, and a member may hold only as many `pending` assets in the organization as their plan allows (the Pending media uploads per member quantity), whoever started them. A 400 means the type, size, backend, `connectionId` or `retainUntil` is not accepted, or `gdrive` was named with no `connectionId` while several Google Drive connections exist; a 404 means no live Google Drive connection, or a `connectionId` that is not the caller's own; a 409 means the organization is past its storage limit or no organization was named and several qualify (repeat with one of `choices[].id` as the `organizationId` argument); a 429 means the member already holds as many `pending` assets as their plan's positive quantity allows, or the call is rate limited, and a 403 with a plan requirement means the plan does not list the feature or lists it with quantity 0; a 502 means the storage provider could not start the upload."
         },
-        "description": "Records a new `pending` asset from the declared `contentType`,\n`bytes` and `sha256`, and answers it with a short-lived upload URL.\nThe client sends the file's bytes to `upload.url` with one request\nusing `upload.method` and exactly the `upload.headers`, before\n`upload.expiresAt`, then calls `completeMediaAsset`. The server\nderives `kind` from `contentType` and sets `expiresAt` to the end\nof the upload window.\nRefused with 400 when `contentType` is not one the provider accepts\n(`MediaAssetQuota.contentTypes`), when `bytes` exceeds the\nper-kind limit (`maxImageBytes`, `maxVideoBytes`), when `backend`\nis one the provider does not serve, when `r2` is named with a\n`connectionId`, when `gdrive` is named without a `connectionId` while\nthe caller has more than one live Google Drive connection in the\nsession organization, and when `retainUntil` is not in the future or\nlies beyond `maxRetentionDays` from now. Refused with 409 when the\nasset would take the organization past `bytesLimit`.\nWith `gdrive` and no `connectionId`, the server uses the caller's\nsingle live Google Drive connection in the session organization,\nand answers 404 when the caller has none. A `connectionId` that is\nnot the caller's own live Google Drive connection in the session\norganization receives 404. A storage provider that cannot start the\nupload answers 502.\nAn OAuth client (an AI app) may hold at most a provider-set number\nof `pending` assets per organization; a create past it is refused\nwith 429 (`MeshkitError429`).\nEvery create is a new asset; nothing is deduplicated by `sha256`. A\ncreate that is never completed is reaped when its upload window\nends.\n",
+        "description": "Records a new `pending` asset from the declared `contentType`,\n`bytes` and `sha256`, and answers it with a short-lived upload URL.\nThe client sends the file's bytes to `upload.url` with one request\nusing `upload.method` and exactly the `upload.headers`, before\n`upload.expiresAt`, then calls `completeMediaAsset`. The server\nderives `kind` from `contentType` and sets `expiresAt` to the end\nof the upload window.\nRefused with 400 when `contentType` is not one the provider accepts\n(`MediaAssetQuota.contentTypes`), when `bytes` exceeds the\nper-kind limit (`maxImageBytes`, `maxVideoBytes`), when `backend`\nis one the provider does not serve, when `r2` is named with a\n`connectionId`, when `gdrive` is named without a `connectionId` while\nthe caller has more than one live Google Drive connection in the\nsession organization, and when `retainUntil` is not in the future or\nlies beyond `maxRetentionDays` from now. Refused with 409 when the\nasset would take the organization past `bytesLimit`.\nWith `gdrive` and no `connectionId`, the server uses the caller's\nsingle live Google Drive connection in the session organization,\nand answers 404 when the caller has none. A `connectionId` that is\nnot the caller's own live Google Drive connection in the session\norganization receives 404. A storage provider that cannot start the\nupload answers 502.\nA member may hold at most as many `pending` assets in the organization\nas the plan's `PendingMediaUploadsPerMember` quantity allows. The\ncount is the member's live `pending` assets, whichever caller (a\nperson in the app or an OAuth client acting for them) started\nthem; when the quantity is above 0, a create once the count has\nreached it is refused with 429 (`MeshkitError429`). A plan that does\nnot list the feature or lists it with quantity 0 answers the\nplan-miss 403 instead. No permission key lifts it.\n`createdByClient` is provenance only and takes no part in the count.\nEvery create is a new asset; nothing is deduplicated by `sha256`. A\ncreate that is never completed is reaped when its upload window\nends.\n",
         "parameters": [
           {
             "name": "X-Current-Orgid",
@@ -1169,7 +1169,7 @@ const MediaAssetSchema: Record<string, unknown> = {
                         },
                         "createdByClient": {
                           "type": "string",
-                          "description": "OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. A provider counts an app's `pending` assets by it.\n",
+                          "description": "OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.\n",
                           "maxLength": 255,
                           "x-oapi-codegen-extra-tags": {
                             "db": "created_by_client",
@@ -1252,8 +1252,117 @@ const MediaAssetSchema: Record<string, unknown> = {
             }
           },
           "403": {
-            "description": "Forbidden",
+            "description": "Forbidden - the caller lacks the Create Content Item key. Nothing is recorded. When the organization's plan does not list `PendingMediaUploadsPerMember` or lists it with `quantity` `0`, the refusal is a plan miss: a `MeshkitError` body that carries `planRequirement`.",
             "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
               "text/plain": {
                 "schema": {
                   "type": "string"
@@ -2373,7 +2482,7 @@ const MediaAssetSchema: Record<string, unknown> = {
                     },
                     "createdByClient": {
                       "type": "string",
-                      "description": "OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. A provider counts an app's `pending` assets by it.\n",
+                      "description": "OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.\n",
                       "maxLength": 255,
                       "x-oapi-codegen-extra-tags": {
                         "db": "created_by_client",
@@ -3005,7 +3114,7 @@ const MediaAssetSchema: Record<string, unknown> = {
                     },
                     "createdByClient": {
                       "type": "string",
-                      "description": "OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. A provider counts an app's `pending` assets by it.\n",
+                      "description": "OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.\n",
                       "maxLength": 255,
                       "x-oapi-codegen-extra-tags": {
                         "db": "created_by_client",
@@ -3913,7 +4022,7 @@ const MediaAssetSchema: Record<string, unknown> = {
                     },
                     "createdByClient": {
                       "type": "string",
-                      "description": "OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. A provider counts an app's `pending` assets by it.\n",
+                      "description": "OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.\n",
                       "maxLength": 255,
                       "x-oapi-codegen-extra-tags": {
                         "db": "created_by_client",
@@ -5796,7 +5905,7 @@ const MediaAssetSchema: Record<string, unknown> = {
           },
           "createdByClient": {
             "type": "string",
-            "description": "OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. A provider counts an app's `pending` assets by it.\n",
+            "description": "OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.\n",
             "maxLength": 255,
             "x-oapi-codegen-extra-tags": {
               "db": "created_by_client",
@@ -6360,7 +6469,7 @@ const MediaAssetSchema: Record<string, unknown> = {
               },
               "createdByClient": {
                 "type": "string",
-                "description": "OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. A provider counts an app's `pending` assets by it.\n",
+                "description": "OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.\n",
                 "maxLength": 255,
                 "x-oapi-codegen-extra-tags": {
                   "db": "created_by_client",
@@ -6889,7 +6998,7 @@ const MediaAssetSchema: Record<string, unknown> = {
                 },
                 "createdByClient": {
                   "type": "string",
-                  "description": "OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. A provider counts an app's `pending` assets by it.\n",
+                  "description": "OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.\n",
                   "maxLength": 255,
                   "x-oapi-codegen-extra-tags": {
                     "db": "created_by_client",

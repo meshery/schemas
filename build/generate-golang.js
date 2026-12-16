@@ -163,6 +163,104 @@ function addYamlTags(filePath) {
   fs.writeFileSync(filePath, content, "utf-8");
 }
 
+const ADDITIONAL_PROPS_IMPORT =
+  'additionalprops "github.com/meshery/schemas/models/internal/additionalprops"';
+
+/**
+ * Make each generated additionalProperties map round-trip through YAML as it
+ * does through JSON.
+ *
+ * oapi-codegen holds a schema's additionalProperties in an
+ * `AdditionalProperties map[string]T` field tagged `json:"-"`, which only its
+ * generated UnmarshalJSON and MarshalJSON fill and write. yaml.v3 calls neither,
+ * so the `yaml:"-"` that addYamlTags mirrors from the json tag made every YAML
+ * decode drop the undeclared keys - and meshkit's encoding.Unmarshal decodes
+ * every YAML design with yaml.v3. This:
+ *
+ * 1. Tags the map `yaml:",inline"`: yaml.v3 (and yaml.v2) decode each key no
+ *    struct field claims into an inline map and write it back on encode. A
+ *    struct may have one inline map; a generated struct has at most one
+ *    AdditionalProperties field.
+ * 2. Adds a MarshalYAML to the struct. yaml.v3 and yaml.v2 panic when an
+ *    inline map holds a key a struct field also has, while MarshalJSON lets the
+ *    map's value replace the field's; consumers do put declared keys in the
+ *    map, so the method encodes through models/internal/additionalprops, which
+ *    applies the MarshalJSON rule and returns only plain values, since every
+ *    YAML library calls the same method. It has a value receiver, as
+ *    MarshalJSON does, so a struct-valued field uses it too.
+ *
+ * @param {string} filePath - Generated Go file, after addYamlTags
+ */
+function addAdditionalPropertiesYaml(filePath) {
+  const original = fs.readFileSync(filePath, "utf-8");
+  const structs = findAdditionalPropertiesStructs(original);
+  if (structs.length === 0) {
+    return;
+  }
+
+  let content = original.replace(
+    /^(\s*AdditionalProperties\s+map\[string\][^\s`]+\s+`json:"-") yaml:"-"`/gm,
+    '$1 yaml:",inline"`',
+  );
+  const inlined = (content.match(/^\s*AdditionalProperties\s+map\[string\][^\s`]+\s+`json:"-" yaml:",inline"`/gm) || []).length;
+  if (inlined !== structs.length) {
+    throw new Error(
+      `${filePath}: tagged ${inlined} of ${structs.length} AdditionalProperties fields yaml:",inline"; ` +
+        'each must be generated as json:"-" for its MarshalYAML to be correct',
+    );
+  }
+
+  const importBlock = /(\nimport\s*\([\s\S]*?)(\n\))/;
+  if (!importBlock.test(content)) {
+    throw new Error(`${filePath}: no import block to add ${ADDITIONAL_PROPS_IMPORT} to`);
+  }
+  content = content.replace(importBlock, `$1\n\t${ADDITIONAL_PROPS_IMPORT}$2`);
+
+  const methods = structs.map(
+    (name) => `
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a ${name}) MarshalYAML() (interface{}, error) {
+	type yamlFields ${name}
+	return additionalprops.MarshalYAML(yamlFields(a))
+}
+`,
+  );
+  content = `${content.replace(/\s*$/, "\n")}${methods.join("")}`;
+  fs.writeFileSync(filePath, content, "utf-8");
+}
+
+/**
+ * Names of the top-level structs in a generated Go file that declare an
+ * AdditionalProperties field, in file order.
+ * @param {string} content - Go source
+ * @returns {string[]}
+ */
+function findAdditionalPropertiesStructs(content) {
+  const names = [];
+  let current = null;
+  let depth = 0;
+  for (const line of content.split(/\r?\n/)) {
+    const start = line.match(/^type\s+(\w+)\s+struct\s*\{\s*$/);
+    if (start) {
+      current = start[1];
+      depth = 1;
+      continue;
+    }
+    if (!current) {
+      continue;
+    }
+    if (depth === 1 && /^\s*AdditionalProperties\s+map\[string\]/.test(line)) {
+      names.push(current);
+    }
+    depth += (line.match(/\{/g) || []).length - (line.match(/\}/g) || []).length;
+    if (depth <= 0) {
+      current = null;
+      depth = 0;
+    }
+  }
+  return names;
+}
+
 function sanitizeGoIdentifier(value) {
   const sanitized = value.replace(/[^A-Za-z0-9_]/g, "");
   if (!sanitized) {
@@ -263,58 +361,6 @@ function chooseImportAlias(importPath, preferredAliases, usedAliases) {
   }
 
   return buildReadableImportAlias(importPath, usedAliases);
-}
-
-function schemaNodeToGoType(schemaNode) {
-  if (!schemaNode || typeof schemaNode !== "object") {
-    return null;
-  }
-
-  if (typeof schemaNode["x-go-type"] === "string" && schemaNode["x-go-type"].length > 0) {
-    return rewriteGoTypeAlias(schemaNode["x-go-type"], schemaNode["x-go-type-import"]);
-  }
-
-  if (typeof schemaNode.type === "string") {
-    switch (schemaNode.type) {
-      case "boolean":
-        return "bool";
-      case "integer":
-        return "int";
-      case "number":
-        return "float64";
-      case "string":
-        return "string";
-      default:
-        return null;
-    }
-  }
-
-  return null;
-}
-
-function resolveParameterAliasType(parameterDefinition, options) {
-  if (!parameterDefinition || typeof parameterDefinition !== "object") {
-    return null;
-  }
-
-  if (typeof parameterDefinition.$ref === "string") {
-    const resolvedParameter = resolveSchemaRef(parameterDefinition.$ref, options);
-    return resolveParameterAliasType(resolvedParameter, {
-      ...options,
-      seenRefs: new Set([...(options.seenRefs || []), parameterDefinition.$ref]),
-    });
-  }
-
-  if (parameterDefinition.schema && typeof parameterDefinition.schema === "object") {
-    if (typeof parameterDefinition.schema.$ref === "string") {
-      const resolvedSchema = resolveSchemaRef(parameterDefinition.schema.$ref, options);
-      return schemaNodeToGoType(resolvedSchema);
-    }
-
-    return schemaNodeToGoType(parameterDefinition.schema);
-  }
-
-  return null;
 }
 
 function rewriteExternalRefAliases(filePath, inputPath) {
@@ -831,78 +877,52 @@ function addSchemaExtraTags(filePath, inputPath) {
   fs.writeFileSync(filePath, lines.join("\n"), "utf-8");
 }
 
-function addCompatibilityParameterAliases(filePath, inputPath) {
+/**
+ * oapi-codegen names the alias of a parameter that $refs another package after
+ * an opaque import number and the referenced parameter (`ExternalRef0Page`).
+ * Declare it under the construct's own parameter names instead (`Page`).
+ *
+ * Only that opaque name is matched. A looser match, such as "ends in Page",
+ * also hits the construct's own aliases (`FeedPagesize` for `pagesize`,
+ * `FeaturesPage` for `page`) and drops them.
+ *
+ * Runs before rewriteExternalRefAliases, which makes the prefix readable for
+ * some files and leaves it opaque for others, depending on which imports
+ * oapi-codegen kept.
+ */
+function restoreSharedParameterAliases(filePath, inputPath, importMappings) {
   const document = loadYamlFile(inputPath) || {};
-  const inputDir = path.dirname(inputPath);
-  const resolvedSchemaCache = new Map();
-  const parameterNames = Object.keys(document.components?.parameters || {});
-  if (parameterNames.length === 0) {
-    return;
-  }
-
+  const parametersByAlias = new Map();
   let content = fs.readFileSync(filePath, "utf-8");
 
-  function extractTypeQualifier(typeExpression) {
-    if (typeof typeExpression !== "string") {
-      return null;
-    }
-
-    const normalizedType = typeExpression.replace(/^\*+/, "").replace(/^\[\]/, "");
-    const qualifierMatch = normalizedType.match(/^([A-Za-z_][A-Za-z0-9_]*)\./);
-    return qualifierMatch ? qualifierMatch[1] : null;
-  }
-
-  function hasImportAlias(typeQualifier) {
-    if (!typeQualifier) {
-      return true;
-    }
-
-    const importBlockMatch = content.match(/import \(([^]*?)\n\)/m);
-    if (!importBlockMatch) {
-      return false;
-    }
-
-    return importBlockMatch[1]
-      .split("\n")
-      .some((line) => line.trim().startsWith(`${typeQualifier} `));
-  }
-
-  for (const parameterName of parameterNames) {
-    const exportedName = exportGoIdentifier(parameterName);
-    const aliasPattern = new RegExp(`(^// .*\\n)?^type (\\w+${exportedName}) = (.+)$`, "m");
-    const aliasMatch = content.match(aliasPattern);
-    if (!aliasMatch || aliasMatch[2] === exportedName) {
+  for (const [parameterName, definition] of Object.entries(document.components?.parameters || {})) {
+    const [refPath, pointer] = String(definition?.$ref || "").split("#");
+    const importPath = importMappings[toPosixPath(refPath)];
+    if (!pointer || !importPath || importPath === "-") {
       continue;
     }
 
-    const schemaTypeExpression = resolveParameterAliasType(document.components.parameters[parameterName], {
-      document,
-      inputDir,
-      inputPath,
-      resolvedSchemaCache,
-      seenRefs: new Set(),
-      missingFile: "throw",
+    const sharedName = exportGoIdentifier(pointer.split("/").pop());
+    const aliasMatch = content.match(new RegExp(`^type (ExternalRef\\d+${sharedName}) = `, "m"));
+    if (!aliasMatch) {
+      throw new Error(
+        `No generated Go alias found for shared parameter '${parameterName}' (${definition.$ref})`,
+      );
+    }
+
+    // Two parameters that $ref the same shared one get a single alias between them.
+    const [, aliasName] = aliasMatch;
+    parametersByAlias.set(aliasName, [...(parametersByAlias.get(aliasName) || []), parameterName]);
+  }
+
+  for (const [aliasName, parameterNames] of parametersByAlias) {
+    const declarationPattern = new RegExp(`(?:^//.*\\n)*^type ${aliasName} = (.+)$`, "m");
+    const [, typeExpression] = content.match(declarationPattern);
+    const declarations = parameterNames.map((parameterName) => {
+      const exportedName = exportGoIdentifier(parameterName);
+      return `// ${exportedName} defines model for ${parameterName}.\ntype ${exportedName} = ${typeExpression}`;
     });
-    const currentTypeExpression = aliasMatch[3].trim();
-    const nextTypeExpression = schemaTypeExpression || currentTypeExpression;
-    const currentQualifier = extractTypeQualifier(currentTypeExpression);
-    const nextQualifier = extractTypeQualifier(nextTypeExpression);
-    const typeExpression = !hasImportAlias(nextQualifier) && hasImportAlias(currentQualifier)
-      ? currentTypeExpression
-      : nextTypeExpression;
-    const directAliasPattern = new RegExp(
-      `(^// ${exportedName} defines model for ${parameterName}\\.\\n)?^type ${exportedName} = .+$`,
-      "m",
-    );
-    const directAlias = `// ${exportedName} defines model for ${parameterName}.\ntype ${exportedName} = ${typeExpression}`;
-
-    if (directAliasPattern.test(content)) {
-      content = content.replace(directAliasPattern, directAlias);
-      content = content.replace(new RegExp(`${aliasMatch[0]}\\n+`, "m"), "");
-      continue;
-    }
-
-    content = content.replace(aliasPattern, directAlias);
+    content = content.replace(declarationPattern, () => declarations.join("\n\n"));
   }
 
   fs.writeFileSync(filePath, content, "utf-8");
@@ -1491,6 +1511,10 @@ function buildImportMappings(currentPkg, entryPath) {
 function createGeneratorConfig(pkg, inputPath, tempDir, enableServerGeneration) {
   const baseConfigPath = paths.fromRoot(config.paths.openapiConfig);
   const baseConfig = loadYamlFile(baseConfigPath) || {};
+  const importMappings = {
+    ...(baseConfig["import-mapping"] || {}),
+    ...buildImportMappings(pkg, inputPath),
+  };
   const tempConfigPath = path.join(tempDir, "openapi.config.yml");
 
   const generatedConfig = {
@@ -1893,6 +1917,7 @@ module.exports = {
   generateGoModels,
   loadYamlFile,
   main,
+  restoreSharedParameterAliases,
   stagePackageSources,
 };
 

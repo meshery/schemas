@@ -43,6 +43,13 @@
     "extension": true
   },
   {
+    "construct": "blowhorn_desktop",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/blowhorn_desktop/blowhorn_desktop.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
     "construct": "capability",
     "version": "v1beta1",
     "href": "/schemas/constructs/v1beta1/capability/capability.yaml",
@@ -314,6 +321,13 @@
     "href": "/schemas/constructs/v1beta3/plan/plan.yaml",
     "core": false,
     "extension": true
+  },
+  {
+    "construct": "platform",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/platform/platform.yaml",
+    "core": false,
+    "extension": false
   },
   {
     "construct": "posture",

@@ -964,9 +964,10 @@ components:
           description: >-
             Interim rule (temporary): until the upstream platform, workspace and
             profile policies exist, inherit (including absent) resolves by the
-            organization's plan: to required for a write by an AI app when the
-            plan has publish approval, and to not_required for every other
-            write. During the interim this field is stored and writable but
+            organization's plan: to required when the plan has publish
+            approval and the writer lacks Decide Content Item Approvals
+            (narrowed by the token's scopes), and to not_required otherwise.
+            During the interim this field is stored and writable but
             is not consulted by approval resolution; it becomes the
             profile-level source once the hierarchy places that level (the
             hierarchy proposal is https://github.com/layer5io/meshery-cloud/issues/6365,
@@ -1087,8 +1088,9 @@ components:
           description: >-
             Interim rule (temporary): until the upstream platform, workspace and
             profile policies exist, inherit (including absent) resolves by the
-            organization's plan (to required for a write by an AI app when the
-            plan has publish approval, to not_required otherwise), and this
+            organization's plan (to required when the plan has publish approval
+            and the writer lacks Decide Content Item Approvals, narrowed by
+            the token's scopes; to not_required otherwise), and this
             field is stored but not consulted by approval
             resolution (see Preference.agentsActWithoutApproval; the hierarchy
             proposal is https://github.com/layer5io/meshery-cloud/issues/6365).

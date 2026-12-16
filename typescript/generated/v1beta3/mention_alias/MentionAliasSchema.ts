@@ -118,22 +118,49 @@ const MentionAliasSchema: Record<string, unknown> = {
             "schema": {
               "type": "array",
               "items": {
+                "x-go-type": "platformv1beta3.Platform",
+                "x-go-type-import": {
+                  "path": "github.com/meshery/schemas/models/v1beta3/platform",
+                  "name": "platformv1beta3"
+                },
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "title": "Platform Schema",
+                "description": "The canonical name of a platform that content is published to, read\nfrom or scheduled on, lower case, spelled one way. The\ndestination connection kind, the entitlement platforms and the mention alias\nplatform are this value itself. Every\nother platform list names a subset of these values plus only the extras\nits own description names: `twitter` and `bsky` on a content item are read\nas `x` and `bluesky`, `hacker-news` on an event is `hn`, a schedule's `all`\nmeans every platform, and a social link's `company` and `personal` are\nwebsites, not platforms. validation/platform_contract_test.go fails when\nany of those lists gains a value that is neither a Platform value nor a\nlisted extra, so a new platform is added here first.\n",
                 "type": "string",
-                "description": "A platform whose messages can tag an entity: `linkedin`, `x`, `bluesky`, `reddit` or `slack`. A server refuses any other value with 400. A platform joins by adding a value here.\n",
                 "enum": [
                   "linkedin",
                   "x",
-                  "bluesky",
                   "reddit",
-                  "slack"
+                  "hn",
+                  "slack",
+                  "bluesky",
+                  "github",
+                  "blog",
+                  "youtube",
+                  "tiktok",
+                  "instagram",
+                  "facebook",
+                  "whatsapp",
+                  "layer5",
+                  "meshery"
                 ],
-                "x-ts-const": "MentionAliasPlatforms",
+                "x-ts-const": "Platforms",
                 "x-enum-varnames": [
-                  "MentionAliasPlatformLinkedin",
-                  "MentionAliasPlatformX",
-                  "MentionAliasPlatformBluesky",
-                  "MentionAliasPlatformReddit",
-                  "MentionAliasPlatformSlack"
+                  "PlatformLinkedin",
+                  "PlatformX",
+                  "PlatformReddit",
+                  "PlatformHn",
+                  "PlatformSlack",
+                  "PlatformBluesky",
+                  "PlatformGithub",
+                  "PlatformBlog",
+                  "PlatformYoutube",
+                  "PlatformTiktok",
+                  "PlatformInstagram",
+                  "PlatformFacebook",
+                  "PlatformWhatsapp",
+                  "PlatformLayer5",
+                  "PlatformMeshery"
                 ]
               }
             }
@@ -227,27 +254,54 @@ const MentionAliasSchema: Record<string, unknown> = {
                             "x-order": 3
                           },
                           "platform": {
-                            "type": "string",
-                            "description": "A platform whose messages can tag an entity: `linkedin`, `x`, `bluesky`, `reddit` or `slack`. A server refuses any other value with 400. A platform joins by adding a value here.\n",
-                            "enum": [
-                              "linkedin",
-                              "x",
-                              "bluesky",
-                              "reddit",
-                              "slack"
-                            ],
-                            "x-ts-const": "MentionAliasPlatforms",
-                            "x-enum-varnames": [
-                              "MentionAliasPlatformLinkedin",
-                              "MentionAliasPlatformX",
-                              "MentionAliasPlatformBluesky",
-                              "MentionAliasPlatformReddit",
-                              "MentionAliasPlatformSlack"
-                            ],
+                            "x-go-type": "platformv1beta3.Platform",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/v1beta3/platform",
+                              "name": "platformv1beta3"
+                            },
+                            "description": "The platform this alias names the entity on.",
                             "x-oapi-codegen-extra-tags": {
                               "db": "platform"
                             },
-                            "x-order": 4
+                            "x-order": 4,
+                            "$schema": "http://json-schema.org/draft-07/schema#",
+                            "title": "Platform Schema",
+                            "type": "string",
+                            "enum": [
+                              "linkedin",
+                              "x",
+                              "reddit",
+                              "hn",
+                              "slack",
+                              "bluesky",
+                              "github",
+                              "blog",
+                              "youtube",
+                              "tiktok",
+                              "instagram",
+                              "facebook",
+                              "whatsapp",
+                              "layer5",
+                              "meshery"
+                            ],
+                            "x-ts-const": "Platforms",
+                            "x-enum-varnames": [
+                              "PlatformLinkedin",
+                              "PlatformX",
+                              "PlatformReddit",
+                              "PlatformHn",
+                              "PlatformSlack",
+                              "PlatformBluesky",
+                              "PlatformGithub",
+                              "PlatformBlog",
+                              "PlatformYoutube",
+                              "PlatformTiktok",
+                              "PlatformInstagram",
+                              "PlatformFacebook",
+                              "PlatformWhatsapp",
+                              "PlatformLayer5",
+                              "PlatformMeshery"
+                            ]
                           },
                           "handle": {
                             "type": "string",
@@ -590,22 +644,49 @@ const MentionAliasSchema: Record<string, unknown> = {
                           "pattern": "^[A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?$"
                         },
                         "platform": {
+                          "x-go-type": "platformv1beta3.Platform",
+                          "x-go-type-import": {
+                            "path": "github.com/meshery/schemas/models/v1beta3/platform",
+                            "name": "platformv1beta3"
+                          },
+                          "description": "The platform this alias names the entity on.",
+                          "$schema": "http://json-schema.org/draft-07/schema#",
+                          "title": "Platform Schema",
                           "type": "string",
-                          "description": "A platform whose messages can tag an entity: `linkedin`, `x`, `bluesky`, `reddit` or `slack`. A server refuses any other value with 400. A platform joins by adding a value here.\n",
                           "enum": [
                             "linkedin",
                             "x",
-                            "bluesky",
                             "reddit",
-                            "slack"
+                            "hn",
+                            "slack",
+                            "bluesky",
+                            "github",
+                            "blog",
+                            "youtube",
+                            "tiktok",
+                            "instagram",
+                            "facebook",
+                            "whatsapp",
+                            "layer5",
+                            "meshery"
                           ],
-                          "x-ts-const": "MentionAliasPlatforms",
+                          "x-ts-const": "Platforms",
                           "x-enum-varnames": [
-                            "MentionAliasPlatformLinkedin",
-                            "MentionAliasPlatformX",
-                            "MentionAliasPlatformBluesky",
-                            "MentionAliasPlatformReddit",
-                            "MentionAliasPlatformSlack"
+                            "PlatformLinkedin",
+                            "PlatformX",
+                            "PlatformReddit",
+                            "PlatformHn",
+                            "PlatformSlack",
+                            "PlatformBluesky",
+                            "PlatformGithub",
+                            "PlatformBlog",
+                            "PlatformYoutube",
+                            "PlatformTiktok",
+                            "PlatformInstagram",
+                            "PlatformFacebook",
+                            "PlatformWhatsapp",
+                            "PlatformLayer5",
+                            "PlatformMeshery"
                           ]
                         },
                         "handle": {
@@ -685,27 +766,54 @@ const MentionAliasSchema: Record<string, unknown> = {
                         "x-order": 3
                       },
                       "platform": {
-                        "type": "string",
-                        "description": "A platform whose messages can tag an entity: `linkedin`, `x`, `bluesky`, `reddit` or `slack`. A server refuses any other value with 400. A platform joins by adding a value here.\n",
-                        "enum": [
-                          "linkedin",
-                          "x",
-                          "bluesky",
-                          "reddit",
-                          "slack"
-                        ],
-                        "x-ts-const": "MentionAliasPlatforms",
-                        "x-enum-varnames": [
-                          "MentionAliasPlatformLinkedin",
-                          "MentionAliasPlatformX",
-                          "MentionAliasPlatformBluesky",
-                          "MentionAliasPlatformReddit",
-                          "MentionAliasPlatformSlack"
-                        ],
+                        "x-go-type": "platformv1beta3.Platform",
+                        "x-go-type-import": {
+                          "path": "github.com/meshery/schemas/models/v1beta3/platform",
+                          "name": "platformv1beta3"
+                        },
+                        "description": "The platform this alias names the entity on.",
                         "x-oapi-codegen-extra-tags": {
                           "db": "platform"
                         },
-                        "x-order": 4
+                        "x-order": 4,
+                        "$schema": "http://json-schema.org/draft-07/schema#",
+                        "title": "Platform Schema",
+                        "type": "string",
+                        "enum": [
+                          "linkedin",
+                          "x",
+                          "reddit",
+                          "hn",
+                          "slack",
+                          "bluesky",
+                          "github",
+                          "blog",
+                          "youtube",
+                          "tiktok",
+                          "instagram",
+                          "facebook",
+                          "whatsapp",
+                          "layer5",
+                          "meshery"
+                        ],
+                        "x-ts-const": "Platforms",
+                        "x-enum-varnames": [
+                          "PlatformLinkedin",
+                          "PlatformX",
+                          "PlatformReddit",
+                          "PlatformHn",
+                          "PlatformSlack",
+                          "PlatformBluesky",
+                          "PlatformGithub",
+                          "PlatformBlog",
+                          "PlatformYoutube",
+                          "PlatformTiktok",
+                          "PlatformInstagram",
+                          "PlatformFacebook",
+                          "PlatformWhatsapp",
+                          "PlatformLayer5",
+                          "PlatformMeshery"
+                        ]
                       },
                       "handle": {
                         "type": "string",
@@ -1466,22 +1574,49 @@ const MentionAliasSchema: Record<string, unknown> = {
         "schema": {
           "type": "array",
           "items": {
+            "x-go-type": "platformv1beta3.Platform",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/v1beta3/platform",
+              "name": "platformv1beta3"
+            },
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "title": "Platform Schema",
+            "description": "The canonical name of a platform that content is published to, read\nfrom or scheduled on, lower case, spelled one way. The\ndestination connection kind, the entitlement platforms and the mention alias\nplatform are this value itself. Every\nother platform list names a subset of these values plus only the extras\nits own description names: `twitter` and `bsky` on a content item are read\nas `x` and `bluesky`, `hacker-news` on an event is `hn`, a schedule's `all`\nmeans every platform, and a social link's `company` and `personal` are\nwebsites, not platforms. validation/platform_contract_test.go fails when\nany of those lists gains a value that is neither a Platform value nor a\nlisted extra, so a new platform is added here first.\n",
             "type": "string",
-            "description": "A platform whose messages can tag an entity: `linkedin`, `x`, `bluesky`, `reddit` or `slack`. A server refuses any other value with 400. A platform joins by adding a value here.\n",
             "enum": [
               "linkedin",
               "x",
-              "bluesky",
               "reddit",
-              "slack"
+              "hn",
+              "slack",
+              "bluesky",
+              "github",
+              "blog",
+              "youtube",
+              "tiktok",
+              "instagram",
+              "facebook",
+              "whatsapp",
+              "layer5",
+              "meshery"
             ],
-            "x-ts-const": "MentionAliasPlatforms",
+            "x-ts-const": "Platforms",
             "x-enum-varnames": [
-              "MentionAliasPlatformLinkedin",
-              "MentionAliasPlatformX",
-              "MentionAliasPlatformBluesky",
-              "MentionAliasPlatformReddit",
-              "MentionAliasPlatformSlack"
+              "PlatformLinkedin",
+              "PlatformX",
+              "PlatformReddit",
+              "PlatformHn",
+              "PlatformSlack",
+              "PlatformBluesky",
+              "PlatformGithub",
+              "PlatformBlog",
+              "PlatformYoutube",
+              "PlatformTiktok",
+              "PlatformInstagram",
+              "PlatformFacebook",
+              "PlatformWhatsapp",
+              "PlatformLayer5",
+              "PlatformMeshery"
             ]
           }
         }
@@ -1558,27 +1693,54 @@ const MentionAliasSchema: Record<string, unknown> = {
             "x-order": 3
           },
           "platform": {
-            "type": "string",
-            "description": "A platform whose messages can tag an entity: `linkedin`, `x`, `bluesky`, `reddit` or `slack`. A server refuses any other value with 400. A platform joins by adding a value here.\n",
-            "enum": [
-              "linkedin",
-              "x",
-              "bluesky",
-              "reddit",
-              "slack"
-            ],
-            "x-ts-const": "MentionAliasPlatforms",
-            "x-enum-varnames": [
-              "MentionAliasPlatformLinkedin",
-              "MentionAliasPlatformX",
-              "MentionAliasPlatformBluesky",
-              "MentionAliasPlatformReddit",
-              "MentionAliasPlatformSlack"
-            ],
+            "x-go-type": "platformv1beta3.Platform",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/v1beta3/platform",
+              "name": "platformv1beta3"
+            },
+            "description": "The platform this alias names the entity on.",
             "x-oapi-codegen-extra-tags": {
               "db": "platform"
             },
-            "x-order": 4
+            "x-order": 4,
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "title": "Platform Schema",
+            "type": "string",
+            "enum": [
+              "linkedin",
+              "x",
+              "reddit",
+              "hn",
+              "slack",
+              "bluesky",
+              "github",
+              "blog",
+              "youtube",
+              "tiktok",
+              "instagram",
+              "facebook",
+              "whatsapp",
+              "layer5",
+              "meshery"
+            ],
+            "x-ts-const": "Platforms",
+            "x-enum-varnames": [
+              "PlatformLinkedin",
+              "PlatformX",
+              "PlatformReddit",
+              "PlatformHn",
+              "PlatformSlack",
+              "PlatformBluesky",
+              "PlatformGithub",
+              "PlatformBlog",
+              "PlatformYoutube",
+              "PlatformTiktok",
+              "PlatformInstagram",
+              "PlatformFacebook",
+              "PlatformWhatsapp",
+              "PlatformLayer5",
+              "PlatformMeshery"
+            ]
           },
           "handle": {
             "type": "string",
@@ -1627,25 +1789,6 @@ const MentionAliasSchema: Record<string, unknown> = {
             "x-go-type-skip-optional-pointer": true
           }
         }
-      },
-      "MentionAliasPlatform": {
-        "type": "string",
-        "description": "A platform whose messages can tag an entity: `linkedin`, `x`, `bluesky`, `reddit` or `slack`. A server refuses any other value with 400. A platform joins by adding a value here.\n",
-        "enum": [
-          "linkedin",
-          "x",
-          "bluesky",
-          "reddit",
-          "slack"
-        ],
-        "x-ts-const": "MentionAliasPlatforms",
-        "x-enum-varnames": [
-          "MentionAliasPlatformLinkedin",
-          "MentionAliasPlatformX",
-          "MentionAliasPlatformBluesky",
-          "MentionAliasPlatformReddit",
-          "MentionAliasPlatformSlack"
-        ]
       },
       "MentionAliasPage": {
         "type": "object",
@@ -1730,27 +1873,54 @@ const MentionAliasSchema: Record<string, unknown> = {
                   "x-order": 3
                 },
                 "platform": {
-                  "type": "string",
-                  "description": "A platform whose messages can tag an entity: `linkedin`, `x`, `bluesky`, `reddit` or `slack`. A server refuses any other value with 400. A platform joins by adding a value here.\n",
-                  "enum": [
-                    "linkedin",
-                    "x",
-                    "bluesky",
-                    "reddit",
-                    "slack"
-                  ],
-                  "x-ts-const": "MentionAliasPlatforms",
-                  "x-enum-varnames": [
-                    "MentionAliasPlatformLinkedin",
-                    "MentionAliasPlatformX",
-                    "MentionAliasPlatformBluesky",
-                    "MentionAliasPlatformReddit",
-                    "MentionAliasPlatformSlack"
-                  ],
+                  "x-go-type": "platformv1beta3.Platform",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/v1beta3/platform",
+                    "name": "platformv1beta3"
+                  },
+                  "description": "The platform this alias names the entity on.",
                   "x-oapi-codegen-extra-tags": {
                     "db": "platform"
                   },
-                  "x-order": 4
+                  "x-order": 4,
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "Platform Schema",
+                  "type": "string",
+                  "enum": [
+                    "linkedin",
+                    "x",
+                    "reddit",
+                    "hn",
+                    "slack",
+                    "bluesky",
+                    "github",
+                    "blog",
+                    "youtube",
+                    "tiktok",
+                    "instagram",
+                    "facebook",
+                    "whatsapp",
+                    "layer5",
+                    "meshery"
+                  ],
+                  "x-ts-const": "Platforms",
+                  "x-enum-varnames": [
+                    "PlatformLinkedin",
+                    "PlatformX",
+                    "PlatformReddit",
+                    "PlatformHn",
+                    "PlatformSlack",
+                    "PlatformBluesky",
+                    "PlatformGithub",
+                    "PlatformBlog",
+                    "PlatformYoutube",
+                    "PlatformTiktok",
+                    "PlatformInstagram",
+                    "PlatformFacebook",
+                    "PlatformWhatsapp",
+                    "PlatformLayer5",
+                    "PlatformMeshery"
+                  ]
                 },
                 "handle": {
                   "type": "string",
@@ -1821,22 +1991,49 @@ const MentionAliasSchema: Record<string, unknown> = {
             "pattern": "^[A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?$"
           },
           "platform": {
+            "x-go-type": "platformv1beta3.Platform",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/v1beta3/platform",
+              "name": "platformv1beta3"
+            },
+            "description": "The platform this alias names the entity on.",
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "title": "Platform Schema",
             "type": "string",
-            "description": "A platform whose messages can tag an entity: `linkedin`, `x`, `bluesky`, `reddit` or `slack`. A server refuses any other value with 400. A platform joins by adding a value here.\n",
             "enum": [
               "linkedin",
               "x",
-              "bluesky",
               "reddit",
-              "slack"
+              "hn",
+              "slack",
+              "bluesky",
+              "github",
+              "blog",
+              "youtube",
+              "tiktok",
+              "instagram",
+              "facebook",
+              "whatsapp",
+              "layer5",
+              "meshery"
             ],
-            "x-ts-const": "MentionAliasPlatforms",
+            "x-ts-const": "Platforms",
             "x-enum-varnames": [
-              "MentionAliasPlatformLinkedin",
-              "MentionAliasPlatformX",
-              "MentionAliasPlatformBluesky",
-              "MentionAliasPlatformReddit",
-              "MentionAliasPlatformSlack"
+              "PlatformLinkedin",
+              "PlatformX",
+              "PlatformReddit",
+              "PlatformHn",
+              "PlatformSlack",
+              "PlatformBluesky",
+              "PlatformGithub",
+              "PlatformBlog",
+              "PlatformYoutube",
+              "PlatformTiktok",
+              "PlatformInstagram",
+              "PlatformFacebook",
+              "PlatformWhatsapp",
+              "PlatformLayer5",
+              "PlatformMeshery"
             ]
           },
           "handle": {
@@ -1878,22 +2075,49 @@ const MentionAliasSchema: Record<string, unknown> = {
                   "pattern": "^[A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?$"
                 },
                 "platform": {
+                  "x-go-type": "platformv1beta3.Platform",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/v1beta3/platform",
+                    "name": "platformv1beta3"
+                  },
+                  "description": "The platform this alias names the entity on.",
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "Platform Schema",
                   "type": "string",
-                  "description": "A platform whose messages can tag an entity: `linkedin`, `x`, `bluesky`, `reddit` or `slack`. A server refuses any other value with 400. A platform joins by adding a value here.\n",
                   "enum": [
                     "linkedin",
                     "x",
-                    "bluesky",
                     "reddit",
-                    "slack"
+                    "hn",
+                    "slack",
+                    "bluesky",
+                    "github",
+                    "blog",
+                    "youtube",
+                    "tiktok",
+                    "instagram",
+                    "facebook",
+                    "whatsapp",
+                    "layer5",
+                    "meshery"
                   ],
-                  "x-ts-const": "MentionAliasPlatforms",
+                  "x-ts-const": "Platforms",
                   "x-enum-varnames": [
-                    "MentionAliasPlatformLinkedin",
-                    "MentionAliasPlatformX",
-                    "MentionAliasPlatformBluesky",
-                    "MentionAliasPlatformReddit",
-                    "MentionAliasPlatformSlack"
+                    "PlatformLinkedin",
+                    "PlatformX",
+                    "PlatformReddit",
+                    "PlatformHn",
+                    "PlatformSlack",
+                    "PlatformBluesky",
+                    "PlatformGithub",
+                    "PlatformBlog",
+                    "PlatformYoutube",
+                    "PlatformTiktok",
+                    "PlatformInstagram",
+                    "PlatformFacebook",
+                    "PlatformWhatsapp",
+                    "PlatformLayer5",
+                    "PlatformMeshery"
                   ]
                 },
                 "handle": {

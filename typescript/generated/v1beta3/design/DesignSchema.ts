@@ -335,7 +335,6 @@ const DesignSchema: Record<string, unknown> = {
                               "provider",
                               "email",
                               "firstName",
-                              "lastName",
                               "status",
                               "createdAt",
                               "updatedAt",
@@ -405,10 +404,10 @@ const DesignSchema: Record<string, unknown> = {
                               "lastName": {
                                 "type": "string",
                                 "maxLength": 300,
-                                "description": "User's last name",
+                                "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                                 "x-oapi-codegen-extra-tags": {
                                   "db": "last_name",
-                                  "json": "lastName"
+                                  "json": "lastName,omitempty"
                                 }
                               },
                               "avatarUrl": {
@@ -1610,7 +1609,6 @@ const DesignSchema: Record<string, unknown> = {
                         "provider",
                         "email",
                         "firstName",
-                        "lastName",
                         "status",
                         "createdAt",
                         "updatedAt",
@@ -1680,10 +1678,10 @@ const DesignSchema: Record<string, unknown> = {
                         "lastName": {
                           "type": "string",
                           "maxLength": 300,
-                          "description": "User's last name",
+                          "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                           "x-oapi-codegen-extra-tags": {
                             "db": "last_name",
-                            "json": "lastName"
+                            "json": "lastName,omitempty"
                           }
                         },
                         "avatarUrl": {
@@ -2796,7 +2794,6 @@ const DesignSchema: Record<string, unknown> = {
                         "provider",
                         "email",
                         "firstName",
-                        "lastName",
                         "status",
                         "createdAt",
                         "updatedAt",
@@ -2866,10 +2863,10 @@ const DesignSchema: Record<string, unknown> = {
                         "lastName": {
                           "type": "string",
                           "maxLength": 300,
-                          "description": "User's last name",
+                          "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                           "x-oapi-codegen-extra-tags": {
                             "db": "last_name",
-                            "json": "lastName"
+                            "json": "lastName,omitempty"
                           }
                         },
                         "avatarUrl": {
@@ -3968,7 +3965,6 @@ const DesignSchema: Record<string, unknown> = {
                         "provider",
                         "email",
                         "firstName",
-                        "lastName",
                         "status",
                         "createdAt",
                         "updatedAt",
@@ -4038,10 +4034,10 @@ const DesignSchema: Record<string, unknown> = {
                         "lastName": {
                           "type": "string",
                           "maxLength": 300,
-                          "description": "User's last name",
+                          "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                           "x-oapi-codegen-extra-tags": {
                             "db": "last_name",
-                            "json": "lastName"
+                            "json": "lastName,omitempty"
                           }
                         },
                         "avatarUrl": {
@@ -5228,7 +5224,6 @@ const DesignSchema: Record<string, unknown> = {
                         "provider",
                         "email",
                         "firstName",
-                        "lastName",
                         "status",
                         "createdAt",
                         "updatedAt",
@@ -5298,10 +5293,10 @@ const DesignSchema: Record<string, unknown> = {
                         "lastName": {
                           "type": "string",
                           "maxLength": 300,
-                          "description": "User's last name",
+                          "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                           "x-oapi-codegen-extra-tags": {
                             "db": "last_name",
-                            "json": "lastName"
+                            "json": "lastName,omitempty"
                           }
                         },
                         "avatarUrl": {
@@ -6611,7 +6606,6 @@ const DesignSchema: Record<string, unknown> = {
                         "provider",
                         "email",
                         "firstName",
-                        "lastName",
                         "status",
                         "createdAt",
                         "updatedAt",
@@ -6681,10 +6675,10 @@ const DesignSchema: Record<string, unknown> = {
                         "lastName": {
                           "type": "string",
                           "maxLength": 300,
-                          "description": "User's last name",
+                          "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                           "x-oapi-codegen-extra-tags": {
                             "db": "last_name",
-                            "json": "lastName"
+                            "json": "lastName,omitempty"
                           }
                         },
                         "avatarUrl": {
@@ -7999,7 +7993,6 @@ const DesignSchema: Record<string, unknown> = {
                           "provider",
                           "email",
                           "firstName",
-                          "lastName",
                           "status",
                           "createdAt",
                           "updatedAt",
@@ -8069,10 +8062,10 @@ const DesignSchema: Record<string, unknown> = {
                           "lastName": {
                             "type": "string",
                             "maxLength": 300,
-                            "description": "User's last name",
+                            "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                             "x-oapi-codegen-extra-tags": {
                               "db": "last_name",
-                              "json": "lastName"
+                              "json": "lastName,omitempty"
                             }
                           },
                           "avatarUrl": {
@@ -9127,7 +9120,6 @@ const DesignSchema: Record<string, unknown> = {
                               "provider",
                               "email",
                               "firstName",
-                              "lastName",
                               "status",
                               "createdAt",
                               "updatedAt",
@@ -9197,10 +9189,10 @@ const DesignSchema: Record<string, unknown> = {
                               "lastName": {
                                 "type": "string",
                                 "maxLength": 300,
-                                "description": "User's last name",
+                                "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                                 "x-oapi-codegen-extra-tags": {
                                   "db": "last_name",
-                                  "json": "lastName"
+                                  "json": "lastName,omitempty"
                                 }
                               },
                               "avatarUrl": {
@@ -10324,7 +10316,6 @@ const DesignSchema: Record<string, unknown> = {
                               "provider",
                               "email",
                               "firstName",
-                              "lastName",
                               "status",
                               "createdAt",
                               "updatedAt",
@@ -10394,10 +10385,10 @@ const DesignSchema: Record<string, unknown> = {
                               "lastName": {
                                 "type": "string",
                                 "maxLength": 300,
-                                "description": "User's last name",
+                                "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                                 "x-oapi-codegen-extra-tags": {
                                   "db": "last_name",
-                                  "json": "lastName"
+                                  "json": "lastName,omitempty"
                                 }
                               },
                               "avatarUrl": {
@@ -12527,7 +12518,6 @@ const DesignSchema: Record<string, unknown> = {
                               "provider",
                               "email",
                               "firstName",
-                              "lastName",
                               "status",
                               "createdAt",
                               "updatedAt",
@@ -12597,10 +12587,10 @@ const DesignSchema: Record<string, unknown> = {
                               "lastName": {
                                 "type": "string",
                                 "maxLength": 300,
-                                "description": "User's last name",
+                                "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                                 "x-oapi-codegen-extra-tags": {
                                   "db": "last_name",
-                                  "json": "lastName"
+                                  "json": "lastName,omitempty"
                                 }
                               },
                               "avatarUrl": {
@@ -13803,7 +13793,6 @@ const DesignSchema: Record<string, unknown> = {
                         "provider",
                         "email",
                         "firstName",
-                        "lastName",
                         "status",
                         "createdAt",
                         "updatedAt",
@@ -13873,10 +13862,10 @@ const DesignSchema: Record<string, unknown> = {
                         "lastName": {
                           "type": "string",
                           "maxLength": 300,
-                          "description": "User's last name",
+                          "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                           "x-oapi-codegen-extra-tags": {
                             "db": "last_name",
-                            "json": "lastName"
+                            "json": "lastName,omitempty"
                           }
                         },
                         "avatarUrl": {
@@ -14781,7 +14770,6 @@ const DesignSchema: Record<string, unknown> = {
                         "provider",
                         "email",
                         "firstName",
-                        "lastName",
                         "status",
                         "createdAt",
                         "updatedAt",
@@ -14851,10 +14839,10 @@ const DesignSchema: Record<string, unknown> = {
                         "lastName": {
                           "type": "string",
                           "maxLength": 300,
-                          "description": "User's last name",
+                          "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                           "x-oapi-codegen-extra-tags": {
                             "db": "last_name",
-                            "json": "lastName"
+                            "json": "lastName,omitempty"
                           }
                         },
                         "avatarUrl": {
@@ -16316,7 +16304,6 @@ const DesignSchema: Record<string, unknown> = {
                               "provider",
                               "email",
                               "firstName",
-                              "lastName",
                               "status",
                               "createdAt",
                               "updatedAt",
@@ -16386,10 +16373,10 @@ const DesignSchema: Record<string, unknown> = {
                               "lastName": {
                                 "type": "string",
                                 "maxLength": 300,
-                                "description": "User's last name",
+                                "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                                 "x-oapi-codegen-extra-tags": {
                                   "db": "last_name",
-                                  "json": "lastName"
+                                  "json": "lastName,omitempty"
                                 }
                               },
                               "avatarUrl": {
@@ -22824,7 +22811,6 @@ const DesignSchema: Record<string, unknown> = {
               "provider",
               "email",
               "firstName",
-              "lastName",
               "status",
               "createdAt",
               "updatedAt",
@@ -22894,10 +22880,10 @@ const DesignSchema: Record<string, unknown> = {
               "lastName": {
                 "type": "string",
                 "maxLength": 300,
-                "description": "User's last name",
+                "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                 "x-oapi-codegen-extra-tags": {
                   "db": "last_name",
-                  "json": "lastName"
+                  "json": "lastName,omitempty"
                 }
               },
               "avatarUrl": {
@@ -23868,7 +23854,6 @@ const DesignSchema: Record<string, unknown> = {
                     "provider",
                     "email",
                     "firstName",
-                    "lastName",
                     "status",
                     "createdAt",
                     "updatedAt",
@@ -23938,10 +23923,10 @@ const DesignSchema: Record<string, unknown> = {
                     "lastName": {
                       "type": "string",
                       "maxLength": 300,
-                      "description": "User's last name",
+                      "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                       "x-oapi-codegen-extra-tags": {
                         "db": "last_name",
-                        "json": "lastName"
+                        "json": "lastName,omitempty"
                       }
                     },
                     "avatarUrl": {
@@ -25577,7 +25562,6 @@ const DesignSchema: Record<string, unknown> = {
                     "provider",
                     "email",
                     "firstName",
-                    "lastName",
                     "status",
                     "createdAt",
                     "updatedAt",
@@ -25647,10 +25631,10 @@ const DesignSchema: Record<string, unknown> = {
                     "lastName": {
                       "type": "string",
                       "maxLength": 300,
-                      "description": "User's last name",
+                      "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                       "x-oapi-codegen-extra-tags": {
                         "db": "last_name",
-                        "json": "lastName"
+                        "json": "lastName,omitempty"
                       }
                     },
                     "avatarUrl": {
@@ -27145,7 +27129,6 @@ const DesignSchema: Record<string, unknown> = {
                     "provider",
                     "email",
                     "firstName",
-                    "lastName",
                     "status",
                     "createdAt",
                     "updatedAt",
@@ -27215,10 +27198,10 @@ const DesignSchema: Record<string, unknown> = {
                     "lastName": {
                       "type": "string",
                       "maxLength": 300,
-                      "description": "User's last name",
+                      "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                       "x-oapi-codegen-extra-tags": {
                         "db": "last_name",
-                        "json": "lastName"
+                        "json": "lastName,omitempty"
                       }
                     },
                     "avatarUrl": {
@@ -28387,7 +28370,6 @@ const DesignSchema: Record<string, unknown> = {
               "provider",
               "email",
               "firstName",
-              "lastName",
               "status",
               "createdAt",
               "updatedAt",
@@ -28457,10 +28439,10 @@ const DesignSchema: Record<string, unknown> = {
               "lastName": {
                 "type": "string",
                 "maxLength": 300,
-                "description": "User's last name",
+                "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                 "x-oapi-codegen-extra-tags": {
                   "db": "last_name",
-                  "json": "lastName"
+                  "json": "lastName,omitempty"
                 }
               },
               "avatarUrl": {
@@ -29301,7 +29283,6 @@ const DesignSchema: Record<string, unknown> = {
                     "provider",
                     "email",
                     "firstName",
-                    "lastName",
                     "status",
                     "createdAt",
                     "updatedAt",
@@ -29371,10 +29352,10 @@ const DesignSchema: Record<string, unknown> = {
                     "lastName": {
                       "type": "string",
                       "maxLength": 300,
-                      "description": "User's last name",
+                      "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                       "x-oapi-codegen-extra-tags": {
                         "db": "last_name",
-                        "json": "lastName"
+                        "json": "lastName,omitempty"
                       }
                     },
                     "avatarUrl": {

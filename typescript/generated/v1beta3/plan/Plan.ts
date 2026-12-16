@@ -37,16 +37,20 @@ export interface paths {
          *     unlimited), two subscriptions granting the same feature keep the
          *     larger quantity, and a cap quantity of 999999999999 means no cap
          *     (`limit` null). `publishApprovalRequired` is the answer the content
-         *     item writes use for an AI app's write under an inherited approval
-         *     policy (docs/content-item-contract.md, two gates): true exactly when
-         *     the plan has publish approval. The daily AI app cap and the pending
-         *     media caps are the server's own, the same values the writes enforce,
-         *     and are answered with the caller's current usage:
-         *     `aiAppDailyItems.used` counts the organization's content items
-         *     created by an OAuth client since 00:00 UTC (deleted ones included),
-         *     `mediaPendingPerPerson.used` the caller's `pending` media assets in
-         *     the organization, and `mediaPendingPerClient.used` those of the
-         *     calling OAuth client (null when the token carries no OAuth client).
+         *     item writes use under an inherited approval policy for a writer
+         *     without Decide Content Item Approvals (docs/content-item-contract.md,
+         *     two gates): true exactly when the plan has publish approval, whatever
+         *     the caller's key (it is not computed per caller). A caller holding
+         *     that key is not held under an inherited policy, but an explicit
+         *     `approvalPolicy` of `required` still holds it. The
+         *     daily content item limit and the pending media limit are plan
+         *     quantities (`ContentItemsPerDay`, `PendingMediaUploadsPerMember`),
+         *     the same values the writes enforce, and are answered with the
+         *     caller's current usage: `contentItemsPerDay.used` counts every
+         *     content item the organization created since 00:00 UTC (deleted ones
+         *     included, whoever made them), and `mediaPendingPerMember.used` the
+         *     calling member's `pending` media assets in the organization,
+         *     whichever caller started them.
          *     An `X-Current-Orgid` that is not a UUID answers 400.
          */
         get: operations["getEntitlementSummary"];
@@ -178,12 +182,12 @@ export interface components {
                 status: "active" | "trialing";
             } | null;
             /** @description The platforms the plan lets the organization publish to. Empty when no subscription entitles it. */
-            platforms: ("linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog")[];
+            platforms: ("linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog" | "youtube" | "tiktok" | "instagram" | "facebook" | "whatsapp" | "layer5" | "meshery")[];
             /** @description Whether the plan lets the organization publish through browser automation. */
             browserAutomation: boolean;
             /** @description Whether the plan lets the organization run scheduled publishes. */
             scheduler: boolean;
-            /** @description Whether the plan has publish approval, so a write by an AI app under an inherited approval policy lands held, with a pending request a person decides in the app. False until a plan grants publish approval. */
+            /** @description Whether the plan has publish approval, so a content item written under an inherited approval policy by a writer without Decide Content Item Approvals lands held, with a pending request a person decides in the app. A plan fact only, not accounting for the caller's key, so a caller holding Decide Content Item Approvals can read true and still not be held under an inherited policy, while an explicit approvalPolicy of required still holds it. False until a plan grants publish approval. */
             publishApprovalRequired: boolean;
             /** @description A cap and how much of it is in use. */
             profiles: {
@@ -194,8 +198,8 @@ export interface components {
             };
             /** @description Computers each seat may publish from; null when the plan sets no cap, 0 when it grants none. */
             devicesPerSeat: number | null;
-            /** @description A per-UTC-day cap, how much of it is used today, and when the count resets. */
-            aiAppDailyItems: {
+            /** @description The plan's `ContentItemsPerDay` quantity, how many content items the organization created since 00:00 UTC today (deleted ones included, whoever made them) and when the count resets. */
+            contentItemsPerDay: {
                 /** @description The cap per UTC day; null when there is no cap. */
                 limit: number | null;
                 /** @description How much was used since 00:00 UTC today. */
@@ -206,20 +210,13 @@ export interface components {
                  */
                 resetsAt: string;
             };
-            /** @description A cap and how much of it is in use. */
-            mediaPendingPerPerson: {
+            /** @description The plan's `PendingMediaUploadsPerMember` quantity, and how many unfinished (`pending`) media uploads the calling member holds in the organization, whichever caller started them. */
+            mediaPendingPerMember: {
                 /** @description The cap; null when there is no cap, 0 when nothing is granted. */
                 limit: number | null;
                 /** @description How much is in use now. It can exceed `limit` when the cap was lowered. */
                 used: number;
             };
-            /** @description The cap on unfinished (`pending`) media uploads one AI app may hold in the organization for the caller, and how many it holds. Null when the call does not come from an AI app. */
-            mediaPendingPerClient: {
-                /** @description The cap; null when there is no cap, 0 when nothing is granted. */
-                limit: number | null;
-                /** @description How much is in use now. It can exceed `limit` when the cap was lowered. */
-                used: number;
-            } | null;
         };
         /** @description The plan that entitles the organization; null when no active or trialing subscription does. */
         EntitlementPlan: {
@@ -236,11 +233,6 @@ export interface components {
              */
             status: "active" | "trialing";
         } | null;
-        /**
-         * @description A platform a plan can grant publishing to, spelled as a content item's `data.platform`.
-         * @enum {string}
-         */
-        EntitlementPlatform: "linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog";
         /** @description A cap and how much of it is in use. */
         EntitlementUsage: {
             /** @description The cap; null when there is no cap, 0 when nothing is granted. */
@@ -517,12 +509,12 @@ export interface operations {
                             status: "active" | "trialing";
                         } | null;
                         /** @description The platforms the plan lets the organization publish to. Empty when no subscription entitles it. */
-                        platforms: ("linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog")[];
+                        platforms: ("linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog" | "youtube" | "tiktok" | "instagram" | "facebook" | "whatsapp" | "layer5" | "meshery")[];
                         /** @description Whether the plan lets the organization publish through browser automation. */
                         browserAutomation: boolean;
                         /** @description Whether the plan lets the organization run scheduled publishes. */
                         scheduler: boolean;
-                        /** @description Whether the plan has publish approval, so a write by an AI app under an inherited approval policy lands held, with a pending request a person decides in the app. False until a plan grants publish approval. */
+                        /** @description Whether the plan has publish approval, so a content item written under an inherited approval policy by a writer without Decide Content Item Approvals lands held, with a pending request a person decides in the app. A plan fact only, not accounting for the caller's key, so a caller holding Decide Content Item Approvals can read true and still not be held under an inherited policy, while an explicit approvalPolicy of required still holds it. False until a plan grants publish approval. */
                         publishApprovalRequired: boolean;
                         /** @description A cap and how much of it is in use. */
                         profiles: {
@@ -533,8 +525,8 @@ export interface operations {
                         };
                         /** @description Computers each seat may publish from; null when the plan sets no cap, 0 when it grants none. */
                         devicesPerSeat: number | null;
-                        /** @description A per-UTC-day cap, how much of it is used today, and when the count resets. */
-                        aiAppDailyItems: {
+                        /** @description The plan's `ContentItemsPerDay` quantity, how many content items the organization created since 00:00 UTC today (deleted ones included, whoever made them) and when the count resets. */
+                        contentItemsPerDay: {
                             /** @description The cap per UTC day; null when there is no cap. */
                             limit: number | null;
                             /** @description How much was used since 00:00 UTC today. */
@@ -545,20 +537,13 @@ export interface operations {
                              */
                             resetsAt: string;
                         };
-                        /** @description A cap and how much of it is in use. */
-                        mediaPendingPerPerson: {
+                        /** @description The plan's `PendingMediaUploadsPerMember` quantity, and how many unfinished (`pending`) media uploads the calling member holds in the organization, whichever caller started them. */
+                        mediaPendingPerMember: {
                             /** @description The cap; null when there is no cap, 0 when nothing is granted. */
                             limit: number | null;
                             /** @description How much is in use now. It can exceed `limit` when the cap was lowered. */
                             used: number;
                         };
-                        /** @description The cap on unfinished (`pending`) media uploads one AI app may hold in the organization for the caller, and how many it holds. Null when the call does not come from an AI app. */
-                        mediaPendingPerClient: {
-                            /** @description The cap; null when there is no cap, 0 when nothing is granted. */
-                            limit: number | null;
-                            /** @description How much is in use now. It can exceed `limit` when the cap was lowered. */
-                            used: number;
-                        } | null;
                     };
                 };
             };

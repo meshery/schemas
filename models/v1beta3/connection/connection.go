@@ -4,10 +4,13 @@
 package connection
 
 import (
+	"encoding/json"
+	"fmt"
 	"time"
 
 	"github.com/gofrs/uuid"
 	"github.com/meshery/schemas/models/core"
+	additionalprops "github.com/meshery/schemas/models/internal/additionalprops"
 	modelv1beta1 "github.com/meshery/schemas/models/v1beta1/model"
 	environmentv1beta3 "github.com/meshery/schemas/models/v1beta3/environment"
 )
@@ -75,22 +78,6 @@ const (
 	CoreKindKubernetes CoreKind = "kubernetes"
 	CoreKindMeshery    CoreKind = "meshery"
 	CoreKindPrometheus CoreKind = "prometheus"
-)
-
-// Defines values for DestinationKind.
-const (
-	DestinationKindBlog      DestinationKind = "blog"
-	DestinationKindBluesky   DestinationKind = "bluesky"
-	DestinationKindFacebook  DestinationKind = "facebook"
-	DestinationKindGithub    DestinationKind = "github"
-	DestinationKindHn        DestinationKind = "hn"
-	DestinationKindInstagram DestinationKind = "instagram"
-	DestinationKindLinkedin  DestinationKind = "linkedin"
-	DestinationKindReddit    DestinationKind = "reddit"
-	DestinationKindSlack     DestinationKind = "slack"
-	DestinationKindTiktok    DestinationKind = "tiktok"
-	DestinationKindX         DestinationKind = "x"
-	DestinationKindYoutube   DestinationKind = "youtube"
 )
 
 // Defines values for GDriveCallbackError.
@@ -650,6 +637,9 @@ type DesktopConnectionMetadata struct {
 	TokenId *uuid.UUID `json:"tokenId,omitempty" yaml:"tokenId,omitempty"`
 }
 
+// DesktopInstallationId Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.
+type DesktopInstallationId = string
+
 // DesktopPlatformSessions The report stored for one desktop install.
 type DesktopPlatformSessions struct {
 	// InstallationId Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.
@@ -662,8 +652,25 @@ type DesktopPlatformSessions struct {
 	Sessions PlatformSessionList `json:"sessions" yaml:"sessions"`
 }
 
-// DestinationKind A connection kind that names a publishing destination. A connection of this kind carries the destination's absolute https URL in `metadata.url` and references its secret through `credentialId`. The `kind` field itself remains an open-ended string.
-type DestinationKind string
+// DestinationConnectionMetadata The known keys of `metadata` on a publishing-destination connection
+// (a connection whose kind is a Platform value). `url` is the public
+// URL of the target (profile, page, channel, repository, blog), an
+// absolute https URL. `userId` is the platform's durable identifier
+// for the account when known (a LinkedIn member URN, an X user id, a
+// Reddit id, a Bluesky DID, a GitHub numeric id, or the equivalent on
+// another destination), not an organization member id. A reader that
+// has both prefers `userId` over the handle taken from `url`, so a
+// renamed handle still names the same account. Other keys may be
+// present. The secret stays in the credential named by `credentialId`
+// and never appears here.
+type DestinationConnectionMetadata struct {
+	// Url Absolute https URL of the destination account page, channel, repository or blog.
+	Url *string `json:"url,omitempty" yaml:"url,omitempty"`
+
+	// UserId The platform's durable identifier for the account this connection is for, when known. Always a string, even when the platform writes the identifier as a number. Absent until it is first observed; once recorded it is the account the connection is for.
+	UserId               *string                `json:"userId,omitempty" yaml:"userId,omitempty"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
+}
 
 // GDriveCallbackError Reason on `/connect/gdrive?gdriveError=<reason>` when a Google Drive authorization attempt does not store a connection.
 type GDriveCallbackError string
@@ -929,8 +936,7 @@ type GdriveScope = string
 type GdriveState = string
 
 // InstallationId Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.
-// InstallationId defines model for installationId.
-type InstallationId = string
+type InstallationId = DesktopInstallationId
 
 // MesheryServerId defines model for mesheryServerId.
 type MesheryServerId = uuid.UUID
@@ -961,3 +967,92 @@ type CoreMeshkitError429 = core.MeshkitError
 
 // CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
 type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError
+
+// Getter for additional properties for DestinationConnectionMetadata. Returns the specified
+// element and whether it was found
+func (a DestinationConnectionMetadata) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for DestinationConnectionMetadata
+func (a *DestinationConnectionMetadata) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for DestinationConnectionMetadata to handle AdditionalProperties
+func (a *DestinationConnectionMetadata) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["url"]; found {
+		err = json.Unmarshal(raw, &a.Url)
+		if err != nil {
+			return fmt.Errorf("error reading 'url': %w", err)
+		}
+		delete(object, "url")
+	}
+
+	if raw, found := object["userId"]; found {
+		err = json.Unmarshal(raw, &a.UserId)
+		if err != nil {
+			return fmt.Errorf("error reading 'userId': %w", err)
+		}
+		delete(object, "userId")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for DestinationConnectionMetadata to handle AdditionalProperties
+func (a DestinationConnectionMetadata) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Url != nil {
+		object["url"], err = json.Marshal(a.Url)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'url': %w", err)
+		}
+	}
+
+	if a.UserId != nil {
+		object["userId"], err = json.Marshal(a.UserId)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'userId': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a DestinationConnectionMetadata) MarshalYAML() (interface{}, error) {
+	type yamlFields DestinationConnectionMetadata
+	return additionalprops.MarshalYAML(yamlFields(a))
+}

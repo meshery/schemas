@@ -152,27 +152,34 @@ func TestListRunsScopeParameter(t *testing.T) {
 	}
 }
 
-// The summary's platforms are exactly the platforms a plan feature can grant
-// (FeatureName's platform capabilities), spelled as a content item's
-// data.platform, so a model can compare the two directly.
-func TestEntitlementPlatformsMatchThePlatformFeatures(t *testing.T) {
+// The summary's platforms are Platform values, spelled as a content item's
+// data.platform, and every platform a plan feature can grant is one of them.
+func TestEntitlementPlatformsCoverThePlatformFeatures(t *testing.T) {
 	root := repoRootDir(t)
 	features := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta1/feature/api.yml"))
 	spelling := map[string]string{"HackerNews": "hn"}
-	var want []string
+	shared := map[string]bool{}
+	for _, v := range enumStrings(t, loadYAMLMap(t, "schemas/constructs/v1beta3/platform/platform.yaml"), "Platform") {
+		shared[v] = true
+	}
 	for _, name := range anyStrings(mustLookup(t, features, "components", "schemas", "FeatureName", "enum")) {
 		const prefix = "BlowhornPlatform"
-		if rest, ok := strings.CutPrefix(name, prefix); ok {
-			if s, ok := spelling[rest]; ok {
-				want = append(want, s)
-			} else {
-				want = append(want, strings.ToLower(rest))
-			}
+		rest, ok := strings.CutPrefix(name, prefix)
+		if !ok {
+			continue
+		}
+		platform, ok := spelling[rest]
+		if !ok {
+			platform = strings.ToLower(rest)
+		}
+		if !shared[platform] {
+			t.Errorf("feature %s grants platform %q, which is not a Platform value", name, platform)
 		}
 	}
 	plan := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta3/plan/api.yml"))
-	if got := anyStrings(mustLookup(t, plan, "components", "schemas", "EntitlementPlatform", "enum")); !reflect.DeepEqual(got, want) {
-		t.Errorf("EntitlementPlatform enum = %v, want the platform features %v", got, want)
+	items := mustLookup(t, plan, "components", "schemas", "EntitlementSummary", "properties", "platforms", "items", "$ref")
+	if items != platformComponentRef {
+		t.Errorf("EntitlementSummary.platforms items $ref = %v, want %s", items, platformComponentRef)
 	}
 }
 
@@ -235,7 +242,7 @@ var analyticsExamples = []analyticsExample{
 	},
 	{
 		spec: "schemas/constructs/v1beta3/run_record/api.yml", schema: "RunRecordPage",
-		valid: `{"runs":[{"organizationId":"11111111-1111-4111-8111-111111111111","version":1,"ts":"2026-12-01T09:30:00Z","kind":"run","runId":"r-20261201-093000-1234","command":"post","profile":"alice","platform":"linkedin","source":"scheduler","scheduleRow":7,"dryRun":false,"status":"failed","exitCode":1,"durationS":12.5,"counts":{"attempted":1,"confirmed":0,"skipped":0,"failed":1,"unconfirmed":0},"error":"composer did not open","logPath":null,"host":"studio-mac"}],"nextCursor":null}`,
+		valid: `{"runs":[{"organizationId":"11111111-1111-4111-8111-111111111111","version":1,"ts":"2026-12-01T09:30:00Z","kind":"run","runId":"r-20261201-093000-1234","command":"post","profile":"alice","platform":"linkedin","source":"scheduler","scheduleRow":7,"dryRun":false,"status":"ok","exitCode":0,"durationS":12.5,"counts":{"attempted":1,"confirmed":0,"skipped":1,"failed":0,"unconfirmed":0},"error":null,"logPath":null,"host":"studio-mac","note":"Sent 0: Kanvas has no invite credits right now (LinkedIn refills December 1, 2026)."}],"nextCursor":null}`,
 		breaks: map[string]func(map[string]any){
 			"unknown status":  func(b map[string]any) { firstRow(b, "runs")["status"] = "partial" },
 			"unknown kind":    func(b map[string]any) { firstRow(b, "runs")["kind"] = "job" },
@@ -244,6 +251,8 @@ var analyticsExamples = []analyticsExample{
 			"missing run id":  func(b map[string]any) { delete(firstRow(b, "runs"), "runId") },
 			"snake_case key":  func(b map[string]any) { firstRow(b, "runs")["run_id"] = "r" },
 			"freshness field": func(b map[string]any) { b["latestReadingAt"] = nil },
+			"note not text":   func(b map[string]any) { firstRow(b, "runs")["note"] = 7 },
+			"note too long":   func(b map[string]any) { firstRow(b, "runs")["note"] = strings.Repeat("n", 4097) },
 		},
 	},
 	{
@@ -261,13 +270,13 @@ var analyticsExamples = []analyticsExample{
 	},
 	{
 		spec: "schemas/constructs/v1beta3/plan/api.yml", schema: "EntitlementSummary",
-		valid: `{"organizationId":"11111111-1111-4111-8111-111111111111","plan":{"id":"22222222-2222-4222-8222-222222222222","name":"Solo","status":"trialing"},"platforms":["linkedin","x","bluesky"],"browserAutomation":true,"scheduler":true,"publishApprovalRequired":false,"profiles":{"limit":5,"used":2},"devicesPerSeat":2,"aiAppDailyItems":{"limit":100,"used":7,"resetsAt":"2026-12-02T00:00:00Z"},"mediaPendingPerPerson":{"limit":25,"used":0},"mediaPendingPerClient":{"limit":10,"used":1}}`,
+		valid: `{"organizationId":"11111111-1111-4111-8111-111111111111","plan":{"id":"22222222-2222-4222-8222-222222222222","name":"Solo","status":"trialing"},"platforms":["linkedin","x","bluesky"],"browserAutomation":true,"scheduler":true,"publishApprovalRequired":false,"profiles":{"limit":5,"used":2},"devicesPerSeat":2,"contentItemsPerDay":{"limit":100,"used":7,"resetsAt":"2026-12-02T00:00:00Z"},"mediaPendingPerMember":{"limit":25,"used":1}}`,
 		breaks: map[string]func(map[string]any){
 			"unknown platform":      func(b map[string]any) { b["platforms"] = []any{"myspace"} },
 			"negative usage":        func(b map[string]any) { b["profiles"].(map[string]any)["used"] = -1 },
 			"canceled subscription": func(b map[string]any) { b["plan"].(map[string]any)["status"] = "canceled" },
 			"missing approval":      func(b map[string]any) { delete(b, "publishApprovalRequired") },
-			"missing reset":         func(b map[string]any) { delete(b["aiAppDailyItems"].(map[string]any), "resetsAt") },
+			"missing reset":         func(b map[string]any) { delete(b["contentItemsPerDay"].(map[string]any), "resetsAt") },
 			"unknown field":         func(b map[string]any) { b["seats"] = 3 },
 		},
 	},
@@ -301,10 +310,9 @@ func TestAnalyticsExamplePayloads(t *testing.T) {
 		})
 	}
 
-	// Edge cases a server answers: no entitling subscription, no cap, a call
-	// that is not from an AI app.
+	// Edge case a server answers: no entitling subscription, so every limit is 0.
 	summary := schemaOf(t, loadSpec(t, "schemas/constructs/v1beta3/plan/api.yml"), "EntitlementSummary")
-	none := decodeExample(t, `{"organizationId":"11111111-1111-4111-8111-111111111111","plan":null,"platforms":[],"browserAutomation":false,"scheduler":false,"publishApprovalRequired":false,"profiles":{"limit":0,"used":1},"devicesPerSeat":null,"aiAppDailyItems":{"limit":null,"used":0,"resetsAt":"2026-12-02T00:00:00Z"},"mediaPendingPerPerson":{"limit":null,"used":0},"mediaPendingPerClient":null}`)
+	none := decodeExample(t, `{"organizationId":"11111111-1111-4111-8111-111111111111","plan":null,"platforms":[],"browserAutomation":false,"scheduler":false,"publishApprovalRequired":false,"profiles":{"limit":0,"used":1},"devicesPerSeat":0,"contentItemsPerDay":{"limit":0,"used":0,"resetsAt":"2026-12-02T00:00:00Z"},"mediaPendingPerMember":{"limit":0,"used":0}}`)
 	if err := summary.VisitJSON(none); err != nil {
 		t.Errorf("summary with no subscription refused: %v", err)
 	}

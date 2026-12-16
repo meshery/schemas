@@ -125,7 +125,7 @@ type MediaAsset struct {
 	// DeletedAt Timestamp when the media asset was deleted. A deleted asset is never returned by the API.
 	DeletedAt *core.NullTime `db:"deleted_at" json:"deletedAt,omitempty" yaml:"deletedAt,omitempty"`
 
-	// CreatedByClient OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. A provider counts an app's `pending` assets by it.
+	// CreatedByClient OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.
 	CreatedByClient *string `db:"created_by_client" json:"createdByClient,omitempty" yaml:"createdByClient,omitempty"`
 }
 

@@ -195,9 +195,17 @@ Generates Go structs from the bundled OpenAPI specifications.
 
 **What it does:**
 1. Reads bundled OpenAPI JSON files from `_openapi_build/constructs/`
-2. Generates Go structs with JSON and YAML struct tags using `oapi-codegen`
-3. Outputs Go files to `models/<version>/<package>/`
-4. Runs `gofmt -w` (via `lib/gofmt.js`) on every file it emits, as the final
+2. Generates Go structs with JSON and YAML struct tags using `oapi-codegen`.
+   An `AdditionalProperties` map is tagged `yaml:",inline"` and its struct gets
+   a `MarshalYAML`, so YAML keeps undeclared keys as the generated JSON methods
+   do (see [`additionalProperties` in JSON and YAML](../docs/schema-authoring-reference.md#additionalproperties-in-json-and-yaml))
+3. Names the Go alias of every parameter that `$ref`s another package after the
+   construct's own parameter: `pagesize` from `core` is `Pagesize`, not
+   `CorePagesize`. Only that package's alias is renamed, so a construct's own
+   `FeedPagesize` stays as it is. A shared parameter with no generated alias
+   fails the run
+4. Outputs Go files to `models/<version>/<package>/`
+5. Runs `gofmt -w` (via `lib/gofmt.js`) on every file it emits, as the final
    step, so generated Go is gofmt-clean as generated
 
 **Usage:**
@@ -389,8 +397,9 @@ go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@latest
 | `make build` | Run full build pipeline (validate → bundle → generate → test) |
 | `make validate-schemas` | Run the Go schema validator |
 | `make bundle-openapi` | Bundle and merge OpenAPI specs |
-| `make generate-golang` | Generate Go code (auto-runs bundle, then `test-gofmt`) |
+| `make generate-golang` | Generate Go code (auto-runs bundle, then `test-gofmt` and `test-generate-golang`) |
 | `make test-gofmt` | Run the `lib/gofmt.js` regression tests |
+| `make test-generate-golang` | Run the Go generator regression tests |
 | `make generate-rtk` | Generate RTK Query clients (auto-runs bundle) |
 | `make generate-ts` | Generate TypeScript types and schema exports |
 | `make setup` | Install all dependencies |

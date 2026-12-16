@@ -299,7 +299,7 @@ Two consequences for authoring:
 
 ## Per-Property Validation Constraints
 
-The schema validator (`validation/` Go package, invoked via `go run ./cmd/validate-schemas`) enforces per-property constraints as advisory rules (Rules 37–42). These do not block CI but are reported on `--warn` runs and should be resolved in new schemas.
+The schema validator (`validation/` Go package, invoked via `go run ./cmd/validate-schemas`) enforces per-property constraints as design advisory rules (Rules 37–42). Resolve them in new schemas. See [Advisory baseline](schema-tooling.md#advisory-baseline) for how advisory reports and the CI gate handle them.
 
 | Rule | What it checks |
 |---|---|
@@ -324,6 +324,35 @@ billing_id:
 ```
 
 The annotation is self-documenting: the exemption lives with the schema property where the domain knowledge is, not in a hardcoded allowlist. Use it only for properties that genuinely hold non-UUID external identifiers.
+
+## Operation and Parameter Documentation
+
+Alongside the per-property rules, the validator enforces two advisory documentation rules on operations and parameters. Like Rules 37-42 they are advisory by default and blocking under `--strict-consistency`.
+
+| Rule | What it checks |
+|---|---|
+| 50 | Every operation has a `summary` or a `description` |
+| 51 | Every `path`, `query`, and `header` parameter has a `description` |
+
+Rule 51 checks each parameter definition once per file. Inline parameters are checked where they are declared and shared ones at their definition under `components.parameters`, so a local `$ref` to one of those entries is not re-checked at the use site. Any other `$ref` is checked through the resolved parameter: an external one (`../core/api.yml#/components/parameters/page`), because only the latest version of each construct is audited and the referenced definition may not be checked anywhere else, and a local one whose target is not among this file's `components.parameters`. Repeated uses of one definition are reported once. `cookie` parameters are out of scope.
+
+```yaml
+paths:
+  /api/identity/tokens:
+    get:
+      summary: Get tokens
+      description: Retrieves tokens associated with the authenticated user.
+      parameters:
+      - $ref: '#/components/parameters/page'
+components:
+  parameters:
+    page:
+      name: page
+      in: query
+      description: Page number to retrieve.
+      schema:
+        type: integer
+```
 
 ## Canonical RJSF form schemas
 
@@ -454,6 +483,114 @@ Hash a fixed list of identity fields instead. Model definitions do this through
 see [`model-identity-contract.md`](model-identity-contract.md).
 
 Use `x-generate-db-helpers: true` on a schema component to auto-generate `Scan`/`Value` SQL driver methods for types stored as JSON blobs in a single DB column. Do NOT use this for types mapped to full DB tables.
+
+## Reading keys an earlier version spelled differently
+
+A version bump that recases a property changes the key it writes, but
+documents written under the older version stay stored with the older key. When
+those documents are decoded into the newer type, the generated decoder ignores
+the older key and the value is lost on the next save. Where a newer type is
+embedded in a stored document, give it hand-written decoders that also read the
+older keys. Encoding is not changed: the generated struct tags decide every key
+that is written, so a document read with an older key is saved with the current
+one.
+
+The design component is the case today. Designs embed each component's model,
+and the component moved from the v1beta1 model and v1beta1 connection to the
+v1beta2 model with a v1beta3 connection as its registrant. Stored designs, and
+designs sent by releases still on the older types, use the older keys. These
+decoders read them:
+
+| Type | Helper file | Older key | Current key |
+|---|---|---|---|
+| v1beta2 `ModelDefinition` | `models/v1beta2/model/model_legacy_keys_helper.go` | `connection_id` | `registrantId` |
+| | | `components_count`, `relationships_count` | `componentsCount`, `relationshipsCount` |
+| | | `created_at`, `updated_at` | `createdAt`, `updatedAt` |
+| v1beta3 `Connection` | `models/v1beta3/connection/connection_legacy_keys_helper.go` | `user_id` | `owner` |
+| | | `created_at`, `updated_at`, `deleted_at` | `createdAt`, `updatedAt`, `deletedAt` |
+| | | `sub_type`, `credential_id` | `subType`, `credentialId` |
+| v1beta3 `Environment`, as a `Connection`'s `environments` | `models/v1beta3/environment/environment_legacy_keys_helper.go` | `organization_id` | `organizationId` |
+| | | `created_at`, `updated_at`, `deleted_at` | `createdAt`, `updatedAt`, `deletedAt` |
+
+`sub_type` and `credential_id` predate the v1beta1 connection; published
+Meshery catalog designs still carry them.
+
+The rules every such decoder follows:
+
+- It implements both `UnmarshalJSON` and `UnmarshalYAML`. meshkit's
+  `encoding.Unmarshal`, which `patterns.GetPatternFormat` uses, tries
+  `encoding/json` and then `gopkg.in/yaml.v3`, and yaml.v3 does not go through
+  `UnmarshalJSON`.
+- It first runs the generated decode through a method-less copy of the type
+  (`type connectionFields Connection`), then reads the older keys with
+  `models/internal/legacykeys`.
+- A current key wins over an older duplicate. JSON keys are matched as
+  `encoding/json` matches fields (exactly, else case-insensitively); YAML keys
+  exactly, as yaml.v3 does.
+- A v1beta2 model whose `registrantId` is absent or the nil UUID takes the id of
+  its embedded `registrant`. Saves that dropped `connection_id` wrote the nil
+  UUID in its place, and the registrant still held the id.
+- It lives in a `*_helper.go` file, which the generators never rewrite, so
+  regeneration keeps it. Removing the construct removes it with the construct.
+
+Two consequences for consumers. A struct that embeds one of these types
+anonymously inherits its `UnmarshalJSON` and `UnmarshalYAML`, so decoding that
+struct decodes only the embedded type; embed it as a named field instead when
+the struct is decoded. A caller's `json.Decoder` settings, such as
+`DisallowUnknownFields` or `UseNumber`, do not reach the nested decode, as with
+any type that has its own decoder.
+
+`models/v1beta3/design/legacy_keys_test.go` decodes published catalog designs
+with meshkit's decode and saves them with `encoding.Marshal` and `json.Marshal`,
+the calls Meshery Cloud and Meshery Server make, in JSON and YAML.
+
+## `additionalProperties` in JSON and YAML
+
+A schema object with `additionalProperties` generates a Go struct with an
+`AdditionalProperties map[string]T` field beside its declared fields, and
+oapi-codegen gives it `UnmarshalJSON` and `MarshalJSON` methods that read every
+undeclared key into the map and write the map back. gopkg.in/yaml.v3 calls
+neither method. meshkit's `encoding.Unmarshal`, which
+`patterns.GetPatternFormat` uses, decodes every YAML document with yaml.v3, so
+the YAML path has to keep those keys on its own. `build/generate-golang.js`
+(`addAdditionalPropertiesYaml`) does that for every generated struct:
+
+- It tags the map `json:"-" yaml:",inline"`. yaml.v3 decodes each key no
+  declared field claims into an inline map and writes the map back after the
+  declared fields. Keys match exactly in both directions, as the generated JSON
+  methods match them.
+- It adds a `MarshalYAML` that encodes through
+  `models/internal/additionalprops`. When the map holds a key a declared field
+  also has, the map's value replaces the field's, as `MarshalJSON` does.
+  Without the method, yaml.v3 and yaml.v2 panic on that key. Code outside this
+  module does put declared keys in the map; meshkit's model CSV import keeps an
+  `svgColor` it could not resize there.
+- Every YAML library calls that same method: meshkit encodes with yaml.v3,
+  while Meshery Server's design clone and mesheryctl's design deploy use
+  yaml.v2. So the method returns only plain values that each library encodes
+  the same way: the struct itself when no key collides, and a
+  `map[string]any` when one does. It never returns a library's own node type,
+  which another library would write out field by field.
+
+Before this, the generator mirrored the `json:"-"` tag as `yaml:"-"`. A YAML
+design lost every undeclared key of its model metadata (`styleOverrides`,
+`source_uri`, `subCategory`, `published` in published Meshery catalog designs)
+on decode, and every YAML encode of these types dropped the map, while JSON
+kept both.
+
+A YAML value in the map keeps the type yaml.v3 gives it. An integer is an
+`int` where the JSON decode gives a `float64`; both encode to the same JSON. An
+unquoted YAML timestamp is a `time.Time`, which encodes to JSON in RFC 3339
+form, so `2024-01-01` is saved as `2024-01-01T00:00:00Z`. A quoted value stays
+a string, and YAML converted from JSON quotes every string that would read as
+another type.
+
+`validation/additional_properties_yaml_test.go` checks every generated type with
+the map, encoding with yaml.v3 and yaml.v2. It fails when generation adds or
+removes one until its table is updated.
+`models/v1beta3/design/additional_properties_test.go` saves published catalog
+designs through meshkit's decode in JSON and YAML, with `encoding.Marshal`,
+`json.Marshal` and yaml.v2 `Marshal`, and checks every model metadata key.
 
 ## x-internal annotation
 

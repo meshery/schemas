@@ -254,8 +254,8 @@ export interface components {
             email: string;
             /** @description User's first name */
             firstName: string;
-            /** @description User's last name */
-            lastName: string;
+            /** @description User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+            lastName?: string;
             /**
              * Format: uri
              * @description URL to user's avatar image
@@ -538,8 +538,8 @@ export interface components {
             id: string;
             /** @description User's first name. */
             firstName: string;
-            /** @description User's last name. */
-            lastName: string;
+            /** @description User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+            lastName?: string;
             /** @description The one preference UserIdentity carries: the organization the user last selected. */
             preferences?: {
                 /**
@@ -722,8 +722,8 @@ export interface components {
                 email: string;
                 /** @description User's first name */
                 firstName: string;
-                /** @description User's last name */
-                lastName: string;
+                /** @description User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+                lastName?: string;
                 /**
                  * Format: uri
                  * @description URL to user's avatar image
@@ -996,8 +996,8 @@ export interface components {
                 email: string;
                 /** @description User's first name */
                 firstName: string;
-                /** @description User's last name */
-                lastName: string;
+                /** @description User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+                lastName?: string;
                 /**
                  * Format: uri
                  * @description URL to user's avatar image
@@ -1832,8 +1832,8 @@ export interface operations {
                             email: string;
                             /** @description User's first name */
                             firstName: string;
-                            /** @description User's last name */
-                            lastName: string;
+                            /** @description User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+                            lastName?: string;
                             /**
                              * Format: uri
                              * @description URL to user's avatar image
@@ -2161,8 +2161,8 @@ export interface operations {
                         email: string;
                         /** @description User's first name */
                         firstName: string;
-                        /** @description User's last name */
-                        lastName: string;
+                        /** @description User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+                        lastName?: string;
                         /**
                          * Format: uri
                          * @description URL to user's avatar image
@@ -2498,8 +2498,8 @@ export interface operations {
                         email: string;
                         /** @description User's first name */
                         firstName: string;
-                        /** @description User's last name */
-                        lastName: string;
+                        /** @description User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+                        lastName?: string;
                         /**
                          * Format: uri
                          * @description URL to user's avatar image

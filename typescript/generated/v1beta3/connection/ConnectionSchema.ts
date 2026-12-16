@@ -17119,40 +17119,24 @@ const ConnectionSchema: Record<string, unknown> = {
           "CoreKindGithub"
         ]
       },
-      "DestinationKind": {
-        "type": "string",
-        "description": "A connection kind that names a publishing destination. A connection of this kind carries the destination's absolute https URL in `metadata.url` and references its secret through `credentialId`. The `kind` field itself remains an open-ended string.",
-        "x-go-name": "DestinationKind",
-        "x-ts-const": "DestinationConnectionKinds",
-        "x-ts-type": "DestinationConnectionKind",
-        "enum": [
-          "linkedin",
-          "x",
-          "reddit",
-          "hn",
-          "slack",
-          "bluesky",
-          "github",
-          "blog",
-          "youtube",
-          "tiktok",
-          "instagram",
-          "facebook"
-        ],
-        "x-enum-varnames": [
-          "DestinationKindLinkedin",
-          "DestinationKindX",
-          "DestinationKindReddit",
-          "DestinationKindHn",
-          "DestinationKindSlack",
-          "DestinationKindBluesky",
-          "DestinationKindGithub",
-          "DestinationKindBlog",
-          "DestinationKindYoutube",
-          "DestinationKindTiktok",
-          "DestinationKindInstagram",
-          "DestinationKindFacebook"
-        ]
+      "DestinationConnectionMetadata": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "The known keys of `metadata` on a publishing-destination connection\n(a connection whose kind is a Platform value). `url` is the public\nURL of the target (profile, page, channel, repository, blog), an\nabsolute https URL. `userId` is the platform's durable identifier\nfor the account when known (a LinkedIn member URN, an X user id, a\nReddit id, a Bluesky DID, a GitHub numeric id, or the equivalent on\nanother destination), not an organization member id. A reader that\nhas both prefers `userId` over the handle taken from `url`, so a\nrenamed handle still names the same account. Other keys may be\npresent. The secret stays in the credential named by `credentialId`\nand never appears here.\n",
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "Absolute https URL of the destination account page, channel, repository or blog."
+          },
+          "userId": {
+            "x-id-format": "external",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "description": "The platform's durable identifier for the account this connection is for, when known. Always a string, even when the platform writes the identifier as a number. Absent until it is first observed; once recorded it is the account the connection is for."
+          }
+        }
       },
       "ConnectionDefinition": {
         "description": "A connection definition is an uninitialized connection, authored per-model (in a model's `connections/` folder) and registered into the registry alongside components and relationships. It conforms to the connection schema; the dynamic, kind-specific shape is carried in `metadata`. The `model` association scopes the definition to its owning model.",

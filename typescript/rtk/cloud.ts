@@ -22,6 +22,7 @@ export const addTagTypes = [
   "Activity_Metrics_analytics",
   "ActivityResult_analytics",
   "Analytics_History_analytics",
+  "BlowhornDesktop_blowhornDesktop",
   "Claim_claims",
   "Connection_API_Connections",
   "Connection_API_ConnectionDefinitions",
@@ -1027,6 +1028,41 @@ const injectedRtkApi = api
           },
         }),
         providesTags: ["Analytics_History_analytics"],
+      }),
+      getBlowhornDesktopShell: build.query<GetBlowhornDesktopShellApiResponse, GetBlowhornDesktopShellApiArg>({
+        query: (queryArg) => ({
+          url: `/api/blowhorn/desktop/shell`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        providesTags: ["BlowhornDesktop_blowhornDesktop"],
+      }),
+      listBlowhornDesktopActivity: build.query<
+        ListBlowhornDesktopActivityApiResponse,
+        ListBlowhornDesktopActivityApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/blowhorn/desktop/activity`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            view: queryArg?.view,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["BlowhornDesktop_blowhornDesktop"],
+      }),
+      getBlowhornDesktopRevision: build.query<GetBlowhornDesktopRevisionApiResponse, GetBlowhornDesktopRevisionApiArg>({
+        query: (queryArg) => ({
+          url: `/api/blowhorn/desktop/revision`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        providesTags: ["BlowhornDesktop_blowhornDesktop"],
       }),
       listClaims: build.query<ListClaimsApiResponse, ListClaimsApiArg>({
         query: (queryArg) => ({
@@ -3174,7 +3210,9 @@ export type GetFeaturesApiResponse = /** status 200 Features response */ {
     | "BlowhornPlatformBluesky"
     | "BlowhornPlatformGitHub"
     | "BlowhornPlatformBlog"
-    | "SchedulesPerDay";
+    | "SchedulesPerDay"
+    | "ContentItemsPerDay"
+    | "PendingMediaUploadsPerMember";
   /** Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability. */
   quantity: number;
   /** Timestamp when the resource was created. */
@@ -3230,7 +3268,9 @@ export type GetFeaturesByOrganizationApiResponse = /** status 200 Features respo
     | "BlowhornPlatformBluesky"
     | "BlowhornPlatformGitHub"
     | "BlowhornPlatformBlog"
-    | "SchedulesPerDay";
+    | "SchedulesPerDay"
+    | "ContentItemsPerDay"
+    | "PendingMediaUploadsPerMember";
   /** Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability. */
   quantity: number;
   /** Timestamp when the resource was created. */
@@ -5010,6 +5050,114 @@ export type GetOrgsApiResponse = /** status 200 Organizations response */ {
           /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
           pausedBy?: string;
         };
+        /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+        riskDefaults?: {
+          /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+          platforms: {
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            linkedin?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            x?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            bluesky?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            reddit?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            hn?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            slack?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            github?: "cautious" | "standard" | "brisk";
+          };
+          /** Time the map last changed. Server-managed. */
+          updatedAt?: string;
+          /** Identity that last changed the map. Server-managed. */
+          updatedBy?: string;
+        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -5157,6 +5305,114 @@ export type CreateOrgApiResponse = /** status 201 Single-organization page respo
           /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
           pausedBy?: string;
         };
+        /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+        riskDefaults?: {
+          /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+          platforms: {
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            linkedin?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            x?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            bluesky?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            reddit?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            hn?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            slack?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            github?: "cautious" | "standard" | "brisk";
+          };
+          /** Time the map last changed. Server-managed. */
+          updatedAt?: string;
+          /** Identity that last changed the map. Server-managed. */
+          updatedBy?: string;
+        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -5273,6 +5529,110 @@ export type CreateOrgApiArg = {
         paused: boolean;
         /** Reason given for the pause. Cleared when the pause is lifted. */
         reason?: string;
+      };
+      /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+      riskDefaults?: {
+        /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+        platforms: {
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          linkedin?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          x?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          bluesky?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          reddit?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          hn?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          slack?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          github?: "cautious" | "standard" | "brisk";
+        };
       };
     };
   };
@@ -5428,6 +5788,114 @@ export type GetOrgApiResponse = /** status 200 Single-organization page response
           /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
           pausedBy?: string;
         };
+        /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+        riskDefaults?: {
+          /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+          platforms: {
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            linkedin?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            x?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            bluesky?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            reddit?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            hn?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            slack?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            github?: "cautious" | "standard" | "brisk";
+          };
+          /** Time the map last changed. Server-managed. */
+          updatedAt?: string;
+          /** Identity that last changed the map. Server-managed. */
+          updatedBy?: string;
+        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -5570,6 +6038,114 @@ export type UpdateOrgApiResponse = /** status 200 Single-organization page respo
           /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
           pausedBy?: string;
         };
+        /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+        riskDefaults?: {
+          /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+          platforms: {
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            linkedin?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            x?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            bluesky?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            reddit?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            hn?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            slack?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            github?: "cautious" | "standard" | "brisk";
+          };
+          /** Time the map last changed. Server-managed. */
+          updatedAt?: string;
+          /** Identity that last changed the map. Server-managed. */
+          updatedBy?: string;
+        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -5688,6 +6264,110 @@ export type UpdateOrgApiArg = {
         paused: boolean;
         /** Reason given for the pause. Cleared when the pause is lifted. */
         reason?: string;
+      };
+      /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+      riskDefaults?: {
+        /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+        platforms: {
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          linkedin?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          x?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          bluesky?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          reddit?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          hn?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          slack?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          github?: "cautious" | "standard" | "brisk";
+        };
       };
     };
   };
@@ -5849,6 +6529,114 @@ export type CreateChildOrgApiResponse =
             /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
             pausedBy?: string;
           };
+          /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+          riskDefaults?: {
+            /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+            platforms: {
+              /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+              linkedin?: "cautious" | "standard" | "brisk";
+              /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+              x?: "cautious" | "standard" | "brisk";
+              /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+              bluesky?: "cautious" | "standard" | "brisk";
+              /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+              reddit?: "cautious" | "standard" | "brisk";
+              /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+              hn?: "cautious" | "standard" | "brisk";
+              /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+              slack?: "cautious" | "standard" | "brisk";
+              /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+              github?: "cautious" | "standard" | "brisk";
+            };
+            /** Time the map last changed. Server-managed. */
+            updatedAt?: string;
+            /** Identity that last changed the map. Server-managed. */
+            updatedBy?: string;
+          };
         };
       };
       /** Timestamp when the organization was created. */
@@ -5968,6 +6756,110 @@ export type CreateChildOrgApiArg = {
         /** Reason given for the pause. Cleared when the pause is lifted. */
         reason?: string;
       };
+      /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+      riskDefaults?: {
+        /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+        platforms: {
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          linkedin?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          x?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          bluesky?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          reddit?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          hn?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          slack?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          github?: "cautious" | "standard" | "brisk";
+        };
+      };
     };
   };
 };
@@ -6069,6 +6961,114 @@ export type GetOrgPreferencesApiResponse = /** status 200 Organization metadata,
       pausedAt?: string;
       /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
       pausedBy?: string;
+    };
+    /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+    riskDefaults?: {
+      /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+      platforms: {
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        linkedin?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        x?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        bluesky?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        reddit?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        hn?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        slack?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        github?: "cautious" | "standard" | "brisk";
+      };
+      /** Time the map last changed. Server-managed. */
+      updatedAt?: string;
+      /** Identity that last changed the map. Server-managed. */
+      updatedBy?: string;
     };
   };
 };
@@ -6175,6 +7175,114 @@ export type PatchOrgPreferencesApiResponse = /** status 200 Organization metadat
       /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
       pausedBy?: string;
     };
+    /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+    riskDefaults?: {
+      /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+      platforms: {
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        linkedin?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        x?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        bluesky?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        reddit?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        hn?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        slack?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        github?: "cautious" | "standard" | "brisk";
+      };
+      /** Time the map last changed. Server-managed. */
+      updatedAt?: string;
+      /** Identity that last changed the map. Server-managed. */
+      updatedBy?: string;
+    };
   };
 };
 export type PatchOrgPreferencesApiArg = {
@@ -6274,6 +7382,110 @@ export type PatchOrgPreferencesApiArg = {
       paused: boolean;
       /** Reason given for the pause. Cleared when the pause is lifted. */
       reason?: string;
+    };
+    /** The organization's Risk Profile preset per platform, replaced as a whole when present. Changing it requires organization admin; a write from anyone else that changes it is refused with 403. Omitted keeps the current value unchanged. */
+    riskDefaults?: {
+      /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+      platforms: {
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        linkedin?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        x?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        bluesky?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        reddit?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        hn?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        slack?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        github?: "cautious" | "standard" | "brisk";
+      };
     };
   };
 };
@@ -6939,8 +8151,8 @@ export type GetUsersForOrgApiResponse = /** status 200 Paginated list of organiz
     email: string;
     /** User's first name */
     firstName: string;
-    /** User's last name */
-    lastName: string;
+    /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+    lastName?: string;
     /** URL to user's avatar image */
     avatarUrl?: string;
     /** User account status */
@@ -7132,8 +8344,8 @@ export type GetUserProfileByIdApiResponse = /** status 200 User profile for the 
   email: string;
   /** User's first name */
   firstName: string;
-  /** User's last name */
-  lastName: string;
+  /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+  lastName?: string;
   /** URL to user's avatar image */
   avatarUrl?: string;
   /** User account status */
@@ -7312,8 +8524,8 @@ export type GetUserApiResponse = /** status 200 Current user profile and role co
   email: string;
   /** User's first name */
   firstName: string;
-  /** User's last name */
-  lastName: string;
+  /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+  lastName?: string;
   /** URL to user's avatar image */
   avatarUrl?: string;
   /** User account status */
@@ -7548,7 +8760,7 @@ export type UpdateUserPreferencesApiArg = {
     remoteProviderPreferences?: {
       [key: string]: any;
     };
-    /** Interim rule (temporary): until the upstream platform, workspace and profile policies exist, inherit (including absent) resolves by the organization's plan (to required for a write by an AI app when the plan has publish approval, to not_required otherwise), and this field is stored but not consulted by approval resolution (see Preference.agentsActWithoutApproval; the hierarchy proposal is https://github.com/layer5io/meshery-cloud/issues/6365). Target model, once the hierarchy places the profile level: one profile-level source for agent writes, consulted only for an AI-app activity whose approvalPolicy is inherit or absent, and only when no higher-level setting (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365) has decided (see Preference.agentsActWithoutApproval): true means not_required, false means required, and absent sets nothing. Three states on write: true or false stores that value; null clears the stored value back to absent (inherit); omitted keeps the stored value. No schema default is declared. An API token, of any kind, cannot set this field: a token-authenticated request whose payload names this field, with any value including null and whatever the stored state is, is answered 403 and no part of the payload is applied. Only a request authenticated by the signed-in session can set it. A token client doing read-modify-write must omit this field: echoing the value it read, or null, answers 403 for the whole payload. See docs/agent-approval-preference.md. */
+    /** Interim rule (temporary): until the upstream platform, workspace and profile policies exist, inherit (including absent) resolves by the organization's plan (to required when the plan has publish approval and the writer lacks Decide Content Item Approvals, narrowed by the token's scopes; to not_required otherwise), and this field is stored but not consulted by approval resolution (see Preference.agentsActWithoutApproval; the hierarchy proposal is https://github.com/layer5io/meshery-cloud/issues/6365). Target model, once the hierarchy places the profile level: one profile-level source for agent writes, consulted only for an AI-app activity whose approvalPolicy is inherit or absent, and only when no higher-level setting (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365) has decided (see Preference.agentsActWithoutApproval): true means not_required, false means required, and absent sets nothing. Three states on write: true or false stores that value; null clears the stored value back to absent (inherit); omitted keeps the stored value. No schema default is declared. An API token, of any kind, cannot set this field: a token-authenticated request whose payload names this field, with any value including null and whatever the stored state is, is answered 403 and no part of the payload is applied. Only a request authenticated by the signed-in session can set it. A token client doing read-modify-write must omit this field: echoing the value it read, or null, answers 403 for the whole payload. See docs/agent-approval-preference.md. */
     agentsActWithoutApproval?: boolean | null;
   };
 };
@@ -10725,6 +11937,850 @@ export type ListFollowerHistoryApiArg = {
   cursor?: string;
   /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
   limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type GetBlowhornDesktopShellApiResponse = /** status 200 The desktop shell of the session organization */ {
+  /** The organization the answer describes, the session organization the call resolved to. */
+  organizationId: string;
+  /** The revision token of the organization's desktop data, read in the same database snapshot as every other part, so it describes exactly the data answered. getBlowhornDesktopRevision answers the same token while that data is unchanged. */
+  revision: string;
+  /** The organization's preferences, byte for byte the `preferences` member getOrgPreferences answers a live member of the organization: the branding members, `riskDefaults` and the organization-wide `schedulePause`. Like that route it never carries the schedule stop, which is `scheduleStop` here. */
+  preferences: {
+    /** UI theme configured for an organization. */
+    theme: {
+      /** Theme identifier. */
+      id: string;
+      /** Themed logo assets used across light and dark, desktop and mobile presentations. */
+      logo: {
+        /** Image asset anchored to a named location within an organization theme. */
+        desktopView: {
+          /** SVG markup for the asset. */
+          svg: string;
+          /** Named location of the asset (e.g. header, footer). */
+          location: string;
+        };
+        /** Image asset anchored to a named location within an organization theme. */
+        mobileView: {
+          /** SVG markup for the asset. */
+          svg: string;
+          /** Named location of the asset (e.g. header, footer). */
+          location: string;
+        };
+        /** Image asset anchored to a named location within an organization theme. */
+        darkDesktopView: {
+          /** SVG markup for the asset. */
+          svg: string;
+          /** Named location of the asset (e.g. header, footer). */
+          location: string;
+        };
+        /** Image asset anchored to a named location within an organization theme. */
+        darkMobileView: {
+          /** SVG markup for the asset. */
+          svg: string;
+          /** Named location of the asset (e.g. header, footer). */
+          location: string;
+        };
+      };
+      /** Arbitrary theme variables keyed by name. */
+      vars?: {
+        [key: string]: any;
+      };
+    };
+    /** Preferences specific to dashboard behavior. */
+    dashboard: {
+      [key: string]: any;
+    };
+    /** Optional per-organization branding overrides for the auth pages: carousel slides and FAQ entries. Stored as JSON inside organization.metadata.preferences, so no dedicated column backs it. Empty or omitted fields fall back to the platform defaults. */
+    authBranding?: {
+      /** Ordered slides rendered in the auth-page feature carousel. */
+      carousel?: {
+        /** URL of the slide image asset. */
+        imageUrl: string;
+        /** Slide title. */
+        title: string;
+        /** Slide description text. */
+        description: string;
+      }[];
+      /** FAQ entries rendered on the auth pages. */
+      faqs?: {
+        /** The question text. */
+        question: string;
+        /** The answer text. */
+        answer: string;
+      }[];
+    };
+    /** Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults. */
+    links?: {
+      /** URL of the organization's Terms of Service page. */
+      termsOfService?: string;
+      /** URL of the organization's Privacy Policy page. */
+      privacy?: string;
+      /** Open-ended set of named support contacts/links rendered on the auth and error pages, keyed by display name with a value that is a URL, a mailto:/tel: link, or free text. For example a "slack" entry pointing at https://slack.meshery.io, a "discussion forum" entry, or a "support desk" entry holding a phone number. */
+      support?: {
+        [key: string]: string;
+      };
+      /** The organization's social brand profiles. Deliberately a sibling of support rather than an entry in it: support renders as support contacts on the auth and error pages, where a brand profile does not belong. Each platform is a named, individually validated URL so consumers can render the matching platform icon. Empty or omitted fields fall back to the platform defaults. */
+      social?: {
+        /** URL of the organization's LinkedIn profile. */
+        linkedin?: string;
+        /** URL of the organization's X (formerly Twitter) profile. */
+        x?: string;
+        /** URL of the organization's YouTube channel. */
+        youtube?: string;
+      };
+    };
+    /** Whether the feature carousel renders on the organization's auth pages. Unset is treated as true (shown); set false to hide it. */
+    showAuthCarousel?: boolean;
+    /** Organization-wide schedule pause. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. updateOrgSchedulePause sets it under the Pause schedules key instead. Omitting schedulePause from a preferences write keeps the current pause unchanged; it does not lift the pause. */
+    schedulePause?: {
+      /** Whether every schedule in the organization is paused. */
+      paused?: boolean;
+      /** Reason given for the pause. Cleared when the pause is lifted. */
+      reason?: string;
+      /** Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+      pausedAt?: string;
+      /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
+      pausedBy?: string;
+    };
+    /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+    riskDefaults?: {
+      /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+      platforms: {
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        linkedin?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        x?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        bluesky?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        reddit?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        hn?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        slack?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        github?: "cautious" | "standard" | "brisk";
+      };
+      /** Time the map last changed. Server-managed. */
+      updatedAt?: string;
+      /** Identity that last changed the map. Server-managed. */
+      updatedBy?: string;
+    };
+  };
+  /** The organization-wide schedule stop, as getOrgScheduleStop answers it (unset reads as `stopped` false). Present when the caller holds View Schedules (Workflow Management / Schedules) in the organization, the key getOrgScheduleStop requires; otherwise left out and `stop` is in `withheld`. */
+  scheduleStop?: {
+    /** Whether every acting process in the organization is stopped. */
+    stopped: boolean;
+    /** Reason given for the stop. Cleared when the stop is lifted. */
+    reason?: string;
+    /** Whether this stop raised the organization-wide schedule pause. Recorded by the server when the stop is set; cleared when the stop is lifted. */
+    raisedPause?: boolean;
+    /** Time the stop was set. Server-managed; recorded when `stopped` turns true and cleared when it is lifted. */
+    stoppedAt?: string;
+    /** Identity that set the stop. Server-managed; recorded when `stopped` turns true and cleared when it is lifted. */
+    stoppedBy?: string;
+  };
+  /** The live profiles the caller can see in the organization under getProfiles' rules, each with the accounts it acts through, newest `updatedAt` first, then by `id`. At most 1000; when `counts.profiles` is larger, the list holds the first 1000 in that order and a client reads the rest from getProfiles. */
+  profiles: {
+    /** The profile, as getProfiles answers it. */
+    profile: {
+      /** Server-generated profile ID. */
+      id: string;
+      /** Specifies the version of the schema to which the profile conforms. */
+      schemaVersion: string;
+      /** Name of the profile, typically its short handle. Not unique; like environment names, two profiles may share one. */
+      name: string;
+      /** Description of the profile. */
+      description?: string;
+      /** Owning organization ID. Fixed at creation. */
+      organizationId: string;
+      /** ID of the user who owns the profile. Defaults to the creating user. The owner, or a holder of the Edit Profile key in a workspace the profile is assigned to, may transfer it. When the owner's account is deleted, ownership passes on by the same succession rule that applies to designs. */
+      owner: string;
+      /** ID of the user this profile represents, when it represents a user. Absent for a profile that represents no user account, such as a brand. Not unique: a user may be represented by more than one profile. */
+      userId?: string;
+      /** Free-form settings of the profile, stored as a JSON blob. */
+      metadata?: object;
+      /** Timestamp when the profile was created. */
+      createdAt: string;
+      /** Timestamp when the profile was last updated. */
+      updatedAt: string;
+      /** Timestamp when the profile was soft-deleted. Null while the profile remains active. */
+      deletedAt?: string | null;
+    };
+    /** Whether the caller may list this profile's accounts under getProfileConnectionMappings' rules (with View Profiles, every visible profile; without it, only owned profiles; a profile that only represents the caller, never). When false, `accounts` is empty because it was withheld, not because none are linked. */
+    accountsVisible: boolean;
+    /** The live connections linked to the profile by live profile-to-connection links, ordered by connection `id`. Empty when none are linked or when `accountsVisible` is false. At most 200; a profile with more lists the first 200 in that order, and a client reads the rest from getProfileConnections. */
+    accounts: {
+      /** Connection ID. */
+      id: string;
+      /** Connection name, typically the account's handle. */
+      name: string;
+      /** Connection kind, the platform for an account (for example `linkedin` or `x`). */
+      kind: string;
+      /** Connection type, for example `platform`. */
+      type: string;
+      /** Connection subtype. */
+      subType: string;
+      /** Connection status as the connection routes present it, for example `connected` or `disconnected`. */
+      status: string;
+      /** The connection's `url`, when it has one. */
+      url?: string;
+      /** ID of the credential that holds the account's secret, when one is associated. A reference only; the secret is read through getCredentialById under that route's own rules and never appears in this answer. */
+      credentialId?: string;
+      /** The keys of the connection's `metadata` that DestinationConnectionMetadata declares, with the values the connection holds; a key the connection does not hold is left out. No other metadata key is carried. */
+      metadata?: {
+        /** The account's absolute https URL on its platform. */
+        url?: string;
+        /** The platform's durable identifier of the account, when known. */
+        userId?: string;
+      };
+      /** ID of the user who registered the connection. */
+      owner?: string;
+      /** The organization the connection belongs to. */
+      organizationId: string;
+      /** When the connection was created. */
+      createdAt?: string;
+      /** When the connection was last updated. */
+      updatedAt?: string;
+    }[];
+  }[];
+  /** The live members of the organization, as getUsersForOrg lists them to a live member, each in the SearchableUser projection (id, name, username, email, avatar), most recent `lastLoginTime` first, then by `id`. A member's roles, preferences and login metadata are not part of it. At most 1000; when `counts.members` is larger, the list holds the first 1000 in that order and a client reads the rest from getUsersForOrg. */
+  members: {
+    /** Unique identifier for the user */
+    id: string;
+    /** Deprecated duplicate of id kept for consumers that predate the retirement of the legacy user_id column; always equals id. */
+    userId?: string;
+    /** Public username of the user */
+    username?: string;
+    /** User's first name */
+    firstName?: string;
+    /** User's last name */
+    lastName?: string;
+    /** User's email address */
+    email?: string;
+    /** URL to user's avatar image */
+    avatarUrl?: string;
+    /** Timestamp when the user record was soft-deleted (null if not deleted) */
+    deletedAt?: string | null;
+  }[];
+  /** The counts the desktop shows; a count the caller may not read is left out and named in `withheld`. */
+  counts: {
+    /** Live profiles the caller can see (getProfiles' `totalCount`). */
+    profiles: number;
+    /** Live members of the organization (getUsersForOrg's `totalCount`). */
+    members: number;
+    /** Live content items of the organization (listContentItems' `totalCount`). Withheld as `posts`. */
+    posts?: number;
+    /** Live schedules of the organization (listSchedules' `totalCount`). Withheld as `routines`. */
+    routines?: number;
+  };
+  /** The parts left out because the caller may not read them from the route that serves them today, by name. Empty when nothing was left out. A part named here is absent, never null and never an empty stand-in. */
+  withheld: ("stop" | "posts" | "routines")[];
+};
+export type GetBlowhornDesktopShellApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type ListBlowhornDesktopActivityApiResponse = /** status 200 A page of activity rows */ {
+  /** The organization the page describes, the session organization the call resolved to. */
+  organizationId: string;
+  /** The activity view, `posts` (content items) or `routines` (schedules). */
+  view: "posts" | "routines";
+  /** Opaque revision token of the session organization's desktop data. It changes whenever data the shell or the activity read serves changes. Clients compare tokens for equality only and never parse or order them; two different tokens say only that something changed. */
+  revision: string;
+  /** The rows of this page, in the view's order. */
+  rows: {
+    /** The content item, as listContentItems answers it. Posts view only, always present there. */
+    contentItem?: {
+      /** Server-generated content item ID. */
+      id: string;
+      /** Owning organization ID. Derived from the authenticated session, never client-settable. */
+      organizationId: string;
+      /** ID of the owning profile, a profile of the organization. Items stored before writes were checked may carry another subject, which the posting client reads as a profile name.
+       */
+      profile: string;
+      /** Row number of the content item, unique across the live content items of the organization. */
+      rowNumber: number;
+      /** Hex digest over the canonical content values (`data`, `profile`, `rowNumber` and, when set, `mediaAssetIds`), typed so null, empty string, zero and false differ. An item without `mediaAssetIds` hashes exactly as it did before the field existed. Every write that changes one of them changes it, a result write-back and a retraction included. Server-computed; used for conditional updates.
+       */
+      fingerprint: string;
+      /** The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.
+       */
+      data?: {
+        /** The platform an item posts to, in every spelling the posting client
+                reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
+                use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
+                the posting run does not publish to: such an item stays queued and
+                is refused at posting time. Lower case only.
+                 */
+        platform?:
+          | "linkedin"
+          | "x"
+          | "twitter"
+          | "reddit"
+          | "hn"
+          | "slack"
+          | "bluesky"
+          | "bsky"
+          | "github"
+          | "youtube"
+          | "layer5"
+          | "meshery";
+        /** Marked ready: the first posting gate. `true` lets the posting
+                client post the item once no hold is open (the typed `approved`
+                of the item is true); absent, `null` or `false` keeps it a draft
+                that never posts. Only a boolean is accepted: a text value such
+                as "no" would read as ready to an older posting client.
+                 */
+        approved?: boolean | null;
+        /** The earliest time the item may post, an RFC 3339 time with a
+                zone offset or `Z` (for example `2026-12-06T15:00:00Z`). Absent
+                or `null`, the item posts at the next posting run once both
+                gates are open.
+                 */
+        promote_on?: string | null;
+        /** The text to post: the post body on LinkedIn, X, Bluesky, Reddit
+                (a text post) and Slack, the comment text when `comment_on` is
+                set, the description of a YouTube upload, and the text of a
+                Hacker News text submission.
+                 */
+        message_text?: string | null;
+        /** The title of a Hacker News submission, a Reddit post or a
+                YouTube upload. Unused on the other platforms.
+                 */
+        title?: string | null;
+        /** Where the post goes: `r/<name>` on Reddit; a channel (`#name`),
+                a person (`@name`) or a Slack link on Slack; the link a Hacker
+                News submission points at; on LinkedIn, the name of one of the
+                profile's configured Group or Page destinations. Absent, the
+                item posts to the profile's own feed.
+                 */
+        destination?: string | null;
+        /** The pre-encoded form of a LinkedIn feed post, when the item
+                carries one; the posting client passes it with `message_text`.
+                Unused on the other platforms.
+                 */
+        encoded_post?: string | null;
+        /** An http or https link to the image to attach on X or LinkedIn,
+                fetched without credentials when the item posts.
+                 */
+        image_url?: string | null;
+        /** An http or https link to the video to attach on X or LinkedIn,
+                or to upload to YouTube, fetched without credentials.
+                 */
+        video_url?: string | null;
+        /** A shared Google Drive link to the image, used when `image_url`
+                is empty; the posting client turns it into a direct download
+                link and fetches it without credentials.
+                 */
+        gdrive_link?: string | null;
+        /** The post to amplify instead of writing a new one: a link to an
+                X or LinkedIn post to repost (with `message_text` as the
+                repost's own words when set), or the GitHub issue or pull
+                request to react to. A profile never amplifies its own post.
+                 */
+        amplify?: string | null;
+        /** A link to the post to comment on with `message_text`, on
+                LinkedIn, X, Reddit, Hacker News or YouTube.
+                 */
+        comment_on?: string | null;
+        /** Result key, written by the posting client: when the item was
+                posted, as `YYYY-MM-DD HH:MM:SS` in the posting computer's time
+                zone, `<profile>: <time>` entries joined by `; ` for an item
+                addressed to every profile, or `clicked, outcome not read
+                <time>` when a submission's outcome could not be read. Set means
+                posted: the item is not posted again. An AI app may send it only
+                as stored.
+                 */
+        date_promoted?: string | null;
+        /** Result key, written by the posting client: the link of the
+                published post, or `<profile>: <link>` entries joined by `; ` for
+                an item addressed to every profile. An AI app may send it only
+                as stored.
+                 */
+        promotion_link?: string | null;
+        /** Values beside the posting columns: the YouTube settings, the record
+                of who marked the item ready, and any key a writer keeps for itself
+                (kept as given). In a merge (`updateContentItemFields`) it is merged
+                one level down, and a key sent as `null` is removed.
+                 */
+        extra?: {
+          /** YouTube only. Who can see the upload. */
+          Visibility?: ("private" | "unlisted" | "public") | null;
+          /** YouTube only. Whether the upload is a Short. */
+          Short?: ("yes" | "no") | null;
+          /** YouTube only. Whether the upload is shared to the channel's community. */
+          Community?: ("yes" | "no") | null;
+          /** Record key: who marked the item ready and when, as
+                    `<who> at <time>`, written when a person marks it ready in the
+                    app. Display only; it approves nothing. An AI app may send it
+                    only as stored.
+                     */
+          "Approved by"?: string | null;
+          [key: string]: any;
+        } | null;
+        [key: string]: any;
+      };
+      /** Timestamp of content item creation. */
+      createdAt: string;
+      /** Timestamp of last content item modification. */
+      updatedAt: string;
+      /** Timestamp when the content item was soft-deleted. */
+      deletedAt?: string | null;
+      /** ID of the user whose session created the content item. Derived from the authenticated session, never client-settable, and never changed by an update. Omitted on content items created before it was recorded, and when that user was later purged.
+       */
+      createdBy?: string;
+      /** The media assets the item posts, in posting order. Ids only, never URLs. Omitted when the item posts no file. Every id must name a live `ready` media asset of the session organization when the item is written, else the write answers 400: an approver then reviews media whose bytes are final, because a `ready` asset's bytes never change.
+       */
+      mediaAssetIds?: string[];
+      /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
+       */
+      approved?: boolean;
+      /** OAuth client ID of the AI app that created the item. Provenance only: it takes no part in any rule, the daily creation limit and the approval hold included. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
+       */
+      createdByClient?: string;
+      /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
+       */
+      approvalPolicy?: "required" | "not_required" | "inherit";
+      /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
+       */
+      approvalRequired?: boolean;
+      /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
+       */
+      approvalPolicySource?: "item" | "workspace" | "profile" | "organization" | "platform" | "fallback";
+      /** When the item was last retracted (`retractContentItem`). Server-set, never in a payload, and kept after the retraction is undone, so it is a record, not the item's state: whether the item is held is `approved`, and whether it is ready is `data.approved`. Omitted on an item never retracted.
+       */
+      retractedAt?: string | null;
+      /** ID of the user whose session last retracted the item. Server-set, never in a payload. Omitted on an item never retracted.
+       */
+      retractedBy?: string;
+      /** OAuth client ID of the AI app that last retracted the item, from the access token. Server-set, never in a payload. Empty or omitted when a person retracted it, or when it was never retracted.
+       */
+      retractedByClient?: string;
+      /** The `reason` sent with the last retraction, shown to the person who decides the item's request. Server-set from that call, never in a content payload. Omitted when none was sent.
+       */
+      retractionReason?: string;
+    };
+    /** The schedule, as listSchedules answers it, its live claim in `claim` when one is held. Always present in the routines view. In the posts view, the live schedule targeting the item; left out when none does or when withheld. */
+    schedule?: {
+      /** Server-generated schedule ID. */
+      id: string;
+      /** Owning organization ID. Derived from the authenticated session, never client-settable. */
+      organizationId: string;
+      /** Workspace the schedule is linked to. Omitted when the schedule is not linked to a workspace. */
+      workspaceId?: string;
+      /** ID of the user who owns the schedule: the user whose session created it, until that user is deleted. The schedule then passes to a live admin of the organization, else to another live member; with neither left it is soft-deleted. Server-managed, never client-settable.
+       */
+      createdBy?: string;
+      /** Human-readable name for the schedule. */
+      name: string;
+      /** The command the posting client runs when it holds the schedule's claim, one of `ScheduleAction` (a write refuses any other). A schedule stored before writes were checked may carry another value; the posting client skips such a schedule as invalid.
+       */
+      action: string;
+      /** Type of the resource the schedule acts on, named the way a claim's
+            `resourceType` is (lowercase snake_case construct name, for example
+            `content_item` or `profile`). A server verifies the target types it
+            serves and refuses others with 400. Set together with `targetId` or
+            not at all.
+             */
+      targetType?: string;
+      /** ID of the resource the schedule acts on, of type `targetType`, in the schedule's organization. Set together with `targetType` or not at all.
+       */
+      targetId?: string;
+      /** The action's parameters in the typed layout of `ScheduleParams`: the server-assigned `rowNumber`, the `profile`, `platform`, `driverMode`, and the action's own `args`. Stored as one JSON document, so the Go type stays a map. What the schedule acts on belongs in `targetType` and `targetId`, not here.
+       */
+      params?: {
+        /** The schedule's activity number: assigned by the server in the
+                create transaction (one more than the highest number the
+                organization's schedules have used, soft-deleted ones included)
+                and unique among the live schedules of the organization. Never
+                client-settable and never changed by an update.
+                 */
+        rowNumber: number;
+        /** Name of the publishing profile the action runs as. */
+        profile?: string;
+        /** The platform a schedule's action runs on. `all` runs it on every
+                platform the action supports; an omitted `params.platform` reads as
+                `all`. `tiktok` is accepted for `post` only. Which platforms each
+                action accepts is the `x-platforms` map on `ScheduleAction`.
+                 */
+        platform?:
+          | "all"
+          | "bluesky"
+          | "github"
+          | "hn"
+          | "layer5"
+          | "linkedin"
+          | "meshery"
+          | "reddit"
+          | "slack"
+          | "x"
+          | "youtube"
+          | "tiktok";
+        /** How the desktop app drives the browser for the run. `default` (the
+                value an omitted `params.driverMode` reads as) lets the app choose.
+                 */
+        driverMode?: "default" | "extension" | "extension-classic" | "extension-background" | "cdp" | "persistent";
+        /** The action's own options, in camelCase; the posting client maps
+                each key to its command's flag (`olderThan` to `--older-than`).
+                This schema is the union of every action's keys; the keys one
+                action accepts, and the ones it requires, are the component
+                `x-args-schema` names for it on `ScheduleAction`, and a server
+                refuses a key the action does not accept with 400. The run's Posture
+                and visibility are not arguments: they are the schedule's `posture`
+                and `visibility`.
+                 */
+        args?: {
+          /** What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+          target?: string;
+          /** A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
+          amplify?: string;
+          /** The text `comment` posts on `target` instead of the queued comment. Makes the schedule ad-hoc. */
+          message?: string;
+          /** The page `invite` invites connections to follow. */
+          page?: string;
+          /** Where `invite` finds the people to invite. The client's default is `scrape`. */
+          source?: string;
+          /** The most people, accounts or results one run acts on. For `follow`, 0 follows the target alone; for `watch`, it is the most results each platform reads, 1 to 100. */
+          limit?: number;
+          /** For `withdraw`, the age in days an invitation must exceed. */
+          olderThan?: number;
+          /** For `analytics`, how many days back to collect. */
+          lookback?: number;
+          /** How many roster entries `connect` or `reconcile` samples. */
+          sample?: number;
+          /** For `withdraw`, `reconcile` and `connect`, act instead of previewing. */
+          apply?: boolean;
+          /** For `connect`, reconcile the roster first. */
+          reconcile?: boolean;
+          /** File name of a connections export in the desktop app's own data
+                    folder, where the app resolves it. A name only: a path (a `/` or
+                    `\`, or a leading `.`) is refused, so a write cannot point the app
+                    at any other file on the computer that runs the schedule.
+                     */
+          connections?: string;
+          /** Comma-separated accounts or items the run leaves alone. */
+          exclude?: string;
+          /** Run the browser without a window (true) or with one (false). Omitted lets the app choose. */
+          headless?: boolean;
+          /** Write a detailed run log. */
+          verbose?: boolean;
+          /** The words `watch` searches for. The posting client accepts Lucene syntax. */
+          query?: string;
+          /** For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
+          subreddit?: string;
+          /** The order a `watch` ranks results in. The posting client reads `top`
+                    or `latest` on every platform, and `latest` when it is left out; its
+                    Reddit and GitHub searches refuse any other value.
+                     */
+          sort?: "top" | "latest";
+          /** The time window of a `watch` on `platform` `reddit` that sorts by
+                    `top`. A write that sets it with any other platform, or without
+                    `sort` `top`, is refused with 400.
+                     */
+          window?: "hour" | "day" | "week" | "month" | "year" | "all";
+          /** Deprecated and ignored: it grants nothing and withholds nothing.
+                    Still accepted so existing clients are not refused, and slated
+                    for removal in a later API version. Whether Reddit is read is
+                    decided by the Read Reddit permission key (scope `platforms:read`)
+                    alone; see docs/schedule-contract.md.
+                     */
+          redditConsent?: boolean;
+        };
+        /** Bookkeeping of the posting client while it raised `maxRetries` for one granted retry. */
+        heldMaxRetries?: number;
+      };
+      /** Whether the schedule is eligible to run. A disabled schedule is never claimed. */
+      enabled: boolean;
+      /** Time the schedule first becomes due. */
+      runAt?: string | null;
+      /** Next time the schedule becomes due. Null when it is never due again. */
+      nextRunAt?: string | null;
+      /** How the schedule repeats once it has run. Empty, `once` and `none`
+            mean run once. `hourly` repeats every hour; `daily`, `weekly` and
+            `monthly` repeat at the same wall-clock time one calendar day, week
+            or month later in the schedule's `timezone`, so a daily schedule
+            keeps its local time across daylight-saving changes. `every:<n>`
+            repeats every `n` minutes (1 to 999999). Occurrences are counted
+            from `runAt` (else from the current `nextRunAt`); the next due time
+            is the first occurrence after the run is released, so missed runs
+            are not replayed.
+             */
+      recurrence?: string;
+      /** IANA time zone name (for example `UTC` or `America/Chicago`) in which
+            `daily`, `weekly` and `monthly` recurrences keep their wall-clock
+            time. Instants (`runAt`, `nextRunAt`) are always absolute. The server
+            refuses a name it does not know with 400.
+             */
+      timezone: string;
+      /** Lifecycle status of a schedule. `pending`: created, not yet
+            due-scheduled. `scheduled`: waiting for its due time. `assigned`:
+            designated for a particular worker but not yet claimed. `claimed`: a
+            worker holds the claim and has not started. `running`: a worker
+            took the claim (the claim sets it) and has not released it; once
+            that claim is stale the schedule is claimable again whatever its
+            stored `running`. `retrying`: the last attempt failed and
+            another is due. `completed` and `failed` are terminal for a run-once
+            schedule; a recurring schedule returns to `scheduled` when its claim
+            is released. `cancelled` is set by a client (it needs the Cancel
+            schedule key) or by a run-once release with a `cancelled` outcome; a
+            cancelled schedule is never claimed until a client re-arms it with
+            `scheduled`.
+             */
+      status:
+        | "pending"
+        | "scheduled"
+        | "assigned"
+        | "claimed"
+        | "running"
+        | "retrying"
+        | "completed"
+        | "failed"
+        | "cancelled";
+      /** Attempts already retried for the current run. */
+      retryCount: number;
+      /** Maximum retries before the run is marked failed. */
+      maxRetries: number;
+      /** Minutes to wait before a retry becomes due. */
+      retryDelayMinutes?: number;
+      /** Time the most recent attempt ended (the release time of its claim). Server-managed. */
+      lastRunAt?: string | null;
+      /** Error reported by the most recent attempt; empty after a successful one. Server-managed. */
+      lastError?: string;
+      /** The schedule's live claim, when one is held. A read-only view of the claim construct; omitted when the schedule is unclaimed. */
+      claim?: {
+        /** Server-generated claim ID. */
+        id: string;
+        /** Owning organization ID. Derived from the authenticated session, never client-settable. */
+        organizationId: string;
+        /** Type of the claimed resource, the construct name in snake_case, for example `content_item` or `schedule`. */
+        resourceType: string;
+        /** ID of the claimed resource. */
+        resourceId: string;
+        /** ID of the connection that holds the claim (`connections.id`): the claiming user's own live connection in the organization, for example the connection a desktop client registered for its machine. Always set when the claim is taken; omitted only on a history row whose connection was later purged.
+         */
+        claimantConnectionId?: string;
+        /** ID of the user whose session took the claim. Derived from the authenticated session, never client-settable. Omitted only on a history row whose user was later purged.
+         */
+        claimantUserId?: string;
+        /** Lifecycle of the claim. `active` while held, `released` once the holder (or a member allowed to release it) lets it go, `expired` once `expiresAt` passed without a renewal or the holding connection was deleted. Expiry is evaluated when the claim is read, so a claim never reads `active` past its `expiresAt`.
+         */
+        status: "active" | "released" | "expired";
+        /** Time the claim was taken. */
+        claimedAt: string;
+        /** Time the claim lapses unless the holder renews it. Always set by the server; a claim past this time is stale. */
+        expiresAt: string;
+        /** Time of the last renewal. Null until the claim is first renewed. */
+        renewedAt?: string | null;
+        /** Time the claim was released. Null while the claim is active or after it expired. */
+        releasedAt?: string | null;
+        /** What the releaser reported when the claim was released: `completed` when the work behind it finished, `failed` when it was attempted and did not succeed, `cancelled` when it was let go without the work being done (including a release by another member). Omitted while the claim is active and on an expired claim.
+         */
+        outcome?: "completed" | "failed" | "cancelled";
+        /** Error reported with a `failed` outcome. Omitted otherwise. */
+        outcomeError?: string;
+        /** ID of the event that records the run behind the outcome (see the event construct). Omitted when none was reported, or when that event was later deleted.
+         */
+        outcomeEventId?: string;
+        /** ID of the user who released the claim. Equal to `claimantUserId` when the holder released it; another member's ID when an authorized member released someone else's hold. Derived from the session; omitted while the claim is not released.
+         */
+        releasedBy?: string;
+        /** Timestamp of claim creation. */
+        createdAt: string;
+        /** Timestamp of last claim modification. */
+        updatedAt: string;
+      };
+      /** Time the schedule was paused. Null when the schedule is not paused. Server-managed. */
+      pausedAt?: string | null;
+      /** ID of the user who paused the schedule. Omitted when the schedule is not paused, or when that user was later purged. Server-managed. */
+      pausedBy?: string;
+      /** Reason given for pausing the schedule, set with `paused` on create or update. Empty when not paused. */
+      pauseReason?: string;
+      /** Timestamp of schedule creation. */
+      createdAt: string;
+      /** Timestamp of last schedule modification. */
+      updatedAt: string;
+      /** Timestamp when the schedule was soft-deleted. Null while live. */
+      deletedAt?: string | null;
+      /** Optional Posture this schedule runs under, resolved above the
+            profile x platform resolution and below an explicit per-run flag.
+            Omitted when the schedule has no override: it then runs under whatever
+            profile x platform, configuration, environment, account or default
+            resolves to, exactly as before. Any value outside the Posture
+            enum is refused with 400.
+             */
+      posture?: "cautious" | "standard" | "brisk";
+      /** Visibility of the schedule: `public` (the default) allows completed runs
+            to appear on the unauthenticated public activity feed (subject to user
+            preferences), `org` restricts visibility to members of the schedule's
+            organization, and `private` restricts it to the schedule owner.
+             */
+      visibility: "public" | "org" | "private";
+      /** Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.
+       */
+      dryRun?: boolean;
+      /** OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client.
+       */
+      createdByClient?: string;
+      /** The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
+       */
+      lastOutcome?: "completed" | "failed" | "cancelled";
+      /** ID of the event that records the most recent attempt (the `outcomeEventId` its claim release reported; see the event construct), so the run's detail is one read away. Omitted when the release reported none, or when that event was later deleted. Server-managed.
+       */
+      lastOutcomeEventId?: string;
+    };
+    /** Posts view only: the content item's own live claim (`resourceType` `content_item`), left out when none is held or when withheld. */
+    claim?: {
+      /** Server-generated claim ID. */
+      id: string;
+      /** Owning organization ID. Derived from the authenticated session, never client-settable. */
+      organizationId: string;
+      /** Type of the claimed resource, the construct name in snake_case, for example `content_item` or `schedule`. */
+      resourceType: string;
+      /** ID of the claimed resource. */
+      resourceId: string;
+      /** ID of the connection that holds the claim (`connections.id`): the claiming user's own live connection in the organization, for example the connection a desktop client registered for its machine. Always set when the claim is taken; omitted only on a history row whose connection was later purged.
+       */
+      claimantConnectionId?: string;
+      /** ID of the user whose session took the claim. Derived from the authenticated session, never client-settable. Omitted only on a history row whose user was later purged.
+       */
+      claimantUserId?: string;
+      /** Lifecycle of the claim. `active` while held, `released` once the holder (or a member allowed to release it) lets it go, `expired` once `expiresAt` passed without a renewal or the holding connection was deleted. Expiry is evaluated when the claim is read, so a claim never reads `active` past its `expiresAt`.
+       */
+      status: "active" | "released" | "expired";
+      /** Time the claim was taken. */
+      claimedAt: string;
+      /** Time the claim lapses unless the holder renews it. Always set by the server; a claim past this time is stale. */
+      expiresAt: string;
+      /** Time of the last renewal. Null until the claim is first renewed. */
+      renewedAt?: string | null;
+      /** Time the claim was released. Null while the claim is active or after it expired. */
+      releasedAt?: string | null;
+      /** What the releaser reported when the claim was released: `completed` when the work behind it finished, `failed` when it was attempted and did not succeed, `cancelled` when it was let go without the work being done (including a release by another member). Omitted while the claim is active and on an expired claim.
+       */
+      outcome?: "completed" | "failed" | "cancelled";
+      /** Error reported with a `failed` outcome. Omitted otherwise. */
+      outcomeError?: string;
+      /** ID of the event that records the run behind the outcome (see the event construct). Omitted when none was reported, or when that event was later deleted.
+       */
+      outcomeEventId?: string;
+      /** ID of the user who released the claim. Equal to `claimantUserId` when the holder released it; another member's ID when an authorized member released someone else's hold. Derived from the session; omitted while the claim is not released.
+       */
+      releasedBy?: string;
+      /** Timestamp of claim creation. */
+      createdAt: string;
+      /** Timestamp of last claim modification. */
+      updatedAt: string;
+    };
+  }[];
+  /** The embedded parts left out of every row of this page because the caller may not read them, by name. Empty when nothing was left out, and always empty in the routines view. */
+  withheld: ("schedule" | "claim")[];
+  /** Send it back as `cursor`, with the same `view`, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListBlowhornDesktopActivityApiArg = {
+  /** Which activity to list: `posts` (content items) or `routines` (schedules). Required; any other value answers 400. */
+  view: "posts" | "routines";
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type GetBlowhornDesktopRevisionApiResponse =
+  /** status 200 The revision token of the session organization's desktop data */ {
+    /** The organization the token describes, the session organization the call resolved to. */
+    organizationId: string;
+    /** Opaque revision token of the session organization's desktop data. It changes whenever data the shell or the activity read serves changes. Clients compare tokens for equality only and never parse or order them; two different tokens say only that something changed. */
+    revision: string;
+  };
+export type GetBlowhornDesktopRevisionApiArg = {
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
 };
@@ -14252,13 +16308,13 @@ export type ListContentItemsApiResponse = /** status 200 Content item page */ {
     /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
      */
     approved?: boolean;
-    /** OAuth client ID of the AI app that created the item. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
+    /** OAuth client ID of the AI app that created the item. Provenance only: it takes no part in any rule, the daily creation limit and the approval hold included. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
      */
     createdByClient?: string;
-    /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` for a write by an AI app when the plan has publish approval, and to `not_required` for every other write. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
+    /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
      */
     approvalPolicy?: "required" | "not_required" | "inherit";
-    /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` for a write by an AI app when the organization's plan has publish approval and to `false` for every other write. Absent on items inserted before this field shipped.
+    /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
      */
     approvalRequired?: boolean;
     /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
@@ -14441,13 +16497,13 @@ export type InsertContentItemApiResponse = /** status 201 Content item created *
   /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
    */
   approved?: boolean;
-  /** OAuth client ID of the AI app that created the item. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
+  /** OAuth client ID of the AI app that created the item. Provenance only: it takes no part in any rule, the daily creation limit and the approval hold included. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
    */
   createdByClient?: string;
-  /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` for a write by an AI app when the plan has publish approval, and to `not_required` for every other write. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
+  /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
    */
   approvalPolicy?: "required" | "not_required" | "inherit";
-  /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` for a write by an AI app when the organization's plan has publish approval and to `false` for every other write. Absent on items inserted before this field shipped.
+  /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
    */
   approvalRequired?: boolean;
   /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
@@ -14631,8 +16687,9 @@ export type InsertContentItemApiArg = {
         is accepted, and an omitted value on update keeps the stored one and is
         never refused. An AI app token never carries that key. Interim: until
         the upstream policies exist, `inherit` or absent resolves by the
-        organization's plan (to `required` for a write by an AI app when
-        the plan has publish approval, to `not_required` otherwise), and
+        organization's plan (to `required` when the plan has publish
+        approval and the writer lacks Decide Content Item Approvals,
+        narrowed by the token's scopes, to `not_required` otherwise), and
         the item's approval source is `item` for an explicit value or
         `fallback` for `inherit` or absent.
          */
@@ -14784,13 +16841,13 @@ export type GetContentItemApiResponse = /** status 200 Content item response */ 
   /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
    */
   approved?: boolean;
-  /** OAuth client ID of the AI app that created the item. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
+  /** OAuth client ID of the AI app that created the item. Provenance only: it takes no part in any rule, the daily creation limit and the approval hold included. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
    */
   createdByClient?: string;
-  /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` for a write by an AI app when the plan has publish approval, and to `not_required` for every other write. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
+  /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
    */
   approvalPolicy?: "required" | "not_required" | "inherit";
-  /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` for a write by an AI app when the organization's plan has publish approval and to `false` for every other write. Absent on items inserted before this field shipped.
+  /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
    */
   approvalRequired?: boolean;
   /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
@@ -14960,13 +17017,13 @@ export type UpdateContentItemApiResponse = /** status 200 Content item updated *
   /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
    */
   approved?: boolean;
-  /** OAuth client ID of the AI app that created the item. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
+  /** OAuth client ID of the AI app that created the item. Provenance only: it takes no part in any rule, the daily creation limit and the approval hold included. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
    */
   createdByClient?: string;
-  /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` for a write by an AI app when the plan has publish approval, and to `not_required` for every other write. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
+  /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
    */
   approvalPolicy?: "required" | "not_required" | "inherit";
-  /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` for a write by an AI app when the organization's plan has publish approval and to `false` for every other write. Absent on items inserted before this field shipped.
+  /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
    */
   approvalRequired?: boolean;
   /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
@@ -15150,8 +17207,9 @@ export type UpdateContentItemApiArg = {
         is accepted, and an omitted value on update keeps the stored one and is
         never refused. An AI app token never carries that key. Interim: until
         the upstream policies exist, `inherit` or absent resolves by the
-        organization's plan (to `required` for a write by an AI app when
-        the plan has publish approval, to `not_required` otherwise), and
+        organization's plan (to `required` when the plan has publish
+        approval and the writer lacks Decide Content Item Approvals,
+        narrowed by the token's scopes, to `not_required` otherwise), and
         the item's approval source is `item` for an explicit value or
         `fallback` for `inherit` or absent.
          */
@@ -15312,13 +17370,13 @@ export type UpdateContentItemFieldsApiResponse = /** status 200 Content item upd
   /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
    */
   approved?: boolean;
-  /** OAuth client ID of the AI app that created the item. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
+  /** OAuth client ID of the AI app that created the item. Provenance only: it takes no part in any rule, the daily creation limit and the approval hold included. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
    */
   createdByClient?: string;
-  /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` for a write by an AI app when the plan has publish approval, and to `not_required` for every other write. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
+  /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
    */
   approvalPolicy?: "required" | "not_required" | "inherit";
-  /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` for a write by an AI app when the organization's plan has publish approval and to `false` for every other write. Absent on items inserted before this field shipped.
+  /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
    */
   approvalRequired?: boolean;
   /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
@@ -15635,13 +17693,13 @@ export type RetractContentItemApiResponse =
     /** Whether the item is approved to run. Server-set and read-only: it is not in ContentItemPayload. At insert the server sets it from the effective approval, which is resolved at insert, again at each content edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request when `approvalRequired` is true, and `true` with no request when it is false. Afterwards `approveRequest` in the request construct sets it to true, and so does the one-time backfill of a row written before this field shipped (see below); that operation needs the Decide Content Item Approvals key and is never an AI app tool. A content edit that resolves to required sets it back to false. Any content edit that leaves it unapproved supersedes an open request with a fresh pending one, so after the edit an unapproved item has an open request (see updateContentItem). A change to `approvalPolicy` whose resolved result is required does the same to an approved item, and `retractContentItem` sets it to false and opens a request whatever the policy. The client that runs the queue reads this field: it posts an item only when this is true and `data.approved` is true (the two gates). For one release after this field ships, servers mirror it into the free-form `Approved?` column in `data` for older readers, and backfill `approved` once from that column for rows written before the field shipped, so every row carries a value. A client-sent `Approved?` never approves an item. New readers read this field only. See docs/content-item-contract.md.
      */
     approved?: boolean;
-    /** OAuth client ID of the AI app that created the item. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
+    /** OAuth client ID of the AI app that created the item. Provenance only: it takes no part in any rule, the daily creation limit and the approval hold included. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on an item a person created.
      */
     createdByClient?: string;
-    /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` for a write by an AI app when the plan has publish approval, and to `not_required` for every other write. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
+    /** The item's own approval policy. Absent means inherit. An explicit `required` or `not_required` wins over every higher-level setting; `inherit` or absent inherits from higher-level settings (platform, workspace, profile), hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until the upstream policies exist, `inherit` or absent resolves by the organization's plan: to `required` when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to `not_required` otherwise. Only a person with Decide Content Item Approvals may write a value that changes the stored one; an AI app never can. Changing it alone re-resolves the approval. A change whose result is required (`required`, or `inherit` or absent when the interim rule resolves it to required) resets an approved item and opens its request. A change whose result is not required never changes `approved`, and any change leaves an unapproved item with an open request, whatever the result (see updateContentItem). Stored in the nullable `approval_policy` column; null means inherit, and a written `inherit` is stored as null, so reads return it absent.
      */
     approvalPolicy?: "required" | "not_required" | "inherit";
-    /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` for a write by an AI app when the organization's plan has publish approval and to `false` for every other write. Absent on items inserted before this field shipped.
+    /** Server-computed and read-only: whether the item needs a person's approval, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level settings (hierarchy defined in https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the `approval_required` column. Never in a payload. A change to `approvalPolicy` alone re-resolves it; a higher-level setting alone does not, and the next content edit resolves it again. Interim: until the upstream policies exist, an absent or `inherit` policy resolves with approval source `fallback`, to `true` when the organization's plan has publish approval and the writer lacks Decide Content Item Approvals, and to `false` otherwise. Absent on items inserted before this field shipped.
      */
     approvalRequired?: boolean;
     /** Server-computed and read-only: the level that decided `approvalRequired`, resolved at insert, again at each content edit, and again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column. `item` when the item's own `approvalPolicy` was explicit; `fallback` when no level set a value and the fallback rule decided. The other levels name the higher level that set the value: `workspace`, `profile`, `organization` and `platform`, listed in their planned order (the hierarchy is defined in https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until the upstream policies exist, only `item` and `fallback` are active (an absent or `inherit` policy resolves to `fallback`). The other four levels become active as that hierarchy lands. Never in a payload. Absent on items inserted before this field shipped.
@@ -15807,8 +17865,8 @@ export type GetPatternsApiResponse = /** status 200 Designs response */ {
       email: string;
       /** User's first name */
       firstName: string;
-      /** User's last name */
-      lastName: string;
+      /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+      lastName?: string;
       /** URL to user's avatar image */
       avatarUrl?: string;
       /** User account status */
@@ -16084,8 +18142,8 @@ export type UpsertPatternApiResponse = /** status 200 Design saved */ {
     email: string;
     /** User's first name */
     firstName: string;
-    /** User's last name */
-    lastName: string;
+    /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+    lastName?: string;
     /** URL to user's avatar image */
     avatarUrl?: string;
     /** User account status */
@@ -16404,8 +18462,8 @@ export type GetPatternApiResponse = /** status 200 Design response */ {
     email: string;
     /** User's first name */
     firstName: string;
-    /** User's last name */
-    lastName: string;
+    /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+    lastName?: string;
     /** URL to user's avatar image */
     avatarUrl?: string;
     /** User account status */
@@ -16665,8 +18723,8 @@ export type ClonePatternApiResponse = /** status 200 Design cloned */ {
     email: string;
     /** User's first name */
     firstName: string;
-    /** User's last name */
-    lastName: string;
+    /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+    lastName?: string;
     /** URL to user's avatar image */
     avatarUrl?: string;
     /** User account status */
@@ -16936,8 +18994,8 @@ export type RefreshPatternFromSourceApiResponse =
       email: string;
       /** User's first name */
       firstName: string;
-      /** User's last name */
-      lastName: string;
+      /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+      lastName?: string;
       /** URL to user's avatar image */
       avatarUrl?: string;
       /** User account status */
@@ -17192,8 +19250,8 @@ export type UpdatePatternSourceApiResponse =
       email: string;
       /** User's first name */
       firstName: string;
-      /** User's last name */
-      lastName: string;
+      /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+      lastName?: string;
       /** URL to user's avatar image */
       avatarUrl?: string;
       /** User account status */
@@ -17460,8 +19518,8 @@ export type ImportDesignApiResponse =
       email: string;
       /** User's first name */
       firstName: string;
-      /** User's last name */
-      lastName: string;
+      /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+      lastName?: string;
       /** URL to user's avatar image */
       avatarUrl?: string;
       /** User account status */
@@ -17735,8 +19793,8 @@ export type GetGithubImportedDesignsApiResponse = /** status 200 Imported design
       email: string;
       /** User's first name */
       firstName: string;
-      /** User's last name */
-      lastName: string;
+      /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+      lastName?: string;
       /** URL to user's avatar image */
       avatarUrl?: string;
       /** User account status */
@@ -18002,8 +20060,8 @@ export type ImportGithubRepositoryApiResponse =
         email: string;
         /** User's first name */
         firstName: string;
-        /** User's last name */
-        lastName: string;
+        /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+        lastName?: string;
         /** URL to user's avatar image */
         avatarUrl?: string;
         /** User account status */
@@ -18385,8 +20443,8 @@ export type GetCatalogContentApiResponse = /** status 200 Catalog content page *
       email: string;
       /** User's first name */
       firstName: string;
-      /** User's last name */
-      lastName: string;
+      /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+      lastName?: string;
       /** URL to user's avatar image */
       avatarUrl?: string;
       /** User account status */
@@ -18702,8 +20760,8 @@ export type PublishCatalogContentApiResponse = /** status 200 Catalog request re
     email: string;
     /** User's first name */
     firstName: string;
-    /** User's last name */
-    lastName: string;
+    /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+    lastName?: string;
     /** URL to user's avatar image */
     avatarUrl?: string;
     /** User account status */
@@ -18913,8 +20971,8 @@ export type UnPublishCatalogContentApiResponse = /** status 200 Catalog request 
     email: string;
     /** User's first name */
     firstName: string;
-    /** User's last name */
-    lastName: string;
+    /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+    lastName?: string;
     /** URL to user's avatar image */
     avatarUrl?: string;
     /** User account status */
@@ -19201,8 +21259,8 @@ export type GetCatalogRequestApiResponse = /** status 200 Catalog requests page 
       email: string;
       /** User's first name */
       firstName: string;
-      /** User's last name */
-      lastName: string;
+      /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+      lastName?: string;
       /** URL to user's avatar image */
       avatarUrl?: string;
       /** User account status */
@@ -21043,7 +23101,7 @@ export type ScanGithubRepositoryApiArg = {
   pageSize?: number;
 };
 export type VerifyGithubRepositoryWorkflowApiResponse = /** status 200 Workflow presence. */ {
-  /** `ok` when no workflow is present; `error` when one is (`fileUrl` names it) or the check failed (`error` says why). */
+  /** `ok` when no workflow is present; `error` when one already exists (`fileUrl` names it). A check GitHub refused or did not answer is the `502` response, not a status. */
   status: "ok" | "error";
   /** URL of the workflow file already present. */
   fileUrl?: string;
@@ -21813,7 +23871,7 @@ export type ListMediaAssetsApiResponse = /** status 200 Media asset page */ {
     updatedAt: string;
     /** Timestamp when the media asset was deleted. A deleted asset is never returned by the API. */
     deletedAt?: string | null;
-    /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. A provider counts an app's `pending` assets by it.
+    /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.
      */
     createdByClient?: string;
   }[];
@@ -21908,7 +23966,7 @@ export type CreateMediaAssetApiResponse = /** status 201 Media asset created */ 
     updatedAt: string;
     /** Timestamp when the media asset was deleted. A deleted asset is never returned by the API. */
     deletedAt?: string | null;
-    /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. A provider counts an app's `pending` assets by it.
+    /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.
      */
     createdByClient?: string;
   };
@@ -22065,7 +24123,7 @@ export type GetMediaAssetApiResponse = /** status 200 Media asset response */ {
   updatedAt: string;
   /** Timestamp when the media asset was deleted. A deleted asset is never returned by the API. */
   deletedAt?: string | null;
-  /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. A provider counts an app's `pending` assets by it.
+  /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.
    */
   createdByClient?: string;
 };
@@ -22134,7 +24192,7 @@ export type UpdateMediaAssetApiResponse = /** status 200 Media asset updated */ 
   updatedAt: string;
   /** Timestamp when the media asset was deleted. A deleted asset is never returned by the API. */
   deletedAt?: string | null;
-  /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. A provider counts an app's `pending` assets by it.
+  /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.
    */
   createdByClient?: string;
 };
@@ -22214,7 +24272,7 @@ export type CompleteMediaAssetApiResponse = /** status 200 Media asset ready */ 
   updatedAt: string;
   /** Timestamp when the media asset was deleted. A deleted asset is never returned by the API. */
   deletedAt?: string | null;
-  /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. A provider counts an app's `pending` assets by it.
+  /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.
    */
   createdByClient?: string;
 };
@@ -22268,9 +24326,23 @@ export type GetMentionAliasesApiResponse = /** status 200 Mention alias page */ 
     /** The tag as written after `@`, without the `@` (`kate`). Compared ignoring case: `Kate` and `kate` are the same entity, and the alias keeps the casing of the write that last stored it. The pattern is the tag grammar a message is read with: letters, digits, `_`, `.` and `-`, starting and ending with a letter, digit or `_`.
      */
     entity: string;
-    /** A platform whose messages can tag an entity: `linkedin`, `x`, `bluesky`, `reddit` or `slack`. A server refuses any other value with 400. A platform joins by adding a value here.
-     */
-    platform: "linkedin" | "x" | "bluesky" | "reddit" | "slack";
+    /** The platform this alias names the entity on. */
+    platform:
+      | "linkedin"
+      | "x"
+      | "reddit"
+      | "hn"
+      | "slack"
+      | "bluesky"
+      | "github"
+      | "blog"
+      | "youtube"
+      | "tiktok"
+      | "instagram"
+      | "facebook"
+      | "whatsapp"
+      | "layer5"
+      | "meshery";
     /** The entity's form on `platform`, stored as confirmed: `@kate_ops` on X, `@kate.example.org` on Bluesky, `u/kate` or `r/kate` on Reddit, a member ID such as `U012AB3CD` on Slack, or a plain-text name on LinkedIn. An empty string is a confirmed answer, not a missing one: it means the entity is sent as its name in plain text on that platform. The server checks length and surrounding whitespace only; whether a value is a valid handle on its platform is the client's check.
      */
     handle: string;
@@ -22298,7 +24370,23 @@ export type GetMentionAliasesApiArg = {
   /** Return only the aliases of these entities (repeatable), each compared ignoring case. */
   entity?: string[];
   /** Return only the aliases on these platforms (repeatable). */
-  platform?: ("linkedin" | "x" | "bluesky" | "reddit" | "slack")[];
+  platform?: (
+    | "linkedin"
+    | "x"
+    | "reddit"
+    | "hn"
+    | "slack"
+    | "bluesky"
+    | "github"
+    | "blog"
+    | "youtube"
+    | "tiktok"
+    | "instagram"
+    | "facebook"
+    | "whatsapp"
+    | "layer5"
+    | "meshery"
+  )[];
 };
 export type UpsertMentionAliasesApiResponse =
   /** status 200 The stored mention aliases, one per request entry, in request order */ {
@@ -22309,9 +24397,23 @@ export type UpsertMentionAliasesApiResponse =
     /** The tag as written after `@`, without the `@` (`kate`). Compared ignoring case: `Kate` and `kate` are the same entity, and the alias keeps the casing of the write that last stored it. The pattern is the tag grammar a message is read with: letters, digits, `_`, `.` and `-`, starting and ending with a letter, digit or `_`.
      */
     entity: string;
-    /** A platform whose messages can tag an entity: `linkedin`, `x`, `bluesky`, `reddit` or `slack`. A server refuses any other value with 400. A platform joins by adding a value here.
-     */
-    platform: "linkedin" | "x" | "bluesky" | "reddit" | "slack";
+    /** The platform this alias names the entity on. */
+    platform:
+      | "linkedin"
+      | "x"
+      | "reddit"
+      | "hn"
+      | "slack"
+      | "bluesky"
+      | "github"
+      | "blog"
+      | "youtube"
+      | "tiktok"
+      | "instagram"
+      | "facebook"
+      | "whatsapp"
+      | "layer5"
+      | "meshery";
     /** The entity's form on `platform`, stored as confirmed: `@kate_ops` on X, `@kate.example.org` on Bluesky, `u/kate` or `r/kate` on Reddit, a member ID such as `U012AB3CD` on Slack, or a plain-text name on LinkedIn. An empty string is a confirmed answer, not a missing one: it means the entity is sent as its name in plain text on that platform. The server checks length and surrounding whitespace only; whether a value is a valid handle on its platform is the client's check.
      */
     handle: string;
@@ -22332,9 +24434,23 @@ export type UpsertMentionAliasesApiArg = {
       /** The tag as written after `@`, without the `@`. Compared ignoring case; the stored alias keeps this casing.
        */
       entity: string;
-      /** A platform whose messages can tag an entity: `linkedin`, `x`, `bluesky`, `reddit` or `slack`. A server refuses any other value with 400. A platform joins by adding a value here.
-       */
-      platform: "linkedin" | "x" | "bluesky" | "reddit" | "slack";
+      /** The platform this alias names the entity on. */
+      platform:
+        | "linkedin"
+        | "x"
+        | "reddit"
+        | "hn"
+        | "slack"
+        | "bluesky"
+        | "github"
+        | "blog"
+        | "youtube"
+        | "tiktok"
+        | "instagram"
+        | "facebook"
+        | "whatsapp"
+        | "layer5"
+        | "meshery";
       /** The entity's form on `platform`. Required, because the write replaces the stored handle: an empty string is the confirmed answer "send the name as plain text", never "keep what is stored".
        */
       handle: string;
@@ -22365,7 +24481,7 @@ export type GetOauthConsentsApiResponse = /** status 200 OAuth consents of the s
     clientUri?: string;
     /** Logo of the client, when it registered one. Omitted otherwise. */
     logoUri?: string;
-    /** Scopes the user granted the client, as the strings the authorization server issues. A scope names one keychain, so the client's tokens are limited to the keys of those keychains (see the token scoping contract). At least one scope must map to a keychain in the server's scope map. The server refuses (`400`, nothing stored) a first consent without one (a re-consent without one revokes the consent and the client's tokens), and refuses a scope string the scope map does not know; it never drops one silently. Standard non-keychain scopes never count toward that minimum. The schema enforces only that the list is not empty; the rule is enforced by the server against the scope map. See the description of this schema. */
+    /** Scopes the user granted the client, as the strings the authorization server issues. A keychain scope (one the server's scope map maps to a keychain) names one keychain, so the client's tokens are limited to the keys of those keychains (see the token scoping contract); any other scope adds no key. When the client requested a keychain scope, at least one granted scope is a keychain scope: the server refuses (`400`, nothing stored) a first consent that grants none of them, and a re-consent that grants none revokes the consent and the client's tokens. A client that requested no keychain scope, such as one asking only for `openid` and `offline_access`, gets the scopes the user granted. A scope is never refused for being unknown to the scope map, and such a scope never counts as a keychain scope. The schema enforces only that the list is not empty; the rules are enforced by the server against the scope map. See the description of this schema. */
     scopes: string[];
     /** ID of the root organization the consent names. The client acts only in this organization and its descendants. A re-consent keeps it unless the user explicitly chooses another organization on the consent screen; see the description of this schema. */
     organizationId: string;
@@ -22410,7 +24526,7 @@ export type GetOauthConsentRequestApiResponse = /** status 200 The pending OAuth
     /** The name of the verified-client list entry that every redirect URI of a dynamically registered client exactly matches. It names the vendor platform the code returns to, not a connector or server on it. Sent only when `verified` is true for that reason; never the client's self-asserted name. Omitted for every other client (an operator-managed client's `clientName` is already operator-set). The consent page shows it in place of `clientName`. */
     verifiedName?: string;
   };
-  /** Scopes the client asks for, as the identity provider recorded them. An accept grants only what the client requested, never more: these scopes, and any audience the client asked the identity provider for. Empty when the client asks for none. */
+  /** Scopes the client asks for, as the identity provider recorded them. An accept grants only what the client requested, never more: these scopes, or the subset the user chose in `grantScopes` of OauthConsentDecisionPayload, and any audience the client asked the identity provider for. Empty when the client asks for none. */
   requestedScopes: string[];
 };
 export type GetOauthConsentRequestApiArg = {
@@ -22425,8 +24541,10 @@ export type AcceptOauthConsentRequestApiArg = {
   body: {
     /** The challenge of the request being decided, as getOauthConsentRequest returned it. A blank value answers 400. */
     consentChallenge: string;
-    /** On accept, true asks the identity provider to remember the grant, so a later request from the same client for the same scopes is not shown again while the grant is remembered. False or omitted grants this request only. Ignored on reject. */
+    /** On accept, true asks the identity provider to remember the grant, so a later request from the same client that asks only for scopes the remembered grant holds is not shown again while the grant is remembered. False or omitted grants this request only. Ignored on reject. */
     remember?: boolean;
+    /** On accept, the scopes the user chose to grant, each one of the `requestedScopes` of getOauthConsentRequest; the grant holds only these. Omitted means every requested scope is granted, so a page that sends no scope list keeps working. The schema refuses an empty list, a repeated scope and a malformed scope token, and the server answers 400 when an entry is not in `requestedScopes`; in each case the request is not decided. To grant nothing, reject the request instead. The granted scopes then follow the consent rules of the oauth_consent construct, as for an accept without this list: when the client requested a keychain scope and the list leaves every one out, a first consent answers 400 and a re-consent revokes the consent and the client's tokens. A request with no keychain scope is granted as chosen, and a scope is never refused for being unknown to the server's scope map. Ignored on reject. */
+    grantScopes?: string[];
   };
 };
 export type RejectOauthConsentRequestApiResponse = /** status 200 Consent request denied; navigate to redirectTo */ {
@@ -22437,8 +24555,10 @@ export type RejectOauthConsentRequestApiArg = {
   body: {
     /** The challenge of the request being decided, as getOauthConsentRequest returned it. A blank value answers 400. */
     consentChallenge: string;
-    /** On accept, true asks the identity provider to remember the grant, so a later request from the same client for the same scopes is not shown again while the grant is remembered. False or omitted grants this request only. Ignored on reject. */
+    /** On accept, true asks the identity provider to remember the grant, so a later request from the same client that asks only for scopes the remembered grant holds is not shown again while the grant is remembered. False or omitted grants this request only. Ignored on reject. */
     remember?: boolean;
+    /** On accept, the scopes the user chose to grant, each one of the `requestedScopes` of getOauthConsentRequest; the grant holds only these. Omitted means every requested scope is granted, so a page that sends no scope list keeps working. The schema refuses an empty list, a repeated scope and a malformed scope token, and the server answers 400 when an entry is not in `requestedScopes`; in each case the request is not decided. To grant nothing, reject the request instead. The granted scopes then follow the consent rules of the oauth_consent construct, as for an accept without this list: when the client requested a keychain scope and the list leaves every one out, a first consent answers 400 and a re-consent revokes the consent and the client's tokens. A request with no keychain scope is granted as chosen, and a scope is never refused for being unknown to the server's scope map. Ignored on reject. */
+    grantScopes?: string[];
   };
 };
 export type GetPatternResourcesApiResponse = /** status 200 Pattern resources page */ {
@@ -23076,12 +25196,28 @@ export type GetEntitlementSummaryApiResponse = /** status 200 The entitlement su
     status: "active" | "trialing";
   } | null;
   /** The platforms the plan lets the organization publish to. Empty when no subscription entitles it. */
-  platforms: ("linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog")[];
+  platforms: (
+    | "linkedin"
+    | "x"
+    | "reddit"
+    | "hn"
+    | "slack"
+    | "bluesky"
+    | "github"
+    | "blog"
+    | "youtube"
+    | "tiktok"
+    | "instagram"
+    | "facebook"
+    | "whatsapp"
+    | "layer5"
+    | "meshery"
+  )[];
   /** Whether the plan lets the organization publish through browser automation. */
   browserAutomation: boolean;
   /** Whether the plan lets the organization run scheduled publishes. */
   scheduler: boolean;
-  /** Whether the plan has publish approval, so a write by an AI app under an inherited approval policy lands held, with a pending request a person decides in the app. False until a plan grants publish approval. */
+  /** Whether the plan has publish approval, so a content item written under an inherited approval policy by a writer without Decide Content Item Approvals lands held, with a pending request a person decides in the app. A plan fact only, not accounting for the caller's key, so a caller holding Decide Content Item Approvals can read true and still not be held under an inherited policy, while an explicit approvalPolicy of required still holds it. False until a plan grants publish approval. */
   publishApprovalRequired: boolean;
   /** A cap and how much of it is in use. */
   profiles: {
@@ -23092,8 +25228,8 @@ export type GetEntitlementSummaryApiResponse = /** status 200 The entitlement su
   };
   /** Computers each seat may publish from; null when the plan sets no cap, 0 when it grants none. */
   devicesPerSeat: number | null;
-  /** A per-UTC-day cap, how much of it is used today, and when the count resets. */
-  aiAppDailyItems: {
+  /** The plan's `ContentItemsPerDay` quantity, how many content items the organization created since 00:00 UTC today (deleted ones included, whoever made them) and when the count resets. */
+  contentItemsPerDay: {
     /** The cap per UTC day; null when there is no cap. */
     limit: number | null;
     /** How much was used since 00:00 UTC today. */
@@ -23101,20 +25237,13 @@ export type GetEntitlementSummaryApiResponse = /** status 200 The entitlement su
     /** When the count resets, the next 00:00 UTC. */
     resetsAt: string;
   };
-  /** A cap and how much of it is in use. */
-  mediaPendingPerPerson: {
+  /** The plan's `PendingMediaUploadsPerMember` quantity, and how many unfinished (`pending`) media uploads the calling member holds in the organization, whichever caller started them. */
+  mediaPendingPerMember: {
     /** The cap; null when there is no cap, 0 when nothing is granted. */
     limit: number | null;
     /** How much is in use now. It can exceed `limit` when the cap was lowered. */
     used: number;
   };
-  /** The cap on unfinished (`pending`) media uploads one AI app may hold in the organization for the caller, and how many it holds. Null when the call does not come from an AI app. */
-  mediaPendingPerClient: {
-    /** The cap; null when there is no cap, 0 when nothing is granted. */
-    limit: number | null;
-    /** How much is in use now. It can exceed `limit` when the cap was lowered. */
-    used: number;
-  } | null;
 };
 export type GetEntitlementSummaryApiArg = {
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
@@ -23783,7 +25912,9 @@ export type GetProviderCapabilitiesApiResponse = /** status 200 The capabilities
         | "BlowhornPlatformBluesky"
         | "BlowhornPlatformGitHub"
         | "BlowhornPlatformBlog"
-        | "SchedulesPerDay";
+        | "SchedulesPerDay"
+        | "ContentItemsPerDay"
+        | "PendingMediaUploadsPerMember";
       /** Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability. */
       quantity: number;
       /** Timestamp when the resource was created. */
@@ -24094,6 +26225,8 @@ export type ListRunsApiResponse = /** status 200 A page of run records */ {
     logPath?: string | null;
     /** Host name of the computer that ran it; empty when unknown. */
     host: string;
+    /** One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`. */
+    note?: string | null;
   }[];
   /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
   nextCursor: string | null;
@@ -29148,6 +31281,12 @@ export const {
   useLazyGetActivityResultQuery,
   useListFollowerHistoryQuery,
   useLazyListFollowerHistoryQuery,
+  useGetBlowhornDesktopShellQuery,
+  useLazyGetBlowhornDesktopShellQuery,
+  useListBlowhornDesktopActivityQuery,
+  useLazyListBlowhornDesktopActivityQuery,
+  useGetBlowhornDesktopRevisionQuery,
+  useLazyGetBlowhornDesktopRevisionQuery,
   useListClaimsQuery,
   useLazyListClaimsQuery,
   useCreateClaimMutation,

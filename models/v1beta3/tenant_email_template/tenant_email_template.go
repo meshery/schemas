@@ -134,6 +134,9 @@ type TenantEmailTemplatePayload struct {
 	Variables TenantEmailTemplateVariables `json:"variables" yaml:"variables"`
 }
 
+// TenantEmailTemplateSlug Template slug: lowercase letters, digits and hyphens, starting and ending with a letter or digit.
+type TenantEmailTemplateSlug = string
+
 // TenantEmailTemplateVariable One variable a template declares.
 type TenantEmailTemplateVariable struct {
 	// MaxLength Longest accepted value, counted in characters (runes).
@@ -158,8 +161,7 @@ type Page = int
 type PageSize = int
 
 // TemplateSlug Template slug: lowercase letters, digits and hyphens, starting and ending with a letter or digit.
-// TemplateSlug defines model for templateSlug.
-type TemplateSlug = string
+type TemplateSlug = TenantEmailTemplateSlug
 
 // CoreMeshkitError400 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError400 = core.MeshkitError

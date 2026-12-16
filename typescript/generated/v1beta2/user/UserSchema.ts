@@ -140,7 +140,6 @@ const UserSchema: Record<string, unknown> = {
                           "provider",
                           "email",
                           "firstName",
-                          "lastName",
                           "status",
                           "createdAt",
                           "updatedAt",
@@ -210,10 +209,10 @@ const UserSchema: Record<string, unknown> = {
                           "lastName": {
                             "type": "string",
                             "maxLength": 300,
-                            "description": "User's last name",
+                            "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                             "x-oapi-codegen-extra-tags": {
                               "db": "last_name",
-                              "json": "lastName"
+                              "json": "lastName,omitempty"
                             }
                           },
                           "avatarUrl": {
@@ -976,7 +975,6 @@ const UserSchema: Record<string, unknown> = {
                     "provider",
                     "email",
                     "firstName",
-                    "lastName",
                     "status",
                     "createdAt",
                     "updatedAt",
@@ -1046,10 +1044,10 @@ const UserSchema: Record<string, unknown> = {
                     "lastName": {
                       "type": "string",
                       "maxLength": 300,
-                      "description": "User's last name",
+                      "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                       "x-oapi-codegen-extra-tags": {
                         "db": "last_name",
-                        "json": "lastName"
+                        "json": "lastName,omitempty"
                       }
                     },
                     "avatarUrl": {
@@ -1825,7 +1823,6 @@ const UserSchema: Record<string, unknown> = {
                     "provider",
                     "email",
                     "firstName",
-                    "lastName",
                     "status",
                     "createdAt",
                     "updatedAt",
@@ -1895,10 +1892,10 @@ const UserSchema: Record<string, unknown> = {
                     "lastName": {
                       "type": "string",
                       "maxLength": 300,
-                      "description": "User's last name",
+                      "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                       "x-oapi-codegen-extra-tags": {
                         "db": "last_name",
-                        "json": "lastName"
+                        "json": "lastName,omitempty"
                       }
                     },
                     "avatarUrl": {
@@ -4786,7 +4783,6 @@ const UserSchema: Record<string, unknown> = {
           "provider",
           "email",
           "firstName",
-          "lastName",
           "status",
           "createdAt",
           "updatedAt",
@@ -4856,10 +4852,10 @@ const UserSchema: Record<string, unknown> = {
           "lastName": {
             "type": "string",
             "maxLength": 300,
-            "description": "User's last name",
+            "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
             "x-oapi-codegen-extra-tags": {
               "db": "last_name",
-              "json": "lastName"
+              "json": "lastName,omitempty"
             }
           },
           "avatarUrl": {
@@ -5647,8 +5643,7 @@ const UserSchema: Record<string, unknown> = {
         "additionalProperties": false,
         "required": [
           "id",
-          "firstName",
-          "lastName"
+          "firstName"
         ],
         "properties": {
           "id": {
@@ -5667,7 +5662,7 @@ const UserSchema: Record<string, unknown> = {
           },
           "lastName": {
             "type": "string",
-            "description": "User's last name."
+            "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member)."
           },
           "preferences": {
             "x-go-type": "UserIdentityPreferences",
@@ -6129,7 +6124,6 @@ const UserSchema: Record<string, unknown> = {
                 "provider",
                 "email",
                 "firstName",
-                "lastName",
                 "status",
                 "createdAt",
                 "updatedAt",
@@ -6199,10 +6193,10 @@ const UserSchema: Record<string, unknown> = {
                 "lastName": {
                   "type": "string",
                   "maxLength": 300,
-                  "description": "User's last name",
+                  "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                   "x-oapi-codegen-extra-tags": {
                     "db": "last_name",
-                    "json": "lastName"
+                    "json": "lastName,omitempty"
                   }
                 },
                 "avatarUrl": {
@@ -6898,7 +6892,6 @@ const UserSchema: Record<string, unknown> = {
                 "provider",
                 "email",
                 "firstName",
-                "lastName",
                 "status",
                 "createdAt",
                 "updatedAt",
@@ -6968,10 +6961,10 @@ const UserSchema: Record<string, unknown> = {
                 "lastName": {
                   "type": "string",
                   "maxLength": 300,
-                  "description": "User's last name",
+                  "description": "User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).",
                   "x-oapi-codegen-extra-tags": {
                     "db": "last_name",
-                    "json": "lastName"
+                    "json": "lastName,omitempty"
                   }
                 },
                 "avatarUrl": {

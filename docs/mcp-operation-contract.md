@@ -258,9 +258,11 @@ of the queue and keep it) are the only tools that write content items (the
 media asset tools write files, never a post). They never publish and never
 approve. The client that runs the queue posts an item only when both gates
 are open: its `data.approved` is true (marked ready, a content value the AI app
-may set itself) and its typed `approved` is true (no hold). Whether an AI
-app's write is held follows the organization's plan: when the plan has
-publish approval, an inherited policy resolves to required, and the write
+may set itself) and its typed `approved` is true (no hold). Whether a write
+is held follows the organization's plan and the writer's key: when the plan has
+publish approval and the writer lacks Decide Content Item Approvals (read in the
+session organization, narrowed by the token's scopes), an inherited policy
+resolves to required, and the write
 lands with `approved` false and a pending `content_item_approval` request that
 only a person holding Decide Content Item Approvals decides in the app
 (`approveRequest` carries no `x-mcp`, and no scope carries that key);
@@ -310,9 +312,9 @@ The rules the schema states and a test pins:
   and changes nothing. A client should always send it; `updateContentItem`
   keeps it optional because people's writers share the payload, and
   `updateContentItemFields` requires it.
-- A per-organization daily limit of 100 items created by AI apps per UTC day
-  (counted by `createdByClient`) answers `429` on `insertContentItem`, which
-  declares it (every operation declares the shared `429` for rate limits).
+- The organization's plan limit of content items created per UTC day (the
+  `ContentItemsPerDay` quantity, counting every create whoever made it) answers
+  `429` on `insertContentItem` once a positive quantity is reached; a plan that does not list the feature or lists it with quantity `0` answers the plan-miss `403`. The operation declares the `429` (every operation declares the shared `429` for rate limits).
 - All four accept `X-Current-Orgid`. Where more than one organization
   qualifies and none is named, the `409` carries the
   `OrganizationSelectionRequiredError` body: `insertContentItem` adds it to the
@@ -357,6 +359,8 @@ never carry `x-mcp`, with the reason:
 | `approveRequest`, `denyRequest` | Deciding a request is a human act in the app, so an AI app can never approve or deny its own work. Rule 48 refuses them too. |
 | `patchOrgPreferences` | It also writes branding and links and is role gated, so no scope keychain can bound it. |
 | `updateOrg` | It rewrites the whole organization and is role gated, so no scope keychain can bound it. |
+| `getBlowhornDesktopShell`, `listBlowhornDesktopActivity` | Desktop aggregates whose parts need keys of several scope keychains (and, for the shell, list members' email addresses), so no single scope can bound them; each part is already a tool on its own route ([blowhorn-desktop-contract.md](blowhorn-desktop-contract.md)). |
+| `getBlowhornDesktopRevision` | A desktop cache revalidation token; it answers no record data a model could use. |
 
 Every DELETE is refused by Rule 48 as well; retracting a content item and
 cancelling a schedule are state changes (POST or PUT), never a delete.

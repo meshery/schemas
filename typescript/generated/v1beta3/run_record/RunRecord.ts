@@ -120,6 +120,8 @@ export interface components {
             logPath?: string | null;
             /** @description Host name of the computer that ran it; empty when unknown. */
             host: string;
+            /** @description One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`. */
+            note?: string | null;
         };
         /**
          * @description One run record as the posting client records it, the `metadata` of
@@ -190,6 +192,8 @@ export interface components {
             logPath?: string | null;
             /** @description Host name of the computer that ran it; empty when unknown. */
             host: string;
+            /** @description One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`. */
+            note?: string | null;
         };
         /** @description What the run did, by outcome. A count the record does not carry is absent, not zero. */
         RunRecordCounts: {
@@ -267,6 +271,8 @@ export interface components {
                 logPath?: string | null;
                 /** @description Host name of the computer that ran it; empty when unknown. */
                 host: string;
+                /** @description One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`. */
+                note?: string | null;
             }[];
             /** @description Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
             nextCursor: string | null;
@@ -527,6 +533,8 @@ export interface operations {
                             logPath?: string | null;
                             /** @description Host name of the computer that ran it; empty when unknown. */
                             host: string;
+                            /** @description One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`. */
+                            note?: string | null;
                         }[];
                         /** @description Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
                         nextCursor: string | null;

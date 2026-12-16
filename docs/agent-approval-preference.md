@@ -24,9 +24,10 @@ Until the upstream platform, workspace and profile policies exist, the
 interim rule applies, and it is temporary. The organization's plan decides:
 
 - **`inherit`, including an absent `approvalPolicy`, resolves by the plan.**
-  An AI app's write is held (`required`) only when the organization's plan has
-  publish approval; otherwise it lands without a hold (`not_required`). A
-  person's write is never held by the fallback. This holds whatever
+  A write is held (`required`) only when the organization's plan has publish
+  approval and the writer lacks Decide Content Item Approvals; otherwise it
+  lands without a hold (`not_required`). A person who holds the key is never
+  held by the fallback. This holds whatever
   `agentsActWithoutApproval` says, `true` included.
 - **An explicit `required` or `not_required` still wins**, as in the target model.
 - Either way the item posts only once its `data.approved` is true (marked
@@ -74,8 +75,8 @@ needs absence to stay distinguishable from `false`.
 The table shows the target model's outcome for an activity when no level ahead
 of the profile decides. A person's write never consults the preference. Under
 the interim rule, every `inherit` or unset row resolves by the plan instead:
-`required` for an AI app's write when the organization's plan has publish
-approval, `not_required` otherwise.
+`required` when the organization's plan has publish approval and the writer
+lacks Decide Content Item Approvals, `not_required` otherwise.
 
 | Activity `approvalPolicy`  | Written by | Preference | Resolves to   |
 | -------------------------- | ---------- | ---------- | ------------- |

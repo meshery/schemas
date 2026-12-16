@@ -8,6 +8,7 @@ import (
 
 	"github.com/gofrs/uuid"
 	"github.com/meshery/schemas/models/core"
+	posturev1beta3 "github.com/meshery/schemas/models/v1beta3/posture"
 )
 
 // Defines values for OrgTeamActionPayloadAction.
@@ -225,7 +226,7 @@ type OrganizationPayload struct {
 	// NotifyOrgUpdate Indicates whether organization members should be notified of this update.
 	NotifyOrgUpdate *bool `json:"notifyOrgUpdate,omitempty" yaml:"notifyOrgUpdate,omitempty"`
 
-	// Preferences Client-settable organization preferences. Identical to Preferences except that schedulePause is SchedulePausePayload.
+	// Preferences Client-settable organization preferences. Identical to Preferences except that schedulePause is SchedulePausePayload and riskDefaults is RiskDefaultsPayload.
 	Preferences *PreferencesPayload `json:"preferences,omitempty" yaml:"preferences,omitempty"`
 	Region      Text                `json:"region,omitempty" yaml:"region,omitempty"`
 }
@@ -280,6 +281,9 @@ type Preferences struct {
 	// Links Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults.
 	Links *Links `json:"links,omitempty" yaml:"links,omitempty"`
 
+	// RiskDefaults The organization's Risk Profile preset per platform, stored in organization.metadata.preferences under `riskDefaults`: "LinkedIn runs cautious for every profile". Every client that runs the organization's work reads it, so a choice made on one computer holds on all of them. A platform absent from `platforms` has no choice of its own, and its profiles fall through to their own choice or to the account default. Where a platform's choice and a profile's own choice both exist, the client applies the more careful of the two; a per-profile, per-platform binding still overrides both. Set it by updating the organization's preferences; there is no route of its own. Unset is treated as no platform having a choice. Each preset is a Posture value; each key is a Platform value (v1beta3/platform), as pinned by validation/platform_contract_test.go.
+	RiskDefaults *RiskDefaults `json:"riskDefaults,omitempty" yaml:"riskDefaults,omitempty"`
+
 	// SchedulePause Organization-wide pause of scheduled work, stored in organization.metadata.preferences. While `paused` is true no schedule in the organization is claimed. Set or lift it by updating the organization's preferences, or alone through updateOrgSchedulePause. Unset is treated as not paused. Lifting the pause (`paused` false) clears `reason`, `pausedAt` and `pausedBy` on the server, so a stored `paused` false never carries a stale pause time or identity.
 	SchedulePause *SchedulePause `json:"schedulePause,omitempty" yaml:"schedulePause,omitempty"`
 
@@ -301,6 +305,9 @@ type PreferencesPatchPayload struct {
 	// Links Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults.
 	Links *Links `json:"links,omitempty" yaml:"links,omitempty"`
 
+	// RiskDefaults Client-settable organization Risk Profile defaults: the member a client sends under `riskDefaults` in an organization preferences write. Carries only `platforms`, the whole map, which replaces the stored one; a client reads the map, changes one platform and sends it back under the read's ETag. `updatedAt` and `updatedBy` are recorded by the server and refused here. Only organization admins may change it, as with the schedule pause.
+	RiskDefaults *RiskDefaultsPayload `json:"riskDefaults,omitempty" yaml:"riskDefaults,omitempty"`
+
 	// SchedulePause Client-settable organization pause. Carries only `paused` and `reason`; `pausedAt` and `pausedBy` are recorded by the server and refused here. `paused` is required whenever `schedulePause` is sent, so a write can never lift the pause by omission.
 	SchedulePause *SchedulePausePayload `json:"schedulePause,omitempty" yaml:"schedulePause,omitempty"`
 
@@ -311,7 +318,7 @@ type PreferencesPatchPayload struct {
 	Theme *Theme `json:"theme,omitempty" yaml:"theme,omitempty"`
 }
 
-// PreferencesPayload Client-settable organization preferences. Identical to Preferences except that schedulePause is SchedulePausePayload.
+// PreferencesPayload Client-settable organization preferences. Identical to Preferences except that schedulePause is SchedulePausePayload and riskDefaults is RiskDefaultsPayload.
 type PreferencesPayload struct {
 	// AuthBranding Optional per-organization branding overrides for the auth pages: carousel slides and FAQ entries. Stored as JSON inside organization.metadata.preferences, so no dedicated column backs it. Empty or omitted fields fall back to the platform defaults.
 	AuthBranding *AuthBranding `json:"authBranding,omitempty" yaml:"authBranding,omitempty"`
@@ -322,6 +329,9 @@ type PreferencesPayload struct {
 	// Links Per-organization overrides for the legal, support, and social links shown on the auth pages and the error page. termsOfService and privacy are the named legal links; support is an open-ended set of named support contacts/links; social carries the organization's brand profiles. Empty or omitted fields fall back to the platform defaults.
 	Links *Links `json:"links,omitempty" yaml:"links,omitempty"`
 
+	// RiskDefaults Client-settable organization Risk Profile defaults: the member a client sends under `riskDefaults` in an organization preferences write. Carries only `platforms`, the whole map, which replaces the stored one; a client reads the map, changes one platform and sends it back under the read's ETag. `updatedAt` and `updatedBy` are recorded by the server and refused here. Only organization admins may change it, as with the schedule pause.
+	RiskDefaults *RiskDefaultsPayload `json:"riskDefaults,omitempty" yaml:"riskDefaults,omitempty"`
+
 	// SchedulePause Client-settable organization pause. Carries only `paused` and `reason`; `pausedAt` and `pausedBy` are recorded by the server and refused here. `paused` is required whenever `schedulePause` is sent, so a write can never lift the pause by omission.
 	SchedulePause *SchedulePausePayload `json:"schedulePause,omitempty" yaml:"schedulePause,omitempty"`
 
@@ -330,6 +340,125 @@ type PreferencesPayload struct {
 
 	// Theme UI theme configured for an organization.
 	Theme Theme `json:"theme" yaml:"theme"`
+}
+
+// RiskDefaults The organization's Risk Profile preset per platform, stored in organization.metadata.preferences under `riskDefaults`: "LinkedIn runs cautious for every profile". Every client that runs the organization's work reads it, so a choice made on one computer holds on all of them. A platform absent from `platforms` has no choice of its own, and its profiles fall through to their own choice or to the account default. Where a platform's choice and a profile's own choice both exist, the client applies the more careful of the two; a per-profile, per-platform binding still overrides both. Set it by updating the organization's preferences; there is no route of its own. Unset is treated as no platform having a choice. Each preset is a Posture value; each key is a Platform value (v1beta3/platform), as pinned by validation/platform_contract_test.go.
+type RiskDefaults struct {
+	// Platforms One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform).
+	Platforms RiskDefaultsPlatforms `json:"platforms" yaml:"platforms"`
+
+	// UpdatedAt Time the map last changed. Server-managed.
+	UpdatedAt *time.Time `json:"updatedAt,omitempty" yaml:"updatedAt,omitempty"`
+
+	// UpdatedBy Identity that last changed the map. Server-managed.
+	UpdatedBy *string `json:"updatedBy,omitempty" yaml:"updatedBy,omitempty"`
+}
+
+// RiskDefaultsPayload Client-settable organization Risk Profile defaults: the member a client sends under `riskDefaults` in an organization preferences write. Carries only `platforms`, the whole map, which replaces the stored one; a client reads the map, changes one platform and sends it back under the read's ETag. `updatedAt` and `updatedBy` are recorded by the server and refused here. Only organization admins may change it, as with the schedule pause.
+type RiskDefaultsPayload struct {
+	// Platforms One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform).
+	Platforms RiskDefaultsPlatforms `json:"platforms" yaml:"platforms"`
+}
+
+// RiskDefaultsPlatforms One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform).
+type RiskDefaultsPlatforms struct {
+	// Bluesky The Posture preset value. Wherever the value is carried, the workload
+	// runs that preset end to end - pace, share of each built-in cap, quiet
+	// hours and the pause after a sign-in challenge - instead of the preset
+	// the surrounding resolution (profile x platform, configuration,
+	// environment, account preference, defaults) would otherwise produce;
+	// omitting the value inherits that resolution unchanged. The value is a
+	// preset name, never `custom`: custom is a reported state of a profile
+	// whose dials sit outside its preset, not a choice anything can make.
+	// Referenced by the optional `posture` property on the schedule
+	// construct's `Schedule` and `SchedulePayload` components
+	// (`v1beta3/schedule`). A new carrier references this component rather
+	// than restating the enum.
+	Bluesky *posturev1beta3.Posture `json:"bluesky,omitempty" yaml:"bluesky,omitempty"`
+
+	// Github The Posture preset value. Wherever the value is carried, the workload
+	// runs that preset end to end - pace, share of each built-in cap, quiet
+	// hours and the pause after a sign-in challenge - instead of the preset
+	// the surrounding resolution (profile x platform, configuration,
+	// environment, account preference, defaults) would otherwise produce;
+	// omitting the value inherits that resolution unchanged. The value is a
+	// preset name, never `custom`: custom is a reported state of a profile
+	// whose dials sit outside its preset, not a choice anything can make.
+	// Referenced by the optional `posture` property on the schedule
+	// construct's `Schedule` and `SchedulePayload` components
+	// (`v1beta3/schedule`). A new carrier references this component rather
+	// than restating the enum.
+	Github *posturev1beta3.Posture `json:"github,omitempty" yaml:"github,omitempty"`
+
+	// Hn The Posture preset value. Wherever the value is carried, the workload
+	// runs that preset end to end - pace, share of each built-in cap, quiet
+	// hours and the pause after a sign-in challenge - instead of the preset
+	// the surrounding resolution (profile x platform, configuration,
+	// environment, account preference, defaults) would otherwise produce;
+	// omitting the value inherits that resolution unchanged. The value is a
+	// preset name, never `custom`: custom is a reported state of a profile
+	// whose dials sit outside its preset, not a choice anything can make.
+	// Referenced by the optional `posture` property on the schedule
+	// construct's `Schedule` and `SchedulePayload` components
+	// (`v1beta3/schedule`). A new carrier references this component rather
+	// than restating the enum.
+	Hn *posturev1beta3.Posture `json:"hn,omitempty" yaml:"hn,omitempty"`
+
+	// Linkedin The Posture preset value. Wherever the value is carried, the workload
+	// runs that preset end to end - pace, share of each built-in cap, quiet
+	// hours and the pause after a sign-in challenge - instead of the preset
+	// the surrounding resolution (profile x platform, configuration,
+	// environment, account preference, defaults) would otherwise produce;
+	// omitting the value inherits that resolution unchanged. The value is a
+	// preset name, never `custom`: custom is a reported state of a profile
+	// whose dials sit outside its preset, not a choice anything can make.
+	// Referenced by the optional `posture` property on the schedule
+	// construct's `Schedule` and `SchedulePayload` components
+	// (`v1beta3/schedule`). A new carrier references this component rather
+	// than restating the enum.
+	Linkedin *posturev1beta3.Posture `json:"linkedin,omitempty" yaml:"linkedin,omitempty"`
+
+	// Reddit The Posture preset value. Wherever the value is carried, the workload
+	// runs that preset end to end - pace, share of each built-in cap, quiet
+	// hours and the pause after a sign-in challenge - instead of the preset
+	// the surrounding resolution (profile x platform, configuration,
+	// environment, account preference, defaults) would otherwise produce;
+	// omitting the value inherits that resolution unchanged. The value is a
+	// preset name, never `custom`: custom is a reported state of a profile
+	// whose dials sit outside its preset, not a choice anything can make.
+	// Referenced by the optional `posture` property on the schedule
+	// construct's `Schedule` and `SchedulePayload` components
+	// (`v1beta3/schedule`). A new carrier references this component rather
+	// than restating the enum.
+	Reddit *posturev1beta3.Posture `json:"reddit,omitempty" yaml:"reddit,omitempty"`
+
+	// Slack The Posture preset value. Wherever the value is carried, the workload
+	// runs that preset end to end - pace, share of each built-in cap, quiet
+	// hours and the pause after a sign-in challenge - instead of the preset
+	// the surrounding resolution (profile x platform, configuration,
+	// environment, account preference, defaults) would otherwise produce;
+	// omitting the value inherits that resolution unchanged. The value is a
+	// preset name, never `custom`: custom is a reported state of a profile
+	// whose dials sit outside its preset, not a choice anything can make.
+	// Referenced by the optional `posture` property on the schedule
+	// construct's `Schedule` and `SchedulePayload` components
+	// (`v1beta3/schedule`). A new carrier references this component rather
+	// than restating the enum.
+	Slack *posturev1beta3.Posture `json:"slack,omitempty" yaml:"slack,omitempty"`
+
+	// X The Posture preset value. Wherever the value is carried, the workload
+	// runs that preset end to end - pace, share of each built-in cap, quiet
+	// hours and the pause after a sign-in challenge - instead of the preset
+	// the surrounding resolution (profile x platform, configuration,
+	// environment, account preference, defaults) would otherwise produce;
+	// omitting the value inherits that resolution unchanged. The value is a
+	// preset name, never `custom`: custom is a reported state of a profile
+	// whose dials sit outside its preset, not a choice anything can make.
+	// Referenced by the optional `posture` property on the schedule
+	// construct's `Schedule` and `SchedulePayload` components
+	// (`v1beta3/schedule`). A new carrier references this component rather
+	// than restating the enum.
+	X *posturev1beta3.Posture `json:"x,omitempty" yaml:"x,omitempty"`
 }
 
 // SchedulePause Organization-wide pause of scheduled work, stored in organization.metadata.preferences. While `paused` is true no schedule in the organization is claimed. Set or lift it by updating the organization's preferences, or alone through updateOrgSchedulePause. Unset is treated as not paused. Lifting the pause (`paused` false) clears `reason`, `pausedAt` and `pausedBy` on the server, so a stored `paused` false never carries a stale pause time or identity.
@@ -468,6 +597,9 @@ type UsersOrganizationsMappingPage struct {
 // All defines model for all.
 type All = bool
 
+// CurrentOrgId defines model for currentOrgId.
+type CurrentOrgId = string
+
 // IfMatch defines model for ifMatch.
 type IfMatch = string
 
@@ -475,7 +607,7 @@ type IfMatch = string
 type Order = string
 
 // OrgId defines model for orgId.
-type OrgId = string
+type OrgId = core.OrganizationId
 
 // Page defines model for page.
 type Page = int

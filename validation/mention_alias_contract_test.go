@@ -118,20 +118,15 @@ func TestMentionAliasRoutes(t *testing.T) {
 	}
 }
 
-func TestMentionAliasPlatformEnum(t *testing.T) {
+// A mention alias names its platform with the shared Platform value itself,
+// so a platform joins by being added there.
+func TestMentionAliasPlatformIsPlatform(t *testing.T) {
 	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), mentionAliasAPISpec))
-	platform := mustLookup(t, doc, "components", "schemas", "MentionAliasPlatform")
-	values := stringSliceOf(mustLookup(t, platform, "enum"))
-	names := stringSliceOf(mustLookup(t, platform, "x-enum-varnames"))
-	if strings.Join(values, ",") != "linkedin,x,bluesky,reddit,slack" {
-		t.Errorf("MentionAliasPlatform enum = %v", values)
+	if _, ok := mustValue(mustLookup(t, doc, "components", "schemas"), "MentionAliasPlatform").(map[string]any); ok {
+		t.Error("MentionAliasPlatform must not be declared beside Platform")
 	}
-	if len(names) != len(values) {
-		t.Fatalf("x-enum-varnames has %d names for %d values", len(names), len(values))
-	}
-	for _, name := range names {
-		if !strings.HasPrefix(name, "MentionAliasPlatform") {
-			t.Errorf("enum varname %q must be qualified with MentionAliasPlatform", name)
-		}
+	entity := loadYAMLMap(t, "schemas/constructs/v1beta3/mention_alias/mention_alias.yaml")
+	if ref := mustLookup(t, entity, "properties", "platform", "$ref"); ref != platformComponentRef {
+		t.Errorf("MentionAlias.platform.$ref = %v, want %s", ref, platformComponentRef)
 	}
 }

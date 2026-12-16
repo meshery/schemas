@@ -56,10 +56,13 @@ var blowhornFeatureNames = []string{
 	"BlowhornPlatformBlog",
 }
 
-// scheduleFeatureNames are caps meshery-cloud enforces itself; the posting
+// cloudEnforcedCapNames are quantity limits meshery-cloud enforces itself (a
+// quantity limit is a plan entitlement, never a permission key); the posting
 // client does not read them.
-var scheduleFeatureNames = []string{
+var cloudEnforcedCapNames = []string{
 	"SchedulesPerDay",
+	"ContentItemsPerDay",
+	"PendingMediaUploadsPerMember",
 }
 
 func featureNameSchema(t *testing.T) any {
@@ -76,10 +79,10 @@ func featureNameSchema(t *testing.T) any {
 func TestFeatureNameEnumKeepsPublishedValuesAndCarriesBlowhornSet(t *testing.T) {
 	got := stringSliceOf(mustLookup(t, featureNameSchema(t), "enum"))
 
-	want := make([]string, 0, len(publishedFeatureNames)+len(blowhornFeatureNames)+len(scheduleFeatureNames))
+	want := make([]string, 0, len(publishedFeatureNames)+len(blowhornFeatureNames)+len(cloudEnforcedCapNames))
 	want = append(want, publishedFeatureNames...)
 	want = append(want, blowhornFeatureNames...)
-	want = append(want, scheduleFeatureNames...)
+	want = append(want, cloudEnforcedCapNames...)
 
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Errorf("FeatureName enum = %v, want %v in that order. Published values keep "+
