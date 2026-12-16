@@ -85,7 +85,11 @@ The header also picks the scope of `idempotencyKey` and `correlationKey`
 resolves a condition must send the same explicit `X-Current-Orgid` value each
 time. Without the header the later steps decide, and their answer can change: on
 a custom domain the caller's organization under that domain comes first, then
-the selected organization.
+the selected organization. If the caller has left the organization of the first
+call, a retry or follow-up without the header resolves to the organization the
+caller now uses: a retry can record a second event there, and a follow-up can
+close or open a condition there. The returned `organizationId` shows where each
+event was stored.
 
 ## `getEvents` scope
 
