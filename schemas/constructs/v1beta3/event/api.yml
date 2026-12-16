@@ -269,14 +269,11 @@ paths:
             schema:
               $ref: '#/components/schemas/EventPayload'
       description: >
-        Records an event and answers 201 with it. The organization is the one
-        the signed-in caller works in: `X-Current-Orgid` names it when sent and
-        the caller is a live member of it, else the caller's selected
-        organization, else their only membership. A caller who is not a
-        member of the named organization is not refused; the event goes to
-        the organization the caller works in otherwise. The public special
-        token names no caller, so it ignores `X-Current-Orgid` and the event
-        goes to the host's organization. A server MAY
+        Records an event and answers 201 with it. A signed-in caller's event
+        is stored in the organization `X-Current-Orgid` names once the caller
+        is checked as a member of it; otherwise in the organization the caller
+        works in. The full order, and the organization a public special token
+        call gets, are in docs/event-organization-contract.md. A server MAY
         answer a legacy create, one carrying neither `correlationKey` nor
         `idempotencyKey`, with 200 and `Event-Disposition: created`, for
         compatibility with released Meshery Servers that treat any non-200
@@ -285,7 +282,9 @@ paths:
         replayed.
 
 
-        **Retries (`idempotencyKey`).** When the payload carries an
+        **Retries (`idempotencyKey`).** The key is scoped to the caller's
+        organization, which `X-Current-Orgid` can change, so a retry, an
+        occurrence and a resolution must send the same `X-Current-Orgid`. When the payload carries an
         `idempotencyKey` the authenticated caller already used, nothing is
         recorded or changed and the answer is 200 with the event that key is
         bound to (`Event-Disposition: replayed`). This check runs first, so a
@@ -301,7 +300,9 @@ paths:
         and resolution rules below apply only to a call that identifies a
         user. A condition is open while its event has no `resolvedAt`, and
         that caller (organization and user, as for `idempotencyKey`) has at
-        most one open event per key; the server enforces that atomically.
+        most one open event per key; the server enforces that atomically. The
+        organization is part of that scope, so an occurrence or a resolution sent
+        with a different `X-Current-Orgid` does not match the open event.
         For a payload without `resolvedAt`: when that caller has an open
         event with the key, no event is recorded; that event's
         `occurrenceCount` grows by the payload's `occurrenceCount` (1 when
@@ -598,12 +599,13 @@ components:
       in: header
       required: false
       description: >-
-        Organization the created event is stored in, by ID (a UUID). Sent by a
-        signed-in caller, it is used once the server checks that the caller is
-        a live member of it; a caller who is not a member, or who sends none,
-        is stored in the organization they otherwise work in. The public
-        special token ignores it. This create never answers 404 or 409 over
-        the organization.
+        Organization the created event is stored in, by ID (a UUID), for a
+        signed-in caller who is a live member of it. A header naming an
+        organization the caller is not in is ignored, as is an empty,
+        malformed or `all` value; a holder of View All Organizations may name
+        any organization. The public special token's requests ignore it. The
+        full order is in docs/event-organization-contract.md. This create never
+        answers 404 or 409 over the organization.
       schema:
         $ref: '../../v1beta2/core/api.yml#/components/schemas/Uuid'
     eventId:
@@ -1161,10 +1163,11 @@ components:
           $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
           description: >
             The organization the event belongs to. The server sets it: the
-            organization selected in the session when a user action recorded
-            the event, or the organization of the resource a system event
-            refers to. Provider-level system events with no tenant belong to
-            the provider organization. Never accepted from clients.
+            organization the caller works in when a user action recorded the
+            event (`X-Current-Orgid` on createEvent, when the caller is a member
+            of it), or the organization of the resource a system event refers
+            to. Provider-level system events with no tenant belong to the
+            provider organization. Never accepted from clients in a body.
           readOnly: true
           x-go-name: OrganizationID
           x-go-type-skip-optional-pointer: true

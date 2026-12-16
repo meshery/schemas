@@ -11,8 +11,7 @@ read. `organizationId` says which organization an event belongs to. `getEvents`
 clients never send it in a body:
 
 - A user action is recorded in the organization the signed-in caller works
-  in: the one `X-Current-Orgid` names on `createEvent` when the caller is a
-  live member of it, else the caller's selected organization.
+  in. On `createEvent` that is decided by the order below.
 - A system event that refers to a resource belongs to that resource's
   organization.
 - A provider-level system event with no tenant belongs to the provider
@@ -22,11 +21,35 @@ The wire name is `organizationId`. The database column is `organization_id`.
 The value is a UUID and is always present, so generated Go uses a non-pointer
 UUID (`x-go-type-skip-optional-pointer: true` on the required field). It is
 absent from `EventPayload` and from every request body in this construct.
-`createEvent` takes the optional `X-Current-Orgid` header, the organization
-the signed-in caller's event is stored in after a membership check. It is not
-the shared `currentOrgId` parameter: a non-member or absent header falls back
-to the caller's own organization, and the create never answers 404 or 409 over
-its organization. The public special token ignores the header.
+### Organization of a `createEvent` (`POST /api/events`)
+
+`createEvent` takes the optional `X-Current-Orgid` header. It is not the shared
+`currentOrgId` parameter: a create never answers 404 or 409 over its
+organization. For a signed-in caller the first rule that holds decides:
+
+1. `X-Current-Orgid` names an organization the caller is a live member of, on
+   any host. A holder of View All Organizations may name any organization.
+   A header naming an organization the caller is not in is ignored, and so is
+   an empty, malformed or `all` value, which counts as no header.
+2. On a custom domain, the caller's organization under that domain (the acting
+   organization of `docs/organization-id-and-domain-resolution.md` §3.4). A
+   caller with none there keeps going; the domain organization is never the
+   fallback.
+3. The caller's selected organization, else their only live membership, when
+   it is one of their live memberships.
+4. The organization the event's own fields resolve to, when the caller is a
+   live member of it. An event's `actedUpon` never overrides the caller's own
+   selection in steps 1 to 3.
+5. The Provider Organization.
+
+A public special token names no caller, so it ignores the header. On the
+canonical host its event goes to the organization the event's own fields
+resolve to (the Provider Organization when they name none); on a custom domain
+it goes to the host's organization.
+
+The header also picks the scope of `idempotencyKey` and `correlationKey`
+(caller and organization). A client that retries, sends an occurrence or
+resolves a condition must send the same `X-Current-Orgid` each time.
 
 `EventResult` (`event.yaml`) is the page item `getEvents` returns. It joins
 user profile fields (`firstName`, `lastName`, `email`, `provider`) and also
