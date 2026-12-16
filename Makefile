@@ -47,7 +47,7 @@ generate-site-index: site-data-generate
 #-----------------------------------------------------------------------------
 # OpenAPI spec
 #-----------------------------------------------------------------------------
-.PHONY: setup generate-ts test-generate-ts generate-enums-ts test-enums-ts test-generated-outputs publish-ts bundle-openapi generate-golang test-gofmt generate-rtk test-rtk generate-python test-python generate-rust test-rust test-ts golangci validate-schemas validate-schemas-strict audit-schemas audit-schemas-full audit-schemas-style-full audit-schemas-debt-full audit-schemas-gate
+.PHONY: setup generate-ts test-generate-ts generate-enums-ts test-enums-ts test-generated-outputs publish-ts bundle-openapi generate-golang test-gofmt test-generate-golang generate-rtk test-rtk generate-python test-python generate-rust test-rust test-ts golangci validate-schemas validate-schemas-strict audit-schemas audit-schemas-full audit-schemas-style-full audit-schemas-debt-full audit-schemas-gate
 
 ## (Re)Initialize Golang (go.mod) and Node (package.json) manifests
 setup:
@@ -93,10 +93,15 @@ bundle-openapi: dep-check
 generate-golang: bundle-openapi
 	node build/generate-golang.js
 	$(MAKE) --no-print-directory test-gofmt
+	$(MAKE) --no-print-directory test-generate-golang
 
 ## Run gofmt helper regression tests
 test-gofmt:
 	node --test tests/gofmt.test.js
+
+## Run Go generator regression tests (parameter aliases, import mappings)
+test-generate-golang:
+	node --test tests/generate-golang-parameter-aliases.test.js tests/validate-schemas-generate-golang.test.js
 
 ## Generate RTK Query clients (requires bundle-openapi)
 generate-rtk: bundle-openapi

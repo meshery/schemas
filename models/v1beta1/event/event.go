@@ -89,6 +89,9 @@ type Cumulative = bool
 // Filter defines model for filter.
 type Filter = string
 
+// EventsFilter defines model for eventsFilter.
+type EventsFilter = string
+
 // Order defines model for order.
 type Order = string
 

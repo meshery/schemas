@@ -637,6 +637,9 @@ type DesktopConnectionMetadata struct {
 	TokenId *uuid.UUID `json:"tokenId,omitempty" yaml:"tokenId,omitempty"`
 }
 
+// DesktopInstallationId Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.
+type DesktopInstallationId = string
+
 // DesktopPlatformSessions The report stored for one desktop install.
 type DesktopPlatformSessions struct {
 	// InstallationId Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.
@@ -933,8 +936,7 @@ type GdriveScope = string
 type GdriveState = string
 
 // InstallationId Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.
-// InstallationId defines model for installationId.
-type InstallationId = string
+type InstallationId = DesktopInstallationId
 
 // MesheryServerId defines model for mesheryServerId.
 type MesheryServerId = uuid.UUID

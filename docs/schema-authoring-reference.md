@@ -297,6 +297,27 @@ Two consequences for authoring:
    without the field, state the default in the `description` instead; see the
    [`default: user` note](environment-purpose-contract.md#default-user).
 
+## Security Scheme Validation
+
+Rule 24 requires an OpenAPI spec with path operations to declare at least one
+entry under `components.securitySchemes`. Component-only specs with no
+operations are exempt. `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`,
+`OPTIONS`, and `TRACE` operations all count toward this requirement.
+
+Declared schemes must use a supported type and complete its required fields:
+
+| Scheme | Required contract |
+|---|---|
+| JWT/Bearer | Scheme name containing `jwt` or `bearer` (case-insensitive) uses `type: http` with an HTTP scheme |
+| `apiKey` | Non-empty `name`; `in` is `header`, `query`, or `cookie` |
+| `http` | Non-empty `scheme`; `bearer` and `basic` are supported |
+| `oauth2` | One or more flows, required flow URLs, and a scopes map (`{}` is valid) |
+| `openIdConnect` | Non-empty `openIdConnectUrl` |
+
+Other types are rejected. OAuth2 flow entries are checked consistently:
+`authorizationCode` and `implicit` require `authorizationUrl`;
+`authorizationCode`, `clientCredentials`, and `password` require `tokenUrl`.
+
 ## Per-Property Validation Constraints
 
 The schema validator (`validation/` Go package, invoked via `go run ./cmd/validate-schemas`) enforces per-property constraints as design advisory rules (Rules 37–42). Resolve them in new schemas. See [Advisory baseline](schema-tooling.md#advisory-baseline) for how advisory reports and the CI gate handle them.

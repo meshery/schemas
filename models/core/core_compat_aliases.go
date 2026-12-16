@@ -3,8 +3,6 @@ package core
 
 // Compatibility aliases for generated packages that still reference historical
 // core type names.
-type DesignId = Uuid
-
 type SystemId = SystemID
 
 type UserUuid = UserID

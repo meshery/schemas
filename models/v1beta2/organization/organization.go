@@ -597,6 +597,9 @@ type UsersOrganizationsMappingPage struct {
 // All defines model for all.
 type All = bool
 
+// CurrentOrgId defines model for currentOrgId.
+type CurrentOrgId = string
+
 // IfMatch defines model for ifMatch.
 type IfMatch = string
 
@@ -604,7 +607,7 @@ type IfMatch = string
 type Order = string
 
 // OrgId defines model for orgId.
-type OrgId = string
+type OrgId = core.OrganizationId
 
 // Page defines model for page.
 type Page = int

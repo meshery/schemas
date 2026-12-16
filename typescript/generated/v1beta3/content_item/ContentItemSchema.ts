@@ -5834,7 +5834,7 @@ const ContentItemSchema: Record<string, unknown> = {
     "securitySchemes": {
       "jwt": {
         "type": "http",
-        "scheme": "Bearer [REDACTED]",
+        "scheme": "bearer",
         "bearerFormat": "JWT"
       }
     },

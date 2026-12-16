@@ -195,7 +195,7 @@ export interface components {
         /** @description Whether the Kanvas workflow is already present in a repository. */
         GithubWorkflowVerification: {
             /**
-             * @description `ok` when no workflow is present; `error` when one is (`fileUrl` names it) or the check failed (`error` says why).
+             * @description `ok` when no workflow is present; `error` when one already exists (`fileUrl` names it). A check GitHub refused or did not answer is the `502` response, not a status.
              * @enum {string}
              */
             status: "ok" | "error";
@@ -1363,7 +1363,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         /**
-                         * @description `ok` when no workflow is present; `error` when one is (`fileUrl` names it) or the check failed (`error` says why).
+                         * @description `ok` when no workflow is present; `error` when one already exists (`fileUrl` names it). A check GitHub refused or did not answer is the `502` response, not a status.
                          * @enum {string}
                          */
                         status: "ok" | "error";

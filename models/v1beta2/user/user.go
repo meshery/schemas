@@ -541,12 +541,14 @@ type UsersPageForNonAdmin struct {
 	TotalCount *int `json:"totalCount,omitempty" yaml:"totalCount,omitempty"`
 }
 
+// CurrentOrgId defines model for currentOrgId.
+type CurrentOrgId = string
+
 // Filter defines model for filter.
 type Filter = string
 
 // Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-// Id defines model for id.
-type Id = string
+type Id = core.Uuid
 
 // Order defines model for order.
 type Order = string

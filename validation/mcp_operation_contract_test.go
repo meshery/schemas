@@ -228,6 +228,12 @@ var mcpNeverAnnotated = map[string]string{
 	"denyRequest":         "denying a request is a human act in the app",
 	"patchOrgPreferences": "it also writes branding and links and is role gated, so no scope can bound it",
 	"updateOrg":           "it rewrites the whole organization and is role gated, so no scope can bound it",
+	// The Blowhorn desktop aggregate reads join parts gated by keys of several
+	// scope keychains, and the shell lists members' email addresses; each part
+	// is already a tool on its own route.
+	"getBlowhornDesktopShell":     "an aggregate of parts from several scope keychains, with members' email addresses, so no single scope can bound it",
+	"listBlowhornDesktopActivity": "it joins content items, schedules and claims, which need three keys of three scope keychains, so no single scope can bound it",
+	"getBlowhornDesktopRevision":  "a desktop cache revalidation token that answers no record data a model could use",
 }
 
 // The operations in mcpNeverAnnotated carry no x-mcp, and Rule 48's own
