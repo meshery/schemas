@@ -260,6 +260,8 @@ paths:
       - events
       operationId: createEvent
       summary: Create a new event
+      parameters:
+      - $ref: '#/components/parameters/createEventCurrentOrgId'
       requestBody:
         required: true
         content:
@@ -267,8 +269,14 @@ paths:
             schema:
               $ref: '#/components/schemas/EventPayload'
       description: >
-        Records an event and answers 201 with it. The server assigns the
-        organization from the session; clients do not send it. A server MAY
+        Records an event and answers 201 with it. The organization is the one
+        the signed-in caller works in: `X-Current-Orgid` names it when sent and
+        the caller is a live member of it, else the caller's selected
+        organization, else their only membership. A caller who is not a
+        member of the named organization is not refused; the event goes to
+        the organization the caller works in otherwise. The public special
+        token names no caller, so it ignores `X-Current-Orgid` and the event
+        goes to the host's organization. A server MAY
         answer a legacy create, one carrying neither `correlationKey` nor
         `idempotencyKey`, with 200 and `Event-Disposition: created`, for
         compatibility with released Meshery Servers that treat any non-200
@@ -585,6 +593,19 @@ components:
   parameters:
     currentOrgId:
       $ref: '../../v1beta2/core/api.yml#/components/parameters/currentOrgId'
+    createEventCurrentOrgId:
+      name: X-Current-Orgid
+      in: header
+      required: false
+      description: >-
+        Organization the created event is stored in, by ID (a UUID). Sent by a
+        signed-in caller, it is used once the server checks that the caller is
+        a live member of it; a caller who is not a member, or who sends none,
+        is stored in the organization they otherwise work in. The public
+        special token ignores it. This create never answers 404 or 409 over
+        the organization.
+      schema:
+        $ref: '../../v1beta2/core/api.yml#/components/schemas/Uuid'
     eventId:
       name: eventId
       in: path

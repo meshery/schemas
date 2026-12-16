@@ -8,9 +8,11 @@ read. `organizationId` says which organization an event belongs to. `getEvents`
 ## `organizationId`
 
 `Event.organizationId` is required and read-only. The server sets it and
-clients never send it:
+clients never send it in a body:
 
-- A user action is recorded in the organization selected in the session.
+- A user action is recorded in the organization the signed-in caller works
+  in: the one `X-Current-Orgid` names on `createEvent` when the caller is a
+  live member of it, else the caller's selected organization.
 - A system event that refers to a resource belongs to that resource's
   organization.
 - A provider-level system event with no tenant belongs to the provider
@@ -20,7 +22,11 @@ The wire name is `organizationId`. The database column is `organization_id`.
 The value is a UUID and is always present, so generated Go uses a non-pointer
 UUID (`x-go-type-skip-optional-pointer: true` on the required field). It is
 absent from `EventPayload` and from every request body in this construct.
-`createEvent` says the server assigns the organization from the session.
+`createEvent` takes the optional `X-Current-Orgid` header, the organization
+the signed-in caller's event is stored in after a membership check. It is not
+the shared `currentOrgId` parameter: a non-member or absent header falls back
+to the caller's own organization, and the create never answers 404 or 409 over
+its organization. The public special token ignores the header.
 
 `EventResult` (`event.yaml`) is the page item `getEvents` returns. It joins
 user profile fields (`firstName`, `lastName`, `email`, `provider`) and also
