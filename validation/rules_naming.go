@@ -381,6 +381,12 @@ func getOperation(item *openapi3.PathItem, method string) *openapi3.Operation {
 		return item.Patch
 	case "delete":
 		return item.Delete
+	case "head":
+		return item.Head
+	case "options":
+		return item.Options
+	case "trace":
+		return item.Trace
 	}
 	return nil
 }
