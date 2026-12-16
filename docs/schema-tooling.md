@@ -82,7 +82,7 @@ The pull-request run happens before any build, so a test reads schema YAML from 
 The consumer audit joins the schemas endpoint index against the routers and RTK Query clients of the downstream repos, producing a per-endpoint coverage and drift report. Three parsers are registered:
 
 - **Gorilla (Go)** - `meshery/meshery`'s `server/router/server.go`.
-- **Echo (Go)** - `meshery-cloud`'s `server/router/router.go` and related handler files.
+- **Echo (Go)** - `meshery-cloud`'s `server/router/router.go` and related handler files. A route takes the prefix of the group it is registered on: the groups in `echoGroupPrefixes` (`validation/consumer_echo.go`), plus each group the router file declares itself as `name := recv.Group("/prefix")` on a known receiver, so a new group such as `clientKeyAPI := s.e.Group("/api")` needs no map entry. A group whose prefix is not a string literal is logged as an unknown receiver and its routes are audited without a prefix.
 - **TypeScript (RTK Query)** - `meshery/meshery/ui/rtk-query`, `meshery-cloud/ui/api` + `meshery-cloud/ui/rtk-query`, and `meshery-extensions/meshmap/src/rtk-query`.
 
 The TS consumer is intentionally regex-based per the Phase 1.F charter; full TypeScript semantic analysis would require the TS compiler. It extracts `builder.query({url, params})` and `builder.mutation({url, params, body})` sites and flags three finding kinds:

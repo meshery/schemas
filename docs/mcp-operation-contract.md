@@ -359,6 +359,8 @@ never carry `x-mcp`, with the reason:
 | `approveRequest`, `denyRequest` | Deciding a request is a human act in the app, so an AI app can never approve or deny its own work. Rule 48 refuses them too. |
 | `patchOrgPreferences` | It also writes branding and links and is role gated, so no scope keychain can bound it. |
 | `updateOrg` | It rewrites the whole organization and is role gated, so no scope keychain can bound it. |
+| `getBlowhornDesktopShell`, `listBlowhornDesktopActivity` | Desktop aggregates whose parts need keys of several scope keychains (and, for the shell, list members' email addresses), so no single scope can bound them; each part is already a tool on its own route ([blowhorn-desktop-contract.md](blowhorn-desktop-contract.md)). |
+| `getBlowhornDesktopRevision` | A desktop cache revalidation token; it answers no record data a model could use. |
 
 Every DELETE is refused by Rule 48 as well; retracting a content item and
 cancelling a schedule are state changes (POST or PUT), never a delete.

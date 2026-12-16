@@ -107,7 +107,7 @@ wait before retrying. Reference it, through a `MeshkitError429` alias under the 
 `components/responses`, from every operation whose server applies a per-user rate limit. Layer5
 Cloud rate-limits the posting-client route families per user, so every operation of the v1beta3
 `claim`, `schedule`, `ledger`, `content_item`, `media_asset`, `mention_alias`, `event`, `profile`,
-`provider_capability` constructs declare it, as do the desktop `registerConnection`,
+`provider_capability`, `blowhorn_desktop` constructs declare it, as do the desktop `registerConnection`,
 `recordConnectionHeartbeat` and `deregisterDesktopConnection` connection operations. A client
 that receives `429` waits `Retry-After` seconds and retries; it does not treat the response as a
 refusal of the request itself. `validation/rate_limit_contract_test.go` pins the response and its
@@ -465,6 +465,20 @@ registration, heartbeat and deregistration routes under
 the deduplication key, organization handling and `lastSeenAt` semantics, is
 owned by `schemas/constructs/v1beta3/connection/api.yml` and
 `DesktopConnectionMetadata` there.
+
+## Blowhorn desktop aggregate reads
+
+`v1beta3/blowhorn_desktop` serves the Blowhorn desktop three additive,
+read-only reads: `getBlowhornDesktopShell` (`GET /api/blowhorn/desktop/shell`)
+answers the session organization's preferences, schedule stop, visible
+profiles with their accounts, members, counts and a revision token in one
+call; `listBlowhornDesktopActivity` (`GET /api/blowhorn/desktop/activity`)
+answers cursor pages of the posts or routines view with each row's schedule
+and live claim embedded; `getBlowhornDesktopRevision` (`GET
+/api/blowhorn/desktop/revision`) answers the revision token alone. Embedded
+objects are the existing constructs by `$ref`, a part the caller lacks the
+key for is left out and named in `withheld`, and no answer carries a secret.
+Full contract: [`blowhorn-desktop-contract.md`](blowhorn-desktop-contract.md).
 
 ## Provider capabilities document
 
