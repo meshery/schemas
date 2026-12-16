@@ -11,7 +11,7 @@ import (
 )
 
 // httpMethods are the HTTP methods checked in path-item operations.
-var httpMethods = []string{"get", "post", "put", "patch", "delete"}
+var httpMethods = []string{"get", "post", "put", "patch", "delete", "head", "options", "trace"}
 
 // constructSpec is the per-construct scratchpad passed to construct-walker
 // callbacks (walkValidatedConstructSpecs and walkAuditConstructSpecs). It
