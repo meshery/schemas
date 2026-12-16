@@ -7,7 +7,7 @@ package validation
 // style-debt or contract-debt switch.
 
 // classifyStyleIssue determines the severity for naming convention issues
-// (Rules 3, 4, 6, 7, 8, 9, 10, 19).
+// (Rules 3, 4, 6–10, 45, 46).
 func classifyStyleIssue(opts AuditOptions) *Severity {
 	if opts.Strict {
 		s := SeverityBlocking
@@ -18,7 +18,7 @@ func classifyStyleIssue(opts AuditOptions) *Severity {
 }
 
 // classifyDesignIssue determines the severity for API design pattern issues
-// (Rules 23, 24, 25, 26, 30, 31, 36, 37, 50, 51).
+// (Rules 2, 23–27, 30, 31, 33, 36–44, 47, 50, 51).
 func classifyDesignIssue(opts AuditOptions) Severity {
 	if opts.Strict {
 		return SeverityBlocking
