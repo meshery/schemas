@@ -210,7 +210,6 @@ type Endpoint = Text
 type IaCFileTypes string
 
 // Id defines model for Id.
-// Id defines model for id.
 type Id = uuid.UUID
 
 // IdempotencyKeyInFlightError A retry whose Idempotency-Key is still in flight. Nothing was created by this request. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new.
@@ -580,6 +579,9 @@ type CredentialID = uuid.UUID
 // DeletedAt Timestamp when the resource was deleted.
 type DeletedAt = NullTime
 
+// DesignId defines model for design_id.
+type DesignId = uuid.UUID
+
 // EdgeStyles defines model for edgeStyles.
 type EdgeStyles struct {
 	// Animation The animation to apply to the element. example ripple,bounce,etc
@@ -924,6 +926,9 @@ type ViewId = uuid.UUID
 // WorkspaceId defines model for workspace_id.
 type WorkspaceId = uuid.UUID
 
+// ActorType defines model for actorType.
+type ActorType = string
+
 // All defines model for all.
 type All = bool
 
@@ -968,6 +973,9 @@ type Page = string
 
 // Pagesize defines model for pagesize.
 type Pagesize = string
+
+// PagesizeWithAll defines model for pagesizeWithAll.
+type PagesizeWithAll = string
 
 // Playground defines model for playground.
 type Playground = string
