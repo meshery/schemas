@@ -245,15 +245,11 @@ paths:
         '403':
           $ref: '#/components/responses/MeshkitError403'
         '404':
-          description: Not found - the caller is not a provider-wide Provider Admin
-          content:
-            text/plain:
-              schema:
-                type: string
+          $ref: '#/components/responses/MeshkitError404'
         '429':
           $ref: '#/components/responses/MeshkitError429'
         '500':
-          description: Server error
+          $ref: '#/components/responses/MeshkitError500'
     post:
       x-internal: ["cloud", "meshery"]
       tags:
@@ -589,6 +585,10 @@ components:
       $ref: ../../v1beta2/core/api.yml#/components/responses/500
     MeshkitError403:
       $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError403
+    MeshkitError404:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError404
+    MeshkitError500:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError500
   headers:
     EventDisposition:
       description: >
