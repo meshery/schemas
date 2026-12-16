@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -148,8 +149,8 @@ func TestOauthConsentDecisionPayload(t *testing.T) {
 	spec := loadOauthConsentRequestSpec(t)
 	payload := spec.Components.Schemas["OauthConsentDecisionPayload"].Value
 
-	if got := slices.Sorted(maps.Keys(payload.Properties)); !reflect.DeepEqual(got, []string{"consentChallenge", "remember"}) {
-		t.Errorf("OauthConsentDecisionPayload properties = %v, want [consentChallenge remember]", got)
+	if got := slices.Sorted(maps.Keys(payload.Properties)); !reflect.DeepEqual(got, []string{"consentChallenge", "grantScopes", "remember"}) {
+		t.Errorf("OauthConsentDecisionPayload properties = %v, want [consentChallenge grantScopes remember]", got)
 	}
 	if !reflect.DeepEqual(payload.Required, []string{"consentChallenge"}) {
 		t.Errorf("OauthConsentDecisionPayload required = %v, want [consentChallenge]", payload.Required)
@@ -158,6 +159,24 @@ func TestOauthConsentDecisionPayload(t *testing.T) {
 		t.Errorf("OauthConsentDecisionPayload.remember default = %v, want false", got)
 	}
 	assertChallengeSchema(t, "OauthConsentDecisionPayload.consentChallenge", payload.Properties["consentChallenge"].Value)
+
+	// A granted scope is one the request listed, so each grantScopes entry
+	// takes the same token rules as a requestedScopes entry. The server's
+	// check that every entry was requested cannot be written in the schema.
+	grantScopes := payload.Properties["grantScopes"]
+	if grantScopes == nil || grantScopes.Value.Items == nil {
+		t.Fatalf("OauthConsentDecisionPayload must declare grantScopes as an array of scope tokens")
+	}
+	grantItem := grantScopes.Value.Items.Value
+	requestedItem := spec.Components.Schemas["OauthConsentRequest"].Value.Properties["requestedScopes"].Value.Items.Value
+	if grantItem.Pattern != requestedItem.Pattern || grantItem.MinLength != requestedItem.MinLength || !reflect.DeepEqual(grantItem.MaxLength, requestedItem.MaxLength) {
+		t.Errorf("grantScopes items (pattern %q, length %d..%v) differ from requestedScopes items (pattern %q, length %d..%v)",
+			grantItem.Pattern, grantItem.MinLength, *grantItem.MaxLength, requestedItem.Pattern, requestedItem.MinLength, *requestedItem.MaxLength)
+	}
+	tooMany := make([]any, 101)
+	for i := range tooMany {
+		tooMany[i] = "scope" + strconv.Itoa(i)
+	}
 
 	request := []openapi3.SchemaValidationOption{openapi3.VisitAsRequest()}
 	cases := []struct {
@@ -170,8 +189,18 @@ func TestOauthConsentDecisionPayload(t *testing.T) {
 		{"omits the challenge", map[string]any{"remember": true}, true},
 		{"empty body", map[string]any{}, true},
 		{"blank challenge", map[string]any{"consentChallenge": "   "}, true},
-		// The grant is what the client requested; the body cannot name anything else.
-		{"widens the scopes", map[string]any{"consentChallenge": "a1b2c3", "grantScope": []any{"admin"}}, true},
+		// The person may narrow the grant to the scopes they ticked on the page;
+		// leaving grantScopes out grants every requested scope.
+		{"grants one chosen scope", map[string]any{"consentChallenge": "a1b2c3", "grantScopes": []any{"keys:read"}}, false},
+		{"grants several chosen scopes and remembers", map[string]any{"consentChallenge": "a1b2c3", "remember": true, "grantScopes": []any{"openid", "offline_access", "keys:read"}}, false},
+		{"grants an empty list", map[string]any{"consentChallenge": "a1b2c3", "grantScopes": []any{}}, true},
+		{"grants a scope twice", map[string]any{"consentChallenge": "a1b2c3", "grantScopes": []any{"keys:read", "keys:read"}}, true},
+		{"grants a scope with a space", map[string]any{"consentChallenge": "a1b2c3", "grantScopes": []any{"keys:read keys:write"}}, true},
+		{"grants a scope with a quote", map[string]any{"consentChallenge": "a1b2c3", "grantScopes": []any{`keys"read`}}, true},
+		{"grants a blank scope", map[string]any{"consentChallenge": "a1b2c3", "grantScopes": []any{""}}, true},
+		{"grants scopes as one string", map[string]any{"consentChallenge": "a1b2c3", "grantScopes": "openid keys:read"}, true},
+		{"grants more than 100 scopes", map[string]any{"consentChallenge": "a1b2c3", "grantScopes": tooMany}, true},
+		// An audience is granted as the client requested it; the body cannot name one.
 		{"names an audience", map[string]any{"consentChallenge": "a1b2c3", "requestedAudience": []any{"https://api.example.com"}}, true},
 	}
 	for _, tc := range cases {
@@ -200,7 +229,7 @@ func TestOauthConsentRequestResponseShapes(t *testing.T) {
 	}
 	// verified is the only trust mark: no self-asserted home page, no second
 	// flag about how the client registered, and logoUri is optional.
-	if got := slices.Sorted(maps.Keys(client.Properties)); !reflect.DeepEqual(got, []string{"appSchemes", "clientId", "clientName", "logoUri", "redirectHosts", "verified"}) {
+	if got := slices.Sorted(maps.Keys(client.Properties)); !reflect.DeepEqual(got, []string{"appSchemes", "clientId", "clientName", "logoUri", "redirectHosts", "verified", "verifiedName"}) {
 		t.Errorf("OauthConsentClient properties = %v", got)
 	}
 	if got, want := slices.Sorted(slices.Values(client.Required)), []string{"appSchemes", "clientId", "clientName", "redirectHosts", "verified"}; !reflect.DeepEqual(got, want) {
@@ -235,6 +264,13 @@ func TestOauthConsentRequestResponseShapes(t *testing.T) {
 	}{
 		{"unverified client", consentRequest, request(nil), false},
 		{"verified client", consentRequest, request(func(b map[string]any) { client0(b)["verified"] = true }), false},
+		{"verified client with its list name", consentRequest, request(func(b map[string]any) {
+			client0(b)["verified"] = true
+			client0(b)["verifiedName"] = "VS Code"
+		}), false},
+		{"empty verifiedName", consentRequest, request(func(b map[string]any) { client0(b)["verifiedName"] = "" }), true},
+		{"over-long verifiedName", consentRequest, request(func(b map[string]any) { client0(b)["verifiedName"] = strings.Repeat("a", 65) }), true},
+		{"verifiedName at maxLength", consentRequest, request(func(b map[string]any) { client0(b)["verifiedName"] = strings.Repeat("a", 64) }), false},
 		{"asks for no scopes", consentRequest, request(func(b map[string]any) { b["requestedScopes"] = []any{} }), false},
 		// Either list may be empty. That both are never empty at once is the
 		// server's guarantee; the schema cannot say it without a combinator

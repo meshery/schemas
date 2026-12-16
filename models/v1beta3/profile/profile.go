@@ -72,6 +72,42 @@ type ProfileConnectionMappingPage struct {
 	TotalCount int `json:"totalCount" yaml:"totalCount"`
 }
 
+// ProfileConnectionSummary The summary of a connection linked to a profile that a hosted MCP tool returns (the `outputSchema` of getProfileConnections): a projection of Connection that keeps what a model needs to name the account and drops the URL, description, metadata and credential reference, which stay readable only under the connection's own access rules.
+type ProfileConnectionSummary struct {
+	// Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	ID core.Uuid `json:"id" yaml:"id"`
+
+	// Kind Connection kind, for example `desktop` or `gdrive`.
+	Kind string `json:"kind" yaml:"kind"`
+
+	// Name Connection name, typically the account's handle.
+	Name string `json:"name" yaml:"name"`
+
+	// Status Connection status as read, for example `connected` or `disconnected`.
+	Status string `json:"status" yaml:"status"`
+
+	// SubType Connection subtype.
+	SubType string `json:"subType" yaml:"subType"`
+
+	// Type Connection type, for example `platform`.
+	Type string `json:"type" yaml:"type"`
+}
+
+// ProfileConnectionSummaryPage A page of the connections linked to a profile, each as a ProfileConnectionSummary: the projection a hosted MCP tool returns for getProfileConnections.
+type ProfileConnectionSummaryPage struct {
+	// Connections Connections linked to the profile, in this page.
+	Connections []ProfileConnectionSummary `json:"connections" yaml:"connections"`
+
+	// Page Zero-based page index returned in this response.
+	Page int `json:"page" yaml:"page"`
+
+	// PageSize Maximum number of items returned on each page.
+	PageSize int `json:"pageSize" yaml:"pageSize"`
+
+	// TotalCount Total number of linked connections across all pages.
+	TotalCount int `json:"totalCount" yaml:"totalCount"`
+}
+
 // ProfilePage Paginated list of profiles.
 type ProfilePage struct {
 	// Page Zero-based page index returned in this response.
@@ -114,6 +150,9 @@ type ConnectionId = core.Uuid
 // ConnectionKindQuery defines model for connectionKindQuery.
 type ConnectionKindQuery = []string
 
+// CurrentOrgId defines model for currentOrgId.
+type CurrentOrgId = string
+
 // IfMatch defines model for ifMatch.
 type IfMatch = string
 
@@ -146,3 +185,6 @@ type UserIdQuery = uuid.UUID
 
 // CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError429 = core.MeshkitError
+
+// CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
+type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError

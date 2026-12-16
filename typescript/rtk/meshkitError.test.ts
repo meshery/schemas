@@ -90,3 +90,45 @@ test("withMeshkitErrorTransform leaves non-MeshKit error bodies untouched", asyn
   const result = await wrapped({}, {} as never, {});
   assert.equal((result.error as { meshkit?: unknown }).meshkit, undefined);
 });
+
+// A plan miss explains itself: the 403 body's planRequirement reaches the UI on
+// error.meshkit so it can render an upgrade explanation, not a generic error.
+test("withMeshkitErrorTransform lifts planRequirement from a plan miss", async () => {
+  const planRequirement = {
+    organizationId: "11111111-1111-4111-8111-111111111111",
+    feature: "BlowhornBrowserAutomation",
+    featureTitle: "Blowhorn browser automation",
+    currentPlans: ["Personal"],
+    eligiblePlans: ["Blowhorn Free", "Blowhorn Solo"],
+    upgradeUrl: "https://cloud.example.com/account/plans",
+    upgradeRoles: ["Organization Admin"],
+  };
+  const meshkit = await run({
+    error: "Blowhorn browser automation is not included in this organization's plan (Personal).",
+    code: "meshery_cloud-3924",
+    planRequirement,
+  });
+  assert.ok(meshkit, "meshkit metadata should be attached");
+  assert.deepEqual(meshkit.planRequirement, planRequirement);
+});
+
+test("withMeshkitErrorTransform drops a malformed planRequirement and keeps the error", async () => {
+  for (const planRequirement of [
+    "Personal",
+    null,
+    { organizationId: "x", currentPlans: "Personal", eligiblePlans: [], upgradeRoles: ["Organization Admin"] },
+    { organizationId: "x", currentPlans: [], eligiblePlans: [1], upgradeRoles: ["Organization Admin"] },
+    { currentPlans: [], eligiblePlans: [], upgradeRoles: [] },
+  ]) {
+    const meshkit = await run({ error: "Plan miss", planRequirement });
+    assert.ok(meshkit, "meshkit metadata should be attached");
+    assert.equal(meshkit.message, "Plan miss");
+    assert.equal("planRequirement" in meshkit, false);
+  }
+});
+
+test("withMeshkitErrorTransform leaves planRequirement absent on other errors", async () => {
+  const meshkit = await run({ error: "Forbidden", code: "meshery_cloud-1000" });
+  assert.ok(meshkit);
+  assert.equal("planRequirement" in meshkit, false);
+});

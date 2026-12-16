@@ -62,10 +62,14 @@ paths:
         Generates a token for the authenticated user. `name` and `purpose` are
         query parameters, as before. The optional body (`TokenCreatePayload`) limits
         the token: `keychainIds` restricts it to the keys of those keychains,
-        and `expiresAt` ends its life. Omit the body, or both fields, for an
+        `expiresAt` ends its life, and `organizationId` binds a keychain-scoped
+        token to one organization. Omit the body, or all fields, for an
         unrestricted token that never expires. An unknown keychain ID, an
-        explicit empty `keychainIds`, an `expiresAt` in the past, or a
-        keychain the caller cannot see is refused with 400. A request authenticated with a keychain-scoped token
+        explicit empty `keychainIds`, an `expiresAt` in the past, a
+        keychain the caller cannot see, an unknown body field, or an
+        `organizationId` without `keychainIds`, for an organization that is
+        not live, or whose named keychains' keys the caller does not hold in it,
+        is refused with 400. A request authenticated with a keychain-scoped token
         (`keychainScoped` true, or a non-empty `keychainIds`) answers 403 and
         mints nothing, whatever the body. A session or unrestricted token is
         unchanged. See docs/token-scoping-contract.md.
@@ -727,7 +731,9 @@ components:
       description: >-
         Client-settable limits for a token created with generateToken. Every
         field is optional; an empty body creates an unrestricted token that
-        never expires. The token's name and purpose are query parameters of the
+        never expires. The body is decoded strictly: an unknown field is
+        refused with 400, so a field the server does not know is never
+        silently dropped into an unbound token. The token's name and purpose are query parameters of the
         operation, and its id, owner and timestamps are server-generated.
       properties:
         keychainIds:
@@ -751,6 +757,21 @@ components:
           nullable: true
           description: Time after which the token is no longer accepted. Absent or null means it never expires.
           x-order: 2
+        organizationId:
+          $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+          description: >-
+            ID of the one organization to bind the token to. Accepted only
+            together with a non-empty `keychainIds`; sent alone it is refused
+            with 400, so a bound token is always also keychain-scoped. The
+            organization must be live, and the caller must hold every key of
+            the named keychains in it; otherwise the create is refused with
+            400 and nothing is minted, so a token is never minted dead. The
+            binding cannot be changed afterwards. Every key decision of the
+            token in any other organization answers that the key is not
+            held, whatever the owner's own keys are there. Absent creates a
+            token that is not bound to an organization.
+          x-go-name: OrganizationID
+          x-order: 3
     TokenStanding:
       type: object
       additionalProperties: false
@@ -805,6 +826,18 @@ components:
           x-oapi-codegen-extra-tags:
             db: keychain_scoped
           x-order: 4
+        organizationId:
+          $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+          description: >-
+            ID of the organization the token is bound to, read by the same
+            lookup. Absent for a token that is not bound. A consumer deciding a
+            key for a bound token in any other organization answers that the key
+            is not held.
+          x-go-name: OrganizationID
+          x-oapi-codegen-extra-tags:
+            db: organization_id
+            json: "organizationId,omitempty"
+          x-order: 5
     NativeAuthorizationPayload:
       type: object
       description: Query fields of GET /api/identity/native/authorize. The signed-in session issues the authorization code from these fields.

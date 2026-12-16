@@ -7,14 +7,17 @@ description: |
   organization stops at its next safe point, and the pause the stop raised
   holds new claims; a pause alone only holds claims and lets the work in
   flight finish, which is why the stop is a record of its own and not a
-  member of SchedulePause. Set or lift it by updating the organization's
-  preferences; there is no stop route. Unset is treated as not stopped.
+  member of SchedulePause. Read it with getOrgScheduleStop and set or lift
+  it with updateOrgScheduleStop (`/api/identity/orgs/{orgId}/schedule-stop`);
+  the broad organization writes do not carry it. Unset is treated as not
+  stopped.
   Lifting the stop (`stopped` false) clears `reason`, `raisedPause`,
   `stoppedAt` and `stoppedBy` on the server, so a stored `stopped` false
   never carries a stale stop time or identity. `raisedPause` records
-  whether this stop raised the organization pause: the client that lifts
-  the stop reads it to lift only the pause the stop itself set, never one
-  that predates the stop or was re-set while the stop stood.
+  whether this stop raised the organization pause: lifting the stop lifts
+  only the pause the stop itself set, never one that predates the stop or
+  was re-set while the stop stood. updateOrgScheduleStop records it
+  server-side.
 type: object
 additionalProperties: false
 required:
@@ -33,7 +36,7 @@ properties:
     x-order: 2
   raisedPause:
     type: boolean
-    description: Whether this stop raised the organization-wide schedule pause. Recorded by the client that set the stop; cleared when the stop is lifted.
+    description: Whether this stop raised the organization-wide schedule pause. Recorded by the server when the stop is set; cleared when the stop is lifted.
     x-oapi-codegen-extra-tags:
       db: stop_raised_pause
     x-order: 3

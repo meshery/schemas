@@ -4,7 +4,10 @@
 package follower_demographics
 
 import (
+	"time"
+
 	"github.com/gofrs/uuid"
+	core "github.com/meshery/schemas/models/core"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
@@ -26,17 +29,29 @@ const (
 	FollowerDemographicsPayloadDimensionSeniority   FollowerDemographicsPayloadDimension = "seniority"
 )
 
-// FollowerDemographics Server-returned follower-breakdown snapshot row for one page, as
-// recorded in the `metadata` of an event on the events service (category
-// `blowhorn`, action `follower_demographics`); the event construct carries
-// the envelope and this construct names the metadata's own shape, which
-// Event leaves open. One row is one category of one breakdown of one page
+// Defines values for Dimension.
+const (
+	CompanySize Dimension = "company_size"
+	Industry    Dimension = "industry"
+	JobFunction Dimension = "job_function"
+	Location    Dimension = "location"
+	Seniority   Dimension = "seniority"
+)
+
+// FollowerDemographics Server-returned follower-breakdown snapshot row for one page, as stored
+// as an entry of the organization's `follower-demographics` ledger; the
+// ledger entry carries the envelope and this construct names the value's
+// shape. One row is one category of one breakdown of one page
 // on one day, keyed by (organizationId, platform, subject, readingDate,
 // dimension, category): the page's follower total on that snapshot day
 // falls into exactly one category of each dimension, so a dimension's
 // categories sum to the page's total. `followers` is a cumulative count
 // on the day, not a daily change, and is nullable: a blank figure in the
 // source export is not a zero.
+// The ledger keeps one entry per key, so a later import of the same day
+// replaces that day's row. The entry's `value` carries these fields in the
+// store's snake_case column names (`reading_date`); the typed read answers
+// them in the camelCase below.
 type FollowerDemographics struct {
 	// OrganizationID Owning organization ID.
 	OrganizationID uuid.UUID `db:"organization_id" json:"organizationId" yaml:"organizationId"`
@@ -66,12 +81,25 @@ type FollowerDemographics struct {
 // FollowerDemographicsDimension The breakdown the category belongs to; one value per breakdown sheet the source export carries.
 type FollowerDemographicsDimension string
 
+// FollowerDemographicsPage One cursor page of follower breakdown snapshot rows for a page.
+type FollowerDemographicsPage struct {
+	// FollowerDemographics The rows on this page, in the order the operation states.
+	FollowerDemographics []FollowerDemographics `json:"followerDemographics" yaml:"followerDemographics"`
+
+	// LatestReadingAt When the newest row matching `subject`, `platform` and `dimension` was recorded, whatever the days and the cursor; null when there is none. Rows exist only when a computer imported the page's analytics export, so this says how fresh the figures are.
+	LatestReadingAt *time.Time `json:"latestReadingAt" yaml:"latestReadingAt"`
+
+	// NextCursor Send it back as `cursor`, with the same filters, for the next page; null on the last page.
+	NextCursor *string `json:"nextCursor" yaml:"nextCursor"`
+}
+
 // FollowerDemographicsPayload Payload for recording one follower-breakdown snapshot row for a
-// page, sent as the `metadata` of a create-event call. Contains
-// only client-settable fields; the row has no server-generated
-// fields, because the events service stores and returns event
-// metadata verbatim, so the payload and the recorded row
-// (FollowerDemographics) share one field set.
+// page, the value of a `follower-demographics` ledger entry.
+// Contains only client-settable fields; the row has no
+// server-generated fields, because the ledger stores the value as
+// sent (the entry envelope carries the entry's own timestamps), so
+// the payload and the stored row (FollowerDemographics) share one
+// field set.
 type FollowerDemographicsPayload struct {
 	// Category The breakdown row's label, verbatim from the source export (e.g. a location or an industry name).
 	Category string `json:"category" yaml:"category"`
@@ -100,3 +128,33 @@ type FollowerDemographicsPayload struct {
 
 // FollowerDemographicsPayloadDimension The breakdown the category belongs to; one value per breakdown sheet the source export carries.
 type FollowerDemographicsPayloadDimension string
+
+// CurrentOrgId defines model for currentOrgId.
+type CurrentOrgId = string
+
+// Cursor defines model for cursor.
+type Cursor = string
+
+// Dimension defines model for dimension.
+type Dimension string
+
+// Limit defines model for limit.
+type Limit = int
+
+// Platform defines model for platform.
+type Platform = string
+
+// Since defines model for since.
+type Since = openapi_types.Date
+
+// Subject defines model for subject.
+type Subject = string
+
+// Until defines model for until.
+type Until = openapi_types.Date
+
+// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError429 = core.MeshkitError
+
+// CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
+type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError

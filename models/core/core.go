@@ -11,6 +11,7 @@ import (
 	"database/sql"
 
 	"github.com/gofrs/uuid"
+	additionalprops "github.com/meshery/schemas/models/internal/additionalprops"
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
@@ -235,6 +236,9 @@ type MeshkitError struct {
 	// Error The sentence the caller is shown.
 	Error string `json:"error" yaml:"error"`
 
+	// PlanRequirement The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.
+	PlanRequirement *PlanRequirement `json:"planRequirement,omitempty" yaml:"planRequirement,omitempty"`
+
 	// ProbableCause MeshKit's probable causes of the error.
 	ProbableCause *[]string `json:"probableCause,omitempty" yaml:"probableCause,omitempty"`
 
@@ -287,6 +291,30 @@ type OrganizationSelectionRequiredError struct {
 
 // OrganizationSelectionRequiredErrorCode Machine-readable reason. Always `organization_selection_required` for this body.
 type OrganizationSelectionRequiredErrorCode string
+
+// PlanRequirement The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.
+type PlanRequirement struct {
+	// CurrentPlans The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.
+	CurrentPlans []string `json:"currentPlans" yaml:"currentPlans"`
+
+	// EligiblePlans The names of the plans that include what the call needs. Empty when no plan offered today includes it.
+	EligiblePlans []string `json:"eligiblePlans" yaml:"eligiblePlans"`
+
+	// Feature The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature.
+	Feature *string `json:"feature,omitempty" yaml:"feature,omitempty"`
+
+	// FeatureTitle The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is.
+	FeatureTitle *string `json:"featureTitle,omitempty" yaml:"featureTitle,omitempty"`
+
+	// OrganizationID The organization whose plan was checked, the acting organization of the call.
+	OrganizationID uuid.UUID `json:"organizationId" yaml:"organizationId"`
+
+	// UpgradeRoles The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.
+	UpgradeRoles []string `json:"upgradeRoles" yaml:"upgradeRoles"`
+
+	// UpgradeUrl Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+	UpgradeUrl *string `json:"upgradeUrl,omitempty" yaml:"upgradeUrl,omitempty"`
+}
 
 // ResolvedAlias defines model for ResolvedAlias.
 type ResolvedAlias struct {
@@ -525,7 +553,7 @@ type ComponentStyles struct {
 
 	// ZIndex An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index.
 	ZIndex               *int                   `json:"z-index,omitempty" yaml:"z-index,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // ComponentStylesBorderStyle The style of the node's border
@@ -646,7 +674,7 @@ type EdgeStyles struct {
 
 	// ZIndex An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index.
 	ZIndex               *int                   `json:"z-index,omitempty" yaml:"z-index,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // EdgeStylesCurveStyle The curving method used to separate two or more edges between two nodes; may be haystack (very fast, bundled straight edges for which loops and compounds are unsupported), straight (straight edges with all arrows supported), bezier (bundled curved edges), unbundled-bezier (curved edges for use with manual control points), segments (a series of straight lines), taxi (right-angled lines, hierarchically bundled). Note that haystack edges work best with ellipse, rectangle, or similar nodes. Smaller node shapes, like triangle, will not be as aesthetically pleasing. Also note that edge endpoint arrows are unsupported for haystack edges.
@@ -782,7 +810,7 @@ type RelationshipStyles1 struct {
 
 	// ZIndex An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index.
 	ZIndex               *int                   `json:"z-index,omitempty" yaml:"z-index,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // RelationshipStyles1TextTransform A transformation to apply to the label text
@@ -857,7 +885,7 @@ type Styles struct {
 
 	// ZIndex An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index.
 	ZIndex               *int                   `json:"z-index,omitempty" yaml:"z-index,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // StylesTextTransform A transformation to apply to the label text
@@ -3092,4 +3120,28 @@ func (t RelationshipStyles) MarshalJSON() ([]byte, error) {
 func (t *RelationshipStyles) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a ComponentStyles) MarshalYAML() (interface{}, error) {
+	type yamlFields ComponentStyles
+	return additionalprops.MarshalYAML(yamlFields(a))
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a EdgeStyles) MarshalYAML() (interface{}, error) {
+	type yamlFields EdgeStyles
+	return additionalprops.MarshalYAML(yamlFields(a))
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a RelationshipStyles1) MarshalYAML() (interface{}, error) {
+	type yamlFields RelationshipStyles1
+	return additionalprops.MarshalYAML(yamlFields(a))
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a Styles) MarshalYAML() (interface{}, error) {
+	type yamlFields Styles
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

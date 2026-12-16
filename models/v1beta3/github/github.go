@@ -114,11 +114,11 @@ type GithubWorkflowVerification struct {
 	// FileUrl URL of the workflow file already present.
 	FileUrl *string `json:"fileUrl,omitempty" yaml:"fileUrl,omitempty"`
 
-	// Status `ok` when no workflow is present; `error` when one is (`fileUrl` names it) or the check failed (`error` says why).
+	// Status `ok` when no workflow is present; `error` when one already exists (`fileUrl` names it). A check GitHub refused or did not answer is the `502` response, not a status.
 	Status GithubWorkflowVerificationStatus `json:"status" yaml:"status"`
 }
 
-// GithubWorkflowVerificationStatus `ok` when no workflow is present; `error` when one is (`fileUrl` names it) or the check failed (`error` says why).
+// GithubWorkflowVerificationStatus `ok` when no workflow is present; `error` when one already exists (`fileUrl` names it). A check GitHub refused or did not answer is the `502` response, not a status.
 type GithubWorkflowVerificationStatus string
 
 // Code defines model for code.

@@ -1,0 +1,31 @@
+openapi: 3.0.0
+info:
+  title: Platform
+  description: |
+    OpenAPI schema for the shared platform value: the one list of platform
+    names. The destination connection kind, the entitlement platforms and the
+    mention alias platform are this value itself; the other platform lists (ContentItemPlatform,
+    SchedulePlatform, SocialSite and the `platform` fields of the event, the
+    event feed and the public activity feed) are checked against it. The
+    component has no endpoints of its own; see docs/platform-contract.md.
+  version: v1beta3
+  contact:
+    name: Meshery Maintainers
+    email: maintainers@meshery.io
+    url: https://meshery.io
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+
+paths: {}
+
+components:
+  securitySchemes:
+    jwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    Platform:
+      $ref: "./platform.yaml"

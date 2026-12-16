@@ -42,6 +42,16 @@ The desktop builds each entry from what it already reads locally: `profile
 status --check-platform`, `chrome profiles` and `profile accounts`. The schema
 is the contract; the desktop projects its own output onto it.
 
+## Mappings
+
+A session links to the Chrome profile mapping that holds it through the optional
+`mapping` field (`appProfileId` and `directory`). The mappings themselves, with
+their app profile, platforms and report state, are reported and read through
+their own contract: [chrome-profile-mapping-contract.md](chrome-profile-mapping-contract.md).
+`blowhornProfile` and `chromeProfile` stay for clients that predate `mapping`;
+when `mapping` is present readers use it, and the server echoes all three as
+sent.
+
 ## Never in a session
 
 A cookie, a token, a credential, a session directory path, a lock pid, or the
@@ -65,8 +75,10 @@ filter nothing. Cloud runs the same membership and permission checks as
 - a member without the permission for the route gets `403`;
 - only sessions reported by `desktop` connections of that organization that
   the caller may see are returned: the caller's own installs, and every
-  install in the organization for an administrator. Another user's install is
-  never returned to a non-administrator, and no filter widens that scope;
+  install in the organization for the organization's owner or an
+  administrator. Another user's install is never returned to a caller who is
+  neither the organization's owner nor an administrator, and no filter widens
+  that scope;
 - the report is scoped the same way: an install reports only to the caller's
   own connection, in one organization, and a connection of another user is 404.
 
@@ -77,7 +89,8 @@ today"), so Cloud must key both new routes with it; until then the default-deny
 gate refuses a scoped token with 403 on the read.
 
 Cloud tests must show each of these, and at least the three that matter most:
-another user's install is never returned to a non-administrator, a
+another user's install is never returned to a caller who is neither the
+organization's owner nor an administrator, a
 non-member organization is 404, and a member without permission is refused.
 `totalCount` is counted after the scoping and the filters, so it never reveals
 another user's installs. Rows are ordered by `lastVerifiedAt` (the install's
@@ -89,10 +102,11 @@ own clock), newest first, then by `connectionId`, `platform` and `handle`.
 organization's live `desktop` connections and returns of their metadata only
 those sessions, `platformSessionsReportedAt`, `hostname`, `os` and
 `lastSeenAt`. (`getConnections`, also a tool, returns a connection's full
-metadata, `platformSessions` included, to its owner and organization admins:
+metadata, `platformSessions` included, to its owner and to the organization's
+owner or an organization admin:
 the same visibility.) It follows the visibility rule of `DesktopConnectionMetadata`: a
-caller sees the connections it owns and, as an organization admin, all of the
-organization's. The
+caller sees the connections it owns and, as the organization's owner or an
+organization admin, all of the organization's. The
 computer's `status` and `lastSeenAt` follow the heartbeat rule, so a client can
 tell that a session was reported by a computer that is offline now.
 
@@ -120,6 +134,7 @@ tool does today).
         "handle": "blowhorn_ai",
         "state": "signed_in",
         "lastVerifiedAt": "2026-11-20T21:30:00Z",
+        "mapping": { "appProfileId": "5c1f0a52-0d3e-4b7a-9a6e-1d2f3a4b5c6d", "directory": "Profile 1" },
         "blowhornProfile": "blowhorn",
         "chromeProfile": { "directory": "Profile 1", "displayName": "Blowhorn" },
         "identity": "ok"

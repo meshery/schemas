@@ -665,6 +665,9 @@ const injectedRtkApi = api
       getOrgs: build.query<GetOrgsApiResponse, GetOrgsApiArg>({
         query: (queryArg) => ({
           url: `/api/identity/orgs`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
@@ -1109,6 +1112,9 @@ const injectedRtkApi = api
       getWorkspaces: build.query<GetWorkspacesApiResponse, GetWorkspacesApiArg>({
         query: (queryArg) => ({
           url: `/api/workspaces`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
           params: {
             orgId: queryArg?.orgId,
             search: queryArg?.search,
@@ -1126,7 +1132,12 @@ const injectedRtkApi = api
         invalidatesTags: ["Workspace_workspaces"],
       }),
       getWorkspaceById: build.query<GetWorkspaceByIdApiResponse, GetWorkspaceByIdApiArg>({
-        query: (queryArg) => ({ url: `/api/workspaces/${queryArg.workspaceId}` }),
+        query: (queryArg) => ({
+          url: `/api/workspaces/${queryArg.workspaceId}`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
         providesTags: ["Workspace_workspaces"],
       }),
       updateWorkspace: build.mutation<UpdateWorkspaceApiResponse, UpdateWorkspaceApiArg>({
@@ -13932,6 +13943,114 @@ export type GetOrgsApiResponse = /** status 200 Organizations response */ {
           /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
           pausedBy?: string;
         };
+        /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+        riskDefaults?: {
+          /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+          platforms: {
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            linkedin?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            x?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            bluesky?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            reddit?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            hn?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            slack?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            github?: "cautious" | "standard" | "brisk";
+          };
+          /** Time the map last changed. Server-managed. */
+          updatedAt?: string;
+          /** Identity that last changed the map. Server-managed. */
+          updatedBy?: string;
+        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -13943,6 +14062,8 @@ export type GetOrgsApiResponse = /** status 200 Organizations response */ {
   }[];
 };
 export type GetOrgsApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
   /** Zero-based index of the result page to return. */
   page?: number;
   /** Maximum number of items returned on each page. */
@@ -14077,6 +14198,114 @@ export type CreateOrgApiResponse = /** status 201 Single-organization page respo
           /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
           pausedBy?: string;
         };
+        /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+        riskDefaults?: {
+          /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+          platforms: {
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            linkedin?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            x?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            bluesky?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            reddit?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            hn?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            slack?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            github?: "cautious" | "standard" | "brisk";
+          };
+          /** Time the map last changed. Server-managed. */
+          updatedAt?: string;
+          /** Identity that last changed the map. Server-managed. */
+          updatedBy?: string;
+        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -14193,6 +14422,110 @@ export type CreateOrgApiArg = {
         paused: boolean;
         /** Reason given for the pause. Cleared when the pause is lifted. */
         reason?: string;
+      };
+      /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+      riskDefaults?: {
+        /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+        platforms: {
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          linkedin?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          x?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          bluesky?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          reddit?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          hn?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          slack?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          github?: "cautious" | "standard" | "brisk";
+        };
       };
     };
   };
@@ -14348,6 +14681,114 @@ export type GetOrgApiResponse = /** status 200 Single-organization page response
           /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
           pausedBy?: string;
         };
+        /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+        riskDefaults?: {
+          /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+          platforms: {
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            linkedin?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            x?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            bluesky?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            reddit?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            hn?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            slack?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            github?: "cautious" | "standard" | "brisk";
+          };
+          /** Time the map last changed. Server-managed. */
+          updatedAt?: string;
+          /** Identity that last changed the map. Server-managed. */
+          updatedBy?: string;
+        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -14490,6 +14931,114 @@ export type UpdateOrgApiResponse = /** status 200 Single-organization page respo
           /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
           pausedBy?: string;
         };
+        /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+        riskDefaults?: {
+          /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+          platforms: {
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            linkedin?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            x?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            bluesky?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            reddit?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            hn?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            slack?: "cautious" | "standard" | "brisk";
+            /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+            github?: "cautious" | "standard" | "brisk";
+          };
+          /** Time the map last changed. Server-managed. */
+          updatedAt?: string;
+          /** Identity that last changed the map. Server-managed. */
+          updatedBy?: string;
+        };
       };
     };
     /** Timestamp when the organization was created. */
@@ -14608,6 +15157,110 @@ export type UpdateOrgApiArg = {
         paused: boolean;
         /** Reason given for the pause. Cleared when the pause is lifted. */
         reason?: string;
+      };
+      /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+      riskDefaults?: {
+        /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+        platforms: {
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          linkedin?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          x?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          bluesky?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          reddit?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          hn?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          slack?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          github?: "cautious" | "standard" | "brisk";
+        };
       };
     };
   };
@@ -14769,6 +15422,114 @@ export type CreateChildOrgApiResponse =
             /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
             pausedBy?: string;
           };
+          /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+          riskDefaults?: {
+            /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+            platforms: {
+              /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+              linkedin?: "cautious" | "standard" | "brisk";
+              /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+              x?: "cautious" | "standard" | "brisk";
+              /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+              bluesky?: "cautious" | "standard" | "brisk";
+              /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+              reddit?: "cautious" | "standard" | "brisk";
+              /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+              hn?: "cautious" | "standard" | "brisk";
+              /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+              slack?: "cautious" | "standard" | "brisk";
+              /** The Posture preset value. Wherever the value is carried, the workload
+                        runs that preset end to end - pace, share of each built-in cap, quiet
+                        hours and the pause after a sign-in challenge - instead of the preset
+                        the surrounding resolution (profile x platform, configuration,
+                        environment, account preference, defaults) would otherwise produce;
+                        omitting the value inherits that resolution unchanged. The value is a
+                        preset name, never `custom`: custom is a reported state of a profile
+                        whose dials sit outside its preset, not a choice anything can make.
+                        Referenced by the optional `posture` property on the schedule
+                        construct's `Schedule` and `SchedulePayload` components
+                        (`v1beta3/schedule`). A new carrier references this component rather
+                        than restating the enum.
+                         */
+              github?: "cautious" | "standard" | "brisk";
+            };
+            /** Time the map last changed. Server-managed. */
+            updatedAt?: string;
+            /** Identity that last changed the map. Server-managed. */
+            updatedBy?: string;
+          };
         };
       };
       /** Timestamp when the organization was created. */
@@ -14888,6 +15649,110 @@ export type CreateChildOrgApiArg = {
         /** Reason given for the pause. Cleared when the pause is lifted. */
         reason?: string;
       };
+      /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+      riskDefaults?: {
+        /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+        platforms: {
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          linkedin?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          x?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          bluesky?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          reddit?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          hn?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          slack?: "cautious" | "standard" | "brisk";
+          /** The Posture preset value. Wherever the value is carried, the workload
+                    runs that preset end to end - pace, share of each built-in cap, quiet
+                    hours and the pause after a sign-in challenge - instead of the preset
+                    the surrounding resolution (profile x platform, configuration,
+                    environment, account preference, defaults) would otherwise produce;
+                    omitting the value inherits that resolution unchanged. The value is a
+                    preset name, never `custom`: custom is a reported state of a profile
+                    whose dials sit outside its preset, not a choice anything can make.
+                    Referenced by the optional `posture` property on the schedule
+                    construct's `Schedule` and `SchedulePayload` components
+                    (`v1beta3/schedule`). A new carrier references this component rather
+                    than restating the enum.
+                     */
+          github?: "cautious" | "standard" | "brisk";
+        };
+      };
     };
   };
 };
@@ -14989,6 +15854,114 @@ export type GetOrgPreferencesApiResponse = /** status 200 Organization metadata,
       pausedAt?: string;
       /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
       pausedBy?: string;
+    };
+    /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+    riskDefaults?: {
+      /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+      platforms: {
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        linkedin?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        x?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        bluesky?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        reddit?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        hn?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        slack?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        github?: "cautious" | "standard" | "brisk";
+      };
+      /** Time the map last changed. Server-managed. */
+      updatedAt?: string;
+      /** Identity that last changed the map. Server-managed. */
+      updatedBy?: string;
     };
   };
 };
@@ -15095,6 +16068,114 @@ export type PatchOrgPreferencesApiResponse = /** status 200 Organization metadat
       /** Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted. */
       pausedBy?: string;
     };
+    /** The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset. */
+    riskDefaults?: {
+      /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+      platforms: {
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        linkedin?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        x?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        bluesky?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        reddit?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        hn?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        slack?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        github?: "cautious" | "standard" | "brisk";
+      };
+      /** Time the map last changed. Server-managed. */
+      updatedAt?: string;
+      /** Identity that last changed the map. Server-managed. */
+      updatedBy?: string;
+    };
   };
 };
 export type PatchOrgPreferencesApiArg = {
@@ -15194,6 +16275,110 @@ export type PatchOrgPreferencesApiArg = {
       paused: boolean;
       /** Reason given for the pause. Cleared when the pause is lifted. */
       reason?: string;
+    };
+    /** The organization's Risk Profile preset per platform, replaced as a whole when present. Changing it requires organization admin; a write from anyone else that changes it is refused with 403. Omitted keeps the current value unchanged. */
+    riskDefaults?: {
+      /** One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform). */
+      platforms: {
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        linkedin?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        x?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        bluesky?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        reddit?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        hn?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        slack?: "cautious" | "standard" | "brisk";
+        /** The Posture preset value. Wherever the value is carried, the workload
+                runs that preset end to end - pace, share of each built-in cap, quiet
+                hours and the pause after a sign-in challenge - instead of the preset
+                the surrounding resolution (profile x platform, configuration,
+                environment, account preference, defaults) would otherwise produce;
+                omitting the value inherits that resolution unchanged. The value is a
+                preset name, never `custom`: custom is a reported state of a profile
+                whose dials sit outside its preset, not a choice anything can make.
+                Referenced by the optional `posture` property on the schedule
+                construct's `Schedule` and `SchedulePayload` components
+                (`v1beta3/schedule`). A new carrier references this component rather
+                than restating the enum.
+                 */
+        github?: "cautious" | "standard" | "brisk";
+      };
     };
   };
 };
@@ -15324,8 +16509,8 @@ export type GetUsersForOrgApiResponse = /** status 200 Paginated list of organiz
     email: string;
     /** User's first name */
     firstName: string;
-    /** User's last name */
-    lastName: string;
+    /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+    lastName?: string;
     /** URL to user's avatar image */
     avatarUrl?: string;
     /** User account status */
@@ -15517,8 +16702,8 @@ export type GetUserProfileByIdApiResponse = /** status 200 User profile for the 
   email: string;
   /** User's first name */
   firstName: string;
-  /** User's last name */
-  lastName: string;
+  /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+  lastName?: string;
   /** URL to user's avatar image */
   avatarUrl?: string;
   /** User account status */
@@ -15697,8 +16882,8 @@ export type GetUserApiResponse = /** status 200 Current user profile and role co
   email: string;
   /** User's first name */
   firstName: string;
-  /** User's last name */
-  lastName: string;
+  /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+  lastName?: string;
   /** URL to user's avatar image */
   avatarUrl?: string;
   /** User account status */
@@ -18663,8 +19848,8 @@ export type ImportDesignApiResponse =
       email: string;
       /** User's first name */
       firstName: string;
-      /** User's last name */
-      lastName: string;
+      /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+      lastName?: string;
       /** URL to user's avatar image */
       avatarUrl?: string;
       /** User account status */
@@ -19465,7 +20650,7 @@ export type CreateEventApiResponse =
         category: string;
         /** Human-readable summary of what happened. */
         description: string;
-        /** Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent.
+        /** Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent. `metadata.actors` is an optional list of EventActor entries naming the participants shown for the event; readers that find none fall back to `owner` (person) and `systemId` (system).
          */
         metadata: {
           [key: string]: any;
@@ -19535,7 +20720,7 @@ export type CreateEventApiResponse =
         category: string;
         /** Human-readable summary of what happened. */
         description: string;
-        /** Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent.
+        /** Event-specific details; the structure varies by event kind. `null` when the producer attached none. It stays a free-form map; design events fill it with a named shape: RelationshipEvaluationEventMetadata (category `relationship`, action `evaluation`), DesignValidationEventMetadata (category `pattern`, actions `validate`, `deploy`, `undeploy`, `dry-run`) and DesignSavedEventMetadata (category `pattern`, actions `create`, `update`); ScheduleCompletedEventMetadata (category `schedule`, action `completed`); DesignEventIdentity names the design. Never put design contents into event metadata - no `designFile`, `patternFile`, `components`, `relationships`, `trace`, `evaluationResponse`, the raw `summary` or `validationResult`. Meshery Server applies a 16 KB guard that drops oversized metadata down to the identity fields (`designId`, `designName`, `designVersion`, `designLink`, `viewLink`). On an error event, `metadata.error` holds only the MeshKit error, never the design or the request that failed: an EventError (the error's code, rendered descriptions, the causes and remediations that apply, `matchedCauses` and instance `details`; docs/error-definition-contract.md), except that a design validation event whose operation did not complete (`status` `error`) carries it as a DesignEventOperationError. Rows recorded before EventError carry MeshKit's Go field names instead (`Code`, `Severity` as a number, `ShortDescription`, `LongDescription`, `ProbableCause` and `SuggestedRemediation` as lists); readers fall back to those keys when `code` is absent and treat their flat lists as unpaired. Older Meshery Cloud rows may carry the legacy `design_name` and `view_link` keys; readers should fall back to them when `designName` and `viewLink` are absent. `metadata.actors` is an optional list of EventActor entries naming the participants shown for the event; readers that find none fall back to `owner` (person) and `systemId` (system).
          */
         metadata: {
           [key: string]: any;
@@ -20131,6 +21316,8 @@ export type GetWorkspacesApiResponse = /** status 200 Workspaces */ {
   }[];
 };
 export type GetWorkspacesApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
   /** Organization ID used to scope the workspace listing. */
   orgId?: string;
   /** Get responses that match search param value */
@@ -20200,6 +21387,8 @@ export type GetWorkspaceByIdApiResponse = /** status 200 Workspace */ {
 export type GetWorkspaceByIdApiArg = {
   /** Workspace ID */
   workspaceId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
 };
 export type UpdateWorkspaceApiResponse = /** status 200 Workspace */ {
   id: string;

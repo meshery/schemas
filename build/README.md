@@ -195,7 +195,10 @@ Generates Go structs from the bundled OpenAPI specifications.
 
 **What it does:**
 1. Reads bundled OpenAPI JSON files from `_openapi_build/constructs/`
-2. Generates Go structs with JSON and YAML struct tags using `oapi-codegen`
+2. Generates Go structs with JSON and YAML struct tags using `oapi-codegen`.
+   An `AdditionalProperties` map is tagged `yaml:",inline"` and its struct gets
+   a `MarshalYAML`, so YAML keeps undeclared keys as the generated JSON methods
+   do (see [`additionalProperties` in JSON and YAML](../docs/schema-authoring-reference.md#additionalproperties-in-json-and-yaml))
 3. Outputs Go files to `models/<version>/<package>/`
 4. Runs `gofmt -w` (via `lib/gofmt.js`) on every file it emits, as the final
    step, so generated Go is gofmt-clean as generated
@@ -256,12 +259,23 @@ make generate-rtk  # Auto-runs bundle-openapi first
 
 **TypeScript Type Definition Generator**
 
-Generates TypeScript type definitions and schema exports from bundled OpenAPI specifications.
-This script uses `openapi-typescript` to generate `.d.ts` files and creates `*Schema.ts` files
-that export the OpenAPI schema as a const JavaScript object for runtime use.
+Generates TypeScript type definitions and schema exports. The type definitions come from each
+construct's `api.yml`, read in memory by the bundler's own `bundleConstructSpec`, and
+`openapi-typescript` turns them into `.d.ts` files. `bundleConstructSpec` dereferences every
+construct except `v1alpha1/controllers_config`, which keeps its `#/components` references, so
+its types refer to named components instead of inlining them. The `*Schema.ts` files export the bundled
+spec from `_openapi_build/constructs/` as a const JavaScript object for runtime use. Editing a
+file under `_openapi_build/` changes that export only, never the types.
 
-Schemas are discovered dynamically by walking the `_openapi_build/constructs/` directory
-and looking for `merged-openapi.json` files.
+It calls openapi-typescript's Node API (the pinned devDependency) rather than its CLI, so
+that a `transformProperty` hook can keep a defaulted property optional in every component
+schema a request body uses: a client may leave it out of a write, while a response still
+carries it. `lib/request-defaults.js` decides which properties those are; see
+[Defaults and optional fields in the generated TypeScript](../docs/schema-authoring-reference.md#defaults-and-optional-fields-in-the-generated-typescript).
+A construct whose types fail to generate stops the build.
+
+Schemas are discovered dynamically by walking the `schemas/constructs/` directory and looking
+for directories containing an `api.yml` file.
 
 **Usage:**
 ```bash
@@ -273,7 +287,8 @@ make generate-ts
 ```
 
 **Prerequisites:**
-- Requires `_openapi_build/` directory (run `bundle-openapi.js` first)
+- Requires `_openapi_build/` directory for the `*Schema.ts` exports (run `bundle-openapi.js` first)
+- `npm install` (for `openapi-typescript`)
 
 **Output:**
 - `typescript/generated/<version>/<package>/<Package>.d.ts` - TypeScript type definitions
@@ -355,12 +370,12 @@ Install via `npm install`:
 - `@apidevtools/json-schema-ref-parser` - $ref resolution
 - `js-yaml` - YAML parsing
 - `lodash.merge` - Deep object merging
+- `openapi-typescript` - OpenAPI to TypeScript (Node API, used by `generate-typescript.js`)
 
 ### CLI Tools (via npx)
 
 - `@rtk-query/codegen-openapi` - RTK Query client generation
 - `json2ts` - JSON Schema to TypeScript
-- `openapi-typescript` - OpenAPI to TypeScript
 
 ### Go Tools
 

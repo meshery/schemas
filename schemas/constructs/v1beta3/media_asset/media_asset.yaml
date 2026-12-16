@@ -232,8 +232,8 @@ properties:
       OAuth client ID of the AI app that created the asset. Server-set from
       the access token, never client-settable (it is not in
       `MediaAssetPayload`), and never changed by an update. Empty or omitted
-      on an asset a person created. A provider counts an app's `pending`
-      assets by it.
+      on an asset a person created. Provenance only: it takes no part in
+      the member's pending upload limit.
     maxLength: 255
     x-oapi-codegen-extra-tags:
       db: created_by_client

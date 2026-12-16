@@ -246,6 +246,21 @@ func TestGithubIntegrationSchemas(t *testing.T) {
 	if got := sortedMappingKeys(mustValue(verification, "properties")); !reflect.DeepEqual(got, []string{"error", "fileUrl", "status"}) {
 		t.Errorf("GithubWorkflowVerification properties = %v, want [error fileUrl status]", got)
 	}
+	// Layer5 Cloud answers status error only for a workflow that already exists.
+	// Saying it can also mean a failed check sends clients looking for an outage
+	// in a 200 body instead of handling the 502.
+	statusDesc, _ := mustLookup(t, verification, "properties", "status", "description").(string)
+	if strings.Contains(statusDesc, "check failed") {
+		t.Errorf("GithubWorkflowVerification.status description must not say error can mean the check failed, got %q", statusDesc)
+	}
+	for _, want := range []string{
+		"`error` when one already exists",
+		"A check GitHub refused or did not answer is the `502` response",
+	} {
+		if !strings.Contains(statusDesc, want) {
+			t.Errorf("GithubWorkflowVerification.status description must state %q, got %q", want, statusDesc)
+		}
+	}
 
 	install := mustValue(schemas, "GithubWorkflowInstallPayload")
 	if got := sequenceStrings(mustValue(install, "required")); !reflect.DeepEqual(got, []string{"repositories"}) {
@@ -408,7 +423,7 @@ func TestMeshkitErrorContract(t *testing.T) {
 	if got := sequenceStrings(mustValue(canonical, "required")); !reflect.DeepEqual(got, []string{"error"}) {
 		t.Errorf("MeshkitError required = %v, want [error]", got)
 	}
-	if got := sortedMappingKeys(mustValue(canonical, "properties")); !reflect.DeepEqual(got, []string{"code", "error", "probableCause", "severity", "suggestedRemediation"}) {
+	if got := sortedMappingKeys(mustValue(canonical, "properties")); !reflect.DeepEqual(got, []string{"code", "error", "planRequirement", "probableCause", "severity", "suggestedRemediation"}) {
 		t.Errorf("MeshkitError properties = %v", got)
 	}
 	if got := sequenceStrings(mustLookup(t, canonical, "properties", "severity", "enum")); !reflect.DeepEqual(got, []string{"emergency", "alert", "critical", "fatal"}) {
@@ -466,7 +481,7 @@ func assertMeshkitErrorBody(t *testing.T, spec *openapi3.T, path, method, code s
 		t.Errorf("%s %s %s body does not resolve to v1beta2/core MeshkitError", method, path, code)
 		return
 	}
-	if got := slices.Sorted(maps.Keys(schema.Value.Properties)); !reflect.DeepEqual(got, []string{"code", "error", "probableCause", "severity", "suggestedRemediation"}) {
+	if got := slices.Sorted(maps.Keys(schema.Value.Properties)); !reflect.DeepEqual(got, []string{"code", "error", "planRequirement", "probableCause", "severity", "suggestedRemediation"}) {
 		t.Errorf("%s %s %s body properties = %v, want MeshkitError's", method, path, code, got)
 	}
 }

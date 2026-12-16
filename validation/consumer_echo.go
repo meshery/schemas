@@ -7,6 +7,7 @@ import (
 	"go/token"
 	"log"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -102,6 +103,7 @@ func parseEchoRoutes(tree sourceTree) ([]consumerEndpoint, error) {
 // registration call.
 func extractEchoEndpoints(file *ast.File, fset *token.FileSet, routerFile string) ([]consumerEndpoint, error) {
 	var endpoints []consumerEndpoint
+	groupPrefixes := echoFileGroupPrefixes(file)
 
 	ast.Inspect(file, func(n ast.Node) bool {
 		call, ok := n.(*ast.CallExpr)
@@ -120,7 +122,7 @@ func extractEchoEndpoints(file *ast.File, fset *token.FileSet, routerFile string
 
 		// Receiver may be an Ident (authedAPI) or SelectorExpr (s.e).
 		recv := receiverString(sel.X)
-		prefix, known := echoGroupPrefixes[recv]
+		prefix, known := groupPrefixes[recv]
 		if !known {
 			// Unknown receiver — fall back to no prefix. Log so that new
 			// router variables added to meshery-cloud are surfaced rather
@@ -179,6 +181,55 @@ func extractEchoEndpoints(file *ast.File, fset *token.FileSet, routerFile string
 	})
 
 	return endpoints, nil
+}
+
+// echoFileGroupPrefixes returns the route prefix of every receiver a router
+// file registers routes on: the static echoGroupPrefixes, plus each group the
+// file itself declares as `name := recv.Group("/prefix")` (or `name =`) on a
+// receiver whose prefix is already known, so a group such as
+// `clientKeyAPI := s.e.Group("/api")` is audited at its served path without a
+// map entry. Groups are read in source order, so a group of a group resolves.
+// A group whose prefix is not a string literal stays unknown.
+func echoFileGroupPrefixes(file *ast.File) map[string]string {
+	prefixes := make(map[string]string, len(echoGroupPrefixes))
+	for name, prefix := range echoGroupPrefixes {
+		prefixes[name] = prefix
+	}
+	ast.Inspect(file, func(n ast.Node) bool {
+		assign, ok := n.(*ast.AssignStmt)
+		if !ok || len(assign.Lhs) != 1 || len(assign.Rhs) != 1 {
+			return true
+		}
+		name, ok := assign.Lhs[0].(*ast.Ident)
+		if !ok {
+			return true
+		}
+		call, ok := assign.Rhs[0].(*ast.CallExpr)
+		if !ok || len(call.Args) < 1 {
+			return true
+		}
+		sel, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok || sel.Sel == nil || sel.Sel.Name != "Group" {
+			return true
+		}
+		parent, known := prefixes[receiverString(sel.X)]
+		if !known {
+			return true
+		}
+		lit, ok := call.Args[0].(*ast.BasicLit)
+		if !ok || lit.Kind != token.STRING {
+			return true
+		}
+		segment, err := strconv.Unquote(lit.Value)
+		if err != nil {
+			return true
+		}
+		if _, static := echoGroupPrefixes[name.Name]; !static {
+			prefixes[name.Name] = parent + segment
+		}
+		return true
+	})
+	return prefixes
 }
 
 func echoRouteAllowsAnonymous(receiver string, middlewareArgs []ast.Expr) bool {

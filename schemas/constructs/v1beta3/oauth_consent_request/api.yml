@@ -19,12 +19,25 @@ info:
       nor decided.
     - A challenge is single use. Once accepted or rejected, or once it has
       expired, every operation on it answers 404.
-    - An accept grants only what the client requested, never more: the
-      scopes in `requestedScopes`, and any audience the client asked the
-      identity provider for. The decision body cannot widen or narrow it.
+    - An accept grants only what the client requested, never more. The
+      user may narrow the scopes: an accept that names `grantScopes` grants
+      only those, and each must be one of `requestedScopes`. An accept
+      without `grantScopes` grants every scope in `requestedScopes`. Any
+      audience the client asked the identity provider for is granted as
+      requested. The decision body can narrow the grant and never widen it.
     - `client.verified` marks trust and never blocks. For a dynamically
       registered client it is true only when every redirect URI of the client
-      matches one operator-listed known-client entry. For an operator-managed
+      exactly matches an https redirect URI of one entry of the canonical
+      verified-client list (build/oauth-verified-clients.json), and the page
+      then shows that entry's name (`verifiedName`) in place of the client's
+      own. A client that registers any loopback or custom-scheme redirect URI
+      is not verified, even beside listed URIs, and a client with no redirect
+      URI is not verified. A listed URI is the vendor's final server-side
+      callback, never a relay or redirect page that forwards to a destination
+      taken from request parameters. The mark attests only that the
+      authorization code returns to that vendor's platform, not which
+      connector or server on that platform uses the token. For an
+      operator-managed
       client (pre-registered by an operator through the identity provider's
       admin API) it is true when the operator set the verified mark in the
       client's identity-provider metadata, which only the admin API can write:
@@ -114,13 +127,17 @@ paths:
       description: |
         Allows the pending consent request named by `consentChallenge` in
         the body, on behalf of the signed-in user. The grant holds only what
-        the client requested, never more: the `requestedScopes` of
-        getOauthConsentRequest, and any audience the client asked the
-        identity provider for. The body cannot widen or narrow it. When
-        `remember` is true, the identity provider remembers the grant so a
-        later request from the same client for the same scopes is not shown
-        again while the grant is remembered; when false or omitted, the grant
-        covers this request only.
+        the client requested, never more. When the body names `grantScopes`,
+        the grant holds exactly those scopes, which the user chose from the
+        `requestedScopes` of getOauthConsentRequest. When it omits
+        `grantScopes`, the grant holds every requested scope, so a page that
+        sends no scope list keeps working. Any audience the client asked the
+        identity provider for is granted as requested. The body can narrow
+        the grant and never widen it. When `remember` is true, the identity
+        provider remembers the grant, so a later request from the same client
+        that asks only for scopes the remembered grant holds is not shown
+        again while the grant is remembered, and is granted only those
+        scopes; when false or omitted, the grant covers this request only.
 
         The answer is an OauthConsentRedirect: the browser must navigate to
         its `redirectTo` to finish the authorization. The challenge is single
@@ -130,8 +147,25 @@ paths:
         a challenge issued for another user answers 403 and is not decided.
         A challenge the identity provider does not know, that has expired, or
         that was already accepted or rejected answers 404. A malformed body,
-        or a missing or blank `consentChallenge`, answers 400. A 503 leaves
-        the outcome unknown; the 503 response says how to retry.
+        or a missing or blank `consentChallenge`, answers 400. A
+        `grantScopes` that is empty, repeats a scope, is malformed, or names
+        a scope not in `requestedScopes` answers 400, and the request is not
+        decided, so the user can choose again. The effective grant
+        (`grantScopes` when sent, otherwise every requested scope) then
+        follows the consent rules of the oauth_consent construct. A keychain
+        scope is one the server's scope map maps to a keychain. When the
+        client requested at least one keychain scope and the effective grant
+        holds none of them, a first consent answers 400 and stores nothing,
+        and a re-consent revokes the user's live consent to the client and
+        every token issued to the client for that user, then finishes the
+        authorization with access_denied (the answer is 200 and its
+        `redirectTo` returns the user to the client with that error). Only a
+        `grantScopes` that leaves scopes out can meet that rule. A request
+        that names no keychain scope, such as one for only `openid` and
+        `offline_access`, is granted as chosen, and a requested scope is
+        never refused for being unknown to the scope map; it never counts as
+        a keychain scope.
+        A 503 leaves the outcome unknown; the 503 response says how to retry.
       requestBody:
         required: true
         content:
@@ -168,7 +202,7 @@ paths:
         Denies the pending consent request named by `consentChallenge` in
         the body, on behalf of the signed-in user. Nothing is granted, and
         the client receives an OAuth `access_denied` error. Only
-        `consentChallenge` is read; `remember` is ignored.
+        `consentChallenge` is read; `remember` and `grantScopes` are ignored.
 
         The answer is an OauthConsentRedirect: the browser must navigate to
         its `redirectTo`, which returns the user to the client with the
@@ -271,8 +305,15 @@ components:
         still gets the consent page, is not first-party and is not
         auto-accepted, and its name and logo are operator-set. `verified`
         marks trust and never blocks: for a dynamically registered client it
-        is true only when every redirect URI matches one operator-listed
-        known-client entry; for an operator-managed client it is true when the
+        is true only when every redirect URI exactly matches an https redirect
+        URI of one entry of the canonical verified-client list
+        (build/oauth-verified-clients.json), and `verifiedName` then carries
+        that entry's name. A client that registers any loopback or
+        custom-scheme redirect URI is not verified, even beside listed URIs,
+        and a client with no redirect URI is not verified. The mark attests
+        only that the authorization code returns to that vendor's platform,
+        not which connector or server on that platform uses the token. For an
+        operator-managed client it is true when the
         operator set the verified mark in the client's identity-provider
         metadata (admin-only; a client can never set or clear it). It is never
         derived from a self-asserted name or from the client ID, and an
@@ -376,9 +417,16 @@ components:
           type: boolean
           description: >-
             Marks trust and never blocks. For a dynamically registered client
-            it is true only when every redirect URI of the client matches one
-            operator-listed known-client entry (that entry's https hosts or
-            its app schemes). For an operator-managed client it is true when
+            it is true only when every redirect URI of the client exactly
+            matches (byte-for-byte, with no normalisation, wildcard or prefix
+            match) an https redirect URI of one entry of the canonical
+            verified-client list (build/oauth-verified-clients.json). A client
+            that registers any loopback or custom-scheme redirect URI is not
+            verified, even beside listed URIs, and a client with no redirect
+            URI is not verified. The mark attests only that the authorization
+            code returns to that vendor's platform, not which connector or
+            server on that platform uses the token. For an operator-managed
+            client it is true when
             the operator set the verified mark in the client's
             identity-provider metadata, which only the admin API can write; a
             client can never set or clear it. It is never derived from a
@@ -396,13 +444,29 @@ components:
           maxLength: 2048
           pattern: '^https://'
           x-order: 6
+        verifiedName:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: >-
+            The name of the verified-client list entry that every redirect URI
+            of a dynamically registered client exactly matches. It names the
+            vendor platform the code returns to, not a connector or server on
+            it. Sent only when
+            `verified` is true for that reason; never the client's
+            self-asserted name. Omitted for every other client (an
+            operator-managed client's `clientName` is already operator-set).
+            The consent page shows it in place of `clientName`.
+          x-order: 7
     OauthConsentDecisionPayload:
       type: object
       additionalProperties: false
       description: >-
         Names the pending consent request to allow (acceptOauthConsentRequest)
-        or deny (rejectOauthConsentRequest). The grant is always what the
-        client requested, so the body carries no scopes.
+        or deny (rejectOauthConsentRequest). On accept, the optional
+        `grantScopes` narrows the grant to the scopes the user chose; without
+        it the grant is every scope the client requested. The body can never
+        widen the grant.
       required:
         - consentChallenge
       properties:
@@ -419,11 +483,42 @@ components:
           type: boolean
           description: >-
             On accept, true asks the identity provider to remember the grant,
-            so a later request from the same client for the same scopes is
-            not shown again while the grant is remembered. False
-            or omitted grants this request only. Ignored on reject.
+            so a later request from the same client that asks only for scopes
+            the remembered grant holds is not shown again while the grant is
+            remembered. False or omitted grants this request only. Ignored on
+            reject.
           default: false
           x-order: 2
+        grantScopes:
+          type: array
+          description: >-
+            On accept, the scopes the user chose to grant, each one of the
+            `requestedScopes` of getOauthConsentRequest; the grant holds only
+            these. Omitted means every requested scope is granted, so a page
+            that sends no scope list keeps working. The schema refuses an
+            empty list, a repeated scope and a malformed scope token, and the
+            server answers 400 when an entry is not in `requestedScopes`; in
+            each case the request is not decided. To grant nothing, reject
+            the request instead. The granted scopes then follow the consent
+            rules of the oauth_consent construct, as for an accept without
+            this list: when the client requested a keychain scope and the
+            list leaves every one out, a first consent answers 400 and a
+            re-consent revokes the consent and the client's tokens. A request
+            with no keychain scope is granted as chosen, and a scope is never
+            refused for being unknown to the server's scope map. Ignored on
+            reject.
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          items:
+            type: string
+            description: >-
+              One OAuth scope token (RFC 6749 section 3.3), exactly as it
+              appears in `requestedScopes`.
+            minLength: 1
+            maxLength: 255
+            pattern: '^[\x21\x23-\x5B\x5D-\x7E]+$'
+          x-order: 3
     OauthConsentRedirect:
       type: object
       additionalProperties: false

@@ -3,6 +3,7 @@ package validation
 import (
 	"fmt"
 	"regexp"
+	"sort"
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -380,7 +381,14 @@ func checkRule28(filePath string, doc *openapi3.T, opts AuditOptions) []Violatio
 		return nil
 	}
 	var out []Violation
-	for path, item := range doc.Paths.Map() {
+	paths := doc.Paths.Map()
+	orderedPaths := make([]string, 0, len(paths))
+	for path := range paths {
+		orderedPaths = append(orderedPaths, path)
+	}
+	sort.Strings(orderedPaths)
+	for _, path := range orderedPaths {
+		item := paths[path]
 		// POST create → 201.
 		if item.Post != nil && item.Post.Responses != nil {
 			if isCreatePost(item.Post, path) {
@@ -556,7 +564,15 @@ func createResponseDescription(op *openapi3.Operation) string {
 	if op.Responses == nil {
 		return ""
 	}
-	for _, resp := range op.Responses.Map() {
+	// Iterate in sorted status-code order so the chosen description is stable
+	// across runs; ranging over the responses map directly is nondeterministic.
+	codes := make([]string, 0, len(op.Responses.Map()))
+	for code := range op.Responses.Map() {
+		codes = append(codes, code)
+	}
+	sort.Strings(codes)
+	for _, code := range codes {
+		resp := op.Responses.Value(code)
 		if resp != nil && resp.Value != nil && resp.Value.Description != nil {
 			desc := *resp.Value.Description
 			lower := strings.ToLower(desc)
@@ -697,4 +713,115 @@ func checkRule47(filePath string, doc *openapi3.T, opts AuditOptions) []Violatio
 		}
 	}
 	return out
+}
+
+// --- Rule 50: Operations must have a summary or description ---
+
+func checkRule50(filePath string, doc *openapi3.T, opts AuditOptions) []Violation {
+	if doc == nil || doc.Paths == nil {
+		return nil
+	}
+	var out []Violation
+	for path, item := range doc.Paths.Map() {
+		for _, method := range httpMethods {
+			op := getOperation(item, method)
+			if op == nil {
+				continue
+			}
+			label := fmt.Sprintf("%s %s", strings.ToUpper(method), path)
+			if strings.TrimSpace(op.Summary) == "" && strings.TrimSpace(op.Description) == "" {
+				out = append(out, Violation{File: filePath,
+					Message:  fmt.Sprintf("%s - operation is missing both `summary` and `description`. At least one is required for readable API documentation.", label),
+					Severity: classifyDesignIssue(opts), RuleNumber: 50})
+			}
+		}
+	}
+	return out
+}
+
+// --- Rule 51: Path, query, and header parameters must have a description ---
+
+// documentedParamLocations are the parameter locations Rule 51 checks. Cookie
+// parameters are intentionally excluded, matching the issue scope.
+var documentedParamLocations = map[string]bool{"path": true, "query": true, "header": true}
+
+func checkRule51(filePath string, doc *openapi3.T, opts AuditOptions) []Violation {
+	if doc == nil {
+		return nil
+	}
+	c := paramDescriptionCheck{filePath: filePath, opts: opts, seen: map[*openapi3.Parameter]bool{}}
+
+	// Shared parameters under components.parameters come first, so that every
+	// definition this file declares is checked once, at its definition, before
+	// any use of it is seen.
+	if doc.Components != nil {
+		for name, ref := range doc.Components.Parameters {
+			c.check(ref, "components.parameters."+name)
+		}
+	}
+
+	// Parameters declared on path items and operations, inline or via $ref.
+	if doc.Paths != nil {
+		for path, item := range doc.Paths.Map() {
+			for _, ref := range item.Parameters {
+				c.check(ref, path)
+			}
+			for _, method := range httpMethods {
+				op := getOperation(item, method)
+				if op == nil {
+					continue
+				}
+				label := fmt.Sprintf("%s %s", strings.ToUpper(method), path)
+				for _, ref := range op.Parameters {
+					c.check(ref, label)
+				}
+			}
+		}
+	}
+	return c.out
+}
+
+// paramDescriptionCheck accumulates Rule 51 findings for one file.
+type paramDescriptionCheck struct {
+	filePath string
+	opts     AuditOptions
+	// seen holds every resolved parameter definition already checked, keyed by
+	// identity: kin-openapi resolves each $ref to its target definition, so all
+	// uses of one definition share a value, while two distinct definitions do
+	// not, even when their relative $ref strings are identical.
+	seen map[*openapi3.Parameter]bool
+	out  []Violation
+}
+
+// check reports ref when it resolves to a path, query, or header parameter
+// without a description. Each resolved definition is checked once per file.
+//
+// A use of a parameter this file already checked (a local $ref to one of its
+// components.parameters entries, or a repeated use of the same external
+// definition) is therefore not reported again. Any other $ref is checked
+// through its resolved value: a local $ref whose target is not one of this
+// file's components.parameters, and an external $ref. The referenced file is
+// not necessarily audited itself, because only the latest version of each
+// construct is walked and specs reference older versions (e.g. v1beta2/team
+// uses v1alpha1/core parameters).
+func (c *paramDescriptionCheck) check(ref *openapi3.ParameterRef, label string) {
+	if ref == nil || ref.Value == nil {
+		return
+	}
+	p := ref.Value
+	if c.seen[p] {
+		return
+	}
+	c.seen[p] = true
+	if !documentedParamLocations[p.In] || strings.TrimSpace(p.Description) != "" {
+		return
+	}
+	msg := fmt.Sprintf("%s - %s parameter %q is missing a `description`.", label, p.In, p.Name)
+	if ref.Ref != "" {
+		// The label of whichever use is seen first is left out: path order is
+		// not stable, and the advisory baseline matches findings by message.
+		msg = fmt.Sprintf("%s parameter %q referenced via %q is missing a `description` at its definition.", p.In, p.Name, ref.Ref)
+	}
+	c.out = append(c.out, Violation{File: c.filePath, Message: msg,
+		Severity: classifyDesignIssue(c.opts), RuleNumber: 51})
 }

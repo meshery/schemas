@@ -4,14 +4,16 @@
 package follower_metrics
 
 import (
+	"time"
+
 	"github.com/gofrs/uuid"
+	core "github.com/meshery/schemas/models/core"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
-// FollowerMetrics Server-returned daily new-follower figures for one page, as recorded in
-// the `metadata` of an event on the events service (category `blowhorn`,
-// action `follower_metrics`); the event construct carries the envelope and
-// this construct names the metadata's own shape, which Event leaves open.
+// FollowerMetrics Server-returned daily new-follower figures for one page, as stored as an
+// entry of the organization's `follower-metrics` ledger; the ledger entry
+// carries the envelope and this construct names the value's shape.
 // One row is one page on one day, keyed by (organizationId, platform,
 // subject, readingDate): the day's NEW followers split by the source that
 // produced them. The source export's "Total followers" column is a day's
@@ -21,6 +23,10 @@ import (
 // be negative: LinkedIn counts every unfollow as organic, including one of
 // a follow that sponsored content produced. The sponsored and auto-invited
 // figures count follows only and are never negative.
+// The ledger keeps one entry per key, so a later import of the same day
+// replaces that day's row. The entry's `value` carries these fields in the
+// store's snake_case column names (`reading_date`); the typed read answers
+// them in the camelCase below.
 type FollowerMetrics struct {
 	// OrganizationID Owning organization ID.
 	OrganizationID uuid.UUID `db:"organization_id" json:"organizationId" yaml:"organizationId"`
@@ -50,12 +56,24 @@ type FollowerMetrics struct {
 	SourceFile *string `db:"source_file" json:"sourceFile,omitempty" yaml:"sourceFile,omitempty"`
 }
 
+// FollowerMetricsPage One cursor page of daily new-follower figures for a page.
+type FollowerMetricsPage struct {
+	// FollowerMetrics The rows on this page, in the order the operation states.
+	FollowerMetrics []FollowerMetrics `json:"followerMetrics" yaml:"followerMetrics"`
+
+	// LatestReadingAt When the newest row matching `subject` and `platform` was recorded, whatever the days and the cursor; null when there is none. Rows exist only when a computer imported the page's analytics export, so this says how fresh the figures are.
+	LatestReadingAt *time.Time `json:"latestReadingAt" yaml:"latestReadingAt"`
+
+	// NextCursor Send it back as `cursor`, with the same filters, for the next page; null on the last page.
+	NextCursor *string `json:"nextCursor" yaml:"nextCursor"`
+}
+
 // FollowerMetricsPayload Payload for recording one day's new-follower figures for a page,
-// sent as the `metadata` of a create-event call. Contains only
+// the value of a `follower-metrics` ledger entry. Contains only
 // client-settable fields; the row has no server-generated fields,
-// because the events service stores and returns event metadata
-// verbatim, so the payload and the recorded row (FollowerMetrics)
-// share one field set.
+// because the ledger stores the value as sent (the entry envelope
+// carries the entry's own timestamps), so the payload and the stored
+// row (FollowerMetrics) share one field set.
 type FollowerMetricsPayload struct {
 	// NewAutoInvited New followers that day from auto-invites; null when the export's cell is blank.
 	NewAutoInvited *int `json:"newAutoInvited" yaml:"newAutoInvited"`
@@ -84,3 +102,30 @@ type FollowerMetricsPayload struct {
 	// Subject The page the figures describe, named as the source export names it.
 	Subject string `json:"subject" yaml:"subject"`
 }
+
+// CurrentOrgId defines model for currentOrgId.
+type CurrentOrgId = string
+
+// Cursor defines model for cursor.
+type Cursor = string
+
+// Limit defines model for limit.
+type Limit = int
+
+// Platform defines model for platform.
+type Platform = string
+
+// Since defines model for since.
+type Since = openapi_types.Date
+
+// Subject defines model for subject.
+type Subject = string
+
+// Until defines model for until.
+type Until = openapi_types.Date
+
+// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError429 = core.MeshkitError
+
+// CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
+type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError

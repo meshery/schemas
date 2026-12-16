@@ -113,3 +113,61 @@ func TestMap(t *testing.T) {
 
 	})
 }
+
+func TestMapObject(t *testing.T) {
+	t.Run("Value", func(t *testing.T) {
+		for _, tc := range []struct {
+			name string
+			in   MapObject
+			want string
+		}{
+			{"nil", nil, "null"},
+			{"empty", MapObject{}, "{}"},
+			{"populated", MapObject{"env": "prod"}, `{"env":"prod"}`},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				got, err := tc.in.Value()
+				assert.NoError(t, err)
+				assert.Equal(t, tc.want, got)
+			})
+		}
+	})
+
+	t.Run("Scan", func(t *testing.T) {
+		for _, tc := range []struct {
+			name    string
+			in      any
+			want    MapObject
+			wantErr bool
+		}{
+			{"nil", nil, nil, false},
+			{"json null", `null`, nil, false},
+			{"bytes", []byte(`{"a":"1"}`), MapObject{"a": "1"}, false},
+			{"string", `{"x":"2"}`, MapObject{"x": "2"}, false},
+			{"bad type", 42, nil, true},
+			{"bad json", `not-json`, nil, true},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				m := MapObject{"stale": "value"}
+				err := m.Scan(tc.in)
+				if tc.wantErr {
+					assert.Error(t, err)
+					return
+				}
+				assert.NoError(t, err)
+				assert.Equal(t, tc.want, m)
+			})
+		}
+	})
+
+	t.Run("RoundTrip", func(t *testing.T) {
+		for _, original := range []MapObject{nil, {}, {"k": "v"}} {
+			val, err := original.Value()
+			assert.NoError(t, err)
+
+			scanned := MapObject{"stale": "value"}
+			assert.NoError(t, scanned.Scan(val))
+			assert.Equal(t, original, scanned)
+		}
+	})
+}

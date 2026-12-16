@@ -119,6 +119,39 @@ type WorkspacePayload struct {
 	OrganizationID uuid.UUID `json:"organizationId,omitempty" yaml:"organizationId,omitempty"`
 }
 
+// WorkspaceSummary The summary of a workspace that a hosted MCP tool returns (the `outputSchema` of getWorkspaceById, and each item of WorkspaceSummaryPage): a projection of Workspace and of AvailableWorkspace that drops the owner details (name, email, avatar) and the free-form metadata.
+type WorkspaceSummary struct {
+	CreatedAt core.Time `json:"createdAt,omitempty" yaml:"createdAt,omitempty"`
+
+	// Description Description of the workspace.
+	Description *string `json:"description,omitempty" yaml:"description,omitempty"`
+
+	// Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	ID *core.Uuid `json:"id,omitempty" yaml:"id,omitempty"`
+
+	// Name Name of the workspace.
+	Name *string `json:"name,omitempty" yaml:"name,omitempty"`
+
+	// OrganizationId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	OrganizationID *core.Uuid `json:"organizationId,omitempty" yaml:"organizationId,omitempty"`
+	UpdatedAt      core.Time  `json:"updatedAt,omitempty" yaml:"updatedAt,omitempty"`
+}
+
+// WorkspaceSummaryPage A page of workspaces, each as a WorkspaceSummary: the projection a hosted MCP tool returns for getWorkspaces.
+type WorkspaceSummaryPage struct {
+	// Page Zero-based page index returned in this response.
+	Page *int `json:"page,omitempty" yaml:"page,omitempty"`
+
+	// PageSize Maximum number of items returned on each page.
+	PageSize *int `json:"pageSize,omitempty" yaml:"pageSize,omitempty"`
+
+	// TotalCount Total number of items across all pages.
+	TotalCount *int `json:"totalCount,omitempty" yaml:"totalCount,omitempty"`
+
+	// Workspaces Workspaces in this page.
+	Workspaces []WorkspaceSummary `json:"workspaces,omitempty" yaml:"workspaces,omitempty"`
+}
+
 // WorkspaceUpdatePayload Payload for updating a workspace.
 type WorkspaceUpdatePayload struct {
 	// Description Description of the workspace.
@@ -283,6 +316,9 @@ type WorkspacesViewsMappingPage struct {
 	WorkspacesViewsMapping []WorkspacesViewsMapping `json:"workspacesViewsMapping,omitempty" yaml:"workspacesViewsMapping,omitempty"`
 }
 
+// CurrentOrgId defines model for currentOrgId.
+type CurrentOrgId = string
+
 // DesignId defines model for designId.
 type DesignId = core.DesignId
 
@@ -321,3 +357,6 @@ type ViewId = core.ViewId
 
 // WorkspaceId defines model for workspaceId.
 type WorkspaceId = core.WorkspaceId
+
+// CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
+type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError

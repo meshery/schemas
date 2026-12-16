@@ -2,17 +2,24 @@ openapi: 3.0.0
 info:
   title: Schedule Stop
   description: |
-    OpenAPI schema for the organization-wide stop of scheduled work,
-    consumed by the posting client's kill switch (`blowhorn stop --all`). The stop
-    has no endpoints of its own: it is read and written as the
-    `scheduleStop` member of the organization's preferences (the
-    organization construct's getOrgPreferences and patchOrgPreferences
-    on /api/identity/orgs/{orgId}/preferences), beside `schedulePause`,
-    so this file declares the components only and the paths stay with
-    the organization construct. Only organization admins may set or
-    lift it, as with changing the pause through updateOrg or
-    patchOrgPreferences; a preferences patch that omits
-    `scheduleStop` keeps the current stop unchanged.
+    OpenAPI schema for the organization-wide stop of scheduled work, the
+    kill switch beside the organization schedule pause, consumed by the
+    posting client (`blowhorn stop --all`). It is stored with the
+    organization's preferences under `scheduleStop` and is read and written
+    alone through the sub-resource `/api/identity/orgs/{orgId}/schedule-stop`:
+    getOrgScheduleStop reads it and updateOrgScheduleStop sets or lifts it,
+    gated by its own permission key so an OAuth scope can carry it. The
+    broad organization writes (updateOrg, patchOrgPreferences) do not carry
+    it. Setting the stop also raises the organization schedule pause in the
+    same transaction when it is not already raised, and records that it did
+    in `raisedPause`; lifting the stop lifts that pause only when the stop
+    raised it. See docs/schedule-pause-contract.md.
+    Organization scope: the operations act in the organization named by
+    `orgId`, and only when the caller is a live member of it; a caller who
+    is not receives 404, the same answer as an unknown organization. When
+    `X-Current-Orgid` is also sent it must name the same organization
+    (the organization selector in docs/mcp-operation-contract.md); a
+    mismatch answers 400.
   version: v1beta3
   contact:
     name: Meshery Maintainers
@@ -22,7 +29,117 @@ info:
     name: Apache 2.0
     url: https://www.apache.org/licenses/LICENSE-2.0.html
 
-paths: {}
+security:
+  - jwt: []
+tags:
+  - name: schedules
+    description: Operations related to the organization schedule stop.
+
+paths:
+  /api/identity/orgs/{orgId}/schedule-stop:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - schedules
+      summary: Get the organization schedule stop
+      operationId: getOrgScheduleStop
+      x-mcp:
+        expose: true
+        title: Get the organization schedule stop
+        scope: schedule:read
+        description: >-
+          Read-only. Returns whether all scheduled work of the organization named by `orgId` is stopped: `stopped`, and while it holds the `reason`, `stoppedAt`, `stoppedBy` and whether the stop raised the organization pause (`raisedPause`). While it holds, every desktop app of the organization ends its scheduled work at the next safe point and starts none. When `X-Current-Orgid` is also sent it must name the same organization as `orgId`, else 400.
+      description: >-
+        Returns the organization-wide schedule stop and nothing else about
+        the organization. Unset reads as `stopped` false. Authorization is
+        one permission key in the organization named by `orgId` ("Workflow
+        Management / Schedules: View Schedules", in the Schedule View
+        keychain, whose OAuth scope is `schedule:read`); a caller without it
+        receives 403.
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+        - $ref: "#/components/parameters/currentOrgId"
+      responses:
+        "200":
+          description: The organization schedule stop
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleStop"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+    put:
+      x-internal: ["cloud"]
+      tags:
+        - schedules
+      summary: Set or lift the organization schedule stop
+      operationId: updateOrgScheduleStop
+      x-mcp:
+        expose: true
+        title: Stop or release all scheduled work
+        scope: controls:write
+        destructive: true
+        description: >-
+          Stops, or releases the stop on, all scheduled work of the organization named by `orgId`, and changes nothing else about it. Send `stopped` true, with an optional `reason`, to stop: every desktop app of the organization ends the scheduled run it is doing at its next safe point, and the organization pause is raised so no new run starts. Work a stop interrupts is not finished later; use `updateOrgSchedulePause` to let running work finish. Send `stopped` false to release the stop; the pause is lifted too when this stop raised it, and a pause that was already in place stays. Sending the state the organization is already in succeeds and returns it. Needs the Stop schedules permission, which organization admins hold; otherwise 403. When `X-Current-Orgid` is also sent it must name the same organization as `orgId`, else 400.
+      description: >-
+        Sets or lifts the organization-wide schedule stop and changes
+        nothing else about the organization. The body is the closed
+        ScheduleStopUpdatePayload (`stopped` required, `reason` optional);
+        `raisedPause`, `stoppedAt` and `stoppedBy` are recorded by the server
+        and refused here with 400. `stopped` true records the stop with
+        `stoppedAt` and `stoppedBy`, and in the same transaction raises the
+        organization schedule pause when it is not paused, recording
+        `raisedPause` true (false when a pause already held). `stopped`
+        false lifts the stop and clears `reason`, `raisedPause`, `stoppedAt`
+        and `stoppedBy`; when `raisedPause` was true and the pause still has
+        the `pausedAt` the stop gave it, the pause is lifted in the same
+        transaction, and otherwise the pause is left as it is. The call is
+        idempotent: sending the state the organization is already in
+        succeeds and returns it unchanged. Authorization is one permission
+        key in the organization named by `orgId` ("Workflow Management /
+        Schedules: Stop schedules", in the Control Edit keychain, whose
+        OAuth scope is `controls:write`), seeded to the organization admin
+        role; it covers the pause the stop raises or lifts. A caller without
+        it receives 403 and nothing is written. The answer is the resulting
+        ScheduleStop.
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+        - $ref: "#/components/parameters/currentOrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduleStopUpdatePayload"
+      responses:
+        "200":
+          description: The organization schedule stop after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleStop"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
 
 components:
   securitySchemes:
@@ -31,9 +148,55 @@ components:
       scheme: bearer
       bearerFormat: JWT
 
+  responses:
+    400:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/400"
+    401:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/401"
+    403:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/403"
+    404:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/404"
+    MeshkitError429:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
+    500:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/500"
+
+  parameters:
+    orgId:
+      name: orgId
+      in: path
+      required: true
+      description: Organization ID.
+      schema:
+        $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+    currentOrgId:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/currentOrgId"
+
   schemas:
     ScheduleStop:
       $ref: "./schedule_stop.yaml"
 
     ScheduleStopPayload:
       $ref: "./schedule_stop_payload.yaml"
+
+    ScheduleStopUpdatePayload:
+      type: object
+      additionalProperties: false
+      description: |
+        Body of updateOrgScheduleStop: `stopped` and an optional `reason`.
+        `stopped` is required, so a write can never lift the stop by
+        omission. `raisedPause`, `stoppedAt` and `stoppedBy` are recorded by
+        the server and refused here.
+      required:
+        - stopped
+      properties:
+        stopped:
+          type: boolean
+          description: Whether every acting process in the organization is stopped.
+          x-order: 1
+        reason:
+          type: string
+          maxLength: 1000
+          description: Reason given for the stop. Stored while the stop holds and cleared when it is lifted.
+          x-order: 2

@@ -4,21 +4,25 @@
 package activity_metrics
 
 import (
+	"time"
+
 	"github.com/gofrs/uuid"
+	core "github.com/meshery/schemas/models/core"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
-// ActivityMetrics Server-returned per-activity reception figures for one post, as recorded
-// in the `metadata` of an event on the events service (category `blowhorn`,
-// action `activity_metrics`); the event construct carries the envelope and
-// this construct names the metadata's own shape, which Event leaves open.
+// ActivityMetrics Server-returned per-activity reception figures for one post, as stored
+// as an entry of the organization's `activity-metrics` ledger; the ledger
+// entry carries the envelope and this construct names the value's shape.
 // One row is one activity as one export read it, identified by
 // (organizationId, platform, activityRef, readingDate): a later export adds a
 // reading rather than replacing an earlier one, so the rows are a time series
 // and the reading with the latest readingDate is an activity's current
-// figures. The events service appends and enforces no uniqueness, so
-// re-importing an export records the same key twice: readers take, for each
-// key, the most recently recorded event and must not sum duplicates. The figures come from a
+// figures. The ledger keeps one entry per key. The entry's `value` carries these
+// fields in the store's snake_case column names (`reading_date`); the typed
+// read answers them in the camelCase below. Re-importing an
+// export replaces that day's entry, so readers never see the same key twice
+// and must not sum a post's readings. The figures come from a
 // LinkedIn page content export's "All posts" sheet, whose header sits under
 // a disclaimer row; readingDate is that export's date, the day the figures
 // were true as of. `matched` records whether the row's link resolved to a
@@ -107,11 +111,24 @@ type ActivityMetrics struct {
 	SourceFile string `db:"source_file" json:"sourceFile" yaml:"sourceFile"`
 }
 
+// ActivityMetricsPage One cursor page of per-post reception readings.
+type ActivityMetricsPage struct {
+	// ActivityMetrics The rows on this page, in the order the operation states.
+	ActivityMetrics []ActivityMetrics `json:"activityMetrics" yaml:"activityMetrics"`
+
+	// LatestReadingAt When the newest reading matching every filter but `since`, `until` and the cursor was recorded; null when there is none. Rows exist only when a computer imported the page's analytics export, so this says how fresh the figures are.
+	LatestReadingAt *time.Time `json:"latestReadingAt" yaml:"latestReadingAt"`
+
+	// NextCursor Send it back as `cursor`, with the same filters, for the next page; null on the last page.
+	NextCursor *string `json:"nextCursor" yaml:"nextCursor"`
+}
+
 // ActivityMetricsPayload Payload for recording one activity's reception figures as of one export,
-// sent as the `metadata` of a create-event call. Contains only
+// the value of an `activity-metrics` ledger entry. Contains only
 // client-settable fields; the row has no server-generated fields, because
-// the events service stores and returns event metadata verbatim, so the
-// payload and the recorded row (ActivityMetrics) share one field set.
+// the ledger stores the value as sent (the entry envelope carries the
+// entry's own timestamps), so the payload and the stored row
+// (ActivityMetrics) share one field set.
 type ActivityMetricsPayload struct {
 	// ActivityRef The activity's platform identifier, normalized to its URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`) so the encoded and plain spellings of one link agree. The URN kind is kept, so one post reached as both an activity URN and a share URN is two activityRefs; the exports name each post by one link, so readings of the same post line up across exports.
 	ActivityRef string `json:"activityRef" yaml:"activityRef"`
@@ -191,3 +208,36 @@ type ActivityMetricsPayload struct {
 	// Views Views the activity had gathered by the reading date; null when the export's cell is blank.
 	Views *int `json:"views" yaml:"views"`
 }
+
+// ActivityRef defines model for activityRef.
+type ActivityRef = string
+
+// ContentItemId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+type ContentItemId = core.Uuid
+
+// CurrentOrgId defines model for currentOrgId.
+type CurrentOrgId = string
+
+// Cursor defines model for cursor.
+type Cursor = string
+
+// Limit defines model for limit.
+type Limit = int
+
+// Platform defines model for platform.
+type Platform = string
+
+// Since defines model for since.
+type Since = openapi_types.Date
+
+// Subject defines model for subject.
+type Subject = string
+
+// Until defines model for until.
+type Until = openapi_types.Date
+
+// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError429 = core.MeshkitError
+
+// CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
+type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError

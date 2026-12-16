@@ -1,0 +1,399 @@
+openapi: 3.0.0
+info:
+  title: TenantEmailTemplate
+  description: |
+    OpenAPI schema for tenant email templates: the named messages an
+    organization registers so that its own systems can send them, through
+    the organization's mail relay, with only the variable values changing
+    from send to send. The platform renders and delivers; the organization
+    owns the content. Sending is the `tenant_email_message` construct.
+    Authorization: every operation here is an organization-administration
+    operation. It requires the caller to be an Organization Admin or
+    Organization Owner of the organization named by `orgId` in the path (a
+    Provider Admin is admitted too, as on every organization-administration
+    route), and is refused with 403 for anyone else. A keychain-scoped token (the
+    credential a sending worker holds, minted with `TokenCreatePayload`
+    `keychainIds` and `organizationId`) is refused on every route of this
+    construct, so a leaked worker credential cannot read or change a
+    template.
+    Organization scope: the organization is the `orgId` of the path and
+    nothing else. It must be a concrete organization ID: the literal `all`,
+    the zero UUID and a malformed value are refused with 400, and an
+    `X-Current-Orgid` header, a cookie or a stored preference is never
+    consulted. A template of another organization is never disclosed: an
+    unknown slug and another organization's slug receive the same 404.
+    Browser access: none of these routes answers a CORS preflight or sets a
+    cross-origin response header.
+    Rendering, HTML checks and the confirmation rule are stated once, on the
+    `TenantEmailTemplate` schema, and in `docs/tenant-email-contract.md`.
+  version: v1beta3
+  contact:
+    name: Meshery Maintainers
+    email: maintainers@meshery.io
+    url: https://meshery.io
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+
+security:
+  - jwt: []
+tags:
+  - name: tenantEmailTemplates
+    description: Operations related to the email templates of an organization.
+
+paths:
+  /api/orgs/{orgId}/email/templates:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - tenantEmailTemplates
+      summary: List the email templates of an organization
+      operationId: getTenantEmailTemplates
+      description: |
+        Returns a page of the organization's live email templates, ordered by
+        `slug`. Each template carries its full bodies, which can reach 200 KB,
+        so a page holds at most 25 templates (`pageSize` default 10).
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+        - $ref: "#/components/parameters/page"
+        - $ref: "#/components/parameters/pageSize"
+      responses:
+        "200":
+          description: Tenant email template page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantEmailTemplatePage"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "500":
+          $ref: "#/components/responses/500"
+
+  /api/orgs/{orgId}/email/templates/{templateSlug}:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - tenantEmailTemplates
+      summary: Get an email template
+      operationId: getTenantEmailTemplate
+      description: Returns the organization's live template with this `slug`.
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+        - $ref: "#/components/parameters/templateSlug"
+      responses:
+        "200":
+          description: Tenant email template
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantEmailTemplate"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "500":
+          $ref: "#/components/responses/500"
+    put:
+      x-internal: ["cloud"]
+      tags:
+        - tenantEmailTemplates
+      summary: Create or replace an email template
+      operationId: upsertTenantEmailTemplate
+      description: |
+        Registers the template under `templateSlug`, or replaces the live
+        template that has this slug. The slug in the path is the only
+        authority for the slug: the body does not carry one. A replace keeps
+        the template's `id` and `createdAt`.
+        The body is validated as a whole before anything is stored, and a
+        refusal stores nothing: the payload must satisfy
+        `TenantEmailTemplatePayload`; every template tag must be one of the
+        Mustache subset's three forms and balanced; every placeholder must be
+        declared in `variables` and no name may be declared twice; the HTML
+        must pass the checks stated on `TenantEmailTemplate`; a `confirmation`
+        template must declare a required `confirmUrl` and carry a `{{confirmUrl}}` variable tag in each body. Each
+        refusal is a 400 that names the rule and the location (line and
+        column, element or attribute, variable name) and never echoes content.
+        An organization may hold at most 200 live templates; registering a
+        new slug past that is refused with 409. The request body is capped at
+        256 KiB (413) and must be `application/json` (415).
+        Template writes are audited as an organization event naming the actor
+        and the slug, never the content.
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+        - $ref: "#/components/parameters/templateSlug"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TenantEmailTemplatePayload"
+      responses:
+        "200":
+          description: The existing template was replaced
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantEmailTemplate"
+        "201":
+          description: The template was created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantEmailTemplate"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/409"
+        "413":
+          $ref: "#/components/responses/413"
+        "415":
+          $ref: "#/components/responses/415"
+        "500":
+          $ref: "#/components/responses/500"
+    delete:
+      x-internal: ["cloud"]
+      tags:
+        - tenantEmailTemplates
+      summary: Delete an email template
+      operationId: deleteTenantEmailTemplate
+      description: |
+        Deletes the organization's live template with this slug. Messages
+        already recorded keep the slug they were sent with. The slug may be
+        registered again afterwards.
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+        - $ref: "#/components/parameters/templateSlug"
+      responses:
+        "204":
+          description: The template was deleted
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "500":
+          $ref: "#/components/responses/500"
+
+components:
+  securitySchemes:
+    jwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    400:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError400"
+    401:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/401"
+    403:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
+    404:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError404"
+    409:
+      description: >-
+        Conflict - the organization already holds the maximum of 200 live
+        templates and the slug is new. Nothing is stored.
+      content:
+        application/json:
+          schema:
+            $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+    413:
+      description: Payload too large - the request body exceeds 256 KiB.
+      content:
+        application/json:
+          schema:
+            $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+    415:
+      description: Unsupported media type - the request is not `application/json`.
+      content:
+        application/json:
+          schema:
+            $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+    500:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError500"
+
+  parameters:
+    orgId:
+      name: orgId
+      in: path
+      description: >-
+        Organization ID. Must be a concrete organization UUID; `all`, the zero
+        UUID and a malformed value are refused with 400.
+      required: true
+      schema:
+        $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+    templateSlug:
+      name: templateSlug
+      in: path
+      description: The template's slug within the organization.
+      required: true
+      schema:
+        $ref: "#/components/schemas/TenantEmailTemplateSlug"
+    page:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/page"
+    pageSize:
+      name: pageSize
+      in: query
+      description: Number of templates per page. Default 10, at most 25.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 25
+        default: 10
+
+  schemas:
+    TenantEmailTemplate:
+      $ref: "./tenant_email_template.yaml"
+
+    TenantEmailTemplateSlug:
+      type: string
+      description: >-
+        Template slug: lowercase letters, digits and hyphens, starting and
+        ending with a letter or digit.
+      minLength: 1
+      maxLength: 64
+      pattern: '^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$'
+
+    TenantEmailTemplateCategory:
+      type: string
+      description: >-
+        What the template is for. `confirmation` must declare a required
+        `confirmUrl` variable and carry a `{{confirmUrl}}` variable tag in
+        `htmlBody` (and in `textBody` when present); a `{{#confirmUrl}}`
+        section tag alone does not count. `transactional` has no such rule and no rule restricting it
+        to previously verified recipients. The per-recipient caps, the
+        idempotency rule and every other send check apply to both alike.
+      enum:
+        - confirmation
+        - transactional
+      x-go-name: TenantEmailTemplateCategory
+      x-enum-varnames:
+        - TenantEmailTemplateCategoryConfirmation
+        - TenantEmailTemplateCategoryTransactional
+
+    TenantEmailTemplateVariable:
+      type: object
+      description: One variable a template declares.
+      additionalProperties: false
+      required:
+        - name
+        - maxLength
+      properties:
+        name:
+          type: string
+          description: >-
+            Variable name, matched case-sensitively by placeholders. A name
+            that, lowercased, ends in `url` (`confirmUrl`, `unsubscribeUrl`)
+            is a URL variable: its value must be an `https` URL whose host
+            belongs to the organization's verified from-domain.
+          pattern: '^[A-Za-z][A-Za-z0-9_]{0,63}$'
+          maxLength: 64
+        required:
+          type: boolean
+          default: false
+          description: >-
+            True when a send must supply a non-empty value. A required
+            variable that is absent or empty is refused with 400.
+        maxLength:
+          type: integer
+          description: Longest accepted value, counted in characters (runes).
+          minimum: 1
+          maximum: 2048
+
+    TenantEmailTemplateVariables:
+      type: array
+      description: >-
+        The variables a template declares. May be empty for a template with
+        no placeholders. Stored in one JSON column; the generated Go type has
+        hand-written `Scan` and `Value` methods.
+      maxItems: 50
+      items:
+        $ref: "#/components/schemas/TenantEmailTemplateVariable"
+      x-go-type: TenantEmailTemplateVariables
+
+    TenantEmailTemplatePayload:
+      type: object
+      description: >-
+        Payload for `upsertTenantEmailTemplate`. Contains only client-settable
+        fields. The `slug` is the `templateSlug` of the path, and the `id`,
+        `organizationId` and timestamps are server-owned and not accepted.
+      additionalProperties: false
+      required:
+        - category
+        - subject
+        - htmlBody
+        - variables
+      properties:
+        category:
+          $ref: "#/components/schemas/TenantEmailTemplateCategory"
+        subject:
+          type: string
+          description: Subject line, as a plain-text template (see `TenantEmailTemplate`).
+          minLength: 1
+          maxLength: 255
+        htmlBody:
+          type: string
+          description: HTML part, as a template (see `TenantEmailTemplate`).
+          minLength: 1
+          maxLength: 102400
+        textBody:
+          type: string
+          description: Optional plain-text part, as a template.
+          maxLength: 102400
+        variables:
+          $ref: "#/components/schemas/TenantEmailTemplateVariables"
+        listUnsubscribePost:
+          type: boolean
+          default: false
+          description: >-
+            Opt-in to `List-Unsubscribe-Post: List-Unsubscribe=One-Click` on a
+            send that supplies an `unsubscribeUrl`. Omitted means false.
+
+    TenantEmailTemplatePage:
+      type: object
+      description: Paginated collection of tenant email templates.
+      additionalProperties: false
+      required:
+        - page
+        - pageSize
+        - totalCount
+        - templates
+      properties:
+        page:
+          type: integer
+          description: Current page number of the result set.
+          minimum: 0
+        pageSize:
+          type: integer
+          description: Number of items per page.
+          minimum: 1
+        totalCount:
+          type: integer
+          description: Total number of items available.
+          minimum: 0
+        templates:
+          type: array
+          items:
+            $ref: "#/components/schemas/TenantEmailTemplate"
+            x-go-type: TenantEmailTemplate
+          description: Templates included on this page of results.

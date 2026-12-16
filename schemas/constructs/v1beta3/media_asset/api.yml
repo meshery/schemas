@@ -112,7 +112,7 @@ paths:
         title: Create a media asset and get its one-file upload URL
         scope: content:write
         description: >-
-          Starts the upload of an image or video file so a content item can post it. Read `getMediaAssetQuota` first and pick a backend from its `backends`; send `backend`, `contentType`, `bytes` and the file's `sha256`, and send `locationStripped` `false` unless you removed location metadata before hashing. For `gdrive`, omit `connectionId` to use the caller's single live Google Drive connection, or pass one id from the quota's `driveConnections` when there are several; never pass `connectionId` with `r2`. The answer carries an `upload` object. Send the file's bytes in one request, using `upload.method` to `upload.url` with exactly `upload.headers`, before `upload.expiresAt`. `upload.url` is a secret that grants one file transfer: never store, log, show or post it. Then call `completeMediaAsset` with the asset id. When the asset is `ready`, reference its id in the `mediaAssetIds` of `insertContentItem` or `updateContentItem`, which answer 400 for an asset that is not `ready`. A create that is never completed lapses when the upload window ends, and an AI app may hold only a limited number of `pending` assets per organization. A 400 means the type, size, backend, `connectionId` or `retainUntil` is not accepted, or `gdrive` was named with no `connectionId` while several Google Drive connections exist; a 404 means no live Google Drive connection, or a `connectionId` that is not the caller's own; a 409 means the organization is past its storage limit or no organization was named and several qualify (repeat with one of `choices[].id` as the `organizationId` argument); a 429 means the app holds too many `pending` assets or is rate limited; a 502 means the storage provider could not start the upload.
+          Starts the upload of an image or video file so a content item can post it. Read `getMediaAssetQuota` first and pick a backend from its `backends`; send `backend`, `contentType`, `bytes` and the file's `sha256`, and send `locationStripped` `false` unless you removed location metadata before hashing. For `gdrive`, omit `connectionId` to use the caller's single live Google Drive connection, or pass one id from the quota's `driveConnections` when there are several; never pass `connectionId` with `r2`. The answer carries an `upload` object. Send the file's bytes in one request, using `upload.method` to `upload.url` with exactly `upload.headers`, before `upload.expiresAt`. `upload.url` is a secret that grants one file transfer: never store, log, show or post it. Then call `completeMediaAsset` with the asset id. When the asset is `ready`, reference its id in the `mediaAssetIds` of `insertContentItem` or `updateContentItem`, which answer 400 for an asset that is not `ready`. A create that is never completed lapses when the upload window ends, and a member may hold only as many `pending` assets in the organization as their plan allows (the Pending media uploads per member quantity), whoever started them. A 400 means the type, size, backend, `connectionId` or `retainUntil` is not accepted, or `gdrive` was named with no `connectionId` while several Google Drive connections exist; a 404 means no live Google Drive connection, or a `connectionId` that is not the caller's own; a 409 means the organization is past its storage limit or no organization was named and several qualify (repeat with one of `choices[].id` as the `organizationId` argument); a 429 means the member already holds as many `pending` assets as their plan's positive quantity allows, or the call is rate limited, and a 403 with a plan requirement means the plan does not list the feature or lists it with quantity 0; a 502 means the storage provider could not start the upload.
       description: |
         Records a new `pending` asset from the declared `contentType`,
         `bytes` and `sha256`, and answers it with a short-lived upload URL.
@@ -136,9 +136,15 @@ paths:
         not the caller's own live Google Drive connection in the session
         organization receives 404. A storage provider that cannot start the
         upload answers 502.
-        An OAuth client (an AI app) may hold at most a provider-set number
-        of `pending` assets per organization; a create past it is refused
-        with 429 (`MeshkitError429`).
+        A member may hold at most as many `pending` assets in the organization
+        as the plan's `PendingMediaUploadsPerMember` quantity allows. The
+        count is the member's live `pending` assets, whichever caller (a
+        person in the app or an OAuth client acting for them) started
+        them; when the quantity is above 0, a create once the count has
+        reached it is refused with 429 (`MeshkitError429`). A plan that does
+        not list the feature or lists it with quantity 0 answers the
+        plan-miss 403 instead. No permission key lifts it.
+        `createdByClient` is provenance only and takes no part in the count.
         Every create is a new asset; nothing is deduplicated by `sha256`. A
         create that is never completed is reaped when its upload window
         ends.
@@ -162,7 +168,18 @@ paths:
         "401":
           $ref: "#/components/responses/401"
         "403":
-          $ref: "#/components/responses/403"
+          description: >-
+            Forbidden - the caller lacks the Create Content Item key. Nothing
+            is recorded. When the organization's plan does not list
+            `PendingMediaUploadsPerMember` or lists it with `quantity` `0`, the refusal is a plan miss: a
+            `MeshkitError` body that carries `planRequirement`.
+          content:
+            application/json:
+              schema:
+                $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+            text/plain:
+              schema:
+                type: string
         "404":
           $ref: "#/components/responses/404"
         "409":
