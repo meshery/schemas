@@ -880,7 +880,7 @@ paths:
       responses:
         "200":
           description: >-
-            The access records this request created and revoked. Null when the
+            The access records this request granted and revoked. Null when the
             request changed no record.
           content:
             application/json:

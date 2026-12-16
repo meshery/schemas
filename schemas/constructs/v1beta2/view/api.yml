@@ -117,6 +117,7 @@ components:
         search:
           type: string
           description: Optional text used to filter resources in the view.
+          maxLength: 255
       x-go-type: core.Map
       x-go-type-import:
         path: github.com/meshery/schemas/models/core
