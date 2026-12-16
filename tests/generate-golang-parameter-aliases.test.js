@@ -1,6 +1,6 @@
 // Source: the Go generator must give every parameter taken from a shared
 // package the construct's own name for it, and must leave the construct's other
-// aliases alone. Matching on how a name ends did neither.
+// aliases alone.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -12,8 +12,8 @@ const { restoreSharedParameterAliases } = require("../build/generate-golang");
 const CORE_REF = "../../v1beta2/core/api.yml";
 const CORE_IMPORT = "github.com/meshery/schemas/models/core";
 
-// Runs the alias step on `go`, an excerpt of what oapi-codegen and the import
-// rewrite emit, and returns the type declarations that come out.
+// Runs the alias step on `go`, an excerpt of what oapi-codegen emits, and
+// returns the type declarations that come out.
 function restoreAliases({ parameters, go }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "schemas-parameter-aliases-"));
   const goPath = path.join(dir, "sample.go");
@@ -40,14 +40,14 @@ test("v1beta3 event keeps feedPagesize beside the shared pagesize", () => {
     go: `package event
 
 import (
-	"github.com/meshery/schemas/models/core"
+	externalRef0 "github.com/meshery/schemas/models/core"
 )
 
 // FeedPagesize defines model for feedPagesize.
 type FeedPagesize = int
 
-// CorePagesize defines model for pagesize.
-type CorePagesize = int
+// ExternalRef0Pagesize defines model for pagesize.
+type ExternalRef0Pagesize = int
 `,
   });
 
@@ -64,27 +64,27 @@ test("v1beta1 feature keeps its schema alias and the type of its own orgId", () 
     go: `package feature
 
 import (
-	core "github.com/meshery/schemas/models/core"
+	externalRef0 "github.com/meshery/schemas/models/core"
 )
 
 // FeaturesPage List of features.
 type FeaturesPage = []Feature
 
-// CoreCurrentOrgId defines model for currentOrgId.
-type CoreCurrentOrgId = string
+// ExternalRef0CurrentOrgId defines model for currentOrgId.
+type ExternalRef0CurrentOrgId = string
 
 // OrgId A Universally Unique Identifier.
-type OrgId = core.Uuid
+type OrgId = externalRef0.Uuid
 
-// CorePage defines model for page.
-type CorePage = string
+// ExternalRef0Page defines model for page.
+type ExternalRef0Page = string
 `,
   });
 
   assert.deepEqual(types, [
     "type FeaturesPage = []Feature",
     "type CurrentOrgId = string",
-    "type OrgId = core.Uuid",
+    "type OrgId = externalRef0.Uuid",
     "type Page = string",
   ]);
 });
@@ -95,29 +95,39 @@ test("v1beta2 event gets both names when two parameters share one definition", (
     go: `package event
 
 import (
-	"github.com/meshery/schemas/models/core"
+	externalRef0 "github.com/meshery/schemas/models/core"
 )
 
-// CoreFilter defines model for eventsFilter.
-type CoreFilter = string
+// ExternalRef0Filter defines model for eventsFilter.
+type ExternalRef0Filter = string
 `,
   });
 
   assert.deepEqual(types, ["type Filter = string", "type EventsFilter = string"]);
 });
 
-test("a construct that uses no shared type still gets its own parameter name", () => {
-  // oapi-codegen drops the unused import, so the alias keeps its opaque prefix.
+test("a construct that names the shared package only in x-go-type keeps its parameter name", () => {
+  // oapi-codegen drops its own unused import, so only the plain one is left and
+  // nothing in the file says which package ExternalRef0 was.
   const types = restoreAliases({
     parameters: { page: shared("page") },
     go: `package sample
+
+import (
+	core "github.com/meshery/schemas/models/core"
+)
+
+// Sample defines model for Sample.
+type Sample struct {
+	Config core.Map
+}
 
 // ExternalRef0Page defines model for page.
 type ExternalRef0Page = int
 `,
   });
 
-  assert.deepEqual(types, ["type Page = int"]);
+  assert.deepEqual(types, ["type Sample struct {", "type Page = int"]);
 });
 
 test("a shared parameter with no generated alias fails the generator", () => {

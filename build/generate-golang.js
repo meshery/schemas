@@ -837,12 +837,16 @@ function addSchemaExtraTags(filePath, inputPath) {
 
 /**
  * oapi-codegen names the alias of a parameter that $refs another package after
- * that package's import and the referenced parameter (`CorePage`). Declare it
- * under the construct's own parameter names instead (`Page`).
+ * an opaque import number and the referenced parameter (`ExternalRef0Page`).
+ * Declare it under the construct's own parameter names instead (`Page`).
  *
- * The alias is looked up by the package the $ref maps to. A looser match, such
- * as "ends in Page", also hits the construct's own aliases (`FeedPagesize` for
- * `pagesize`, `FeaturesPage` for `page`) and drops them.
+ * Only that opaque name is matched. A looser match, such as "ends in Page",
+ * also hits the construct's own aliases (`FeedPagesize` for `pagesize`,
+ * `FeaturesPage` for `page`) and drops them.
+ *
+ * Runs before rewriteExternalRefAliases, which makes the prefix readable for
+ * some files and leaves it opaque for others, depending on which imports
+ * oapi-codegen kept.
  */
 function restoreSharedParameterAliases(filePath, inputPath, importMappings) {
   const document = loadYamlFile(inputPath) || {};
@@ -856,14 +860,16 @@ function restoreSharedParameterAliases(filePath, inputPath, importMappings) {
       continue;
     }
 
-    const aliasName = findSharedAliasName(content, importPath, pointer.split("/").pop());
-    if (!aliasName) {
+    const sharedName = exportGoIdentifier(pointer.split("/").pop());
+    const aliasMatch = content.match(new RegExp(`^type (ExternalRef\\d+${sharedName}) = `, "m"));
+    if (!aliasMatch) {
       throw new Error(
         `No generated Go alias found for shared parameter '${parameterName}' (${definition.$ref})`,
       );
     }
 
     // Two parameters that $ref the same shared one get a single alias between them.
+    const [, aliasName] = aliasMatch;
     parametersByAlias.set(aliasName, [...(parametersByAlias.get(aliasName) || []), parameterName]);
   }
 
@@ -878,21 +884,6 @@ function restoreSharedParameterAliases(filePath, inputPath, importMappings) {
   }
 
   fs.writeFileSync(filePath, content, "utf-8");
-}
-
-function findSharedAliasName(content, importPath, sharedParameterName) {
-  const importMatch = content.match(
-    new RegExp(`^\\s*(?:import )?(?:(\\w+) )?"${importPath.replace(/[.]/g, "\\.")}"$`, "m"),
-  );
-  // oapi-codegen drops an import whose types the file never uses, and
-  // rewriteExternalRefAliases then has no readable name to give its aliases.
-  const prefix = importMatch
-    ? exportGoIdentifier(importMatch[1] || path.posix.basename(importPath))
-    : "ExternalRef\\d+";
-  const aliasMatch = content.match(
-    new RegExp(`^type (${prefix}${exportGoIdentifier(sharedParameterName)}) = `, "m"),
-  );
-  return aliasMatch ? aliasMatch[1] : null;
 }
 
 function validateReadableImportAliases(filePath) {
@@ -1541,9 +1532,9 @@ async function generateGoModels(pkg) {
     // x-go-type references a type defined manually in the same package.
     removeSelfReferentialAliases(outputPath);
     addSchemaExtraTags(outputPath, inputPath);
+    restoreSharedParameterAliases(outputPath, inputPath, generatedConfig.importMappings);
     rewriteExternalRefAliases(outputPath, inputPath);
     validateReadableImportAliases(outputPath);
-    restoreSharedParameterAliases(outputPath, inputPath, generatedConfig.importMappings);
     normalizeUuidType(outputPath);
     ensureRequiredImports(outputPath);
     validateGeneratedDbTags(outputPath, inputPath);

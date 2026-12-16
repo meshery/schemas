@@ -993,9 +993,9 @@ schemas/constructs/          (OpenAPI YAML source files)
 | 2 | `addYamlTags()` | Copies each `json` tag value to a `yaml` tag |
 | 3 | `removeSelfReferentialAliases()` | Strips `type X = X` aliases when manual definitions exist in same package |
 | 4 | `addSchemaExtraTags()` | Merges `db`, `gorm`, etc. from `x-oapi-codegen-extra-tags` into struct tags |
-| 5 | `rewriteExternalRefAliases()` | Normalizes import aliases from opaque names to readable ones |
-| 6 | `validateReadableImportAliases()` | Verifies no opaque import aliases remain |
-| 7 | `restoreSharedParameterAliases()` | Names the alias of each parameter that `$ref`s a shared package after the construct's own parameter (`CorePage` becomes `Page`); fails if a shared parameter has no alias |
+| 5 | `restoreSharedParameterAliases()` | Names the alias of each parameter that `$ref`s a shared package after the construct's own parameter (`ExternalRef0Page` becomes `Page`); fails if a shared parameter has no alias |
+| 6 | `rewriteExternalRefAliases()` | Normalizes import aliases from opaque names to readable ones |
+| 7 | `validateReadableImportAliases()` | Verifies no opaque import aliases remain |
 | 8 | `ensureRequiredImports()` | Adds missing Go imports (e.g., `uuid`) when inlined `x-go-type` requires them |
 | 9 | `validateGeneratedDbTags()` | Verifies every `db:` tag declared in the schema is present in generated Go |
 | 10 | `validateGeneratedJsonTags()` | Verifies every `json:` tag in generated Go matches the schema property name |
