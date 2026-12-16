@@ -288,10 +288,12 @@ paths:
               $ref: '#/components/schemas/EventPayload'
       description: >
         Records an event and answers 201 with it. A signed-in caller's event
-        is stored in the organization `X-Current-Orgid` names once the caller
-        is checked as a member of it; otherwise in the organization the caller
-        works in. The full order, and the organization a public special token
-        call gets, are in docs/event-organization-contract.md. A server MAY
+        is stored in the organization the full order in
+        docs/event-organization-contract.md resolves to: `X-Current-Orgid`
+        first (an organization the caller is a live member of, or any for a View
+        All Organizations holder), then a custom domain's organization, then the
+        caller's selected organization. The organization a public special token
+        call gets is there too. A server MAY
         answer a legacy create, one carrying neither `correlationKey` nor
         `idempotencyKey`, with 200 and `Event-Disposition: created`, for
         compatibility with released Meshery Servers that treat any non-200

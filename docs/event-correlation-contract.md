@@ -90,9 +90,11 @@ this order:
 
 Correlation is scoped like `idempotencyKey`: to the authenticated caller's
 organization and user, never to the client-settable `owner`. On `createEvent`
-the organization is the resolved one (see `event-organization-contract.md`):
-the one `X-Current-Orgid` names when the caller is a member of it, else the
-caller's own. So a client must send the same explicit `X-Current-Orgid` value
+the organization is the one the full order in `event-organization-contract.md`
+resolves to. That order starts with `X-Current-Orgid` (an organization the
+caller is a live member of, or any for a View All Organizations holder), and on
+a custom domain the domain's step comes before the selected organization. So a
+client must send the same explicit `X-Current-Orgid` value
 with a retry, an occurrence and a resolution. An omitted header takes the
 caller's selected organization, which can change, and a header naming an
 organization the caller has since left falls back the same way. A call whose
