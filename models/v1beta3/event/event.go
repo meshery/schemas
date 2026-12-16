@@ -729,8 +729,8 @@ type FeedAction = string
 // FeedCategory defines model for feedCategory.
 type FeedCategory = string
 
-// Pagesize defines model for pagesize.
-type Pagesize = int
+// FeedPagesize defines model for feedPagesize.
+type FeedPagesize = int
 
 // Filter defines model for filter.
 type Filter = string
@@ -747,8 +747,8 @@ type Page = int
 // PageSize defines model for pageSize.
 type PageSize = int
 
-// CorePagesize defines model for pagesize.
-type CorePagesize = int
+// Pagesize defines model for pagesize.
+type Pagesize = int
 
 // PagesizeLegacy defines model for pagesizeLegacy.
 type PagesizeLegacy = int

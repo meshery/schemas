@@ -60,15 +60,17 @@ type Feature struct {
 // FeatureName Enumeration of feature names that can be granted by a plan. A feature is either a cap, where `quantity` is the maximum and 999999999999 denotes unlimited, or a capability, where any `quantity` greater than 0 grants it. A feature a plan does not list is not granted.
 type FeatureName string
 
-// Page defines model for page.
-type Page = string
+// FeaturesPage List of features.
+type FeaturesPage = []Feature
+
+// CurrentOrgId defines model for currentOrgId.
+type CurrentOrgId = string
 
 // OrgId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-// OrgId defines model for orgId.
-type OrgId = string
+type OrgId = core.Uuid
 
-// CorePage defines model for page.
-type CorePage = string
+// Page defines model for page.
+type Page = string
 
 // Pagesize defines model for pagesize.
 type Pagesize = string

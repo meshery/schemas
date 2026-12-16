@@ -4,7 +4,6 @@
 package credential
 
 import (
-	"github.com/gofrs/uuid"
 	"github.com/meshery/schemas/models/core"
 )
 
@@ -50,9 +49,11 @@ type CredentialPage struct {
 	PageSize int `json:"page_size" yaml:"page_size"`
 }
 
+// CredentialId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+type CredentialId = core.Uuid
+
 // Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-// Id defines model for id.
-type Id = uuid.UUID
+type Id = core.Uuid
 
 // Order defines model for order.
 type Order = string

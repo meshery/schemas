@@ -206,6 +206,9 @@ type Name = string
 // NativeClient Identifier of a client application, for example the product name of a desktop app, lowercase. It is a value chosen by the client; the provider keys its minimum client versions by it.
 type NativeClient = provider_capabilityv1beta3.ClientName
 
+// NativeClientName defines model for nativeClientName.
+type NativeClientName = string
+
 // NativeClientVersion defines model for nativeClientVersion.
 type NativeClientVersion = string
 
