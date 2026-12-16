@@ -284,7 +284,9 @@ paths:
 
         **Retries (`idempotencyKey`).** The key is scoped to the caller's
         organization, which `X-Current-Orgid` can change, so a retry, an
-        occurrence and a resolution must send the same `X-Current-Orgid`. When the payload carries an
+        occurrence and a resolution must send the same explicit `X-Current-Orgid`
+        value; an omitted header takes the selected organization, which can
+        change. When the payload carries an
         `idempotencyKey` the authenticated caller already used, nothing is
         recorded or changed and the answer is 200 with the event that key is
         bound to (`Event-Disposition: replayed`). This check runs first, so a
@@ -301,8 +303,9 @@ paths:
         user. A condition is open while its event has no `resolvedAt`, and
         that caller (organization and user, as for `idempotencyKey`) has at
         most one open event per key; the server enforces that atomically. The
-        organization is part of that scope, so an occurrence or a resolution sent
-        with a different `X-Current-Orgid` does not match the open event.
+        organization is part of that scope, so an occurrence or a resolution whose
+        resolved organization differs from the open event's does not match it. A
+        different `X-Current-Orgid` alone does not change the scope.
         For a payload without `resolvedAt`: when that caller has an open
         event with the key, no event is recorded; that event's
         `occurrenceCount` grows by the payload's `occurrenceCount` (1 when
@@ -599,7 +602,8 @@ components:
       in: header
       required: false
       description: >-
-        Organization the created event is stored in, by ID (a UUID), for a
+        Organization the created event is stored in, by ID (a UUID), or `all`
+        for a holder of View All Organizations on the canonical host, for a
         signed-in caller who is a live member of it. A header naming an
         organization the caller is not in is not refused and gives no
         organization; an empty or malformed value counts as no header; a holder
@@ -608,7 +612,7 @@ components:
         docs/event-organization-contract.md. This create never answers 404 or
         409 over the organization.
       schema:
-        $ref: '../../v1beta2/core/api.yml#/components/schemas/Uuid'
+        type: string
     eventId:
       name: eventId
       in: path

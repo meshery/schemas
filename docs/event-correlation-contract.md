@@ -88,11 +88,15 @@ this order:
 
 Correlation is scoped like `idempotencyKey`: to the authenticated caller's
 organization and user, never to the client-settable `owner`. On `createEvent`
-the organization is the one `X-Current-Orgid` selects, or the caller's own
-(see `event-organization-contract.md`), so a client must send the same
-`X-Current-Orgid` with a retry, an occurrence and a resolution. A call with a
-different organization neither matches the open event nor closes it. A
-caller has at most one open event per `correlationKey`. Servers enforce this atomically, for
+the organization is the resolved one (see `event-organization-contract.md`):
+the one `X-Current-Orgid` names when the caller is a member of it, else the
+caller's own. So a client must send the same explicit `X-Current-Orgid` value
+with a retry, an occurrence and a resolution. An omitted header takes the
+caller's selected organization, which can change, and a header naming an
+organization the caller has since left falls back the same way. A call whose
+resolved organization differs from the open event's neither matches it nor
+closes it. A caller has at most one open event per `correlationKey` for each
+organization and user. Servers enforce this atomically, for
 example with a unique index on (organization, user, `correlation_key`) over
 rows whose `resolved_at` is null, so two concurrent first occurrences cannot
 both open the condition. A call that identifies no user (such as the public

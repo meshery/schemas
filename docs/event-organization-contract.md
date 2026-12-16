@@ -74,7 +74,8 @@ it goes to the host's organization.
 
 The header also picks the scope of `idempotencyKey` and `correlationKey`
 (caller and organization). A client that retries, sends an occurrence or
-resolves a condition must send the same `X-Current-Orgid` each time.
+resolves a condition must send the same explicit `X-Current-Orgid` value each
+time, since an omitted header takes the selected organization, which can change.
 
 ## `getEvents` scope
 

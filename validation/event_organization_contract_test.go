@@ -84,8 +84,9 @@ func TestEventOrganizationIDIsServerAssigned(t *testing.T) {
 	if got := mustValue(header, "required"); got != false {
 		t.Errorf("createEventCurrentOrgId required = %v, want false", got)
 	}
-	if got := mustLookup(t, header, "schema", "$ref"); got != "../../v1beta2/core/api.yml#/components/schemas/Uuid" {
-		t.Errorf("createEventCurrentOrgId schema $ref = %v, want the v1beta2 Uuid schema", got)
+	// `all` is a documented value, so the declaration is a string, not a UUID.
+	if got := mustLookup(t, header, "schema", "type"); got != "string" {
+		t.Errorf("createEventCurrentOrgId schema type = %v, want string", got)
 	}
 	// The create is never refused over its organization: no 404 or 409 answer.
 	responses := mustLookup(t, create, "responses")
