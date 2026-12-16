@@ -40,6 +40,9 @@ stored value on every other write to an existing design, and a clone starts
 without it. In Go the field is a pointer, so "not set" stays distinct from
 `false`.
 
+The writes that take edit access declare a `403` answer for a caller who may not
+edit, or may not share.
+
 `ResourceAccessMapping.deletedAt` is `null` or an RFC 3339 timestamp.
 
 ## Enforcement status
