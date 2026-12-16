@@ -601,11 +601,12 @@ components:
       description: >-
         Organization the created event is stored in, by ID (a UUID), for a
         signed-in caller who is a live member of it. A header naming an
-        organization the caller is not in is ignored, as is an empty,
-        malformed or `all` value; a holder of View All Organizations may name
-        any organization. The public special token's requests ignore it. The
-        full order is in docs/event-organization-contract.md. This create never
-        answers 404 or 409 over the organization.
+        organization the caller is not in is not refused and gives no
+        organization; an empty or malformed value counts as no header; a holder
+        of View All Organizations may name any organization. The public special
+        token's requests ignore it. The full order is in
+        docs/event-organization-contract.md. This create never answers 404 or
+        409 over the organization.
       schema:
         $ref: '../../v1beta2/core/api.yml#/components/schemas/Uuid'
     eventId:
