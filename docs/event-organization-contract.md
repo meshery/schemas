@@ -21,6 +21,7 @@ The wire name is `organizationId`. The database column is `organization_id`.
 The value is a UUID and is always present, so generated Go uses a non-pointer
 UUID (`x-go-type-skip-optional-pointer: true` on the required field). It is
 absent from `EventPayload` and from every request body in this construct.
+
 `EventResult` (`event.yaml`) is the page item `getEvents` returns. It joins
 user profile fields (`firstName`, `lastName`, `email`, `provider`) and also
 carries a read-only `organizationId`, so an organization-scope listing shows
