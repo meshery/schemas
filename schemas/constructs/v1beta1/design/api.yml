@@ -832,6 +832,15 @@ components:
           x-oapi-codegen-extra-tags:
             db: organization_id
             json: organizationId,omitempty
+        canEdit:
+          type: boolean
+          description: >
+            Server-computed: whether the caller may change this design.
+            Never accepted from clients. Absent when the server does not
+            report it.
+          x-oapi-codegen-extra-tags:
+            db: "-"
+            json: "canEdit,omitempty"
         location:
           $ref: "../core/api.yml#/components/schemas/MapObject"
         name:
