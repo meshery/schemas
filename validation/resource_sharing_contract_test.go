@@ -155,3 +155,24 @@ func TestDesignEditorsCanShareSetting(t *testing.T) {
 		t.Error("editorsCanShare must be optional with no default")
 	}
 }
+
+// Every write the edit rule covers declares the refusal, so a client can tell a
+// caller without edit access from a failed request.
+func TestEditWritesDeclareRefusal(t *testing.T) {
+	const filterAPI = "schemas/constructs/v1beta3/filter/api.yml"
+	const workspaceAPI = "schemas/constructs/v1beta3/workspace/api.yml"
+	for _, tc := range []struct{ spec, method, path string }{
+		{designV3API, "POST", "/api/content/patterns"},
+		{designV3API, "POST", "/api/content/patterns/upload/{designId}"},
+		{filterAPI, "POST", "/api/content/filters"},
+		{filterAPI, "PUT", "/api/content/filters/{filterId}"},
+		{viewV2API, "PUT", "/api/content/views/{viewId}"},
+		{workspaceAPI, "POST", "/api/workspaces/{workspaceId}/designs/{designId}"},
+		{workspaceAPI, "POST", "/api/workspaces/{workspaceId}/views/{viewId}"},
+	} {
+		op := loadSpec(t, tc.spec).Paths.Value(tc.path).GetOperation(tc.method)
+		if op.Responses.Status(403) == nil {
+			t.Errorf("%s %s declares no 403 answer", tc.method, tc.path)
+		}
+	}
+}

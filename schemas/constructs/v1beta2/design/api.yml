@@ -1075,18 +1075,15 @@ components:
       properties:
         actorId:
           $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
-          description: Identifier of the actor, a user ID for actorType user.
+          description: Identifier of the user or team, as actorType says.
           x-go-name: ActorId
           x-oapi-codegen-extra-tags:
             json: "actorId"
         actorType:
           type: string
           description: >-
-            Kind of actor. Every known client sends user; the server field
-            is a plain string with no enforced enum, so this is modelled as
-            an open string rather than an enum of one value that would
-            reject a legitimate future actor type before the server itself
-            does.
+            Kind of actor, user or team. This version is superseded; v1beta3
+            design types the value.
           example: user
           x-go-name: ActorType
           x-oapi-codegen-extra-tags:
@@ -1097,12 +1094,8 @@ components:
       additionalProperties: false
       description: >-
         Request body for POST /api/resource/{resourceType}/share/{resourceId}.
-        Every field is required because the only confirmed-correct client,
-        layer5io/sistent's ShareModal via meshery/meshery's
-        createAndRevokeResourceAccessRecord mutation, always sends all
-        three; a request missing one has not been verified against the
-        server's actual decode behavior for a missing key, only for a
-        differently-named one, which the server accepts and silently drops.
+        Send all three fields. This version is superseded; v1beta3 design
+        declares this request.
       required:
         - grantAccess
         - revokeAccess
@@ -1136,9 +1129,8 @@ components:
       additionalProperties: true
       description: >-
         Response body for POST /api/resource/{resourceType}/share/{resourceId}.
-        Left untyped: nothing available (issue #1144, the confirmed-correct
-        client) confirms the real response shape, only that the server
-        answers 200 with the request correctly applied.
+        This version is superseded and leaves the body untyped; v1beta3
+        design declares the access records the server answers with.
 
     ResourceAccessActorsResponse:
       type: object

@@ -59,7 +59,7 @@ properties:
     x-order: 6
   visibility:
     $ref: ../../v1beta2/core/api.yml#/components/schemas/Visibility
-    description: Visibility scope (private, public, published).
+    description: Visibility scope (private, public, published). public is view-only; editing is reported by canEdit.
     x-order: 7
   catalogData:
     $ref: ../../v1beta2/catalog/api.yml#/components/schemas/CatalogData

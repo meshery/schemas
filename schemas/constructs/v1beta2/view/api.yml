@@ -251,7 +251,7 @@ components:
 
     ViewPayload:
       type: object
-      description: Payload for creating or updating a view.
+      description: Payload for creating a view.
       required:
         - name
       properties:
@@ -394,7 +394,7 @@ components:
 
   requestBodies:
     viewPayload:
-      description: Body for creating or updating a view
+      description: Body for creating a view
       required: true
       content:
         application/json:
@@ -563,6 +563,8 @@ paths:
           $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
+        "403":
+          $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
         "404":
           $ref: "#/components/responses/404"
         "500":
