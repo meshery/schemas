@@ -95,9 +95,10 @@ resolves to. That order starts with `X-Current-Orgid` (an organization the
 caller is a live member of, or any for a View All Organizations holder), and on
 a custom domain the domain's step comes before the selected organization. So a
 client must send the same explicit `X-Current-Orgid` value
-with a retry, an occurrence and a resolution. An omitted header takes the
-caller's selected organization, which can change, and a header naming an
-organization the caller has since left falls back the same way. A call whose
+with a retry, an occurrence and a resolution. Without the header the later steps
+decide, and their answer can change. A header naming an organization the caller
+has since left gives no organization and skips the custom-domain step, so the
+later steps decide the same way. A call whose
 resolved organization differs from the open event's neither matches it nor
 closes it. A caller has at most one open event per `correlationKey` for each
 organization and user. Servers enforce this atomically, for

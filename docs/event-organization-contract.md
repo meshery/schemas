@@ -83,7 +83,9 @@ answers it; then the call cannot read the organization back.
 The header also picks the scope of `idempotencyKey` and `correlationKey`
 (caller and organization). A client that retries, sends an occurrence or
 resolves a condition must send the same explicit `X-Current-Orgid` value each
-time, since an omitted header takes the selected organization, which can change.
+time. Without the header the later steps decide, and their answer can change: on
+a custom domain the caller's organization under that domain comes first, then
+the selected organization.
 
 ## `getEvents` scope
 
