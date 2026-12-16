@@ -1734,7 +1734,14 @@ const injectedRtkApi = api
         providesTags: ["Events_events"],
       }),
       createEvent: build.mutation<CreateEventApiResponse, CreateEventApiArg>({
-        query: (queryArg) => ({ url: `/api/events`, method: "POST", body: queryArg.body }),
+        query: (queryArg) => ({
+          url: `/api/events`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
         invalidatesTags: ["Events_events"],
       }),
       getEvents: build.query<GetEventsApiResponse, GetEventsApiArg>({
@@ -22120,7 +22127,7 @@ export type GetEventsAggregateApiArg = {
   cumulative?: boolean;
 };
 export type CreateEventApiResponse =
-  /** status 200 The event the create resolved to. When no new event was recorded, that is the one already recorded under this caller's `idempotencyKey` (`replayed`, unchanged) or, for a call that identifies a user, the open event of this `correlationKey` with the occurrence counted (`incremented`), or that event closed by the payload's `resolvedAt`, with its `severity` and `description` replaced by the payload's when the payload carries them (an omitted field keeps the stored value) and its `lastSeenAt` brought forward (`resolved`). A call that identifies no user records a new event instead, with the correlation fields stored exactly as sent. A server MAY also answer a legacy create, one carrying neither `correlationKey` nor `idempotencyKey`, with 200 and `Event-Disposition: created`, returning the event it just recorded, for compatibility with released Meshery Servers that treat any non-200 answer as failure. Clients accept any 2xx and read `Event-Disposition` rather than the status code to tell created from replayed.
+  /** status 200 The event the create resolved to. When no new event was recorded, that is the one already recorded under this caller's `idempotencyKey` (`replayed`, unchanged) or, for a call that identifies a user, the open event of this `correlationKey` with the occurrence counted (`incremented`), or that event closed by the payload's `resolvedAt`, with its `severity` and `description` replaced by the payload's when the payload carries them (an omitted field keeps the stored value) and its `lastSeenAt` brought forward (`resolved`). A call that identifies no user records a new event instead, with the correlation fields stored exactly as sent. A server MAY also answer a legacy create, one carrying neither `correlationKey` nor `idempotencyKey`, with 200 and `Event-Disposition: created`, returning the event it just recorded, for compatibility with released Meshery Servers that treat any non-200 answer as failure. Clients accept any 2xx and read `Event-Disposition` rather than the status code to tell created from replayed. A server MAY answer a public special token call with 200 and no body, whichever keys it carries; that call then cannot read back the organization its event was stored in.
      */
     | {
         /** Event ID. */
@@ -22262,6 +22269,8 @@ export type CreateEventApiResponse =
         parentId?: string;
       };
 export type CreateEventApiArg = {
+  /** Organization the created event is stored in, by ID (a UUID), for a signed-in caller who is a live member of it. A header naming an organization the caller is not in is not refused and gives no organization; an empty or malformed value counts as no header. A holder of View All Organizations may name any organization. `all` is accepted only from that holder on the canonical host, and then stores the event in the organization its own fields resolve to, even over the caller's selection. The public special token's requests ignore the header. The full order is in docs/event-organization-contract.md. This create never answers 404 or 409 over the organization, so a mistyped or stale ID is detectable only in the returned `organizationId`, which a signed-in caller's create answers. A public special token call may get no body (see the create's 200 response), so it cannot read it back. */
+  "X-Current-Orgid"?: string;
   body: {
     /** UUID of the user associated with the event. */
     owner?: string;
