@@ -274,7 +274,10 @@ paths:
           the event in the organization its own fields resolve to, even over the
           caller's selection. The public special token's requests ignore the
           header. The full order is in docs/event-organization-contract.md. This
-          create never answers 404 or 409 over the organization.
+          create never answers 404 or 409 over the organization, so a mistyped
+          or stale ID is detectable only in the returned `organizationId`, which
+          a signed-in caller's create answers. A public special token call gets
+          no body and cannot read it back.
         schema:
           type: string
       requestBody:

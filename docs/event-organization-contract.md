@@ -72,6 +72,14 @@ canonical host its event goes to the organization the event's own fields
 resolve to (the Provider Organization when they name none); on a custom domain
 it goes to the host's organization.
 
+A create is never refused over its organization. So a header naming an
+organization the caller is not in, or a mistyped or stale ID, still answers 201
+(or 200 for a legacy create) with the event stored elsewhere. A client that
+needs to know where an event went reads the returned `organizationId`: a
+signed-in caller's create answers the stored event, so the field is there. A
+public special token call answers 200 with no body, so it cannot read the
+organization back.
+
 The header also picks the scope of `idempotencyKey` and `correlationKey`
 (caller and organization). A client that retries, sends an occurrence or
 resolves a condition must send the same explicit `X-Current-Orgid` value each
