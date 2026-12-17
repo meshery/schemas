@@ -7,11 +7,12 @@ import (
 	"testing"
 )
 
-// The Google Drive authorization contract: two Cloud-only browser
+// The Google Drive authorization contract, all Cloud-only: two browser
 // navigations that connect a gdrive account and land on /connect/gdrive
-// with a machine-readable query. These tests pin the operation IDs,
-// parameters, status codes and landing reasons the Cloud server and
-// clients are coded against.
+// with a machine-readable query, and the data call that issues a one-time
+// connect code. These tests pin the operation IDs, parameters, status codes,
+// landing reasons and code answer the Cloud server and clients are coded
+// against.
 
 const connectionV1beta3GDriveSpec = "schemas/constructs/v1beta3/connection/api.yml"
 
