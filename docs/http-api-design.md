@@ -323,6 +323,18 @@ account. Every operation is Cloud-only (`x-internal: [cloud]`). `authorize` and
   bound to the user and the acting organization, valid for about 60 seconds. The
   response is `Cache-Control: no-store`. The token never goes into a browser
   address. An unauthenticated caller is `401`, a guest session `403`.
+- A code is redeemed by opening
+  `/api/integrations/gdrive/authorize?connectCode=<connectCode>` on the host
+  that issued it. No session is needed. Opening it consumes the code, sets a
+  short-lived per-attempt cookie (`HttpOnly`, `Secure`, `SameSite=Lax`) and
+  shows a page naming the account and organization that will receive the Drive.
+  Only its Continue button (`continueGDriveAuthorization`, `POST` on the same
+  path, authorized by that cookie and refused from another `Origin`) goes on to
+  Google. Anyone can be sent a
+  connect link, so without that page they could connect their own Drive to the
+  sender's account without knowing it. A code-started attempt asks for no extra
+  scopes, its callback needs the cookie and the `state` instead of a session,
+  and it lands on a page that needs no session.
 
 - `startGDriveAuthorization` (`GET /api/integrations/gdrive/authorize`) issues
   a single-use state bound to the signed-in user, the acting organization and
@@ -345,13 +357,15 @@ account. Every operation is Cloud-only (`x-internal: [cloud]`). `authorize` and
   redemption attempt, so a later retry with the original user also answers
   `authorization-stale`. Google's `error` query parameter (Google's name) or a
   missing `code` is `authorization-failed` after a valid state is redeemed.
-- Every completed attempt lands on `/connect/gdrive`:
+- Every completed attempt that started from a session lands on `/connect/gdrive`:
   `gdriveConnected=1&id=<connectionId>` on success, or `gdriveError=<reason>`
   on failure. That landing query is the per-attempt result; there is no
   separate status poll.
-- An unauthenticated caller is `401`. A guest (anonymous) session is a MeshKit
-  `403`. Completing the callback is a browser navigation and needs the same
-  user and host as the start, typically via the session cookie on that host.
+- With no session and no `connectCode`, a browser navigation to `authorize` is
+  redirected to sign in and back; any other request is `401`. A guest
+  (anonymous) session is a MeshKit `403`. Completing the callback is a browser
+  navigation and needs the same user and host as the start, via the session
+  cookie on that host or, for a code-started attempt, its attempt cookie.
 
 ## Native client sign-in (loopback + PKCE)
 

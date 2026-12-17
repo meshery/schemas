@@ -1166,14 +1166,18 @@ paths:
         connection in a browser that may have no Cloud session, such as a
         desktop app. Issues a single-use code bound to the signed-in user and
         the acting organization, valid for about 60 seconds (see
-        `expiresAt`). No request body. The code is all a client puts in a
-        browser address; the API token never goes there. Every call issues a
-        new code, so a client asks for one only when it is about to open it,
-        and never stores, logs or reuses it.
+        `expiresAt`). No request body. The client opens
+        `/api/integrations/gdrive/authorize?connectCode=<connectCode>`
+        (`startGDriveAuthorization`) in a browser, on the Cloud host that
+        issued the code. The code is the only credential in that address; the
+        API token never goes there. Every call issues a new code, so a client
+        asks for one only when it is about to open it, and never stores, logs
+        or reuses it.
 
 
         An unauthenticated caller is refused with `401`. A guest (anonymous)
-        session is refused with a MeshKit `403`.
+        session is refused with a MeshKit `403`. An `X-Current-Orgid` that is
+        not a UUID answers `400`.
       parameters:
         - $ref: "#/components/parameters/currentOrgId"
       responses:
@@ -1191,6 +1195,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GDriveConnectCode"
+        "400":
+          $ref: "#/components/responses/MeshkitError400"
         "401":
           $ref: "#/components/responses/MeshkitError401"
         "403":
@@ -1209,8 +1215,11 @@ paths:
         - gdrive
       summary: Start a Google Drive connection (browser navigation)
       operationId: startGDriveAuthorization
+      security:
+        - jwt: []
+        - {}
       description: >
-        Browser navigation, not a data call. Issues a single-use state bound
+        Browser navigation, not a data call. Without `connectCode`, issues a single-use state bound
         to the signed-in user, the acting organization and the request host,
         then redirects to Google's authorization page with PKCE. The UI never
         links to Google directly.
@@ -1224,15 +1233,46 @@ paths:
         `/connect/gdrive?gdriveError=<reason>`, as the callback does.
 
 
-        An unauthenticated caller is refused with `401`. A guest (anonymous)
-        session is refused with a MeshKit `403`.
+        With no session and no `connectCode`, a browser navigation is
+        redirected to Cloud's sign-in page, which returns it here; any other
+        request is refused with `401`. A guest (anonymous) session is refused
+        with a MeshKit `403`.
+
+
+        With `connectCode`, no session is needed: the code from
+        `createGDriveConnectCode` names the user and organization, whatever
+        session the browser holds. Opening the address consumes the code, sets
+        a short-lived cookie for this one attempt (`HttpOnly`, `Secure`,
+        `SameSite=Lax`) and answers `200` with a page that names the Cloud
+        account and organization that will receive the Drive, with a Continue
+        button that submits `continueGDriveAuthorization`. Nothing goes to
+        Google before that. The page cannot be framed. An unknown, expired or
+        used code redirects to a Cloud page that needs no session, with
+        `gdriveError=authorization-stale`. A code-started attempt asks Google
+        only for `drive.file`, `openid` and `email`; `scope` is ignored.
       parameters:
         - $ref: "#/components/parameters/gdriveScope"
+        - $ref: "#/components/parameters/gdriveConnectCode"
       responses:
+        "200":
+          description: The confirmation page of a code-started attempt.
+          headers:
+            Cache-Control:
+              required: true
+              description: Always `no-store`.
+              schema:
+                type: string
+                enum:
+                  - no-store
+          content:
+            text/html:
+              schema:
+                type: string
         "302":
           description: >
-            Redirect to Google's authorization page, or to `/connect/gdrive`
-            with a `gdriveError` reason when the trip cannot be started.
+            Redirect to Google's authorization page, to sign-in, or to a
+            landing page with a `gdriveError` reason when the trip cannot be
+            started.
           headers:
             Location:
               required: true
@@ -1252,6 +1292,40 @@ paths:
           $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/MeshkitError403"
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - gdrive
+      summary: Confirm a code-started Google Drive connection (browser form)
+      operationId: continueGDriveAuthorization
+      security: []
+      description: >
+        Browser form submission from the Continue button of the confirmation
+        page, not a data call. No request body is read. The attempt cookie set
+        by `startGDriveAuthorization` is the credential. Issues the single-use
+        state for the user and organization of the code, then redirects to
+        Google as `startGDriveAuthorization` does with a session. A missing,
+        expired or used attempt redirects to a Cloud page that needs no
+        session, with `gdriveError=authorization-stale`. A submission whose
+        `Origin` is not the host's own is refused with `400` and changes
+        nothing, so no other site can press Continue.
+      responses:
+        "302":
+          description: >
+            Redirect to Google's authorization page, or to the session-free
+            landing page with a `gdriveError` reason.
+          headers:
+            Location:
+              required: true
+              description: >
+                Google's authorization URL, or the landing page whose query is
+                a GDriveCallbackLanding.
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/MeshkitError400"
+        "500":
+          $ref: "#/components/responses/MeshkitError500"
 
   /api/integrations/gdrive/callback:
     get:
@@ -1260,6 +1334,9 @@ paths:
         - gdrive
       summary: Google's Drive authorization callback (browser navigation)
       operationId: handleGDriveCallback
+      security:
+        - jwt: []
+        - {}
       description: >
         Browser navigation, not a data call. Google returns the browser here
         with the `state` issued by `startGDriveAuthorization` and either a
@@ -1286,8 +1363,16 @@ paths:
         valid state is redeemed.
 
 
-        An unauthenticated caller is refused with `401`. A guest (anonymous)
-        session is refused with a MeshKit `403`.
+        A code-started attempt needs no session: the attempt cookie together
+        with the `state` stands in for it, and the connection belongs to the
+        user and organization of the code. The `state` of such an attempt is
+        redeemed only with its own cookie. Its outcome, success or failure,
+        lands on a Cloud page that needs no session and tells the person to
+        return to the app, with the same GDriveCallbackLanding query.
+
+
+        Any other attempt with no session is refused with `401`. A guest
+        (anonymous) session is refused with a MeshKit `403`.
       parameters:
         - $ref: "#/components/parameters/gdriveState"
         - $ref: "#/components/parameters/gdriveCode"
@@ -1295,13 +1380,15 @@ paths:
       responses:
         "302":
           description: >
-            Redirect to `/connect/gdrive` with a GDriveCallbackLanding query.
+            Redirect to a landing page with a GDriveCallbackLanding query.
           headers:
             Location:
               required: true
               description: >
                 `/connect/gdrive?gdriveConnected=1&id=<connectionId>` on
-                success, or `/connect/gdrive?gdriveError=<reason>` on failure.
+                success, or `/connect/gdrive?gdriveError=<reason>` on failure;
+                for a code-started attempt, the same query on the session-free
+                landing page.
               schema:
                 type: string
         "401":
@@ -1319,6 +1406,8 @@ components:
       $ref: "../../v1beta2/core/api.yml#/components/responses/401"
     404:
       $ref: "../../v1beta2/core/api.yml#/components/responses/404"
+    MeshkitError400:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError400"
     MeshkitError401:
       $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
     MeshkitError429:
@@ -1354,11 +1443,25 @@ components:
       schema:
         type: string
         maxLength: 1024
+    gdriveConnectCode:
+      name: connectCode
+      in: query
+      required: false
+      description: >-
+        The single-use code `createGDriveConnectCode` issued, for a browser
+        that may hold no Cloud session.
+      schema:
+        type: string
+        minLength: 32
+        maxLength: 512
+        pattern: "^[A-Za-z0-9_-]+$"
     gdriveState:
       name: state
       in: query
       required: true
-      description: The single-use state `startGDriveAuthorization` issued.
+      description: >-
+        The single-use state `startGDriveAuthorization` or
+        `continueGDriveAuthorization` issued.
       schema:
         type: string
     gdriveCode:
