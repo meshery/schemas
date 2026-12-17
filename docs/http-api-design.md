@@ -340,10 +340,14 @@ data calls, and are Cloud-only (`x-internal: [cloud]`).
 - Every completed attempt lands on `/connect/gdrive`:
   `gdriveConnected=1&id=<connectionId>` on success, or `gdriveError=<reason>`
   on failure. That landing query is the per-attempt result; there is no
-  separate status poll.
+  separate status poll. An attempt started from a
+  [connect address](#connecting-from-a-client-with-no-browser-session) is the
+  exception: it carries the same query to a page that needs no session.
 - An unauthenticated caller is `401`. A guest (anonymous) session is a MeshKit
   `403`. Completing the callback is a browser navigation and needs the same
-  user and host as the start, typically via the session cookie on that host.
+  user and host as the start, typically via the session cookie on that host. An
+  attempt started from a connect address is the exception: Google's return needs
+  no session, and whatever session the browser holds is ignored.
 
 ### Connecting from a client with no browser session
 
@@ -367,6 +371,14 @@ connection. This is Meshery Cloud behavior.
   knowing it.
 - Google's return needs no session for such an attempt. Cloud stores the tokens
   on the registered connection and lands on a page that needs no session.
+- A user has at most one unfinished connection of this kind in an organization.
+  A new call removes the earlier one, so its address stops working. Cloud also
+  removes it when the attempt fails, or is abandoned: the address expires
+  unused, or the person stops at the confirm page or at Google and the attempt
+  expires.
+- When the user already has a connected `gdrive` connection for that Google
+  account in the organization, Cloud stores the tokens there and removes the
+  unfinished one.
 
 ## Native client sign-in (loopback + PKCE)
 
