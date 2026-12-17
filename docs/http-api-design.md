@@ -75,7 +75,7 @@ same `text/plain` body and a description that names its conflict.
 Those shared responses declare a `text/plain` body. An operation whose server answers its refusals
 as a MeshKit JSON error body - `{error, code, severity, probableCause, suggestedRemediation}`, as
 Meshery Cloud does from its GitHub integration, invitation-write, invitation-acceptance and
-events-aggregate routes - references `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`,
+events-aggregate routes - references `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`,
 `MeshkitError500` or `MeshkitError502` instead, which carry the `MeshkitError` schema as
 `application/json`. The four design operations that reach GitHub use `MeshkitError403` and
 `MeshkitError502` for those two refusals, and `registerConnection`/`updateConnection` use
@@ -83,13 +83,13 @@ events-aggregate routes - references `MeshkitError400`, `MeshkitError403`, `Mesh
 `403` and `502` bodies of the four design operations - `refreshPatternFromSource`,
 `updatePatternSource`, `importGithubRepository` and `getGithubRepositoryBranches` - the `400`, `403`
 and `500` bodies of `createInvitation` and `updateInvitation` (plus `updateInvitation`'s `404`),
-the `400`, `404` and `500` bodies of `deleteInvitation`, the `400`, `404` and `500` bodies of
+the `400`, `404` and `500` bodies of `deleteInvitation`, the `400`, `401`, `404` and `500` bodies of
 `acceptInvitation`, and the `404` and `500` bodies of `getEventsAggregate` and
 `getEventSummaryByUser`, whose `404` is Cloud's Provider Admin refusal.
 Cloud's RTK clients JSON-parse error bodies, so a `text/plain` refusal surfaced as a
 `PARSING_ERROR`. The rest were new responses: the connection `409`, the `getEventsAggregate` `403`,
 the `deleteInvitation` `403`, and the MeshKit refusals of the new `v1beta3/github` operations.
-Every other error response, including the shared `401`, keeps its plain-text body. Descriptions
+Every other error response, including the shared `401` that other operations still reference, keeps its plain-text body. `acceptInvitation` declares `MeshkitError401`; Meshery Cloud's echo authentication middleware still answers it as `{"message": ...}` until a planned Meshery Cloud change makes it send the MeshKit body. Descriptions
 name a MeshKit refusal by its meaning, never by its numeric `code`: codes
 are the emitting service's internal allocation and are renumbered. Two generator constraints shape these:
 

@@ -402,7 +402,7 @@ func TestInvitationAndEventsDeclareMeshkitErrorBodies(t *testing.T) {
 		assertMeshkitErrorBody(t, invitationSpec, "/api/organizations/invitations/{invitationId}", "delete", code)
 	}
 
-	// acceptInvitation answers its 400, 404 and 500 as the shared MeshKit
+	// acceptInvitation answers its 400, 401, 404 and 500 as the shared MeshKit
 	// responses.
 	accept := mustLookup(t, invitations, "paths", "/api/organizations/invitations/{invitationId}/accept", "post")
 	if got := mustValue(accept, "operationId"); got != "acceptInvitation" {
@@ -412,16 +412,13 @@ func TestInvitationAndEventsDeclareMeshkitErrorBodies(t *testing.T) {
 	if got := sortedMappingKeys(acceptResponses); !reflect.DeepEqual(got, []string{"200", "400", "401", "404", "500"}) {
 		t.Errorf("acceptInvitation responses = %v", got)
 	}
-	for _, code := range []string{"400", "404", "500"} {
+	for _, code := range []string{"400", "401", "404", "500"} {
 		want := "#/components/responses/MeshkitError" + code
 		if ref, _ := mappingValue(mustValue(acceptResponses, code), "$ref"); ref != want {
 			t.Errorf("acceptInvitation %s $ref = %v, want %q", code, ref, want)
 		}
 	}
-	if ref, _ := mappingValue(mustValue(acceptResponses, "401"), "$ref"); ref != "#/components/responses/401" {
-		t.Errorf("acceptInvitation 401 $ref = %v, want the shared 401", ref)
-	}
-	for _, code := range []string{"400", "404", "500"} {
+	for _, code := range []string{"400", "401", "404", "500"} {
 		assertMeshkitErrorBody(t, invitationSpec, "/api/organizations/invitations/{invitationId}/accept", "post", code)
 	}
 
@@ -475,7 +472,7 @@ func TestMeshkitErrorContract(t *testing.T) {
 		t.Errorf("MeshkitError.severity enum = %v", got)
 	}
 
-	for _, code := range []string{"400", "403", "404", "409", "500", "502"} {
+	for _, code := range []string{"400", "401", "403", "404", "409", "500", "502"} {
 		ref := mustLookup(t, v1beta2, "components", "responses", "MeshkitError"+code, "content", "application/json", "schema", "$ref")
 		if ref != "../../v1beta2/core/api.yml#/components/schemas/MeshkitError" {
 			t.Errorf("MeshkitError%s schema $ref = %v, want the external form (consumers' Go aliases resolve it to core.MeshkitError)", code, ref)
