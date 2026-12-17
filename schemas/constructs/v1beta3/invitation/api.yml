@@ -58,11 +58,11 @@ paths:
         '401':
           $ref: '#/components/responses/401'
         '403':
-          $ref: '#/components/responses/403'
+          $ref: '#/components/responses/MeshkitError403'
         '404':
           $ref: '#/components/responses/404'
         '500':
-          $ref: '#/components/responses/500'
+          $ref: '#/components/responses/MeshkitError500'
     put:
       x-internal:
       - cloud
