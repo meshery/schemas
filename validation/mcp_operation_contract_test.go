@@ -62,6 +62,8 @@ var hostedMcpReads = map[string]string{
 	"listFollowerDemographics": "analytics:read",
 	"getActivityResult":        "analytics:read",
 	"listRuns":                 "events:read",
+	"getRunSummary":            "events:read",
+	"listRunKinds":             "events:read",
 	"getEntitlementSummary":    "account:read",
 }
 
@@ -982,7 +984,7 @@ func TestOperationsWithUuidParametersDeclare400(t *testing.T) {
 
 		"listFollowerHistory": true, "listActivityMetrics": true, "listFollowerMetrics": true,
 		"listContentMetrics": true, "listFollowerDemographics": true, "getActivityResult": true,
-		"listRuns": true, "getEntitlementSummary": true,
+		"listRuns": true, "getRunSummary": true, "listRunKinds": true, "getEntitlementSummary": true,
 	}
 	seen := map[string]bool{}
 	walkBundledConstructDocs(root, func(relPath string, doc *openapi3.T, loadErr error) {
@@ -1493,6 +1495,8 @@ var hostedMcpRouteKeys = map[string]string{
 	"listFollowerDemographics": "WorkflowManagementViewLedgerEntries",
 	"getActivityResult":        "WorkflowManagementViewLedgerEntries",
 	"listRuns":                 "EventsManagementViewEvents",
+	"getRunSummary":            "EventsManagementViewEvents",
+	"listRunKinds":             "EventsManagementViewEvents",
 	"getEntitlementSummary":    "AccountManagementViewPlans",
 }
 

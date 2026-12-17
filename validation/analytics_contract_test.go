@@ -3,8 +3,10 @@ package validation
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -256,6 +258,35 @@ var analyticsExamples = []analyticsExample{
 		},
 	},
 	{
+		spec: "schemas/constructs/v1beta3/run_record/api.yml", schema: "RunSummary",
+		valid: `{"totals":{"records":12,"dryRuns":2,"outcomes":{"ok":7,"failed":1,"error":1,"cancelled":0,"noop":1,"none":0},"counts":{"attempted":14,"confirmed":11,"skipped":2,"failed":1,"unconfirmed":0},"earliestTs":"2026-11-24T08:00:00Z","latestTs":"2026-12-01T09:30:00Z"},"groupBy":["profile","command"],"groups":[{"key":{"profile":"alice","command":"post"},"totals":{"records":8,"dryRuns":1,"outcomes":{"ok":6,"failed":1,"error":0,"cancelled":0,"noop":0,"none":0},"counts":{"attempted":7,"confirmed":6},"earliestTs":"2026-11-24T08:00:00Z","latestTs":"2026-12-01T09:30:00Z"}},{"key":{"profile":"","command":"analytics"},"totals":{"records":1,"dryRuns":1,"outcomes":{"ok":0,"failed":0,"error":0,"cancelled":0,"noop":0,"none":0},"counts":{},"earliestTs":null,"latestTs":null}}],"groupsTruncated":false}`,
+		breaks: map[string]func(map[string]any){
+			"missing outcome key":   func(b map[string]any) { delete(b["totals"].(map[string]any)["outcomes"].(map[string]any), "none") },
+			"unknown outcome":       func(b map[string]any) { b["totals"].(map[string]any)["outcomes"].(map[string]any)["partial"] = 1 },
+			"negative records":      func(b map[string]any) { b["totals"].(map[string]any)["records"] = -1 },
+			"unknown count":         func(b map[string]any) { b["totals"].(map[string]any)["counts"].(map[string]any)["queued"] = 1 },
+			"missing truncation":    func(b map[string]any) { delete(b, "groupsTruncated") },
+			"unknown dimension":     func(b map[string]any) { b["groupBy"] = []any{"day"} },
+			"three dimensions":      func(b map[string]any) { b["groupBy"] = []any{"profile", "command", "host"} },
+			"repeated dimension":    func(b map[string]any) { b["groupBy"] = []any{"profile", "profile"} },
+			"unknown key dimension": func(b map[string]any) { firstRow(b, "groups")["key"].(map[string]any)["day"] = "2026-12-01" },
+			"run payload in group":  func(b map[string]any) { firstRow(b, "groups")["runs"] = []any{} },
+			"cursor field":          func(b map[string]any) { b["nextCursor"] = nil },
+		},
+	},
+	{
+		spec: "schemas/constructs/v1beta3/run_record/api.yml", schema: "RunKindList",
+		valid: `{"runKinds":[{"kind":"run","command":"analytics","platform":"","records":3,"latestTs":"2026-12-01T06:00:00Z"},{"kind":"run","command":"post","platform":"linkedin","records":40,"latestTs":"2026-12-01T09:30:00Z"}],"truncated":false}`,
+		breaks: map[string]func(map[string]any){
+			"blank command":      func(b map[string]any) { firstRow(b, "runKinds")["command"] = "" },
+			"zero records":       func(b map[string]any) { firstRow(b, "runKinds")["records"] = 0 },
+			"unknown kind":       func(b map[string]any) { firstRow(b, "runKinds")["kind"] = "job" },
+			"missing latest":     func(b map[string]any) { delete(firstRow(b, "runKinds"), "latestTs") },
+			"missing truncation": func(b map[string]any) { delete(b, "truncated") },
+			"run field":          func(b map[string]any) { firstRow(b, "runKinds")["runId"] = "r" },
+		},
+	},
+	{
 		spec: "schemas/constructs/v1beta3/activity_result/api.yml", schema: "ActivityResult",
 		valid: `{"activityId":"42","contentItemId":"22222222-2222-4222-8222-222222222222","kind":"post","platform":"linkedin","title":"Launch week","state":"done","generatedAt":"2026-12-01T10:00:00Z","entries":[{"profile":"alice","platform":"linkedin","delivery":{"status":"delivered","evidence":"recorded","deliveredAt":"2026-11-28T15:00:00Z","link":"https://www.linkedin.com/feed/update/urn:li:activity:7100000000000000000"},"reception":{"collected":true,"measured":true,"subject":"Acme","source":"linkedin page export","asOf":"2026-11-30","metrics":{"impressions":900,"likes":40},"comparison":null},"followerChange":{"collected":false,"derived":true,"reason":"noreadings","message":"No follower reading a week after the post yet."}}]}`,
 		breaks: map[string]func(map[string]any){
@@ -320,5 +351,115 @@ func TestAnalyticsExamplePayloads(t *testing.T) {
 	page := schemaOf(t, loadSpec(t, "schemas/constructs/v1beta3/analytics_history/api.yml"), "FollowerHistoryPage")
 	if err := page.VisitJSON(decodeExample(t, `{"followerHistory":[],"nextCursor":null,"latestReadingAt":null}`)); err != nil {
 		t.Errorf("empty last page refused: %v", err)
+	}
+}
+
+// The run aggregate reads (getRunSummary, listRunKinds): GET hosted reads in
+// listRuns' scope over the same records, taking listRuns' own filter
+// components (so a filter means the same on all three) and never paging.
+func TestRunAggregateReads(t *testing.T) {
+	const spec = "schemas/constructs/v1beta3/run_record/api.yml"
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), spec))
+	listRuns := paramRefs(t, mustLookup(t, doc, "paths", "/api/events/runs", "get"))
+	reads := []struct {
+		path, operationID, schema string
+		params                    []string
+	}{
+		{"/api/analytics/runs/summary", "getRunSummary", "RunSummary", []string{"profile", "platform", "status", "kind", "command", "since", "until", "scope", "groupBy", "currentOrgId"}},
+		{"/api/analytics/run-kinds", "listRunKinds", "RunKindList", []string{"kind", "since", "until", "scope", "currentOrgId"}},
+	}
+	for _, r := range reads {
+		t.Run(r.operationID, func(t *testing.T) {
+			op := mustLookup(t, doc, "paths", r.path, "get")
+			if got := mustValue(op, "operationId"); got != r.operationID {
+				t.Fatalf("GET %s operationId = %v, want %s", r.path, got, r.operationID)
+			}
+			if got := anyStrings(mustValue(op, "x-internal")); !reflect.DeepEqual(got, []string{"cloud"}) {
+				t.Errorf("x-internal = %v, want [cloud]", got)
+			}
+			mcp := mustLookup(t, op, "x-mcp")
+			if mustValue(mcp, "scope") != "events:read" || mustValue(mcp, "expose") != true {
+				t.Errorf("x-mcp = %v, want an exposed events:read read like listRuns", mcp)
+			}
+			var got []string
+			for _, ref := range paramRefs(t, op) {
+				got = append(got, ref[strings.LastIndex(ref, "/")+1:])
+				if name := ref[strings.LastIndex(ref, "/")+1:]; name != "groupBy" && !slices.Contains(listRuns, ref) {
+					t.Errorf("%s takes %s, which listRuns does not take", r.operationID, ref)
+				}
+			}
+			if !reflect.DeepEqual(got, r.params) {
+				t.Errorf("%s parameters = %v, want %v", r.operationID, got, r.params)
+			}
+			responses := mustLookup(t, op, "responses")
+			for _, code := range []string{"200", "400", "401", "403", "404", "409", "429", "500"} {
+				if _, ok := mappingValue(responses, code); !ok {
+					t.Errorf("%s must declare %s", r.operationID, code)
+				}
+			}
+			if ref := mustLookup(t, responses, "200", "content", "application/json", "schema", "$ref"); ref != "#/components/schemas/"+r.schema {
+				t.Errorf("200 schema = %v, want %s", ref, r.schema)
+			}
+			desc := strings.Join(strings.Fields(fmt.Sprint(mustValue(op, "description"))), " ")
+			for _, rule := range []string{"organization_id", "(runId, kind, ts, profile, platform)", "Edit Organization", "`since` after `until`", "same meaning, validation and 400 rules"} {
+				if !strings.Contains(desc, rule) {
+					t.Errorf("%s description must state %q", r.operationID, rule)
+				}
+			}
+		})
+	}
+
+	groupBy := mustLookup(t, doc, "components", "parameters", "groupBy")
+	// One comma-separated value (explode false): what the generated RTK
+	// client's default serializer sends for an array.
+	if mustValue(groupBy, "in") != "query" || mustValue(groupBy, "required") != false || mustValue(groupBy, "style") != "form" || mustValue(groupBy, "explode") != false {
+		t.Error("groupBy must be an optional, comma-separated (form, explode false) query parameter")
+	}
+	schema := mustLookup(t, groupBy, "schema")
+	for key, want := range map[string]string{"minItems": "1", "maxItems": "2", "uniqueItems": "true", "default": "[command]"} {
+		if got := fmt.Sprint(mustValue(schema, key)); got != want {
+			t.Errorf("groupBy %s = %s, want %s", key, got, want)
+		}
+	}
+	dims := anyStrings(mustLookup(t, doc, "components", "schemas", "RunSummaryDimension", "enum"))
+	if !reflect.DeepEqual(dims, []string{"command", "profile", "platform", "host", "source", "kind"}) {
+		t.Errorf("RunSummaryDimension = %v", dims)
+	}
+	// Every dimension is a key a group can carry, and nothing else is.
+	keys := mustLookup(t, doc, "components", "schemas", "RunSummaryGroupKey", "properties").(map[string]any)
+	if len(keys) != len(dims) {
+		t.Errorf("RunSummaryGroupKey has %d keys, want one per dimension %v", len(keys), dims)
+	}
+	for _, d := range dims {
+		if _, ok := keys[d]; !ok {
+			t.Errorf("RunSummaryGroupKey lacks %s", d)
+		}
+	}
+	// The summed counts are the run record's own counts shape.
+	if ref := mustLookup(t, doc, "components", "schemas", "RunSummaryFigures", "properties", "counts", "$ref"); ref != "#/components/schemas/RunRecordCounts" {
+		t.Errorf("RunSummaryFigures.counts = %v, want the RunRecordCounts shape", ref)
+	}
+	for name, max := range map[string][]string{"RunSummary": {"groups", "500"}, "RunKindList": {"runKinds", "500"}} {
+		if got := fmt.Sprint(mustLookup(t, doc, "components", "schemas", name, "properties", max[0], "maxItems")); got != max[1] {
+			t.Errorf("%s.%s maxItems = %s, want %s", name, max[0], got, max[1])
+		}
+	}
+}
+
+// The run aggregate templates are valid responses.
+func TestRunAggregateTemplates(t *testing.T) {
+	spec := loadSpec(t, "schemas/constructs/v1beta3/run_record/api.yml")
+	for file, schema := range map[string]string{"run_summary_template.json": "RunSummary", "run_kind_list_template.json": "RunKindList"} {
+		raw, err := os.ReadFile(filepath.Join(repoRootDir(t), "schemas/constructs/v1beta3/run_record/templates", file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var body any
+		if err := json.Unmarshal(raw, &body); err != nil {
+			t.Fatalf("%s: %v", file, err)
+		}
+		if err := schemaOf(t, spec, schema).VisitJSON(body); err != nil {
+			t.Errorf("%s is not a valid %s: %v", file, schema, err)
+		}
 	}
 }
