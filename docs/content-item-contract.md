@@ -555,8 +555,8 @@ nothing. The in-flight claim of a request that never finished expires 24 hours
 after it was taken, the same TTL as the stored response, and a retry after that
 is processed as new. Which responses are stored, and what a `5xx` does to the
 key, is set out in [`mcp-operation-contract.md`](mcp-operation-contract.md#idempotency-key).
-The permanent `409` of insert carries `row_number_taken`, so the in-flight case
-is told apart by its `code`.
+The permanent `409`s of insert carry `row_number_taken` and
+`thread_index_taken`, so the in-flight case is told apart by its `code`.
 
 **The daily limit.** The daily limit is the plan's `ContentItemsPerDay`
 quantity ("Content items created per day", see
