@@ -76,4 +76,4 @@ meshery-cloud is planned and tracked in
 implements it, `canEdit` and `canShare` are absent.
 
 Listing the people and teams a resource is already shared with is not yet
-modelled here.
+modeled here.
