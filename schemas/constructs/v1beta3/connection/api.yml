@@ -88,7 +88,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "../../v1beta2/core/api.yml#/components/responses/403"
         "404":
@@ -191,7 +191,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "../../v1alpha1/core/api.yml#/components/responses/403"
         "409":
@@ -290,7 +290,7 @@ paths:
         "404":
           $ref: "#/components/responses/404"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "500":
           $ref: "#/components/responses/500"
 
@@ -336,7 +336,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "409":
@@ -357,7 +357,7 @@ paths:
         "204":
           description: Connection deleted
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -415,7 +415,7 @@ paths:
         "204":
           description: Meshery connection deleted
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -467,7 +467,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "../../v1beta2/core/api.yml#/components/responses/403"
         "404":
@@ -526,7 +526,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "429":
@@ -587,7 +587,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "../../v1beta2/core/api.yml#/components/responses/403"
         "404":
@@ -693,7 +693,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "../../v1beta2/core/api.yml#/components/responses/403"
         "404":
@@ -777,7 +777,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "../../v1beta2/core/api.yml#/components/responses/403"
         "404":
@@ -892,7 +892,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "../../v1beta2/core/api.yml#/components/responses/403"
         "404":
@@ -934,7 +934,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "426":
@@ -962,7 +962,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/K8sContextPage"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -985,7 +985,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -1005,7 +1005,7 @@ paths:
         "204":
           description: Connection removed from environment
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -1201,7 +1201,7 @@ paths:
               schema:
                 type: string
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/MeshkitError403"
 
@@ -1257,7 +1257,7 @@ paths:
               schema:
                 type: string
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/MeshkitError403"
 
@@ -1271,6 +1271,8 @@ components:
       $ref: "../../v1beta2/core/api.yml#/components/responses/401"
     404:
       $ref: "../../v1beta2/core/api.yml#/components/responses/404"
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
     MeshkitError429:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
     500:

@@ -55,7 +55,7 @@ paths:
         "200":
           description: The connection is verified and its installation exists. No body.
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/MeshkitError403"
         "404":
@@ -95,7 +95,7 @@ paths:
         "400":
           $ref: "#/components/responses/MeshkitError400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/MeshkitError403"
         "500":
@@ -139,7 +139,7 @@ paths:
         "400":
           $ref: "#/components/responses/MeshkitError400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/MeshkitError403"
         "409":
@@ -177,7 +177,7 @@ paths:
         "400":
           $ref: "#/components/responses/MeshkitError400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/MeshkitError403"
         "500":
@@ -219,7 +219,7 @@ paths:
         "400":
           $ref: "#/components/responses/MeshkitError400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/MeshkitError403"
         "500":
@@ -299,7 +299,7 @@ paths:
         "302":
           description: Redirect to GitHub, or to the connection wizard with a reason.
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
 
   /api/integrations/github/callback:
     get:
@@ -341,7 +341,7 @@ paths:
         "302":
           description: Redirect to the return path, the connection wizard or its error page, as described.
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
 
 components:
   securitySchemes:
@@ -355,6 +355,8 @@ components:
       $ref: "../../v1beta2/core/api.yml#/components/responses/401"
     MeshkitError400:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError400"
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
     MeshkitError403:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
     MeshkitError404:

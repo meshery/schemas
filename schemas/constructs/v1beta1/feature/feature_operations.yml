@@ -20,7 +20,7 @@ collection:
       "400":
         $ref: "../core/api.yml#/components/responses/400"
       "401":
-        $ref: "../core/api.yml#/components/responses/401"
+        $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError401"
       "500":
         $ref: "../core/api.yml#/components/responses/500"
 
@@ -57,7 +57,7 @@ organizationCollection:
       "400":
         $ref: "../core/api.yml#/components/responses/400"
       "401":
-        $ref: "../core/api.yml#/components/responses/401"
+        $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError401"
       "403":
         $ref: "../../v1beta2/core/api.yml#/components/responses/403"
       "404":

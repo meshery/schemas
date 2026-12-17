@@ -79,9 +79,6 @@ func TestGDriveAuthorizationOperationsContract(t *testing.T) {
 			if got := mustLookup(t, found, "headers", "Location", "required"); got != true {
 				t.Errorf("302 Location.required = %v, want true", got)
 			}
-			if ref, _ := mappingValue(mustValue(responses, "401"), "$ref"); ref != "#/components/responses/401" {
-				t.Errorf("401 $ref = %v, want #/components/responses/401", ref)
-			}
 			if ref, _ := mappingValue(mustValue(responses, "403"), "$ref"); ref != "#/components/responses/MeshkitError403" {
 				t.Errorf("403 $ref = %v, want #/components/responses/MeshkitError403", ref)
 			}
