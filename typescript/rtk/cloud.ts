@@ -23299,8 +23299,8 @@ export type UpdateInvitationApiArg = {
     description?: string;
     /** Email addresses or patterns this invitation is valid for. Optional; omitting it or sending an empty list means any email address may accept the invitation. */
     emails?: string[];
-    /** ID of the organization to which the user is invited. */
-    orgId: string;
+    /** ID of the organization to which the user is invited. Optional; omit it. The server takes the organization from the caller's selected organization, never from this property, and refuses a value that differs from it with a 400. When the caller has all organizations selected, updateInvitation uses the invitation's own organization instead. */
+    orgId?: string;
     /** Timestamp when the invitation expires, if applicable. */
     expiresAt?: string;
     /** Quota for the invitation; limits the number of users that can accept it. */
@@ -23434,8 +23434,8 @@ export type CreateInvitationApiArg = {
     description?: string;
     /** Email addresses or patterns this invitation is valid for. Optional; omitting it or sending an empty list means any email address may accept the invitation. */
     emails?: string[];
-    /** ID of the organization to which the user is invited. */
-    orgId: string;
+    /** ID of the organization to which the user is invited. Optional; omit it. The server takes the organization from the caller's selected organization, never from this property, and refuses a value that differs from it with a 400. When the caller has all organizations selected, updateInvitation uses the invitation's own organization instead. */
+    orgId?: string;
     /** Timestamp when the invitation expires, if applicable. */
     expiresAt?: string;
     /** Quota for the invitation; limits the number of users that can accept it. */
