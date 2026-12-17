@@ -314,7 +314,7 @@ authorize the App, which the server stores on the caller's GitHub connection
 
 `v1beta3/connection` declares the Cloud flow that connects a Google Drive
 account. Every operation is Cloud-only (`x-internal: [cloud]`). `authorize` and
-`callback` are browser navigations answering `302`, not data calls.
+`callback` are browser navigations, not data calls.
 
 - `createGDriveConnectCode` (`POST /api/integrations/gdrive/connect-codes`) is
   a data call for a client that holds an API token but opens the connection in a
@@ -330,11 +330,11 @@ account. Every operation is Cloud-only (`x-internal: [cloud]`). `authorize` and
   shows a page naming the account and organization that will receive the Drive.
   Only its Continue button (`continueGDriveAuthorization`, `POST` on the same
   path, authorized by that cookie and refused from another `Origin`) goes on to
-  Google. Anyone can be sent a
-  connect link, so without that page they could connect their own Drive to the
-  sender's account without knowing it. A code-started attempt asks for no extra
-  scopes, its callback needs the cookie and the `state` instead of a session,
-  and it lands on a page that needs no session.
+  Google. Anyone can be sent a connect link, so without that page they could
+  connect their own Drive to the sender's account without knowing it. A
+  code-started attempt asks for no extra scopes, its callback needs the cookie
+  and the `state` instead of a session, and it lands on a page that needs no
+  session.
 
 - `startGDriveAuthorization` (`GET /api/integrations/gdrive/authorize`) issues
   a single-use state bound to the signed-in user, the acting organization and

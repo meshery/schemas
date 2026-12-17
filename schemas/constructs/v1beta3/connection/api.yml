@@ -1219,9 +1219,9 @@ paths:
         - jwt: []
         - {}
       description: >
-        Browser navigation, not a data call. Without `connectCode`, issues a single-use state bound
-        to the signed-in user, the acting organization and the request host,
-        then redirects to Google's authorization page with PKCE. The UI never
+        Browser navigation, not a data call. Without `connectCode`, issues a
+        single-use state bound to the signed-in user, the acting organization
+        and the request host, then redirects to Google's authorization page with PKCE. The UI never
         links to Google directly.
 
 
@@ -1285,7 +1285,9 @@ paths:
                 `prompt=consent`, `state`, `code_challenge`,
                 `code_challenge_method=S256` and `include_granted_scopes=true`.
                 On failure, `/connect/gdrive?gdriveError=<reason>`, whose query
-                is a GDriveCallbackLanding.
+                is a GDriveCallbackLanding; for a `connectCode`, the same query
+                on the session-free landing page. A signed-out navigation
+                with no `connectCode` goes to Cloud's sign-in page.
               schema:
                 type: string
         "401":
