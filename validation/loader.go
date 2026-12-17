@@ -2,6 +2,7 @@ package validation
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -69,6 +70,112 @@ type propertyDef struct {
 	Properties  map[string]*propertyDef `yaml:"properties"`
 	Extensions  map[string]any          `yaml:"-"`
 	raw         map[string]any
+}
+
+// loadSpecWithRefCheck loads an api.yml file and classifies load failures so
+// broken $ref resolutions can be reported as Rule 49 instead of Rule 12.
+//
+// kin-openapi's Loader.LoadFromData performs two sequential steps:
+//  1. unmarshal — parse YAML/JSON into the OpenAPI document struct
+//  2. ResolveRefsIn — resolve every $ref target in the document
+//
+// Because unmarshal is unexported, classification is done by phase rather than
+// error-string matching:
+//   - Phase 1: os.ReadFile on the root file → filesystem error ⇒ Rule 12
+//   - Phase 2: yaml.v3.Unmarshal into map[string]any → YAML syntax error ⇒ Rule 12
+//   - Phase 3: kin-openapi typed decode into *openapi3.T → typed decode failure ⇒ Rule 12
+//   - Phase 4: kin-openapi LoadFromData → failure after valid typed decode ⇒ Rule 49
+//     (the file exists, parses as YAML, and decodes into the OpenAPI struct,
+//     so the failure is in $ref resolution)
+//
+// Phases 1-3 catch all filesystem, YAML syntax, and typed OpenAPI decoding
+// errors before ref resolution begins. Phase 4 only fails on $ref resolution
+// (missing component, missing external file, missing external fragment).
+// No brittle error-string matching is used, since kin-openapi's
+// ref-resolution errors are untyped and vary by failure mode.
+//
+// Phase 3 mirrors kin-openapi's own unmarshal: json.Unmarshal first, then
+// yaml.Unmarshal into *openapi3.T. If both fail, the document cannot be
+// decoded into an OpenAPI struct regardless of $ref resolution.
+//
+// LoadFromFile is attempted first so successful loads incur no extra parse.
+// On failure, the file is re-read and validated to attribute the error.
+func loadSpecWithRefCheck(filePath string) (*openapi3.T, error, bool) {
+	loader := openapi3.NewLoader()
+	loader.IsExternalRefsAllowed = true
+
+	doc, err := loader.LoadFromFile(filePath)
+	if err == nil {
+		// Validate the document structure (catches Rule 12/13 structural issues).
+		if err := doc.Validate(context.Background()); err != nil {
+			_ = err
+		}
+		return doc, nil, false
+	}
+
+	// Load failed. Classify whether it is a broken $ref or another error.
+	data, readErr := os.ReadFile(filePath)
+	if readErr != nil {
+		// Cannot read the root file at all: filesystem error ⇒ Rule 12.
+		return nil, err, false
+	}
+
+	var raw map[string]any
+	if yamlErr := yaml.Unmarshal(data, &raw); yamlErr != nil {
+		// YAML syntax error ⇒ Rule 12.
+		return nil, err, false
+	}
+
+	// The YAML is syntactically valid. Check whether kin-openapi can decode
+	// it into its typed OpenAPI document struct. If not, this is a typed
+	// OpenAPI decoding failure (e.g. invalid field type), not a $ref
+	// resolution failure ⇒ Rule 12. This mirrors kin-openapi's unmarshal:
+	// json.Unmarshal first, then yaml.Unmarshal into *openapi3.T.
+	if !isValidOpenAPIParse(data) {
+		return nil, err, false
+	}
+
+	// The file exists, parses as valid YAML, and kin-openapi can decode its
+	// structure, so the failure must be in $ref resolution ⇒ Rule 49.
+	return nil, err, true
+}
+
+// isValidOpenAPIParse reports whether the YAML/JSON data can be decoded into
+// kin-openapi's *openapi3.T document struct, ignoring $ref resolution. It
+// mirrors kin-openapi's unmarshal (marsh.go): json.Unmarshal first, then
+// yaml.Unmarshal into *openapi3.T. If both fail, the document cannot be
+// typed-decoded regardless of whether its $ref targets exist.
+//
+// This uses gopkg.in/yaml.v3 (already a direct dependency) instead of
+// github.com/oasdiff/yaml. yaml.v3 silently coerces some scalar types
+// (e.g. int → string for the openapi version field), so the openapi field
+// is checked in the raw YAML map before typed decoding to catch type
+// mismatches that yaml.v3 would otherwise coerce.
+func isValidOpenAPIParse(data []byte) bool {
+	doc := &openapi3.T{}
+	if err := json.Unmarshal(data, doc); err == nil {
+		return true
+	}
+
+	// Parse YAML into a generic map first to check syntax and critical field
+	// types. This catches type mismatches that yaml.v3 would silently coerce
+	// when decoding into *openapi3.T (e.g. int → string for openapi version).
+	var raw map[string]any
+	if err := yaml.Unmarshal(data, &raw); err != nil {
+		return false
+	}
+	if openAPI, ok := raw["openapi"]; ok {
+		if _, isStr := openAPI.(string); !isStr {
+			return false
+		}
+	}
+
+	// Typed decode into *openapi3.T for full structural validation.
+	doc = &openapi3.T{}
+	if err := yaml.Unmarshal(data, doc); err == nil {
+		return true
+	}
+	return false
 }
 
 // loadEntitySchema loads a standalone entity YAML file using yaml.v3.

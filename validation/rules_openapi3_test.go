@@ -230,3 +230,194 @@ func TestCheckRule44_ApplicationJSONIgnored(t *testing.T) {
 		t.Errorf("expected no violation for JSON content-type, got %d", len(vs))
 	}
 }
+
+// ---------------------------------------------------------------------------
+// Rule 52: Circular $ref detection
+// ---------------------------------------------------------------------------
+
+// TestRule52_ExtractComponentSchemaRefs verifies extraction of $ref edges
+// from raw YAML component schemas.
+func TestRule52_ExtractComponentSchemaRefs(t *testing.T) {
+	raw := map[string]any{
+		"components": map[string]any{
+			"schemas": map[string]any{
+				"A": map[string]any{
+					"$ref": "#/components/schemas/B",
+				},
+				"B": map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"child": map[string]any{
+							"$ref": "#/components/schemas/A",
+						},
+					},
+				},
+				"C": map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"items": map[string]any{
+							"type": "array",
+							"items": map[string]any{
+								"$ref": "#/components/schemas/C",
+							},
+						},
+					},
+				},
+				"D": map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"child": map[string]any{
+							"$ref": "#/components/schemas/E",
+						},
+					},
+				},
+				"E": map[string]any{
+					"type": "object",
+				},
+			},
+		},
+	}
+
+	refs := extractComponentSchemaRefs(raw)
+
+	// A -> B
+	if !hasEdge(refs, "A", "B") {
+		t.Error("expected edge A -> B")
+	}
+	// B -> A
+	if !hasEdge(refs, "B", "A") {
+		t.Error("expected edge B -> A")
+	}
+	// C -> C (self-reference)
+	if !hasEdge(refs, "C", "C") {
+		t.Error("expected edge C -> C (self-reference)")
+	}
+	// D -> E
+	if !hasEdge(refs, "D", "E") {
+		t.Error("expected edge D -> E")
+	}
+	// E has no outgoing edges
+	if _, ok := refs["E"]; ok {
+		t.Error("expected E to have no outgoing edges")
+	}
+}
+
+// TestRule52_FindCycles verifies cycle detection in the ref graph.
+func TestRule52_FindCycles(t *testing.T) {
+	// Two-node cycle: A -> B -> A
+	refs1 := map[string][]string{
+		"A": {"B"},
+		"B": {"A"},
+	}
+	cycles1 := findCycles(refs1)
+	if len(cycles1) != 1 {
+		t.Fatalf("expected 1 cycle for A<->B, got %d: %v", len(cycles1), cycles1)
+	}
+	if !cycleEquals(cycles1[0], []string{"A", "B", "A"}) && !cycleEquals(cycles1[0], []string{"B", "A", "B"}) {
+		t.Errorf("unexpected cycle: %v", cycles1[0])
+	}
+
+	// Multi-node cycle: A -> B -> C -> A
+	refs2 := map[string][]string{
+		"A": {"B"},
+		"B": {"C"},
+		"C": {"A"},
+	}
+	cycles2 := findCycles(refs2)
+	if len(cycles2) != 1 {
+		t.Fatalf("expected 1 cycle for A->B->C->A, got %d: %v", len(cycles2), cycles2)
+	}
+	if !cycleContains(cycles2[0], "A") || !cycleContains(cycles2[0], "B") || !cycleContains(cycles2[0], "C") {
+		t.Errorf("expected cycle containing A, B, C, got %v", cycles2[0])
+	}
+
+	// No cycle: D -> E (DAG)
+	refs3 := map[string][]string{
+		"D": {"E"},
+		"E": {},
+	}
+	cycles3 := findCycles(refs3)
+	if len(cycles3) != 0 {
+		t.Errorf("expected 0 cycles for DAG, got %d: %v", len(cycles3), cycles3)
+	}
+
+	// Direct self-reference: C -> C (valid recursion)
+	refs4 := map[string][]string{
+		"C": {"C"},
+	}
+	cycles4 := findCycles(refs4)
+	if len(cycles4) != 1 {
+		t.Fatalf("expected 1 cycle for C->C, got %d: %v", len(cycles4), cycles4)
+	}
+	if !cycleEquals(cycles4[0], []string{"C", "C"}) {
+		t.Errorf("expected [C, C], got %v", cycles4[0])
+	}
+}
+
+// TestRule52_RefTargetFromRefString verifies parsing of $ref strings.
+func TestRule52_RefTargetFromRefString(t *testing.T) {
+	tests := []struct {
+		ref    string
+		want   string
+		wantOK bool
+	}{
+		{"#/components/schemas/Foo", "Foo", true},
+		{"#/components/schemas/Foo/properties/bar", "Foo", true},
+		{"#/components/schemas/", "", false},
+		{"#/components/responses/foo", "", false},
+		{"#/components/parameters/foo", "", false},
+		{"./external.yaml#/components/schemas/Foo", "", false},
+		{"#/components/schemas/", "", false},
+		{"", "", false},
+	}
+
+	for _, tc := range tests {
+		got, ok := refTargetFromRefString(tc.ref)
+		if ok != tc.wantOK {
+			t.Errorf("refTargetFromRefString(%q): ok=%v, want %v", tc.ref, ok, tc.wantOK)
+		}
+		if ok && got != tc.want {
+			t.Errorf("refTargetFromRefString(%q): got %q, want %q", tc.ref, got, tc.want)
+		}
+	}
+}
+
+// hasEdge checks if the refs map contains an edge from source to target.
+func hasEdge(refs map[string][]string, source, target string) bool {
+	for _, t := range refs[source] {
+		if t == target {
+			return true
+		}
+	}
+	return false
+}
+
+// cycleEquals checks if a cycle chain equals the expected sequence.
+func cycleEquals(cycle, expected []string) bool {
+	if len(cycle) != len(expected) {
+		return false
+	}
+	for i := range cycle {
+		if cycle[i] != expected[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// cycleContains checks if a cycle chain contains all expected nodes.
+func cycleContains(cycle []string, nodes ...string) bool {
+	for _, n := range nodes {
+		found := false
+		for _, c := range cycle {
+			if c == n {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
+}
