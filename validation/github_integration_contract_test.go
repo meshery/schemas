@@ -410,6 +410,10 @@ func TestInvitationAndEventsDeclareMeshkitErrorBodies(t *testing.T) {
 	for _, code := range []string{"403", "404", "500"} {
 		assertMeshkitErrorBody(t, eventSpec, "/api/events", "get", code)
 	}
+	// getEventSummaryByUser sits behind the same Provider Admin gate.
+	for _, code := range []string{"404", "500"} {
+		assertMeshkitErrorBody(t, eventSpec, "/api/events/summary", "get", code)
+	}
 }
 
 // MeshkitError is declared in v1beta2/core and mirrored in v1alpha1/core,
