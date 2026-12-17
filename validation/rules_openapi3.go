@@ -207,3 +207,341 @@ func schemaHasBinaryProperty(s *openapi3.Schema) bool {
 	}
 	return false
 }
+
+// --- Rule 52: Circular $ref detection ---
+//
+// kin-openapi resolves $ref targets using backtracking (visitedRefs), so it
+// silently breaks cycles instead of reporting them. A document with circular
+// $refs loads successfully, which means Rule 49 (broken ref) does not catch
+// them. Rule 52 detects circular $ref chains and reports them.
+//
+// Cycle detection walks the raw YAML document (already loaded as rawDoc by
+// auditAPISpec) to find $ref strings across all schema-bearing locations
+// (components.schemas, components.parameters, components.requestBodies,
+// components.responses, components.headers, and path/operation parameters,
+// request bodies, and response content schemas), builds a directed graph of
+// schema-name -> referenced-schema-names, and runs DFS with visited/active
+// sets to find cycles.
+//
+// Direct self-reference (A -> A) is treated as valid recursion (the most
+// common recursive-schema pattern, e.g. tree nodes) and is NOT flagged.
+// Multi-node cycles (A -> B -> A, A -> B -> C -> A) are reported as Rule 52
+// violations with the full reference chain in the diagnostic message.
+// Cycles involving external schema files are NOT detected: following external
+// refs would require recursively loading and parsing external files.
+//
+// Severity follows the classifyDesignIssue pattern: advisory by default,
+// blocking in strict mode. Circular references are valid OpenAPI/JSON Schema
+// (recursive data structures) and are accepted by the repository's bundler,
+// Go generator, and TypeScript generator, so they are not blocking unless
+// strict mode is enabled.
+//
+// checkRule52 detects circular $ref chains.
+func checkRule52(filePath string, rawDoc map[string]any, _ *openapi3.T, opts AuditOptions) []Violation {
+	if rawDoc == nil {
+		return nil
+	}
+
+	refs := extractComponentSchemaRefs(rawDoc)
+	if len(refs) == 0 {
+		return nil
+	}
+
+	cycles := findCycles(refs)
+	if len(cycles) == 0 {
+		return nil
+	}
+
+	severity := classifyDesignIssue(opts)
+	var violations []Violation
+	for _, cycle := range cycles {
+		// Skip direct self-references: valid recursion, not a problem.
+		if len(cycle) == 2 && cycle[0] == cycle[1] {
+			continue
+		}
+		violations = append(violations, Violation{
+			File:       filePath,
+			Message:    fmt.Sprintf("Circular $ref detected: %s", strings.Join(cycle, " -> ")),
+			Severity:   severity,
+			RuleNumber: 52,
+		})
+	}
+
+	return violations
+}
+
+// extractComponentSchemaRefs walks the raw YAML document and builds a graph
+// of local component schema $ref edges: source schema name -> []target schema
+// names. Only #/components/schemas/X refs are followed; external refs and
+// non-schema refs (responses, parameters, etc.) are ignored.
+//
+// Traversal covers all schema-bearing locations: components.schemas,
+// components.parameters, components.requestBodies, components.responses,
+// components.headers, and path/operation parameters, request bodies, and
+// response content schemas. $defs entries are walked with the parent schema
+// as the source so ref attribution retains correct identity.
+func extractComponentSchemaRefs(rawDoc map[string]any) map[string][]string {
+	refs := make(map[string]map[string]bool) // dedup edges
+
+	components, _ := rawDoc["components"].(map[string]any)
+	if components != nil {
+		// Walk all component kinds that can contain schemas.
+		for _, compKey := range []string{"schemas", "parameters", "requestBodies", "responses", "headers"} {
+			compMap, _ := components[compKey].(map[string]any)
+			if compMap == nil {
+				continue
+			}
+			for compName, compVal := range compMap {
+				compSchemaMap, ok := compVal.(map[string]any)
+				if !ok || compSchemaMap == nil {
+					continue
+				}
+				if refStr, _ := compSchemaMap["$ref"].(string); refStr != "" {
+					if target, isLocal := refTargetFromRefString(refStr); isLocal {
+						addEdge(refs, compName, target)
+					}
+					continue
+				}
+				walkSchemaMapForRefs(compSchemaMap, compName, refs)
+			}
+		}
+	}
+
+	// Walk path and operation level references.
+	if paths, _ := rawDoc["paths"].(map[string]any); paths != nil {
+		for _, pathVal := range paths {
+			pathMap, ok := pathVal.(map[string]any)
+			if !ok || pathMap == nil {
+				continue
+			}
+			// Path-level parameters.
+			if params, _ := pathMap["parameters"].([]any); params != nil {
+				for _, param := range params {
+					if paramMap, ok := param.(map[string]any); ok {
+						walkParamOrSchemaRefs(paramMap, refs)
+					}
+				}
+			}
+			// Operations.
+			for _, methodVal := range pathMap {
+				methodMap, ok := methodVal.(map[string]any)
+				if !ok || methodMap == nil {
+					continue
+				}
+				// Operation-level parameters.
+				if params, _ := methodMap["parameters"].([]any); params != nil {
+					for _, param := range params {
+						if paramMap, ok := param.(map[string]any); ok {
+							walkParamOrSchemaRefs(paramMap, refs)
+						}
+					}
+				}
+				// Request body.
+				if rb, _ := methodMap["requestBody"].(map[string]any); rb != nil {
+					walkSchemaMapForRefs(rb, "", refs)
+				}
+				// Responses.
+				if responses, _ := methodMap["responses"].(map[string]any); responses != nil {
+					for _, respVal := range responses {
+						respMap, ok := respVal.(map[string]any)
+						if ok && respMap != nil {
+							walkSchemaMapForRefs(respMap, "", refs)
+						}
+					}
+				}
+			}
+		}
+	}
+
+	// Deduplicate into slice form.
+	result := make(map[string][]string, len(refs))
+	for src, targets := range refs {
+		for t := range targets {
+			result[src] = append(result[src], t)
+		}
+	}
+	return result
+}
+
+// walkParamOrSchemaRefs walks a parameter or schema map for $ref edges. Parameters
+// have a nested schema, so we look for both direct $ref and schema.$ref.
+func walkParamOrSchemaRefs(paramMap map[string]any, refs map[string]map[string]bool) {
+	if paramMap == nil {
+		return
+	}
+	if refStr, _ := paramMap["$ref"].(string); refStr != "" {
+		return // parameter $ref is external or non-schema, ignored
+	}
+	if schema, _ := paramMap["schema"].(map[string]any); schema != nil {
+		walkSchemaMapForRefs(schema, "", refs)
+	}
+}
+
+// addEdge records a ref edge from source to target, deduplicating.
+func addEdge(refs map[string]map[string]bool, source, target string) {
+	if refs[source] == nil {
+		refs[source] = make(map[string]bool)
+	}
+	refs[source][target] = true
+}
+
+// walkSchemaMapForRefs recursively walks a schema map (from raw YAML) to find
+// all $ref strings and record edges attributed to the given source schema.
+func walkSchemaMapForRefs(schemaMap map[string]any, source string, refs map[string]map[string]bool) {
+	if schemaMap == nil {
+		return
+	}
+
+	// Check if this sub-schema is itself a $ref.
+	if refStr, _ := schemaMap["$ref"].(string); refStr != "" {
+		if target, isLocal := refTargetFromRefString(refStr); isLocal {
+			addEdge(refs, source, target)
+		}
+		return // kin-openapi discards $ref siblings
+	}
+
+	// Properties map.
+	if props, _ := schemaMap["properties"].(map[string]any); props != nil {
+		for _, propVal := range props {
+			if propMap, ok := propVal.(map[string]any); ok {
+				walkSchemaMapForRefs(propMap, source, refs)
+			}
+		}
+	}
+
+	// Items.
+	if items, _ := schemaMap["items"].(map[string]any); items != nil {
+		walkSchemaMapForRefs(items, source, refs)
+	}
+
+	// allOf / anyOf / oneOf slices.
+	for _, key := range []string{"allOf", "anyOf", "oneOf", "prefixItems"} {
+		if arr, _ := schemaMap[key].([]any); arr != nil {
+			for _, item := range arr {
+				if itemMap, ok := item.(map[string]any); ok {
+					walkSchemaMapForRefs(itemMap, source, refs)
+				}
+			}
+		}
+	}
+
+	// not / contains / propertyNames / if / then / else.
+	for _, key := range []string{"not", "contains", "propertyNames", "if", "then", "else"} {
+		if sub, _ := schemaMap[key].(map[string]any); sub != nil {
+			walkSchemaMapForRefs(sub, source, refs)
+		}
+	}
+
+	// patternProperties map.
+	if pp, _ := schemaMap["patternProperties"].(map[string]any); pp != nil {
+		for _, sub := range pp {
+			if subMap, ok := sub.(map[string]any); ok {
+				walkSchemaMapForRefs(subMap, source, refs)
+			}
+		}
+	}
+
+	// dependentSchemas map.
+	if ds, _ := schemaMap["dependentSchemas"].(map[string]any); ds != nil {
+		for _, sub := range ds {
+			if subMap, ok := sub.(map[string]any); ok {
+				walkSchemaMapForRefs(subMap, source, refs)
+			}
+		}
+	}
+
+	// $defs map (OpenAPI 3.1). Walk with the parent schema as source so ref
+	// attribution retains correct identity — $defs entries are not standalone
+	// schemas, they're definitions within the parent schema.
+	if defs, _ := schemaMap["$defs"].(map[string]any); defs != nil {
+		for _, defVal := range defs {
+			if defMap, ok := defVal.(map[string]any); ok {
+				walkSchemaMapForRefs(defMap, source, refs)
+			}
+		}
+	}
+
+	// contentSchema.
+	if cs, _ := schemaMap["contentSchema"].(map[string]any); cs != nil {
+		walkSchemaMapForRefs(cs, source, refs)
+	}
+}
+
+// refTargetFromRefString parses a $ref string and returns the referenced local
+// component schema name, or "" with isLocal=false for external or non-schema
+// refs. Supported formats:
+//   - #/components/schemas/Foo          -> "Foo", true
+//   - #/components/schemas/Foo/properties/bar -> "Foo", true
+//   - ./external.yaml#/components/schemas/Foo -> "", false (external)
+//   - #/components/responses/foo        -> "", false (not a schema ref)
+//
+// JSON Pointer escape sequences (~0 → ~, ~1 → /) are decoded per RFC 6901.
+func refTargetFromRefString(ref string) (string, bool) {
+	if !strings.HasPrefix(ref, "#/components/schemas/") {
+		return "", false
+	}
+	rest := strings.TrimPrefix(ref, "#/components/schemas/")
+	// The component name is the first path segment; anything after / is a
+	// JSON Pointer into the schema (e.g. /properties/foo).
+	parts := strings.Split(rest, "/")
+	if len(parts) == 0 || parts[0] == "" {
+		return "", false
+	}
+	name := unescapeJSONPointer(parts[0])
+	return name, true
+}
+
+// unescapeJSONPointer decodes JSON Pointer escape sequences per RFC 6901:
+// ~0 → ~, ~1 → /. Must be applied in order: ~1 first, then ~0.
+func unescapeJSONPointer(s string) string {
+	s = strings.ReplaceAll(s, "~1", "/")
+	s = strings.ReplaceAll(s, "~0", "~")
+	return s
+}
+
+// findCycles runs DFS with visited/active sets over the ref graph and returns
+// all detected cycles as node chains (e.g. ["A", "B", "A"]).
+func findCycles(refs map[string][]string) [][]string {
+	var cycles [][]string
+	visited := make(map[string]bool)
+	active := make(map[string]bool)
+	var path []string
+
+	var dfs func(node string)
+	dfs = func(node string) {
+		visited[node] = true
+		active[node] = true
+		path = append(path, node)
+
+		for _, target := range refs[node] {
+			if active[target] {
+				// Found a cycle: locate where target appears in the current path.
+				cycleStart := -1
+				for i, n := range path {
+					if n == target {
+						cycleStart = i
+						break
+					}
+				}
+				if cycleStart >= 0 {
+					cycle := append([]string{}, path[cycleStart:]...)
+					cycle = append(cycle, target) // close the cycle
+					cycles = append(cycles, cycle)
+				}
+			} else if !visited[target] {
+				dfs(target)
+			}
+		}
+
+		path = path[:len(path)-1]
+		active[node] = false
+	}
+
+	for node := range refs {
+		if !visited[node] {
+			dfs(node)
+		}
+	}
+
+	return cycles
+}

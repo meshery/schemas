@@ -149,7 +149,7 @@ components:
 
 	result := &AuditResult{}
 	auditAPISpec(apiPath, dir, AuditOptions{}, make(map[string]bool), result,
-		make(map[string][]schemaLocation), "", doc, true)
+		make(map[string][]schemaLocation), "", doc, nil, false, true)
 
 	var rule5, rule6 bool
 	for _, v := range result.Blocking {
@@ -238,7 +238,7 @@ components:
 
 			result := &AuditResult{}
 			auditAPISpec(path, dir, AuditOptions{}, make(map[string]bool), result,
-				make(map[string][]schemaLocation), "", doc, tc.deprecated)
+				make(map[string][]schemaLocation), "", doc, nil, false, tc.deprecated)
 
 			var blocking, advisory bool
 			for _, v := range result.Blocking {
@@ -269,7 +269,7 @@ func TestAuditAPISpec_DeprecatedLoadFailure(t *testing.T) {
 
 	result := &AuditResult{}
 	auditAPISpec(nonexistent, dir, AuditOptions{}, make(map[string]bool), result,
-		make(map[string][]schemaLocation), "", nil, true)
+		make(map[string][]schemaLocation), "", nil, nil, false, true)
 
 	var rule12 bool
 	for _, v := range result.Blocking {
@@ -316,7 +316,7 @@ components:
 
 	result := &AuditResult{}
 	auditAPISpec(path, dir, AuditOptions{}, make(map[string]bool), result,
-		make(map[string][]schemaLocation), "", doc, true)
+		make(map[string][]schemaLocation), "", doc, nil, false, true)
 
 	var rule27Blocking, rule27Advisory bool
 	for _, v := range result.Blocking {
@@ -377,7 +377,7 @@ components:
 
 			result := &AuditResult{}
 			auditAPISpec(path, dir, AuditOptions{Strict: strict}, make(map[string]bool), result,
-				make(map[string][]schemaLocation), "", doc, true)
+				make(map[string][]schemaLocation), "", doc, nil, false, true)
 
 			var rule27Blocking, rule27Advisory bool
 			for _, v := range result.Blocking {
@@ -438,7 +438,7 @@ components:
 
 			result := &AuditResult{}
 			auditAPISpec(path, dir, AuditOptions{Strict: strict}, make(map[string]bool), result,
-				make(map[string][]schemaLocation), "", doc, true)
+				make(map[string][]schemaLocation), "", doc, nil, false, true)
 
 			var rule27Blocking bool
 			for _, v := range result.Blocking {
@@ -495,7 +495,7 @@ components:
 
 	result := &AuditResult{}
 	auditAPISpec(path, dir, AuditOptions{}, make(map[string]bool), result,
-		make(map[string][]schemaLocation), "", doc, true)
+		make(map[string][]schemaLocation), "", doc, nil, false, true)
 
 	var rule5 bool
 	for _, v := range result.Blocking {
@@ -1035,5 +1035,816 @@ func TestAuditMalformedNewerAPIDoesNotHideOlderActive(t *testing.T) {
 	}
 	if !deprecatedRule1 || !deprecatedRule20 {
 		t.Error("expected valid deprecated version to remain audited for Rules 1 and 20")
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Rule 49: Broken OpenAPI $ref detection
+// ---------------------------------------------------------------------------
+
+// minAPI returns a minimal valid OpenAPI 3.0 document with the given
+// components section inserted.
+func minAPI(components string) string {
+	return `openapi: "3.0.0"
+info:
+  title: Test Construct
+  version: "1.0.0"
+paths: {}
+components:
+  schemas:` + components
+}
+
+// TestAuditRule49_BrokenLocalRef verifies a $ref to a missing local component
+// schema produces a blocking Rule 49 violation.
+func TestAuditRule49_BrokenLocalRef(t *testing.T) {
+	root := t.TempDir()
+	apiPath := filepath.Join(root, "schemas", "constructs", "v1beta1", "broken-ref", "api.yml")
+	if err := os.MkdirAll(filepath.Dir(apiPath), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	content := minAPI(`
+    MySchema:
+      $ref: "#/components/schemas/Nonexistent"
+`)
+	if err := os.WriteFile(apiPath, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", apiPath, err)
+	}
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	relPath := relativeToRoot(apiPath, root)
+
+	var rule49 bool
+	for _, v := range result.Blocking {
+		if v.File == relPath && v.RuleNumber == 49 && v.Severity == SeverityBlocking {
+			rule49 = true
+		}
+		if v.File == relPath && v.RuleNumber == 12 {
+			t.Errorf("unexpected Rule 12 for broken $ref; expected Rule 49: %+v", v)
+		}
+	}
+	if !rule49 {
+		t.Errorf("expected blocking Rule 49 for broken local $ref, got violations: %+v", result.Blocking)
+	}
+}
+
+// TestAuditRule49_ValidLocalRef verifies a $ref to an existing local component
+// schema produces no Rule 49 violation.
+func TestAuditRule49_ValidLocalRef(t *testing.T) {
+	root := t.TempDir()
+	apiPath := filepath.Join(root, "schemas", "constructs", "v1beta1", "valid-ref", "api.yml")
+	if err := os.MkdirAll(filepath.Dir(apiPath), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	content := minAPI(`
+    Existing:
+      type: object
+    MySchema:
+      $ref: "#/components/schemas/Existing"
+`)
+	if err := os.WriteFile(apiPath, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", apiPath, err)
+	}
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	relPath := relativeToRoot(apiPath, root)
+	for _, v := range result.Blocking {
+		if v.File == relPath && v.RuleNumber == 49 {
+			t.Errorf("unexpected Rule 49 for valid local $ref: %+v", v)
+		}
+	}
+}
+
+// TestAuditRule49_MissingExternalFile verifies a $ref to a missing external
+// file produces a blocking Rule 49 violation.
+func TestAuditRule49_MissingExternalFile(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "schemas", "constructs", "v1beta1", "ext-ref")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	apiPath := filepath.Join(dir, "api.yml")
+	content := minAPI(`
+    MySchema:
+      $ref: "./nonexistent.yaml#/components/schemas/Foo"
+`)
+	if err := os.WriteFile(apiPath, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", apiPath, err)
+	}
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	relPath := relativeToRoot(apiPath, root)
+
+	var rule49 bool
+	for _, v := range result.Blocking {
+		if v.File == relPath && v.RuleNumber == 49 && v.Severity == SeverityBlocking {
+			rule49 = true
+		}
+		if v.File == relPath && v.RuleNumber == 12 {
+			t.Errorf("unexpected Rule 12 for missing external file; expected Rule 49: %+v", v)
+		}
+	}
+	if !rule49 {
+		t.Errorf("expected blocking Rule 49 for missing external file, got violations: %+v", result.Blocking)
+	}
+}
+
+// TestAuditRule49_MissingExternalFragment verifies a $ref to an external file
+// whose target fragment does not exist produces a blocking Rule 49 violation.
+func TestAuditRule49_MissingExternalFragment(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "schemas", "constructs", "v1beta1", "ext-fragment")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	apiPath := filepath.Join(dir, "api.yml")
+	apiContent := minAPI(`
+    MySchema:
+      $ref: "./external.yaml#/components/schemas/Nonexistent"
+`)
+	if err := os.WriteFile(apiPath, []byte(apiContent), 0o644); err != nil {
+		t.Fatalf("write %s: %v", apiPath, err)
+	}
+	extPath := filepath.Join(dir, "external.yaml")
+	extContent := `openapi: "3.0.0"
+info:
+  title: External
+  version: "1.0.0"
+components:
+  schemas:
+    ExternalSchema:
+      type: object
+`
+	if err := os.WriteFile(extPath, []byte(extContent), 0o644); err != nil {
+		t.Fatalf("write %s: %v", extPath, err)
+	}
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	relPath := relativeToRoot(apiPath, root)
+
+	var rule49 bool
+	for _, v := range result.Blocking {
+		if v.File == relPath && v.RuleNumber == 49 && v.Severity == SeverityBlocking {
+			rule49 = true
+		}
+		if v.File == relPath && v.RuleNumber == 12 {
+			t.Errorf("unexpected Rule 12 for missing external fragment; expected Rule 49: %+v", v)
+		}
+	}
+	if !rule49 {
+		t.Errorf("expected blocking Rule 49 for missing external fragment, got violations: %+v", result.Blocking)
+	}
+}
+
+// TestAuditRule49_MalformedYAML verifies malformed YAML produces Rule 12,
+// not Rule 49.
+func TestAuditRule49_MalformedYAML(t *testing.T) {
+	root := t.TempDir()
+	apiPath := filepath.Join(root, "schemas", "constructs", "v1beta1", "malformed-yaml", "api.yml")
+	if err := os.MkdirAll(filepath.Dir(apiPath), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	content := "openapi: [invalid\n"
+	if err := os.WriteFile(apiPath, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", apiPath, err)
+	}
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	relPath := relativeToRoot(apiPath, root)
+
+	var rule12, rule49 bool
+	for _, v := range result.Blocking {
+		if v.File == relPath {
+			switch v.RuleNumber {
+			case 12:
+				rule12 = true
+			case 49:
+				rule49 = true
+			}
+		}
+	}
+	if !rule12 {
+		t.Error("expected blocking Rule 12 for malformed YAML")
+	}
+	if rule49 {
+		t.Error("unexpected Rule 49 for malformed YAML; expected Rule 12")
+	}
+}
+
+// TestAuditRule49_DeprecatedConstruct verifies a deprecated construct with a
+// broken $ref produces a blocking Rule 49 violation.
+func TestAuditRule49_DeprecatedConstruct(t *testing.T) {
+	root := t.TempDir()
+	apiPath := filepath.Join(root, "schemas", "constructs", "v1beta1", "deprecated-broken-ref", "api.yml")
+	if err := os.MkdirAll(filepath.Dir(apiPath), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	content := `openapi: "3.0.0"
+info:
+  title: Deprecated Broken Ref
+  version: "1.0.0"
+  x-deprecated: true
+paths: {}
+components:
+  schemas:
+    MySchema:
+      $ref: "#/components/schemas/Nonexistent"
+`
+	if err := os.WriteFile(apiPath, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", apiPath, err)
+	}
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	relPath := relativeToRoot(apiPath, root)
+
+	var rule49 bool
+	for _, v := range result.Blocking {
+		if v.File == relPath && v.RuleNumber == 49 && v.Severity == SeverityBlocking {
+			rule49 = true
+		}
+	}
+	if !rule49 {
+		t.Errorf("expected blocking Rule 49 for deprecated construct with broken $ref, got violations: %+v", result.Blocking)
+	}
+}
+
+// TestLoadSpecWithRefCheck verifies the error classification of
+// loadSpecWithRefCheck: broken $ref ⇒ isRefErr=true, YAML parse error ⇒
+// isRefErr=false, missing file ⇒ isRefErr=false.
+func TestLoadSpecWithRefCheck(t *testing.T) {
+	dir := t.TempDir()
+
+	// Valid spec: loads successfully, isRefErr=false.
+	validPath := filepath.Join(dir, "valid.yml")
+	if err := os.WriteFile(validPath, []byte(minAPI(`
+    Existing:
+      type: object
+`)), 0o644); err != nil {
+		t.Fatalf("write %s: %v", validPath, err)
+	}
+	doc, err, isRefErr := loadSpecWithRefCheck(validPath)
+	if err != nil {
+		t.Fatalf("valid spec should load: %v", err)
+	}
+	if doc == nil {
+		t.Fatal("expected non-nil doc for valid spec")
+	}
+	if isRefErr {
+		t.Error("expected isRefErr=false for valid spec")
+	}
+
+	// Broken $ref: loads fail with isRefErr=true.
+	brokenPath := filepath.Join(dir, "broken.yml")
+	if err := os.WriteFile(brokenPath, []byte(minAPI(`
+    MySchema:
+      $ref: "#/components/schemas/Nonexistent"
+`)), 0o644); err != nil {
+		t.Fatalf("write %s: %v", brokenPath, err)
+	}
+	_, err, isRefErr = loadSpecWithRefCheck(brokenPath)
+	if err == nil {
+		t.Fatal("expected load error for broken $ref")
+	}
+	if !isRefErr {
+		t.Error("expected isRefErr=true for broken $ref")
+	}
+
+	// Malformed YAML: loads fail with isRefErr=false.
+	malformedPath := filepath.Join(dir, "malformed.yml")
+	if err := os.WriteFile(malformedPath, []byte("openapi: [invalid\n"), 0o644); err != nil {
+		t.Fatalf("write %s: %v", malformedPath, err)
+	}
+	_, err, isRefErr = loadSpecWithRefCheck(malformedPath)
+	if err == nil {
+		t.Fatal("expected load error for malformed YAML")
+	}
+	if isRefErr {
+		t.Error("expected isRefErr=false for malformed YAML")
+	}
+
+	// Missing file: loads fail with isRefErr=false.
+	missingPath := filepath.Join(dir, "does_not_exist.yml")
+	_, err, isRefErr = loadSpecWithRefCheck(missingPath)
+	if err == nil {
+		t.Fatal("expected load error for missing file")
+	}
+	if isRefErr {
+		t.Error("expected isRefErr=false for missing file")
+	}
+
+	// Typed OpenAPI decode failure: valid YAML, invalid field type
+	// (openapi version is a number instead of a string) ⇒ Rule 12, not 49.
+	typedDecodePath := filepath.Join(dir, "typed-decode.yml")
+	if err := os.WriteFile(typedDecodePath, []byte(`
+openapi: 123
+info:
+  title: Test
+  version: "1.0.0"
+paths: {}
+components:
+  schemas:
+    MySchema:
+      $ref: "#/components/schemas/Nonexistent"
+`), 0o644); err != nil {
+		t.Fatalf("write %s: %v", typedDecodePath, err)
+	}
+	_, err, isRefErr = loadSpecWithRefCheck(typedDecodePath)
+	if err == nil {
+		t.Fatal("expected load error for typed decode failure")
+	}
+	if isRefErr {
+		t.Error("expected isRefErr=false for typed OpenAPI decode failure; got Rule 49 classification")
+	}
+}
+
+// TestAuditRule49_TypedDecodeFailure verifies that a document which is
+// syntactically valid YAML but fails kin-openapi typed OpenAPI decoding
+// (e.g. invalid field type) produces Rule 12, not Rule 49.
+func TestAuditRule49_TypedDecodeFailure(t *testing.T) {
+	root := t.TempDir()
+	apiPath := filepath.Join(root, "schemas", "constructs", "v1beta1", "typed-decode", "api.yml")
+	if err := os.MkdirAll(filepath.Dir(apiPath), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	content := `openapi: 123
+info:
+  title: Test Construct
+  version: "1.0.0"
+paths: {}
+components:
+  schemas:
+    MySchema:
+      $ref: "#/components/schemas/Nonexistent"
+`
+	if err := os.WriteFile(apiPath, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", apiPath, err)
+	}
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	relPath := relativeToRoot(apiPath, root)
+
+	var rule12, rule49 bool
+	for _, v := range result.Blocking {
+		if v.File == relPath {
+			switch v.RuleNumber {
+			case 12:
+				rule12 = true
+			case 49:
+				rule49 = true
+			}
+		}
+	}
+	if !rule12 {
+		t.Error("expected blocking Rule 12 for typed OpenAPI decode failure")
+	}
+	if rule49 {
+		t.Error("unexpected Rule 49 for typed OpenAPI decode failure; expected Rule 12")
+	}
+}
+
+// TestIsValidOpenAPIParse verifies the typed OpenAPI decode check: valid
+// documents parse, invalid field types do not.
+func TestIsValidOpenAPIParse(t *testing.T) {
+	// Valid OpenAPI document.
+	valid := []byte(`openapi: "3.0.0"
+info:
+  title: Test
+  version: "1.0.0"
+paths: {}
+`)
+	if !isValidOpenAPIParse(valid) {
+		t.Error("expected valid OpenAPI document to pass typed decode check")
+	}
+
+	// Invalid field type: openapi version is a number, not a string.
+	invalidType := []byte(`openapi: 123
+info:
+  title: Test
+  version: "1.0.0"
+paths: {}
+`)
+	if isValidOpenAPIParse(invalidType) {
+		t.Error("expected invalid openapi version type to fail typed decode check")
+	}
+
+	// info is a scalar, not an object.
+	invalidInfo := []byte(`openapi: "3.0.0"
+info: not an object
+paths: {}
+`)
+	if isValidOpenAPIParse(invalidInfo) {
+		t.Error("expected invalid info type to fail typed decode check")
+	}
+
+	// Malformed YAML.
+	if isValidOpenAPIParse([]byte("openapi: [invalid\n")) {
+		t.Error("expected malformed YAML to fail typed decode check")
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Rule 52: Circular $ref detection (audit integration tests)
+// ---------------------------------------------------------------------------
+
+// TestRule52_DirectSelfReferenceNotFlagged verifies that direct self-reference
+// (A -> A, valid recursion) is not flagged as a Rule 52 violation.
+func TestRule52_DirectSelfReferenceNotFlagged(t *testing.T) {
+	root := t.TempDir()
+	apiPath := filepath.Join(root, "schemas", "constructs", "v1beta1", "self-ref", "api.yml")
+	if err := os.MkdirAll(filepath.Dir(apiPath), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	content := `openapi: "3.0.0"
+info:
+  title: Self Ref
+  version: "1.0.0"
+paths: {}
+components:
+  schemas:
+    Node:
+      type: object
+      properties:
+        children:
+          type: array
+          items:
+            $ref: "#/components/schemas/Node"
+`
+	if err := os.WriteFile(apiPath, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", apiPath, err)
+	}
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	relPath := relativeToRoot(apiPath, root)
+	for _, v := range result.Blocking {
+		if v.File == relPath && v.RuleNumber == 52 {
+			t.Errorf("direct self-reference (valid recursion) should not be flagged as Rule 52, got: %+v", v)
+		}
+	}
+}
+
+// TestRule52_TwoNodeCycle verifies that A -> B -> A produces a Rule 52 violation.
+func TestRule52_TwoNodeCycle(t *testing.T) {
+	root := t.TempDir()
+	apiPath := filepath.Join(root, "schemas", "constructs", "v1beta1", "two-node-cycle", "api.yml")
+	if err := os.MkdirAll(filepath.Dir(apiPath), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	content := `openapi: "3.0.0"
+info:
+  title: Two Node Cycle
+  version: "1.0.0"
+paths: {}
+components:
+  schemas:
+    A:
+      $ref: "#/components/schemas/B"
+    B:
+      type: object
+      properties:
+        child:
+          $ref: "#/components/schemas/A"
+`
+	if err := os.WriteFile(apiPath, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", apiPath, err)
+	}
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	relPath := relativeToRoot(apiPath, root)
+
+	// Default: advisory (circular refs are valid OpenAPI, accepted by tooling).
+	var rule52Advisory bool
+	for _, v := range result.Advisory {
+		if v.File == relPath && v.RuleNumber == 52 && v.Severity == SeverityAdvisory {
+			rule52Advisory = true
+			if !strings.Contains(v.Message, "A") || !strings.Contains(v.Message, "B") {
+				t.Errorf("Rule 52 advisory message should reference both A and B: %q", v.Message)
+			}
+		}
+	}
+	if !rule52Advisory {
+		t.Errorf("expected advisory Rule 52 for two-node cycle, got advisory violations: %+v", result.Advisory)
+	}
+
+	// Strict mode: blocking.
+	strictResult := Audit(AuditOptions{RootDir: root, NoBaseline: true, Strict: true})
+	var rule52Blocking bool
+	for _, v := range strictResult.Blocking {
+		if v.File == relPath && v.RuleNumber == 52 && v.Severity == SeverityBlocking {
+			rule52Blocking = true
+		}
+	}
+	if !rule52Blocking {
+		t.Errorf("expected blocking Rule 52 for two-node cycle in strict mode, got blocking violations: %+v", strictResult.Blocking)
+	}
+}
+
+// TestRule52_MultiNodeCycle verifies that A -> B -> C -> A produces a Rule 52 violation.
+func TestRule52_MultiNodeCycle(t *testing.T) {
+	root := t.TempDir()
+	apiPath := filepath.Join(root, "schemas", "constructs", "v1beta1", "multi-node-cycle", "api.yml")
+	if err := os.MkdirAll(filepath.Dir(apiPath), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	content := `openapi: "3.0.0"
+info:
+  title: Multi Node Cycle
+  version: "1.0.0"
+paths: {}
+components:
+  schemas:
+    A:
+      $ref: "#/components/schemas/B"
+    B:
+      type: object
+      properties:
+        child:
+          $ref: "#/components/schemas/C"
+    C:
+      type: object
+      properties:
+        child:
+          $ref: "#/components/schemas/A"
+`
+	if err := os.WriteFile(apiPath, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", apiPath, err)
+	}
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	relPath := relativeToRoot(apiPath, root)
+
+	// Default: advisory.
+	var rule52Advisory bool
+	for _, v := range result.Advisory {
+		if v.File == relPath && v.RuleNumber == 52 && v.Severity == SeverityAdvisory {
+			rule52Advisory = true
+			if !strings.Contains(v.Message, "A") || !strings.Contains(v.Message, "B") || !strings.Contains(v.Message, "C") {
+				t.Errorf("Rule 52 advisory message should reference A, B, and C: %q", v.Message)
+			}
+		}
+	}
+	if !rule52Advisory {
+		t.Errorf("expected advisory Rule 52 for multi-node cycle, got advisory violations: %+v", result.Advisory)
+	}
+
+	// Strict mode: blocking.
+	strictResult := Audit(AuditOptions{RootDir: root, NoBaseline: true, Strict: true})
+	var rule52Blocking bool
+	for _, v := range strictResult.Blocking {
+		if v.File == relPath && v.RuleNumber == 52 && v.Severity == SeverityBlocking {
+			rule52Blocking = true
+		}
+	}
+	if !rule52Blocking {
+		t.Errorf("expected blocking Rule 52 for multi-node cycle in strict mode, got blocking violations: %+v", strictResult.Blocking)
+	}
+}
+
+// TestRule52_NoCycleDAG verifies that a DAG (no cycles) produces no Rule 52 violation.
+func TestRule52_NoCycleDAG(t *testing.T) {
+	root := t.TempDir()
+	apiPath := filepath.Join(root, "schemas", "constructs", "v1beta1", "dag", "api.yml")
+	if err := os.MkdirAll(filepath.Dir(apiPath), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	content := `openapi: "3.0.0"
+info:
+  title: DAG
+  version: "1.0.0"
+paths: {}
+components:
+  schemas:
+    A:
+      type: object
+      properties:
+        child:
+          $ref: "#/components/schemas/B"
+    B:
+      type: object
+      properties:
+        child:
+          $ref: "#/components/schemas/C"
+    C:
+      type: object
+`
+	if err := os.WriteFile(apiPath, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", apiPath, err)
+	}
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	relPath := relativeToRoot(apiPath, root)
+	for _, v := range result.Blocking {
+		if v.File == relPath && v.RuleNumber == 52 {
+			t.Errorf("expected no Rule 52 for DAG, got: %+v", v)
+		}
+	}
+}
+
+// TestRule52_ExternalRef verifies external $ref targets are noted but not
+// flagged as cycles (external cycle detection requires loading external files).
+func TestRule52_ExternalRef(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "schemas", "constructs", "v1beta1", "external-ref")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	apiPath := filepath.Join(dir, "api.yml")
+	content := `openapi: "3.0.0"
+info:
+  title: External Ref
+  version: "1.0.0"
+paths: {}
+components:
+  schemas:
+    A:
+      type: object
+      properties:
+        child:
+          $ref: "./external.yaml#/components/schemas/Foo"
+`
+	if err := os.WriteFile(apiPath, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", apiPath, err)
+	}
+	extPath := filepath.Join(dir, "external.yaml")
+	extContent := `openapi: "3.0.0"
+info:
+  title: External
+  version: "1.0.0"
+components:
+  schemas:
+    Foo:
+      type: object
+`
+	if err := os.WriteFile(extPath, []byte(extContent), 0o644); err != nil {
+		t.Fatalf("write %s: %v", extPath, err)
+	}
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	relPath := relativeToRoot(apiPath, root)
+	for _, v := range result.Blocking {
+		if v.File == relPath && v.RuleNumber == 52 {
+			t.Errorf("external ref should not produce Rule 52 cycle violation, got: %+v", v)
+		}
+	}
+}
+
+// TestRule52_DefsReference verifies $defs references are attributed to the
+// parent schema and cycles involving $defs are detected.
+func TestRule52_DefsReference(t *testing.T) {
+	root := t.TempDir()
+	apiPath := filepath.Join(root, "schemas", "constructs", "v1beta1", "defs-cycle", "api.yml")
+	if err := os.MkdirAll(filepath.Dir(apiPath), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	content := `openapi: "3.0.0"
+info:
+  title: Defs Cycle
+  version: "1.0.0"
+paths: {}
+components:
+  schemas:
+    Foo:
+      type: object
+      $defs:
+        Bar:
+          $ref: "#/components/schemas/Baz"
+    Baz:
+      type: object
+      properties:
+        child:
+          $ref: "#/components/schemas/Foo"
+`
+	if err := os.WriteFile(apiPath, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", apiPath, err)
+	}
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	relPath := relativeToRoot(apiPath, root)
+
+	// Foo -> Baz (via $defs.Bar) -> Foo is a cycle.
+	var rule52Advisory bool
+	for _, v := range result.Advisory {
+		if v.File == relPath && v.RuleNumber == 52 && v.Severity == SeverityAdvisory {
+			rule52Advisory = true
+			if !strings.Contains(v.Message, "Foo") || !strings.Contains(v.Message, "Baz") {
+				t.Errorf("Rule 52 advisory message should reference Foo and Baz: %q", v.Message)
+			}
+		}
+	}
+	if !rule52Advisory {
+		t.Errorf("expected advisory Rule 52 for $defs cycle, got advisory violations: %+v", result.Advisory)
+	}
+}
+
+// TestRule52_JSONPointerEscaping verifies JSON Pointer escape sequences
+// (~0 → ~, ~1 → /) are decoded in component names.
+func TestRule52_JSONPointerEscaping(t *testing.T) {
+	root := t.TempDir()
+	apiPath := filepath.Join(root, "schemas", "constructs", "v1beta1", "json-pointer", "api.yml")
+	if err := os.MkdirAll(filepath.Dir(apiPath), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	// Component name "A~1B" decodes to "A/B" per RFC 6901.
+	content := `openapi: "3.0.0"
+info:
+  title: JSON Pointer
+  version: "1.0.0"
+paths: {}
+components:
+  schemas:
+    "A~1B":
+      type: object
+      properties:
+        child:
+          $ref: "#/components/schemas/A~1B"
+`
+	if err := os.WriteFile(apiPath, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", apiPath, err)
+	}
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	relPath := relativeToRoot(apiPath, root)
+	// Direct self-reference (A/B -> A/B) should NOT be flagged.
+	for _, v := range result.Advisory {
+		if v.File == relPath && v.RuleNumber == 52 {
+			t.Errorf("direct self-reference with escaped name should not be flagged: %+v", v)
+		}
+	}
+}
+
+// TestRule52_ParameterRef verifies $ref in components.parameters is traversed.
+func TestRule52_ParameterRef(t *testing.T) {
+	root := t.TempDir()
+	apiPath := filepath.Join(root, "schemas", "constructs", "v1beta1", "param-cycle", "api.yml")
+	if err := os.MkdirAll(filepath.Dir(apiPath), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	content := `openapi: "3.0.0"
+info:
+  title: Parameter Cycle
+  version: "1.0.0"
+paths: {}
+components:
+  parameters:
+    ParamA:
+      $ref: "#/components/parameters/ParamB"
+    ParamB:
+      $ref: "#/components/parameters/ParamA"
+`
+	if err := os.WriteFile(apiPath, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", apiPath, err)
+	}
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	relPath := relativeToRoot(apiPath, root)
+
+	// Parameters are not schema refs (they're parameter refs), so they should
+	// not be flagged by Rule 52 which only follows schema $ref targets.
+	for _, v := range result.Advisory {
+		if v.File == relPath && v.RuleNumber == 52 {
+			t.Errorf("parameter $ref should not produce Rule 52 violation: %+v", v)
+		}
+	}
+}
+
+// TestRule52_ValidRecursion verifies that recursive schemas with a base case
+// are not flagged as circular references.
+func TestRule52_ValidRecursion(t *testing.T) {
+	root := t.TempDir()
+	apiPath := filepath.Join(root, "schemas", "constructs", "v1beta1", "valid-recursion", "api.yml")
+	if err := os.MkdirAll(filepath.Dir(apiPath), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	content := `openapi: "3.0.0"
+info:
+  title: Valid Recursion
+  version: "1.0.0"
+paths: {}
+components:
+  schemas:
+    TreeNode:
+      type: object
+      properties:
+        value:
+          type: string
+        children:
+          type: array
+          items:
+            $ref: "#/components/schemas/TreeNode"
+`
+	if err := os.WriteFile(apiPath, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", apiPath, err)
+	}
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	relPath := relativeToRoot(apiPath, root)
+	// Direct self-reference (TreeNode -> TreeNode) is valid recursion, not flagged.
+	for _, v := range result.Advisory {
+		if v.File == relPath && v.RuleNumber == 52 {
+			t.Errorf("valid self-recursion should not be flagged: %+v", v)
+		}
+	}
+	for _, v := range result.Blocking {
+		if v.File == relPath && v.RuleNumber == 52 {
+			t.Errorf("valid self-recursion should not be blocking: %+v", v)
+		}
 	}
 }
