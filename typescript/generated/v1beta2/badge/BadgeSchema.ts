@@ -811,15 +811,7 @@ const BadgeSchema: Record<string, unknown> = {
         },
         "responses": {
           "200": {
-            "description": "Badge assignment result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true
-                }
-              }
-            }
+            "description": "The user's badges match the request. No body."
           },
           "400": {
             "description": "Invalid request body or request param",

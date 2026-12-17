@@ -3973,9 +3973,7 @@ export type GetAvailableBadgesApiArg = {
   /** Organization ID to scope the badge listing to. */
   orgId?: string;
 };
-export type AssignBadgesApiResponse = /** status 200 Badge assignment result */ {
-  [key: string]: any;
-};
+export type AssignBadgesApiResponse = unknown;
 export type AssignBadgesApiArg = {
   body: {
     /** Labels of the badges being assigned to the user. */

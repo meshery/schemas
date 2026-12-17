@@ -787,16 +787,12 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Badge assignment result */
+            /** @description The user's badges match the request. No body. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
+                content?: never;
             };
             /** @description Invalid request body or request param */
             400: {
