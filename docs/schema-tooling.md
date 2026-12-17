@@ -49,6 +49,8 @@ fi
 
 Do not add new entries to the baseline by hand - every entry must correspond to a real audit finding that is deferred to a Phase 3 migration.
 
+The exception is a `2xx` that the server answers [with no body](http-api-design.md#http-response-codes). Rule 47 reports it for as long as the contract is right, so copy that one finding into the baseline exactly as the audit prints it, in sorted position.
+
 ## Environment connection response types
 
 `getEnvironmentConnections` (`GET /api/environments/{environmentId}/connections`)
