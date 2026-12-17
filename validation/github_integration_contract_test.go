@@ -400,8 +400,19 @@ func TestInvitationAndEventsDeclareMeshkitErrorBodies(t *testing.T) {
 	if ref, _ := mappingValue(mustValue(responses, "403"), "$ref"); ref != "#/components/responses/MeshkitError403" {
 		t.Errorf("getEventsAggregate 403 $ref = %v, want MeshkitError403", ref)
 	}
-	if got := mustLookup(t, responses, "404", "content", "text/plain", "schema", "type"); got != "string" {
-		t.Errorf("getEventsAggregate 404 body = %v, want text/plain string", got)
+	for _, code := range []string{"404", "500"} {
+		want := "#/components/responses/MeshkitError" + code
+		if ref, _ := mappingValue(mustValue(responses, code), "$ref"); ref != want {
+			t.Errorf("getEventsAggregate %s $ref = %v, want %q", code, ref, want)
+		}
+	}
+	eventSpec := mustLoadAPISpec(t, eventV1beta3Spec)
+	for _, code := range []string{"403", "404", "500"} {
+		assertMeshkitErrorBody(t, eventSpec, "/api/events", "get", code)
+	}
+	// getEventSummaryByUser sits behind the same Provider Admin gate.
+	for _, code := range []string{"404", "500"} {
+		assertMeshkitErrorBody(t, eventSpec, "/api/events/summary", "get", code)
 	}
 }
 
