@@ -1,6 +1,7 @@
 package validation
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -1401,6 +1402,139 @@ components:
 	}
 }
 
+// TestAuditRule49_AdditionalPropertiesBoolWithBrokenRef verifies a valid
+// boolean additionalProperties together with an unrelated broken $ref
+// produces Rule 49 (not Rule 12). A boolean additionalProperties decodes fine
+// into kin-openapi's BoolSchema, so the only failure is $ref resolution.
+func TestAuditRule49_AdditionalPropertiesBoolWithBrokenRef(t *testing.T) {
+	root := t.TempDir()
+	apiPath := filepath.Join(root, "schemas", "constructs", "v1beta1", "addlprops-broken-ref", "api.yml")
+	if err := os.MkdirAll(filepath.Dir(apiPath), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	content := minAPI(`
+    Existing:
+      type: object
+    MySchema:
+      type: object
+      additionalProperties: true
+    Broken:
+      $ref: "#/components/schemas/Nonexistent"
+`)
+	if err := os.WriteFile(apiPath, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", apiPath, err)
+	}
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	relPath := relativeToRoot(apiPath, root)
+
+	var rule49 bool
+	for _, v := range result.Blocking {
+		if v.File == relPath && v.RuleNumber == 49 && v.Severity == SeverityBlocking {
+			rule49 = true
+		}
+		if v.File == relPath && v.RuleNumber == 12 {
+			t.Errorf("unexpected Rule 12 for valid additionalProperties + broken ref; expected Rule 49: %+v", v)
+		}
+	}
+	if !rule49 {
+		t.Errorf("expected blocking Rule 49 for additionalProperties + broken ref, got violations: %+v", result.Blocking)
+	}
+}
+
+// TestAuditRule49_MalformedOperation verifies a malformed operation such as
+// `get: invalid` produces Rule 12 (typed decode failure), not Rule 49,
+// even when an unrelated broken $ref is present.
+func TestAuditRule49_MalformedOperation(t *testing.T) {
+	root := t.TempDir()
+	apiPath := filepath.Join(root, "schemas", "constructs", "v1beta1", "malformed-op", "api.yml")
+	if err := os.MkdirAll(filepath.Dir(apiPath), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	content := `openapi: "3.0.0"
+info:
+  title: Test Construct
+  version: "1.0.0"
+paths:
+  /x:
+    get: invalid
+components:
+  schemas:
+    MySchema:
+      $ref: "#/components/schemas/Nonexistent"
+`
+	if err := os.WriteFile(apiPath, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", apiPath, err)
+	}
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	relPath := relativeToRoot(apiPath, root)
+
+	var rule12, rule49 bool
+	for _, v := range result.Blocking {
+		if v.File == relPath {
+			switch v.RuleNumber {
+			case 12:
+				rule12 = true
+			case 49:
+				rule49 = true
+			}
+		}
+	}
+	if !rule12 {
+		t.Error("expected blocking Rule 12 for malformed operation get: invalid")
+	}
+	if rule49 {
+		t.Error("unexpected Rule 49 for malformed operation; expected Rule 12")
+	}
+}
+
+// TestAuditRule49_InfoVersionIntWithBrokenRef verifies an invalid numeric
+// info.version together with an unrelated broken $ref produces Rule 12, not
+// Rule 49. yaml.v3 coerces int → string for the string field, so without the
+// raw-map type check this would be misclassified as Rule 49.
+func TestAuditRule49_InfoVersionIntWithBrokenRef(t *testing.T) {
+	root := t.TempDir()
+	apiPath := filepath.Join(root, "schemas", "constructs", "v1beta1", "version-int-broken-ref", "api.yml")
+	if err := os.MkdirAll(filepath.Dir(apiPath), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	content := `openapi: "3.0.0"
+info:
+  title: Test Construct
+  version: 123
+paths: {}
+components:
+  schemas:
+    MySchema:
+      $ref: "#/components/schemas/Nonexistent"
+`
+	if err := os.WriteFile(apiPath, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", apiPath, err)
+	}
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	relPath := relativeToRoot(apiPath, root)
+
+	var rule12, rule49 bool
+	for _, v := range result.Blocking {
+		if v.File == relPath {
+			switch v.RuleNumber {
+			case 12:
+				rule12 = true
+			case 49:
+				rule49 = true
+			}
+		}
+	}
+	if !rule12 {
+		t.Error("expected blocking Rule 12 for info.version: 123 (typed decode failure)")
+	}
+	if rule49 {
+		t.Error("unexpected Rule 49 for info.version: 123; expected Rule 12")
+	}
+}
+
 // TestIsValidOpenAPIParse verifies the typed OpenAPI decode check: valid
 // documents parse, invalid field types do not.
 func TestIsValidOpenAPIParse(t *testing.T) {
@@ -1742,7 +1876,8 @@ func TestRule52_JSONPointerEscaping(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(apiPath), 0o755); err != nil {
 		t.Fatalf("mkdir: %v", err)
 	}
-	// Component name "A~1B" decodes to "A/B" per RFC 6901.
+	// Component name "A/B" is referenced via the escaped pointer "A~1B"
+	// (~1 decodes to /), so the decoded target matches the YAML key.
 	content := `openapi: "3.0.0"
 info:
   title: JSON Pointer
@@ -1750,7 +1885,7 @@ info:
 paths: {}
 components:
   schemas:
-    "A~1B":
+    "A/B":
       type: object
       properties:
         child:
@@ -1762,11 +1897,60 @@ components:
 
 	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
 	relPath := relativeToRoot(apiPath, root)
-	// Direct self-reference (A/B -> A/B) should NOT be flagged.
+	// Direct self-reference (A/B -> A/B, via escaped pointer A~1B) should NOT be flagged.
 	for _, v := range result.Advisory {
 		if v.File == relPath && v.RuleNumber == 52 {
 			t.Errorf("direct self-reference with escaped name should not be flagged: %+v", v)
 		}
+	}
+}
+
+// TestRule52_EscapedPointerTwoNodeCycle verifies a two-node cycle where one
+// side uses an escaped JSON Pointer (component "A/B" referenced as "A~1B").
+func TestRule52_EscapedPointerTwoNodeCycle(t *testing.T) {
+	root := t.TempDir()
+	apiPath := filepath.Join(root, "schemas", "constructs", "v1beta1", "escaped-cycle", "api.yml")
+	if err := os.MkdirAll(filepath.Dir(apiPath), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	// Component "A/B" (YAML key "A/B") referenced via escaped pointer "A~1B".
+	content := `openapi: "3.0.0"
+info:
+  title: Escaped Pointer Cycle
+  version: "1.0.0"
+paths: {}
+components:
+  schemas:
+    "A/B":
+      type: object
+      properties:
+        child:
+          $ref: "#/components/schemas/C"
+    C:
+      type: object
+      properties:
+        child:
+          $ref: "#/components/schemas/A~1B"
+`
+	if err := os.WriteFile(apiPath, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", apiPath, err)
+	}
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	relPath := relativeToRoot(apiPath, root)
+
+	// A/B -> C -> A/B is a two-node cycle; both nodes must appear in the message.
+	var rule52Advisory bool
+	for _, v := range result.Advisory {
+		if v.File == relPath && v.RuleNumber == 52 && v.Severity == SeverityAdvisory {
+			rule52Advisory = true
+			if !strings.Contains(v.Message, "A/B") || !strings.Contains(v.Message, "C") {
+				t.Errorf("Rule 52 advisory message should reference A/B and C: %q", v.Message)
+			}
+		}
+	}
+	if !rule52Advisory {
+		t.Errorf("expected advisory Rule 52 for escaped-pointer two-node cycle, got advisory violations: %+v", result.Advisory)
 	}
 }
 
@@ -1846,5 +2030,111 @@ components:
 		if v.File == relPath && v.RuleNumber == 52 {
 			t.Errorf("valid self-recursion should not be blocking: %+v", v)
 		}
+	}
+}
+
+// TestRule52_AcyclicNestedSubschemaRef verifies that a $ref to a terminal
+// nested subschema (e.g. #/components/schemas/B/properties/leaf) is NOT
+// collapsed to its enclosing component B, so it cannot produce a false
+// positive cycle even when B references back to A.
+func TestRule52_AcyclicNestedSubschemaRef(t *testing.T) {
+	root := t.TempDir()
+	apiPath := filepath.Join(root, "schemas", "constructs", "v1beta1", "acyclic-nested", "api.yml")
+	if err := os.MkdirAll(filepath.Dir(apiPath), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	// A -> B/properties/leaf (terminal leaf in B). B -> A (via ref).
+	// Leaf is terminal, so no real cycle: B -> A -> leaf(stop). The OLD code
+	// collapsed A's ref to B and reported a false cycle A <-> B.
+	content := `openapi: "3.0.0"
+info:
+  title: Acyclic Nested Subschema
+  version: "1.0.0"
+paths: {}
+components:
+  schemas:
+    A:
+      type: object
+      properties:
+        child:
+          $ref: "#/components/schemas/B/properties/leaf"
+    B:
+      type: object
+      properties:
+        leaf:
+          type: string
+        ref:
+          $ref: "#/components/schemas/A"
+`
+	if err := os.WriteFile(apiPath, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", apiPath, err)
+	}
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	relPath := relativeToRoot(apiPath, root)
+	for _, v := range result.Blocking {
+		if v.File == relPath && v.RuleNumber == 52 {
+			t.Errorf("expected no Rule 52 for acyclic nested-subschema ref, got: %+v", v)
+		}
+	}
+	for _, v := range result.Advisory {
+		if v.File == relPath && v.RuleNumber == 52 {
+			t.Errorf("expected no Rule 52 for acyclic nested-subschema ref, got: %+v", v)
+		}
+	}
+}
+
+// TestRule52_DeterministicCycleDiagnostics verifies that equivalent graphs
+// produce stable cycle diagnostics regardless of insertion order. The graph
+// roots and neighbors are sorted, so varying the YAML map order yields
+// identical findings.
+func TestRule52_DeterministicCycleDiagnostics(t *testing.T) {
+	buildDoc := func(orderA, orderB string) string {
+		return fmt.Sprintf(`openapi: "3.0.0"
+info:
+  title: Deterministic
+  version: "1.0.0"
+paths: {}
+components:
+  schemas:
+    %s:
+      type: object
+      properties:
+        child:
+          $ref: "#/components/schemas/%s"
+    %s:
+      type: object
+      properties:
+        child:
+          $ref: "#/components/schemas/%s"
+`, orderA, orderB, orderB, orderA)
+	}
+
+	var findings []string
+	for _, order := range [][2]string{{"A", "B"}, {"B", "A"}} {
+		root := t.TempDir()
+		apiPath := filepath.Join(root, "schemas", "constructs", "v1beta1", "deterministic", "api.yml")
+		if err := os.MkdirAll(filepath.Dir(apiPath), 0o755); err != nil {
+			t.Fatalf("mkdir: %v", err)
+		}
+		content := buildDoc(order[0], order[1])
+		if err := os.WriteFile(apiPath, []byte(content), 0o644); err != nil {
+			t.Fatalf("write %s: %v", apiPath, err)
+		}
+
+		result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+		relPath := relativeToRoot(apiPath, root)
+		for _, v := range result.Advisory {
+			if v.File == relPath && v.RuleNumber == 52 {
+				findings = append(findings, v.Message)
+			}
+		}
+	}
+
+	if len(findings) != 2 {
+		t.Fatalf("expected 2 findings (one per run), got %d: %v", len(findings), findings)
+	}
+	if findings[0] != findings[1] {
+		t.Fatalf("cycle diagnostic not deterministic across insertion orders:\n  %q\n  %q", findings[0], findings[1])
 	}
 }

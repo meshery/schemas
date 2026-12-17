@@ -280,19 +280,19 @@ func TestRule52_ExtractComponentSchemaRefs(t *testing.T) {
 
 	refs := extractComponentSchemaRefs(raw)
 
-	// A -> B
+	// A -> B (A is a direct $ref to the bare component B).
 	if !hasEdge(refs, "A", "B") {
 		t.Error("expected edge A -> B")
 	}
-	// B -> A
+	// B/properties/child -> A (B's property ref is attributed to B, target is bare A).
 	if !hasEdge(refs, "B", "A") {
 		t.Error("expected edge B -> A")
 	}
-	// C -> C (self-reference)
+	// C/properties/items/items -> C (self-reference attributed to C).
 	if !hasEdge(refs, "C", "C") {
 		t.Error("expected edge C -> C (self-reference)")
 	}
-	// D -> E
+	// D/properties/child -> E attributed to D.
 	if !hasEdge(refs, "D", "E") {
 		t.Error("expected edge D -> E")
 	}
@@ -362,7 +362,7 @@ func TestRule52_RefTargetFromRefString(t *testing.T) {
 		wantOK bool
 	}{
 		{"#/components/schemas/Foo", "Foo", true},
-		{"#/components/schemas/Foo/properties/bar", "Foo", true},
+		{"#/components/schemas/Foo/properties/bar", "Foo/properties/bar", true},
 		{"#/components/schemas/", "", false},
 		{"#/components/responses/foo", "", false},
 		{"#/components/parameters/foo", "", false},
@@ -390,6 +390,91 @@ func hasEdge(refs map[string][]string, source, target string) bool {
 		}
 	}
 	return false
+}
+
+// TestRule52_KeywordTraversal verifies refs nested in schema-valued keywords
+// (additionalProperties, unevaluatedProperties, unevaluatedItems, not,
+// contains, propertyNames, if, then, else) are traversed and attributed to
+// the enclosing component. Boolean terminals (e.g. additionalProperties: true)
+// are not traversed.
+func TestRule52_KeywordTraversal(t *testing.T) {
+	raw := map[string]any{
+		"components": map[string]any{
+			"schemas": map[string]any{
+				"A": map[string]any{
+					"type": "object",
+					"additionalProperties": map[string]any{
+						"$ref": "#/components/schemas/B",
+					},
+					"unevaluatedProperties": map[string]any{
+						"$ref": "#/components/schemas/C",
+					},
+					"unevaluatedItems": map[string]any{
+						"$ref": "#/components/schemas/D",
+					},
+					"not": map[string]any{
+						"$ref": "#/components/schemas/E",
+					},
+					"contains": map[string]any{
+						"$ref": "#/components/schemas/F",
+					},
+					"propertyNames": map[string]any{
+						"$ref": "#/components/schemas/G",
+					},
+					"if": map[string]any{
+						"$ref": "#/components/schemas/H",
+					},
+					"then": map[string]any{
+						"$ref": "#/components/schemas/I",
+					},
+					"else": map[string]any{
+						"$ref": "#/components/schemas/J",
+					},
+					// Boolean terminal: not traversed, no edge.
+					"additionalPropertiesBool": true,
+				},
+				"B": map[string]any{"type": "object"},
+				"C": map[string]any{"type": "object"},
+				"D": map[string]any{"type": "object"},
+				"E": map[string]any{"type": "object"},
+				"F": map[string]any{"type": "object"},
+				"G": map[string]any{"type": "object"},
+				"H": map[string]any{"type": "object"},
+				"I": map[string]any{"type": "object"},
+				"J": map[string]any{"type": "object"},
+			},
+		},
+	}
+
+	refs := extractComponentSchemaRefs(raw)
+
+	for _, target := range []string{"B", "C", "D", "E", "F", "G", "H", "I", "J"} {
+		if !hasEdge(refs, "A", target) {
+			t.Errorf("expected edge A -> %s via schema-valued keyword, got %v", target, refs["A"])
+		}
+	}
+}
+
+// TestRule52_BooleanTerminalsNotTraversed verifies boolean schema-valued
+// keywords do not produce ref edges (they are terminals, not schema objects).
+func TestRule52_BooleanTerminalsNotTraversed(t *testing.T) {
+	raw := map[string]any{
+		"components": map[string]any{
+			"schemas": map[string]any{
+				"A": map[string]any{
+					"type":                  "object",
+					"additionalProperties":  true,
+					"unevaluatedProperties": true,
+					"unevaluatedItems":      true,
+				},
+			},
+		},
+	}
+
+	refs := extractComponentSchemaRefs(raw)
+	if _, ok := refs["A"]; ok {
+		t.Errorf("expected no edges for boolean terminals, got %v", refs["A"])
+	}
 }
 
 // cycleEquals checks if a cycle chain equals the expected sequence.
