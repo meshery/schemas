@@ -93,7 +93,24 @@ func TestUpdateViewIsPartial(t *testing.T) {
 		{"name alone", map[string]any{"name": "Production overview"}, false},
 		{"unknown visibility", map[string]any{"visibility": "editable"}, true},
 		{"empty name", map[string]any{"name": ""}, true},
+		{"empty filters clear them", map[string]any{"filters": map[string]any{}}, false},
+		{"empty body", map[string]any{}, true},
+		{"misspelled field alone", map[string]any{"visibilty": "public"}, true},
+		{"misspelled field beside a known one", map[string]any{"name": "Overview", "visibilty": "public"}, true},
 	})
+
+	// The generated Go client needs omitzero: omitempty drops an empty map, so
+	// it could not clear either field.
+	for _, name := range []string{"filters", "metadata"} {
+		ref := schemaOf(t, doc, "ViewUpdatePayload").Properties[name]
+		tags, ok := ref.Extensions["x-oapi-codegen-extra-tags"].(map[string]any)
+		if !ok {
+			tags, _ = ref.Value.Extensions["x-oapi-codegen-extra-tags"].(map[string]any)
+		}
+		if want := name + ",omitzero"; tags["json"] != want {
+			t.Errorf("%s json tag = %v, want %q", name, tags["json"], want)
+		}
+	}
 
 	create := schemaOf(t, doc, "ViewPayload")
 	if err := create.VisitJSON(map[string]any{"visibility": "public"}); err == nil {
@@ -118,8 +135,8 @@ func TestEditAccessIsServerReported(t *testing.T) {
 		t.Run(tc.spec+" "+tc.read, func(t *testing.T) {
 			doc := loadSpec(t, tc.spec)
 			read := schemaOf(t, doc, tc.read)
-			if canEdit := property(t, read, "canEdit"); !canEdit.Type.Is("boolean") {
-				t.Errorf("canEdit type = %v, want boolean", canEdit.Type)
+			if canEdit := property(t, read, "canEdit"); !canEdit.Type.Is("boolean") || !canEdit.ReadOnly {
+				t.Errorf("canEdit must be a read-only boolean, got type %v, readOnly %v", canEdit.Type, canEdit.ReadOnly)
 			}
 			// Optional, so a server that does not report it is not read as false.
 			if slices.Contains(read.Required, "canEdit") {
@@ -140,8 +157,8 @@ func TestEditAccessIsServerReported(t *testing.T) {
 func TestDesignEditorsCanShareSetting(t *testing.T) {
 	doc := loadSpec(t, designV3API)
 	design := schemaOf(t, doc, "MesheryPattern")
-	if canShare := property(t, design, "canShare"); !canShare.Type.Is("boolean") || slices.Contains(design.Required, "canShare") {
-		t.Error("canShare must be an optional boolean on design reads")
+	if canShare := property(t, design, "canShare"); !canShare.Type.Is("boolean") || !canShare.ReadOnly || slices.Contains(design.Required, "canShare") {
+		t.Error("canShare must be an optional read-only boolean on design reads")
 	}
 
 	metadata := property(t, schemaOf(t, doc, "PatternFile"), "metadata")
@@ -163,6 +180,7 @@ func TestEditWritesDeclareRefusal(t *testing.T) {
 	const workspaceAPI = "schemas/constructs/v1beta3/workspace/api.yml"
 	for _, tc := range []struct{ spec, method, path string }{
 		{designV3API, "POST", "/api/content/patterns"},
+		{designV3API, "POST", "/api/resource/{resourceType}/share/{resourceId}"},
 		{designV3API, "POST", "/api/content/patterns/upload/{designId}"},
 		{filterAPI, "POST", "/api/content/filters"},
 		{filterAPI, "PUT", "/api/content/filters/{filterId}"},

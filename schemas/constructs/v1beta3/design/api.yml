@@ -1168,6 +1168,7 @@ components:
             db: visibility
         canEdit:
           type: boolean
+          readOnly: true
           description: >
             Server-computed: whether the caller may change this design -
             true for its owner, a provider administrator, and a person or
@@ -1179,6 +1180,7 @@ components:
             json: "canEdit,omitempty"
         canShare:
           type: boolean
+          readOnly: true
           description: >
             Server-computed, on single-design reads only: whether the caller
             may share this design and change its visibility. Takes edit
@@ -2053,7 +2055,10 @@ components:
           description: >-
             Sets the design's editorsCanShare setting; omit to leave it as
             stored. Designs only, and only the owner or a provider
-            administrator may send it.
+            administrator may send it. A server refuses the whole request
+            with 400 when the resource is not a design, and with 403 when the
+            caller is anyone else. The answer lists access records only, so
+            read the design to confirm the stored value.
           x-go-name: EditorsCanShare
           x-oapi-codegen-extra-tags:
             json: "editorsCanShare,omitempty"

@@ -211,6 +211,7 @@ components:
             json: "organizationName,omitempty"
         canEdit:
           type: boolean
+          readOnly: true
           description: >-
             Server-computed: whether the caller may change this view - true for its
             owner, a provider administrator, and a person or team member named by a
@@ -288,10 +289,12 @@ components:
 
     ViewUpdatePayload:
       type: object
+      additionalProperties: false
+      minProperties: 1
       description: >-
-        Partial update of a view. Every property is optional, and an omitted
+        Partial update of a view. Send at least one property. An omitted
         property keeps its stored value, so changing only the visibility sends
-        only visibility.
+        only visibility, and an empty filters or metadata object clears it.
       properties:
         name:
           type: string
@@ -305,7 +308,7 @@ components:
           description: New filter configuration for this view.
           x-go-type-skip-optional-pointer: true
           x-oapi-codegen-extra-tags:
-            json: "filters,omitempty"
+            json: "filters,omitzero"
         visibility:
           $ref: ../../v1beta2/core/api.yml#/components/schemas/Visibility
           description: New visibility. public is view-only.
@@ -321,7 +324,7 @@ components:
             name: core
           x-go-type-skip-optional-pointer: true
           x-oapi-codegen-extra-tags:
-            json: "metadata,omitempty"
+            json: "metadata,omitzero"
 
     ContentSharePayload:
       type: object

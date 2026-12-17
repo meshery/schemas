@@ -112,6 +112,7 @@ properties:
     x-order: 9
   canEdit:
     type: boolean
+    readOnly: true
     description: >-
       Server-computed: whether the caller may change this view - true for its
       owner, a provider administrator, and a person or team member named by a

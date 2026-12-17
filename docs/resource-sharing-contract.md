@@ -24,21 +24,41 @@ have no `editorsCanShare` setting.
 | --- | --- |
 | `handleResourceShare` request | `ResourceAccessMappingPayload`: `grantAccess` and `revokeAccess` lists of `{actorId, actorType}` with `actorType` `user` or `team`, `notifyUsers`, and, for designs, optional `editorsCanShare` |
 | `handleResourceShare` response | The `ResourceAccessMapping` records granted and revoked, or `null` when nothing changed |
-| `updateView` request | `ViewUpdatePayload`: every field optional; a field left out keeps its stored value |
+| `updateView` request | `ViewUpdatePayload`: at least one of its fields and no others; a field left out keeps its stored value |
 | `canEdit` | Optional boolean on design, view and filter reads |
 | `canShare` | Optional boolean on single-design reads |
 | `editorsCanShare` | Optional boolean in the design file's `metadata` |
 
-`canEdit` and `canShare` are computed by the server for the caller. They are not
-columns and are not accepted from clients. Absent means the server did not
+An empty `filters` or `metadata` object in an update clears the stored one. In
+Go, a nil map is left out and an empty map is sent as `{}`.
+
+`canEdit` and `canShare` are computed by the server for the caller. They are
+`readOnly`, are not columns and are not accepted from clients. Absent means the server did not
 report them, which is not the same as `false`.
 
 `editorsCanShare` has no `default` in the schema: designs saved before it existed
 carry no key, and **absent means `true`**. Only the owner or a provider
 administrator changes it, through `handleResourceShare`. A server keeps the
 stored value on every other write to an existing design, and a clone starts
-without it. In Go the field is a pointer, so "not set" stays distinct from
+without it. A refresh from the design's source is such a write: it replaces or
+clears the design file, so the server must carry the value across it. In Go the field is a pointer, so "not set" stays distinct from
 `false`.
+
+### `editorsCanShare` on a share request
+
+The request shape serves all three resource types and cannot express who may
+send the field, so a server checks it:
+
+| Request carries `editorsCanShare`, and | Server answers |
+| --- | --- |
+| the resource is a view or a filter | `400` |
+| the resource is a design and the caller is neither its owner nor a provider administrator, editors included | `403` |
+
+Either refusal applies to the whole request: nothing is granted, revoked or
+stored, even when the value sent equals the stored one. A successful answer
+lists access records only. It does not confirm the setting, and a server that
+predates the field drops it without an error, so a caller that needs
+confirmation reads the design and checks `metadata.editorsCanShare`.
 
 The writes that take edit access declare a `403` answer for a caller who may not
 edit, or may not share.

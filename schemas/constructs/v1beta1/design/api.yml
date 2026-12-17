@@ -834,6 +834,7 @@ components:
             json: organizationId,omitempty
         canEdit:
           type: boolean
+          readOnly: true
           description: >
             Server-computed: whether the caller may change this design.
             Never accepted from clients. Absent when the server does not
