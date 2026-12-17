@@ -418,6 +418,13 @@ Alongside the per-property rules, the validator enforces two advisory documentat
 
 Rule 51 checks each parameter definition once per file. Inline parameters are checked where they are declared and shared ones at their definition under `components.parameters`, so a local `$ref` to one of those entries is not re-checked at the use site. Any other `$ref` is checked through the resolved parameter: an external one (`../core/api.yml#/components/parameters/page`), because only the latest version of each construct is audited and the referenced definition may not be checked anywhere else, and a local one whose target is not among this file's `components.parameters`. Repeated uses of one definition are reported once. `cookie` parameters are out of scope.
 
+### Reference Validation
+
+| Rule | What it checks |
+|---|---|
+| 49 | Broken local or external `$ref` targets. Malformed YAML and unrelated OpenAPI decoding failures remain Rule 12. |
+| 52 | Multi-node circular `$ref` chains. Direct self-references are valid recursive schemas and are not reported. Rule 52 is advisory by default and blocking under `--strict-consistency`. |
+
 ```yaml
 paths:
   /api/identity/tokens:
