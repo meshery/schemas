@@ -102,7 +102,7 @@ const CoreSchema: Record<string, unknown> = {
       },
       "Visibility": {
         "type": "string",
-        "description": "Visibility level of a resource. Controls who can see and access it.\n- `private`: Only the owner and explicitly shared users can access.\n- `public`: Anyone in the organization (or anonymous, depending on resource) can discover and access.\n- `published`: Promoted to the catalog for broad discovery beyond the owning organization.\n",
+        "description": "Visibility level of a resource. Controls who can see and access it.\n- `private`: Only the owner and explicitly shared users can access.\n- `public`: Anyone in the organization (or anonymous, depending on resource) can discover and access.\n  On designs, views and filters it means anyone with the link can view, and it never lets anyone edit.\n- `published`: Promoted to the catalog for broad discovery beyond the owning organization.\n",
         "enum": [
           "private",
           "public",
@@ -2353,7 +2353,7 @@ const CoreSchema: Record<string, unknown> = {
         "description": "Get responses based on visibility - private, public or published",
         "schema": {
           "type": "string",
-          "description": "Visibility level of a resource. Controls who can see and access it.\n- `private`: Only the owner and explicitly shared users can access.\n- `public`: Anyone in the organization (or anonymous, depending on resource) can discover and access.\n- `published`: Promoted to the catalog for broad discovery beyond the owning organization.\n",
+          "description": "Visibility level of a resource. Controls who can see and access it.\n- `private`: Only the owner and explicitly shared users can access.\n- `public`: Anyone in the organization (or anonymous, depending on resource) can discover and access.\n  On designs, views and filters it means anyone with the link can view, and it never lets anyone edit.\n- `published`: Promoted to the catalog for broad discovery beyond the owning organization.\n",
           "enum": [
             "private",
             "public",

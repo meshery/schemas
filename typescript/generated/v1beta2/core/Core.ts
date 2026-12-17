@@ -47,6 +47,7 @@ export interface components {
          * @description Visibility level of a resource. Controls who can see and access it.
          *     - `private`: Only the owner and explicitly shared users can access.
          *     - `public`: Anyone in the organization (or anonymous, depending on resource) can discover and access.
+         *       On designs, views and filters it means anyone with the link can view, and it never lets anyone edit.
          *     - `published`: Promoted to the catalog for broad discovery beyond the owning organization.
          * @enum {string}
          */
