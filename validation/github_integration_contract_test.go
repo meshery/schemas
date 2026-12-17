@@ -81,7 +81,7 @@ var githubIntegrationOperations = []githubIntegrationOperation{
 		method:        "get",
 		operationID:   "getGithubAppInstallation",
 		successSchema: "#/components/schemas/GithubAppInstallation",
-		responseCodes: []string{"200", "400", "401", "500", "503"},
+		responseCodes: []string{"200", "400", "401", "500", "502", "503"},
 		params:        []string{"returnTo"},
 	},
 	{

@@ -193,8 +193,8 @@ its accept and reject decisions `oauthConsentDecisions`, apart from the read's
 read would only answer `404` (see [the contract](oauth-consent-request-contract.md)).
 
 The GitHub integration operations that touch no design - the connection status, an installation's
-repositories, a repository's file tree, the Kanvas workflow check and install, and the two browser
-navigations of the authorization trip - are declared in their own `v1beta3/github` construct, so
+repositories, a repository's file tree, the Kanvas workflow check and install, the JSON install-start
+(`getGithubAppInstallation`) and the two browser navigations of the authorization trip - are declared in their own `v1beta3/github` construct, so
 they share the `GitHub_github` tag: a workflow install refetches the status, repository and tree
 reads, and no design write refetches any of them. `validation/github_integration_contract_test.go`
 pins them.
@@ -266,9 +266,9 @@ authorize the App, which the server stores on the caller's GitHub connection
   whether the App is not installed on the repository's account or is installed there for someone
   else, so no route reveals where the App is installed. A distinct `403`, whose MeshKit
   error says the connection must be re-authorized, means the connection predates verification.
-- The authorization trip starts at `startGithubAuthorization` (`GET
-  /api/integrations/github/authorize?flow=install|authorize`), which issues a single-use state the
-  callback (`githubAppCallback`) must present; the UI never links to GitHub directly. Both are
+- The authorization trip starts at `startGithubAuthorization` or, for JSON clients, `getGithubAppInstallation`, which each issue a single-use state the callback
+  (`githubAppCallback`) must present (`GET /api/integrations/github/authorize?flow=install|authorize`
+  for the former); the UI never links to GitHub directly. The authorize and callback operations are
   browser navigations answering `302`, not data calls. The callback's `installation_id` and
   `setup_action` query parameters keep GitHub's names, the one deliberate exception to camelCase
   query parameters in the construct.
@@ -279,7 +279,10 @@ authorize the App, which the server stores on the caller's GitHub connection
   characters) is stored with the single-use state; a successful `githubAppCallback` redirects to it
   on a Meshery Server origin Cloud already trusts for the caller, and Cloud refuses an absolute,
   protocol-relative or backslash path with `400`. Without it the callback lands in Cloud's wizard,
-  and a popup client polls `getConnections` (`kind=github`) instead.
+  and a popup client polls `getConnections` (`kind=github`) instead. The state is single-use and
+  expires, so a client requests a new URL for each install attempt and never reuses a cached one;
+  the answer is `Cache-Control: no-store`, and `502` means GitHub could not be reached while `503`
+  means no App is configured.
 - `getGithubInstallationRepositories` returns the camelCase `GithubRepositoryPage` (`totalCount`,
   `repositories[]` of `id`, `name`, `fullName`, `private`, `defaultBranch`, `htmlUrl`,
   `ownerLogin`), not GitHub's snake_case answer; Cloud projects it.

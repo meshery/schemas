@@ -79,8 +79,8 @@ paths:
         the caller's verified GitHub App installations; any other id - another
         account's, or one that does not exist - is the same `403`, so the route
         does not reveal which installations exist. `502` means GitHub could not
-        be reached or rejected the request. GitHub serves 15 repositories per
-        page and treats page `0` as page `1`; `totalCount` is the number of
+        be reached or rejected the request. Meshery Cloud returns 15 repositories
+        per page, and page `0` and page `1` are both the first page; `totalCount` is the number of
         repositories across all pages.
       parameters:
         - $ref: "#/components/parameters/installationIdQuery"
@@ -242,7 +242,12 @@ paths:
         returns the GitHub App installation URL carrying it, so the client
         never bakes the per-environment App URL into its build. `503` means no
         GitHub App is configured for the environment; a client reports a
-        configuration error instead of navigating nowhere.
+        configuration error instead of navigating nowhere, while `502` means
+        GitHub could not be reached to resolve the URL.
+        The `state` is single-use and expires, so a client requests a new URL
+        for each install attempt and never reuses a cached one (for example
+        the lazy query with no cache preference); the `200` is sent with
+        `Cache-Control: no-store`.
         `returnTo` is optional and is only for a same-tab flow. It must be a
         relative path (starting with a single `/`; absolute URLs, `//host` and
         backslashes are refused with `400`), at most 2048 characters. It is
@@ -267,6 +272,8 @@ paths:
           $ref: "#/components/responses/401"
         "500":
           $ref: "#/components/responses/MeshkitError500"
+        "502":
+          $ref: "#/components/responses/MeshkitError502"
         "503":
           $ref: "#/components/responses/MeshkitError503"
 
@@ -303,7 +310,7 @@ paths:
       operationId: githubAppCallback
       description: >
         Browser navigation, not a data call. GitHub returns the browser here
-        with the `state` issued by `startGithubAuthorization` and a one-time
+        with the `state` issued by `startGithubAuthorization` or `getGithubAppInstallation` and a one-time
         `code`. A missing, expired, reused or foreign `state` is refused
         before the code is exchanged or any connection is touched
         (`githubError=authorization-stale`). The server then exchanges the
@@ -313,16 +320,16 @@ paths:
         GitHub connection - creating it, or updating it in place. An
         `installation_id` not in that set is never stored, and a result of
         zero installations never deletes or replaces an existing connection.
-        When the state was issued by `getGithubAppInstallation` with a
-        `returnTo`, a successful callback redirects to that relative path on
-        the trusted Meshery Server origin instead of Cloud's own wizard; a
-        failure still redirects to the wizard error page. Otherwise it always
-        answers a `302`: to
-        `/connect/github/verify?githubLogin=true&id=<installation>[&setup_action=update]`
-        on success, else to `/connect/github/new/<userId>?githubError=<reason>`,
-        `reason` one of `authorization-failed`, `authorization-stale`,
-        `authorization-unavailable`, `connection-failed`,
-        `installation-not-verified`, `no-installations`.
+        Always answers a `302`. On success: when the state was issued by
+        `getGithubAppInstallation` with a `returnTo`, to that relative path on
+        the trusted Meshery Server origin; otherwise to
+        `/connect/github/verify?githubLogin=true&id=<installation>[&setup_action=update]`.
+        On failure, always to Cloud's own wizard,
+        `/connect/github/new/<userId>?githubError=<reason>`, with or without a
+        `returnTo`; `reason` is one of `authorization-failed`,
+        `authorization-stale`, `authorization-unavailable`,
+        `connection-failed`, `installation-not-verified`,
+        `no-installations`, `organization-unresolved`.
         The `installation_id` and `setup_action` query parameter names are
         GitHub's and are kept as GitHub sends them.
       parameters:
@@ -332,7 +339,7 @@ paths:
         - $ref: "#/components/parameters/githubSetupAction"
       responses:
         "302":
-          description: Redirect to the connection wizard, as described.
+          description: Redirect to the return path, the connection wizard or its error page, as described.
         "401":
           $ref: "#/components/responses/401"
 
@@ -450,7 +457,7 @@ components:
       name: state
       in: query
       required: true
-      description: The single-use state `startGithubAuthorization` issued.
+      description: The single-use state `startGithubAuthorization` or `getGithubAppInstallation` issued.
       schema:
         type: string
     code:
