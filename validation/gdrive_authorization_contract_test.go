@@ -143,3 +143,38 @@ func TestGDriveCallbackLandingReasons(t *testing.T) {
 		t.Errorf("gdriveError $ref = %v", got)
 	}
 }
+
+// The one-time connect code (meshery/schemas#1525): a client that signs in with
+// an API token asks for a short-lived code instead of putting the token in a
+// browser address. It must stay an authenticated, organization-selecting,
+// uncached create that only Cloud serves.
+func TestGDriveConnectCodeContract(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
+	operation := mustLookup(t, doc, "paths", "/api/integrations/gdrive/connect-codes", "post")
+
+	if got := mustValue(operation, "operationId"); got != "createGDriveConnectCode" {
+		t.Errorf("operationId = %v, want createGDriveConnectCode", got)
+	}
+	if got := sequenceStrings(mustValue(operation, "x-internal")); !reflect.DeepEqual(got, []string{"cloud"}) {
+		t.Errorf("x-internal = %v, want [cloud]", got)
+	}
+	// The document-level jwt requirement is what authenticates it.
+	if _, overridden := mappingValue(operation, "security"); overridden {
+		t.Errorf("declares its own security; it must inherit jwt")
+	}
+	if _, hasBody := mappingValue(operation, "requestBody"); hasBody {
+		t.Errorf("declares a requestBody; user and organization come from the session")
+	}
+	responses := mustValue(operation, "responses")
+	if got, want := sortedMappingKeys(responses), []string{"201", "401", "403", "404", "409", "500"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("responses = %v, want %v", got, want)
+	}
+	if got := sequenceStrings(mustLookup(t, responses, "201", "headers", "Cache-Control", "schema", "enum")); !reflect.DeepEqual(got, []string{"no-store"}) {
+		t.Errorf("Cache-Control = %v, want [no-store]", got)
+	}
+
+	code := mustLookup(t, doc, "components", "schemas", "GDriveConnectCode")
+	if got := sequenceStrings(mustValue(code, "required")); !reflect.DeepEqual(got, []string{"connectCode", "expiresAt"}) {
+		t.Errorf("required = %v, want [connectCode expiresAt]", got)
+	}
+}

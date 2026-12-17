@@ -1154,6 +1154,54 @@ paths:
           $ref: "#/components/responses/500"
 
 
+  /api/integrations/gdrive/connect-codes:
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - gdrive
+      summary: Issue a one-time Google Drive connect code
+      operationId: createGDriveConnectCode
+      description: >
+        For a client that holds an API token but opens the Google Drive
+        connection in a browser that may have no Cloud session, such as a
+        desktop app. Issues a single-use code bound to the signed-in user and
+        the acting organization, valid for about 60 seconds (see
+        `expiresAt`). No request body. The code is all a client puts in a
+        browser address; the API token never goes there. Every call issues a
+        new code, so a client asks for one only when it is about to open it,
+        and never stores, logs or reuses it.
+
+
+        An unauthenticated caller is refused with `401`. A guest (anonymous)
+        session is refused with a MeshKit `403`.
+      parameters:
+        - $ref: "#/components/parameters/currentOrgId"
+      responses:
+        "201":
+          description: The code and when it stops working.
+          headers:
+            Cache-Control:
+              required: true
+              description: Always `no-store`. The code grants one connection attempt.
+              schema:
+                type: string
+                enum:
+                  - no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GDriveConnectCode"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "500":
+          $ref: "#/components/responses/MeshkitError500"
+
   /api/integrations/gdrive/authorize:
     get:
       x-internal: ["cloud"]
@@ -1281,6 +1329,8 @@ components:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
     MeshkitError409:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError409"
+    MeshkitError500:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError500"
 
   securitySchemes:
     jwt:
@@ -3122,6 +3172,28 @@ components:
             $ref: "#/components/schemas/K8sContext"
           x-oapi-codegen-extra-tags:
             json: "contexts"
+
+    GDriveConnectCode:
+      type: object
+      description: A single-use code that starts one Google Drive connection in a browser.
+      additionalProperties: false
+      required:
+        - connectCode
+        - expiresAt
+      properties:
+        connectCode:
+          type: string
+          description: >-
+            Opaque, URL-safe, single-use code bound to the user and
+            organization it was issued for. A secret until it is used or
+            expires.
+          minLength: 32
+          maxLength: 512
+          pattern: "^[A-Za-z0-9_-]+$"
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the code stops working, about 60 seconds after it was issued.
 
     GDriveCallbackError:
       type: string

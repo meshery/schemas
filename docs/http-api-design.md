@@ -312,9 +312,17 @@ authorize the App, which the server stores on the caller's GitHub connection
 
 ## Google Drive account connections
 
-`v1beta3/connection` declares the Cloud browser flow that connects a Google
-Drive account. Both operations are browser navigations answering `302`, not
-data calls, and are Cloud-only (`x-internal: [cloud]`).
+`v1beta3/connection` declares the Cloud flow that connects a Google Drive
+account. Every operation is Cloud-only (`x-internal: [cloud]`). `authorize` and
+`callback` are browser navigations answering `302`, not data calls.
+
+- `createGDriveConnectCode` (`POST /api/integrations/gdrive/connect-codes`) is
+  a data call for a client that holds an API token but opens the connection in a
+  browser that may have no Cloud session, such as a desktop app. It takes no
+  body and answers `201` with `connectCode` and `expiresAt`: a single-use code,
+  bound to the user and the acting organization, valid for about 60 seconds. The
+  response is `Cache-Control: no-store`. The token never goes into a browser
+  address. An unauthenticated caller is `401`, a guest session `403`.
 
 - `startGDriveAuthorization` (`GET /api/integrations/gdrive/authorize`) issues
   a single-use state bound to the signed-in user, the acting organization and
