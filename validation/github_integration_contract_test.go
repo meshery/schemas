@@ -379,6 +379,7 @@ func TestInvitationAndEventsDeclareMeshkitErrorBodies(t *testing.T) {
 	}{
 		{"/api/organizations/invitations", "post", "createInvitation", []string{"400", "403", "500"}},
 		{"/api/organizations/invitations/{invitationId}", "put", "updateInvitation", []string{"400", "403", "404", "500"}},
+		{"/api/organizations/invitations/{invitationId}", "delete", "deleteInvitation", []string{"400", "403", "404", "500"}},
 	} {
 		operation := mustLookup(t, invitations, "paths", op.path, op.method)
 		if got := mustValue(operation, "operationId"); got != op.operationID {
@@ -394,6 +395,11 @@ func TestInvitationAndEventsDeclareMeshkitErrorBodies(t *testing.T) {
 		if ref, _ := mappingValue(mustValue(responses, "401"), "$ref"); ref != "#/components/responses/401" {
 			t.Errorf("%s 401 $ref = %v, want the shared 401", op.operationID, ref)
 		}
+	}
+
+	invitationSpec := mustLoadAPISpec(t, invitationV1beta3Spec)
+	for _, code := range []string{"400", "403", "404", "500"} {
+		assertMeshkitErrorBody(t, invitationSpec, "/api/organizations/invitations/{invitationId}", "delete", code)
 	}
 
 	// acceptInvitation answers its 400, 404 and 500 as the shared MeshKit
@@ -415,7 +421,6 @@ func TestInvitationAndEventsDeclareMeshkitErrorBodies(t *testing.T) {
 	if ref, _ := mappingValue(mustValue(acceptResponses, "401"), "$ref"); ref != "#/components/responses/401" {
 		t.Errorf("acceptInvitation 401 $ref = %v, want the shared 401", ref)
 	}
-	invitationSpec := mustLoadAPISpec(t, invitationV1beta3Spec)
 	for _, code := range []string{"400", "404", "500"} {
 		assertMeshkitErrorBody(t, invitationSpec, "/api/organizations/invitations/{invitationId}/accept", "post", code)
 	}
