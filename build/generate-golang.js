@@ -1550,12 +1550,6 @@ async function generateGoModels(pkg) {
       formatGoFile(helperPath);
     }
 
-    execSync(`gofmt -w "${outputPath}"`);
-    const helperPath = path.join(outputDir, "zz_generated.helpers.go");
-    if (fs.existsSync(helperPath)) {
-      execSync(`gofmt -w "${helperPath}"`);
-    }
-
     logger.success(`Generated: ${paths.relativePath(outputPath)}`);
   } catch (err) {
     throw new Error(

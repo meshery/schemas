@@ -30,6 +30,14 @@ var hostedMcpReads = map[string]string{
 	"getFeaturesByOrganization": "account:read",
 }
 
+func hostedMcpTools() map[string]struct{} {
+	live := make(map[string]struct{}, len(hostedMcpReads))
+	for operationID := range hostedMcpReads {
+		live[operationID] = struct{}{}
+	}
+	return live
+}
+
 type permissionRow struct {
 	name      string // generated constant name (the Moniker column)
 	function  string
@@ -77,12 +85,14 @@ func readPermissionsCSV(t *testing.T, root string) (map[string]permissionRow, ma
 	return keys, keychains
 }
 
+type scopeEntry struct {
+	Keychain    string   `json:"keychain"`
+	Description string   `json:"description"`
+	Keys        []string `json:"keys"`
+}
+
 type scopeFile struct {
-	Scopes map[string]struct {
-		Keychain    string   `json:"keychain"`
-		Description string   `json:"description"`
-		Keys        []string `json:"keys"`
-	} `json:"scopes"`
+	Scopes map[string]scopeEntry `json:"scopes"`
 }
 
 func readScopeFile(t *testing.T, root string) scopeFile {
@@ -104,7 +114,11 @@ func TestHostedMcpOperationsAreExactlyTheSixReads(t *testing.T) {
 	root := repoRootDir(t)
 	got := map[string]string{}
 	var violations []Violation
-	walkBundledConstructDocs(root, func(relPath string, doc *openapi3.T) {
+	walkBundledConstructDocs(root, func(relPath string, doc *openapi3.T, loadErr error) {
+		if loadErr != nil {
+			t.Errorf("load %s: %v", relPath, loadErr)
+			return
+		}
 		violations = append(violations, checkRule48(relPath, doc, AuditOptions{RootDir: root})...)
 		for _, item := range doc.Paths.Map() {
 			for _, method := range httpMethods {
@@ -149,7 +163,11 @@ func TestNothingElseIsAnnotated(t *testing.T) {
 		"listSchedules": true, "getScheduleById": true, "updateSchedule": true,
 	}
 	seen := map[string]bool{}
-	walkBundledConstructDocs(root, func(relPath string, doc *openapi3.T) {
+	walkBundledConstructDocs(root, func(relPath string, doc *openapi3.T, loadErr error) {
+		if loadErr != nil {
+			t.Errorf("load %s: %v", relPath, loadErr)
+			return
+		}
 		for _, item := range doc.Paths.Map() {
 			for _, method := range httpMethods {
 				op := getOperation(item, method)
@@ -209,7 +227,11 @@ func TestSharedHeaderParameters(t *testing.T) {
 	}
 	idempotentOps := map[string]bool{}
 	currentOrgOps := map[string]bool{}
-	walkBundledConstructDocs(root, func(relPath string, doc *openapi3.T) {
+	walkBundledConstructDocs(root, func(relPath string, doc *openapi3.T, loadErr error) {
+		if loadErr != nil {
+			t.Errorf("load %s: %v", relPath, loadErr)
+			return
+		}
 		raw := loadOpenAPIDocument(t, filepath.Join(root, relPath))
 		skipAliases := false
 		// The core holds the definitions, and provider_capability keeps its own
@@ -747,7 +769,11 @@ func TestHostedMcpIdentifiersAreProductNeutral(t *testing.T) {
 			}
 		}
 	}
-	walkBundledConstructDocs(root, func(relPath string, doc *openapi3.T) {
+	walkBundledConstructDocs(root, func(relPath string, doc *openapi3.T, loadErr error) {
+		if loadErr != nil {
+			t.Errorf("load %s: %v", relPath, loadErr)
+			return
+		}
 		for _, item := range doc.Paths.Map() {
 			for _, method := range httpMethods {
 				if op := getOperation(item, method); op != nil {

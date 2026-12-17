@@ -9,7 +9,6 @@ import (
 
 	core "github.com/meshery/schemas/models/core"
 	additionalprops "github.com/meshery/schemas/models/internal/additionalprops"
-	connectionv1beta3 "github.com/meshery/schemas/models/v1beta3/connection"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 

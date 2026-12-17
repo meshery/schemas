@@ -67,6 +67,17 @@ type itemEditState struct {
 	source   string
 }
 
+func itemInterimResolve(policy string) (bool, string) {
+	switch policy {
+	case "not_required":
+		return false, "item"
+	case "", "inherit":
+		return true, "fallback"
+	default:
+		return true, "item"
+	}
+}
+
 // itemEditOutcome is what the update leaves stored. supersede is set when the
 // write closes the item's open request as superseded.
 type itemEditOutcome struct {

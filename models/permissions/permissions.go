@@ -1,12 +1,12 @@
 // Package permissions contains auto-generated permission key constants.
-// This file is generated from permissions.csv - DO NOT EDIT MANUALLY.
+// This file is generated from permissions.csv and build/oauth-verified-clients.json - DO NOT EDIT MANUALLY.
 // To regenerate, run: node build/generate-permission-golang.js
 package permissions
 
 import "github.com/gofrs/uuid"
 
 // Index ID used to generate this file
-const IndexID = "ce365f0c712015aef44036dacc43dcfebe7acc8ae2824d9e506c1d50339f070f"
+const IndexID = "5359b3861816c43a85a7a50ea521074cb5f65171ef0285b489f98193a2faffcf"
 
 // PermissionKey represents a permission key identifier.
 type PermissionKey uuid.UUID
@@ -323,6 +323,9 @@ var (
 
 	// IdentityAccessManagementUpdateUserProfile - Directly create a new user account within a team.
 	IdentityAccessManagementUpdateUserProfile = PermissionKey(uuid.Must(uuid.FromString("b9a86a74-d6e9-46e4-abae-fe5235ba0e26")))
+
+	// IdentityAccessManagementAssignBadges - Award or withdraw a recognition badge on the profile of another user.
+	IdentityAccessManagementAssignBadges = PermissionKey(uuid.Must(uuid.FromString("07993f73-fac7-414c-95a3-9bbb211753fc")))
 
 	// IdentityAccessManagementInviteUserToTeam - Send a request for a user to join a team.
 	IdentityAccessManagementInviteUserToTeam = PermissionKey(uuid.Must(uuid.FromString("d3478829-9281-468e-9d49-f7aa659d0f89")))
@@ -1332,6 +1335,21 @@ var (
 	// WorkflowManagementReleaseClaimsOfOtherMembers - Release a claim another member of your organization holds, for example a hold left by a computer that went offline.
 	WorkflowManagementReleaseClaimsOfOtherMembers = PermissionKey(uuid.Must(uuid.FromString("2ae5e1c0-8f91-4777-a3b4-bc5cf662ecb7")))
 
+	// WorkflowManagementViewSchedules - View the schedules of the organization, when each runs next and which connection holds each one
+	WorkflowManagementViewSchedules = PermissionKey(uuid.Must(uuid.FromString("9eba0b6a-08d1-42a2-a2fa-dd5fc5aeb542")))
+
+	// WorkflowManagementCreateSchedule - Create a schedule in the organization
+	WorkflowManagementCreateSchedule = PermissionKey(uuid.Must(uuid.FromString("135c39f9-0a98-4db6-a7cd-42e903ab9d32")))
+
+	// WorkflowManagementEditSchedule - Change a schedule of the organization, including pausing and resuming it
+	WorkflowManagementEditSchedule = PermissionKey(uuid.Must(uuid.FromString("6767b9a0-d138-4672-a8ba-26ce6e217c48")))
+
+	// WorkflowManagementDeleteSchedule - Delete a schedule of the organization
+	WorkflowManagementDeleteSchedule = PermissionKey(uuid.Must(uuid.FromString("d2ab90ab-7abb-4aa3-a38a-24ed4b6b1665")))
+
+	// WorkflowManagementAssignSchedulesToWorkspaces - Link a schedule of the organization to a workspace, or remove the link
+	WorkflowManagementAssignSchedulesToWorkspaces = PermissionKey(uuid.Must(uuid.FromString("264bda82-2676-41a2-bfff-2d90c7bf52f0")))
+
 	// BusinessPerformanceShoppingCartBasedRealTimeDiscount - No description available
 	BusinessPerformanceShoppingCartBasedRealTimeDiscount = PermissionKey(uuid.Must(uuid.FromString("b1e81301-0726-4d62-a920-c10ee5d563b0")))
 
@@ -1403,4 +1421,226 @@ var (
 
 	// ChaosManagementAsDaemonsets - No description available
 	ChaosManagementAsDaemonsets = PermissionKey(uuid.Must(uuid.FromString("b73d71ec-f5b2-4d0b-83de-6e2dccff5041")))
+
+	// BlowhornAccessDiagnostics - Access the Diagnostics area in the Blowhorn desktop app: the Tells harness, diagnostics report viewer and doctor surfaces.
+	BlowhornAccessDiagnostics = PermissionKey(uuid.Must(uuid.FromString("afb597fc-a027-4ade-b5f9-c5f82b67b053")))
+
+	// BlowhornWatchKeywords - Create and run keyword watches in Blowhorn: scheduled keyword searches of Reddit, Bluesky and GitHub whose findings are kept for review.
+	BlowhornWatchKeywords = PermissionKey(uuid.Must(uuid.FromString("fe969818-3638-4f11-a821-2586bb396d95")))
+
+	// WorkflowManagementPauseSchedules - Set or lift the organization-wide schedule pause, and nothing else about the organization
+	WorkflowManagementPauseSchedules = PermissionKey(uuid.Must(uuid.FromString("652c24f7-7fce-47c8-8bef-785ea4e788c4")))
+
+	// WorkflowManagementViewRequests - See the requests of the organization, such as AI app writes waiting for approval, and who decided each
+	WorkflowManagementViewRequests = PermissionKey(uuid.Must(uuid.FromString("471f38b7-c09a-4ff8-9620-0e5f5fdc822a")))
+
+	// CatalogManagementDecideContentItemApprovals - Approve or deny held content items, and arm live engagement schedules where the plan has publish approval
+	CatalogManagementDecideContentItemApprovals = PermissionKey(uuid.Must(uuid.FromString("c7bbef80-dd16-4396-b028-152f1f85f080")))
+
+	// EventsManagementChangeEventReadStatus - Mark your own events read or unread, one at a time or all at once. Changes only the read status; never deletes an event or alters what it records.
+	EventsManagementChangeEventReadStatus = PermissionKey(uuid.Must(uuid.FromString("671f3323-f311-4ea0-9884-539291691bbc")))
+
+	// IdentityAccessManagementSendTenantTransactionalEmail - Render and send one of the organization's registered email templates to one recipient, through the organization's mail relay. Held through a token scoped to the Tenant Transactional Email keychain; granted to Organization Admins so they can mint that token.
+	IdentityAccessManagementSendTenantTransactionalEmail = PermissionKey(uuid.Must(uuid.FromString("0dedcdf5-dda3-4139-827f-3592eee72cb7")))
+
+	// CatalogManagementRetractContentItem - Take a queued content item of the organization back out of the posting queue without deleting it
+	CatalogManagementRetractContentItem = PermissionKey(uuid.Must(uuid.FromString("02e10946-c369-47f5-84dc-50eded927c67")))
+
+	// WorkflowManagementCancelSchedule - Cancel a schedule of the organization so it never runs again, without deleting it
+	WorkflowManagementCancelSchedule = PermissionKey(uuid.Must(uuid.FromString("926d8a28-1bb4-475a-aeee-dcf4b22141db")))
+
+	// WorkflowManagementStopSchedules - Set or lift the organization-wide schedule stop, and nothing else about the organization
+	WorkflowManagementStopSchedules = PermissionKey(uuid.Must(uuid.FromString("67643bd8-c6d0-4407-8147-e5106ae877b4")))
+
+	// WorkflowManagementViewLedgerEntries - Read the ledger entries of the organization, such as recorded analytics
+	WorkflowManagementViewLedgerEntries = PermissionKey(uuid.Must(uuid.FromString("a8eb690d-9e91-4735-85ca-79d82d276c5c")))
+
+	// WorkflowManagementReadReddit - Read Reddit through the signed-in browser of the person, for example when a keyword watch runs
+	WorkflowManagementReadReddit = PermissionKey(uuid.Must(uuid.FromString("926744e0-bbe7-4b48-bcba-b6a3dd6d4576")))
 )
+
+// OAuthScope is an OAuth scope string. A scope names exactly one keychain.
+type OAuthScope string
+
+const (
+	// OAuthScopeContentRead - Read the content items and media assets of the organization.
+	OAuthScopeContentRead OAuthScope = "content:read"
+
+	// OAuthScopeContentWrite - Create and edit content items and media assets of the organization, including uploading files to the person's connected Google Drive, and take a queued item back out of the queue. Never approves or deletes them.
+	OAuthScopeContentWrite OAuthScope = "content:write"
+
+	// OAuthScopeScheduleRead - Read the schedules of the organization.
+	OAuthScopeScheduleRead OAuthScope = "schedule:read"
+
+	// OAuthScopeScheduleWrite - Create, change and cancel schedules of the organization. Never deletes them, and never pauses or stops all of the organization's scheduled work.
+	OAuthScopeScheduleWrite OAuthScope = "schedule:write"
+
+	// OAuthScopeConnectionsRead - Read the connections of the organization.
+	OAuthScopeConnectionsRead OAuthScope = "connections:read"
+
+	// OAuthScopeEventsRead - Read the events of the organization, including run results.
+	OAuthScopeEventsRead OAuthScope = "events:read"
+
+	// OAuthScopeAccountRead - Read the signed-in account and the plan features of the organization.
+	OAuthScopeAccountRead OAuthScope = "account:read"
+
+	// OAuthScopeProfilesRead - Read the publishing profiles and the workspaces of the organization, and the accounts linked to the profiles.
+	OAuthScopeProfilesRead OAuthScope = "profiles:read"
+
+	// OAuthScopeProfilesWrite - Create and edit the publishing profiles of the organization. Never deletes them.
+	OAuthScopeProfilesWrite OAuthScope = "profiles:write"
+
+	// OAuthScopeApprovalsRead - Read the approval requests of the organization: which items wait for a person's decision, and who decided each. Never approves or denies.
+	OAuthScopeApprovalsRead OAuthScope = "approvals:read"
+
+	// OAuthScopeAnalyticsRead - Read the analytics the organization recorded in its ledgers: follower history, post reception and page metrics.
+	OAuthScopeAnalyticsRead OAuthScope = "analytics:read"
+
+	// OAuthScopeControlsWrite - Pause or stop all scheduled work of the organization at once, and lift the pause or stop.
+	OAuthScopeControlsWrite OAuthScope = "controls:write"
+
+	// OAuthScopePlatformsRead - Read Reddit through the signed-in browser of the person.
+	OAuthScopePlatformsRead OAuthScope = "platforms:read"
+)
+
+// OAuthScopeGrant is the keychain a scope names and the permission keys that keychain carries for it.
+type OAuthScopeGrant struct {
+	Keychain   string
+	KeychainID uuid.UUID
+	Keys       []PermissionKey
+}
+
+// OAuthScopeGrants maps each OAuth scope to its keychain and permission keys.
+var OAuthScopeGrants = map[OAuthScope]OAuthScopeGrant{
+	OAuthScopeContentRead: {
+		Keychain:   "Content View",
+		KeychainID: uuid.Must(uuid.FromString("8108fb73-4fb2-4b57-87e7-6e18cb540b4b")),
+		Keys: []PermissionKey{
+			CatalogManagementViewContentItems,
+		},
+	},
+	OAuthScopeContentWrite: {
+		Keychain:   "Content Edit",
+		KeychainID: uuid.Must(uuid.FromString("f6f0a84a-29f5-4dd4-ba0c-b9c300429406")),
+		Keys: []PermissionKey{
+			CatalogManagementCreateContentItem,
+			CatalogManagementEditContentItem,
+			CatalogManagementRetractContentItem,
+		},
+	},
+	OAuthScopeScheduleRead: {
+		Keychain:   "Schedule View",
+		KeychainID: uuid.Must(uuid.FromString("e3d90ac5-2bfa-4e5d-b7e8-356d3a258698")),
+		Keys: []PermissionKey{
+			WorkflowManagementViewSchedules,
+		},
+	},
+	OAuthScopeScheduleWrite: {
+		Keychain:   "Schedule Edit",
+		KeychainID: uuid.Must(uuid.FromString("7d41ff30-4224-4724-a944-9f9b9d7bbe68")),
+		Keys: []PermissionKey{
+			WorkflowManagementCreateSchedule,
+			WorkflowManagementEditSchedule,
+			WorkflowManagementCancelSchedule,
+		},
+	},
+	OAuthScopeConnectionsRead: {
+		Keychain:   "Connection View",
+		KeychainID: uuid.Must(uuid.FromString("2c6d7797-aff8-431c-90aa-36971b871e88")),
+		Keys: []PermissionKey{
+			WorkspaceManagementViewConnections,
+		},
+	},
+	OAuthScopeEventsRead: {
+		Keychain:   "Event View",
+		KeychainID: uuid.Must(uuid.FromString("25b6fbbb-6f83-43f9-a2d6-d5b722113665")),
+		Keys: []PermissionKey{
+			EventsManagementViewEvents,
+		},
+	},
+	OAuthScopeAccountRead: {
+		Keychain:   "Account View",
+		KeychainID: uuid.Must(uuid.FromString("d33444c0-59b2-42e2-9f14-e9ce9ead9206")),
+		Keys: []PermissionKey{
+			AccountManagementViewProfile,
+			AccountManagementViewPlans,
+		},
+	},
+	OAuthScopeProfilesRead: {
+		Keychain:   "Profile View",
+		KeychainID: uuid.Must(uuid.FromString("1181c826-4de3-4356-a3d2-80710d73afce")),
+		Keys: []PermissionKey{
+			WorkspaceManagementViewProfiles,
+			WorkspaceManagementViewWorkspace,
+		},
+	},
+	OAuthScopeProfilesWrite: {
+		Keychain:   "Profile Edit",
+		KeychainID: uuid.Must(uuid.FromString("90b3317a-2ab7-4680-944c-2b70fc7c3513")),
+		Keys: []PermissionKey{
+			WorkspaceManagementCreateProfile,
+			WorkspaceManagementEditProfile,
+		},
+	},
+	OAuthScopeApprovalsRead: {
+		Keychain:   "Request View",
+		KeychainID: uuid.Must(uuid.FromString("50935dbb-be86-4d4e-9c11-26edfa9263ab")),
+		Keys: []PermissionKey{
+			WorkflowManagementViewRequests,
+		},
+	},
+	OAuthScopeAnalyticsRead: {
+		Keychain:   "Analytics View",
+		KeychainID: uuid.Must(uuid.FromString("1c6ab8f1-afae-4fb8-baec-ca6fb15e0118")),
+		Keys: []PermissionKey{
+			WorkflowManagementViewLedgerEntries,
+		},
+	},
+	OAuthScopeControlsWrite: {
+		Keychain:   "Control Edit",
+		KeychainID: uuid.Must(uuid.FromString("b026c428-9bfa-4610-9b02-6103b9044d14")),
+		Keys: []PermissionKey{
+			WorkflowManagementPauseSchedules,
+			WorkflowManagementStopSchedules,
+		},
+	},
+	OAuthScopePlatformsRead: {
+		Keychain:   "Platform Read",
+		KeychainID: uuid.Must(uuid.FromString("98cd7cf3-98b1-42b0-ad15-280fec13037b")),
+		Keys: []PermissionKey{
+			WorkflowManagementReadReddit,
+		},
+	},
+}
+
+// OAuthVerifiedClient is one entry of the canonical verified-client list
+// (build/oauth-verified-clients.json). A dynamically registered client is
+// verified only when every redirect URI exactly matches one of RedirectURIs of
+// a single entry; Name is then the name the consent page shows.
+type OAuthVerifiedClient struct {
+	Name         string
+	RedirectURIs []string
+}
+
+// OAuthVerifiedClients is the canonical verified-client list, in file order.
+var OAuthVerifiedClients = []OAuthVerifiedClient{
+	{
+		Name: "Cursor",
+		RedirectURIs: []string{
+			"https://www.cursor.com/agents/mcp/oauth/callback",
+			"https://www.cursor.com/bot/mcp/oauth/callback",
+		},
+	},
+	{
+		Name: "Claude",
+		RedirectURIs: []string{
+			"https://claude.ai/api/mcp/auth_callback",
+		},
+	},
+	{
+		Name: "ChatGPT",
+		RedirectURIs: []string{
+			"https://chatgpt.com/connector_platform_oauth_redirect",
+		},
+	},
+}
