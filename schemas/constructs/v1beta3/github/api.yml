@@ -527,6 +527,8 @@ components:
           format: int64
           description: GitHub's repository id.
           x-id-format: external
+          minimum: 1
+          maximum: 9007199254740991
         name:
           type: string
           maxLength: 255
