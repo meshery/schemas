@@ -30,7 +30,10 @@ have no `editorsCanShare` setting.
 | `editorsCanShare` | Optional boolean in the design file's `metadata` |
 
 An empty `filters` or `metadata` object in an update clears the stored one. In
-Go, a nil map is left out and an empty map is sent as `{}`.
+Go, a nil map is left out and an empty map is sent as `{}`. The JSON tag is
+`omitzero` for this. The generator writes `omitempty` in the matching `yaml` tag
+(`build/generate-golang.js`, `addYamlTags`) because yaml.v2 and yaml.v3 panic on
+an `omitzero` flag.
 
 `canEdit` and `canShare` are computed by the server for the caller. They are
 `readOnly`, are not columns and are not accepted from clients. Absent means the server did not
