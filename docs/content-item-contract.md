@@ -193,8 +193,8 @@ parent has posted, so it needs them.
   They are not part of the fingerprint and a change to them is not a content
   edit.
 - **Checked on insert** against the organization's live items, in the same
-  transaction as the insert. `threadId` must name a live item that is not
-  itself part of a thread. `replyToId` requires `threadId` and must name the
+  transaction as the insert. `threadId` must name a live item that has no
+  `threadId` of its own. `replyToId` requires `threadId` and must name the
   root or a live item of the same thread. `threadIndex` is required exactly
   when `threadId` is given and must exceed the position of the item
   `replyToId` names. An item of another organization, a deleted item and a
