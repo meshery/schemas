@@ -200,8 +200,24 @@ parent has posted, so it needs them.
   `replyToId` names. An item of another organization, a deleted item and a
   missing one all get the same `400`. A `threadIndex` another live item of the
   thread already holds answers `409` with `code` `thread_index_taken`.
+- **`threadIndex` range.** 1 to 2147483647, so the value fits the 32-bit
+  integer column Cloud stores it in.
 - **Deleting a parent** leaves the references of the items that name it as
-  they are.
+  they are. A reply whose parent was deleted before the posting run read the
+  parent's link cannot post: its readiness check needs that link, and no write
+  reparents a reply or restores a parent. It stays queued, unposted, and the
+  recovery is a person's: `retractContentItem` takes it out of the queue and
+  keeps it, `deleteContentItem` removes it, and a new insert under a live
+  parent replaces it. The posting client must treat such a reply as not ready
+  rather than posting it on its own.
+- **Turning threads on and off.** Cloud accepts and serves the thread fields
+  only once the posting run that waits for a parent's link is deployed. A
+  posting run that does not read threads would post a reply as a standalone
+  post, and the claim service grants exclusion, not readiness, so nothing else
+  keeps it away. Before rolling the posting run back to a version that does
+  not read threads, retract or delete the queued items that carry a
+  `threadId`, or stop Cloud from serving them. The two services' operators
+  make that call together; the schema cannot enforce it.
 - **No list filter.** `listContentItems` takes no `threadId` parameter. A
   client reads a thread by listing and grouping on the three fields. A filter
   can be added later without breaking a client; it needs the server's index
