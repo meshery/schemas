@@ -79,7 +79,7 @@ events-aggregate routes - references `MeshkitError400`, `MeshkitError403`, `Mesh
 `MeshkitError500` or `MeshkitError502` instead, which carry the `MeshkitError` schema as
 `application/json`. The four design operations that reach GitHub use `MeshkitError403` and
 `MeshkitError502` for those two refusals, and `registerConnection`/`updateConnection` use
-`MeshkitError409`. Existing contracts moved from `text/plain` to the MeshKit JSON error body: the
+`MeshkitError409`. Existing contracts moved from `text/plain` or no declared body to the MeshKit JSON error body: the
 `403` and `502` bodies of the four design operations - `refreshPatternFromSource`,
 `updatePatternSource`, `importGithubRepository` and `getGithubRepositoryBranches` - the `400`, `403`
 and `500` bodies of `createInvitation` and `updateInvitation` (plus `updateInvitation`'s `404`), the

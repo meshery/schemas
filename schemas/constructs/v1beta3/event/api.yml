@@ -232,9 +232,9 @@ paths:
       operationId: getEventsAggregate
       summary: Get events aggregate summary
       description: >
-        Totals span every organization, so only a provider-wide Provider
-        Admin may read them. Any other caller gets `404`, a uniform refusal
-        that does not reveal the route exists.
+        Totals span every organization. A caller without the View Statistics
+        key gets `403`; a caller who holds it but is not a provider-wide
+        Provider Admin gets `404`.
       parameters:
       - $ref: '#/components/parameters/cumulative'
       responses:
