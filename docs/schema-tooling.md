@@ -27,17 +27,15 @@ make baseline-consumer-graph  MESHERY_REPO=../meshery CLOUD_REPO=../meshery-clou
 
 ## Advisory baseline
 
-`make audit-schemas` suppresses violations listed in `build/validate-schemas.advisory-baseline.txt` (one `file\tmessage` per line, `#` comments allowed) and always exits 0. This file holds the *pre-canonical* backlog, so a `make audit-schemas` run reports only what is not in it. The `advisory-audit` CI job runs `make audit-schemas-full`, which ignores the baseline.
+`make audit-schemas` prints every advisory issue (style, design, and contract) and exits 0. Hide known issues with `go run ./cmd/validate-schemas --warn --baseline`. The baseline file is `build/validate-schemas.advisory-baseline.txt` (one `file\tmessage` per line, `#` comments allowed). The `advisory-audit` job runs `make audit-schemas`, so CI shows the full advisory backlog.
 
-`make audit-schemas-gate` runs the same audit with `--warn-fail` and is the enforcing gate: it exits 1 on any blocking violation or any design/contract advisory not listed in the baseline. **New design/contract advisories introduced after the baseline was last refreshed block CI** - the baseline is subtractive, not additive. Style-tier checks (such as a new `json:"snake_case"` tag or a missing `orgIdQuery` ref on a list endpoint) are not gated; they are reported by `make audit-schemas-style-full`.
-
-To resolve a baselined violation, migrate the affected resource to the canonical-casing contract and then refresh the baseline:
+To refresh the baseline after migrating a resource:
 
 ```bash
 set -o pipefail
 tmp=$(mktemp build/validate-schemas.advisory-baseline.txt.XXXXXX) || exit 1
 trap 'rm -f "$tmp"' EXIT
-make audit-schemas-style-full 2>&1 \
+go run ./cmd/validate-schemas --warn 2>&1 \
   | awk '/^  schemas\// { f=$1; next } /^    → / { sub(/^    → /, "", $0); if (f) print f "\t" $0 }' \
   | sort -u > "$tmp"
 if [ $? -eq 0 ] && [ -s "$tmp" ]; then

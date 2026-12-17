@@ -1,33 +1,24 @@
 package validation
 
-// Severity classification — ported from build/lib/consistency-policy.js.
+// Severity classification.
 //
-// These functions determine whether a particular category of issue is
-// reported as an error, a warning, or suppressed entirely, based on
-// the audit options in effect.
-//
-// Note: classifyStyleIssue and classifyContractIssue return *Severity
-// (nil = suppressed, requires a flag to activate). classifyDesignIssue
-// returns Severity directly (never suppressed — design issues are always
-// reported as at least advisory). This asymmetry is intentional and
-// matches the JS validator behavior.
+// Style, design, and contract issues are advisory warnings unless --strict
+// promotes every one of them to a blocking error. There is no separate
+// style-debt or contract-debt switch.
 
 // classifyStyleIssue determines the severity for naming convention issues
-// (Rules 3, 4, 6, 7, 8, 9, 10, 19).
+// (Rules 3, 4, 6–10, 45, 46).
 func classifyStyleIssue(opts AuditOptions) *Severity {
 	if opts.Strict {
 		s := SeverityBlocking
 		return &s
 	}
-	if opts.StyleDebt {
-		s := SeverityAdvisory
-		return &s
-	}
-	return nil // suppressed
+	s := SeverityAdvisory
+	return &s
 }
 
 // classifyDesignIssue determines the severity for API design pattern issues
-// (Rules 23, 24, 25, 26, 30, 31, 36, 37, 50, 51).
+// (Rules 2, 23–27, 30, 31, 33, 36–44, 47, 50, 51).
 func classifyDesignIssue(opts AuditOptions) Severity {
 	if opts.Strict {
 		return SeverityBlocking

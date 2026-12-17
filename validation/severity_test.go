@@ -10,17 +10,10 @@ func TestClassifyStyleIssue(t *testing.T) {
 		}
 	})
 
-	t.Run("style debt makes them advisory", func(t *testing.T) {
-		s := classifyStyleIssue(AuditOptions{StyleDebt: true})
+	t.Run("default makes style issues advisory", func(t *testing.T) {
+		s := classifyStyleIssue(AuditOptions{})
 		if s == nil || *s != SeverityAdvisory {
 			t.Error("expected SeverityAdvisory")
-		}
-	})
-
-	t.Run("default suppresses style issues", func(t *testing.T) {
-		s := classifyStyleIssue(AuditOptions{})
-		if s != nil {
-			t.Errorf("expected nil, got %v", *s)
 		}
 	})
 }

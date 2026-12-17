@@ -138,7 +138,7 @@ Practically: they will remain until a future maintainer decision schedules their
 - Default your new JSON tags to **camelCase**.
 - Put new DB-backed fields' `db:` tag in `x-oapi-codegen-extra-tags` on the OpenAPI side. The Go generator handles the rest.
 - Name URL path parameters `{workspaceId}` etc. - not `{workspaceID}`, not `{workspace_id}`.
-- Run `make validate-schemas` before opening a schemas PR - Rule 6, Rule 45, Rule 46, Rule 4 all block non-compliant changes.
+- Run `make validate-schemas` (blocking rules) and `make audit-schemas` (or `make validate-schemas-strict`) before opening a schemas PR - Rules 4, 6, 45, and 46 report non-compliant naming as advisory warnings by default and block under `--strict`.
 - Consult the per-repo `AGENTS.md` files for repo-specific conventions - all four consumer repos adopted the identifier-naming mandate in Phase 4.C.
 
 ### Don't

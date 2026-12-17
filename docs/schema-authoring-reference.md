@@ -336,7 +336,7 @@ Other types are rejected. OAuth2 flow entries are checked consistently:
 
 ## Per-Property Validation Constraints
 
-The schema validator (`validation/` Go package, invoked via `go run ./cmd/validate-schemas`) enforces per-property constraints as design advisory rules (Rules 37–42). Resolve them in new schemas. See [Advisory baseline](schema-tooling.md#advisory-baseline) for how advisory reports and the CI gate handle them.
+The schema validator (`validation/` Go package, invoked via `go run ./cmd/validate-schemas`) enforces per-property constraints as design advisory rules (Rules 37–42). Resolve them in new schemas. See [Advisory baseline](schema-tooling.md#advisory-baseline) for how advisory reports and the baseline handle them.
 
 | Rule | What it checks |
 |---|---|
@@ -364,7 +364,7 @@ The annotation is self-documenting: the exemption lives with the schema property
 
 ## Operation and Parameter Documentation
 
-Alongside the per-property rules, the validator enforces two advisory documentation rules on operations and parameters. Like Rules 37-42 they are advisory by default and blocking under `--strict-consistency`.
+Alongside the per-property rules, the validator enforces two advisory documentation rules on operations and parameters. Like Rules 37-42 they are advisory by default and blocking under `--strict`.
 
 | Rule | What it checks |
 |---|---|

@@ -579,8 +579,8 @@ func TestCheckRule6ForAPI_DBBackedSnakeFails(t *testing.T) {
 		},
 	}
 
-	// --style-debt surfaces Rule 6 violations as advisory.
-	vs := checkRule6ForAPI("test.yml", doc, AuditOptions{StyleDebt: true})
+	// Rule 6 violations are advisory by default.
+	vs := checkRule6ForAPI("test.yml", doc, AuditOptions{})
 	if len(vs) != 1 {
 		t.Fatalf("expected 1 Rule 6 violation for user_id, got %d: %+v", len(vs), vs)
 	}
@@ -618,7 +618,7 @@ func TestCheckRule6ForAPI_DBBackedCamelPasses(t *testing.T) {
 		},
 	}
 
-	vs := checkRule6ForAPI("test.yml", doc, AuditOptions{StyleDebt: true})
+	vs := checkRule6ForAPI("test.yml", doc, AuditOptions{})
 	if len(vs) != 0 {
 		t.Errorf("expected no Rule 6 violations for camelCase DB-backed field, got %d: %+v", len(vs), vs)
 	}
@@ -648,7 +648,7 @@ func TestCheckRule6ForAPI_NonDBSnakeFails(t *testing.T) {
 		},
 	}
 
-	vs := checkRule6ForAPI("test.yml", doc, AuditOptions{StyleDebt: true})
+	vs := checkRule6ForAPI("test.yml", doc, AuditOptions{})
 	if len(vs) != 1 {
 		t.Fatalf("expected 1 Rule 6 violation for non-DB snake property, got %d: %+v", len(vs), vs)
 	}
@@ -683,7 +683,7 @@ func TestCheckRule6ForAPI_LegacyMirroredFieldAnnotated(t *testing.T) {
 		},
 	}
 
-	vs := checkRule6ForAPI("test.yml", doc, AuditOptions{StyleDebt: true})
+	vs := checkRule6ForAPI("test.yml", doc, AuditOptions{})
 	if len(vs) != 1 {
 		t.Fatalf("expected 1 Rule 6 violation for created_at, got %d: %+v", len(vs), vs)
 	}
@@ -771,7 +771,7 @@ func TestCheckRule6ForAPI_WalksCompositionAndItems(t *testing.T) {
 		},
 	}
 
-	vs := checkRule6ForAPI("test.yml", doc, AuditOptions{StyleDebt: true})
+	vs := checkRule6ForAPI("test.yml", doc, AuditOptions{})
 	seen := map[string]bool{}
 	for _, v := range vs {
 		if contains(v.Message, "nested_snake") {
@@ -817,9 +817,9 @@ func TestCheckRule6ForAPI_PropertyOrderDeterministic(t *testing.T) {
 	}
 
 	// Run many times; every run should produce identical output.
-	first := checkRule6ForAPI("test.yml", mk(), AuditOptions{StyleDebt: true})
+	first := checkRule6ForAPI("test.yml", mk(), AuditOptions{})
 	for i := 0; i < 10; i++ {
-		again := checkRule6ForAPI("test.yml", mk(), AuditOptions{StyleDebt: true})
+		again := checkRule6ForAPI("test.yml", mk(), AuditOptions{})
 		if len(first) != len(again) {
 			t.Fatalf("violation count changed between runs: %d vs %d", len(first), len(again))
 		}
@@ -828,6 +828,45 @@ func TestCheckRule6ForAPI_PropertyOrderDeterministic(t *testing.T) {
 				t.Errorf("violation order/content changed between runs at index %d:\n  a=%s\n  b=%s",
 					j, first[j].Message, again[j].Message)
 			}
+		}
+	}
+}
+
+func TestCheckRule33_StrictPromotesPaginationAdvisories(t *testing.T) {
+	doc := &openapi3.T{
+		Components: &openapi3.Components{
+			Schemas: openapi3.Schemas{
+				"LegacyPage": &openapi3.SchemaRef{
+					Value: &openapi3.Schema{
+						Type: &openapi3.Types{"object"},
+						Properties: openapi3.Schemas{
+							"page":        {Value: &openapi3.Schema{Type: &openapi3.Types{"integer"}}},
+							"page_size":   {Value: &openapi3.Schema{Type: &openapi3.Types{"integer"}}},
+							"total_count": {Value: &openapi3.Schema{Type: &openapi3.Types{"integer"}}},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	advisory := checkRule33("api.yml", doc, AuditOptions{})
+	if len(advisory) != 2 {
+		t.Fatalf("expected 2 Rule 33 advisories, got %d", len(advisory))
+	}
+	for _, v := range advisory {
+		if v.RuleNumber != 33 || v.Severity != SeverityAdvisory {
+			t.Errorf("expected Rule 33 SeverityAdvisory, got rule %d severity %v", v.RuleNumber, v.Severity)
+		}
+	}
+
+	strict := checkRule33("api.yml", doc, AuditOptions{Strict: true})
+	if len(strict) != 2 {
+		t.Fatalf("expected 2 Rule 33 blocking violations under strict, got %d", len(strict))
+	}
+	for _, v := range strict {
+		if v.RuleNumber != 33 || v.Severity != SeverityBlocking {
+			t.Errorf("expected Rule 33 SeverityBlocking under strict, got rule %d severity %v", v.RuleNumber, v.Severity)
 		}
 	}
 }
