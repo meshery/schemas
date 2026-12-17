@@ -90,7 +90,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -166,7 +166,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           description: >-
             Forbidden - the caller lacks the Create Content Item key. Nothing
@@ -221,7 +221,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -259,7 +259,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -304,7 +304,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -337,7 +337,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -392,7 +392,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -443,7 +443,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -550,6 +550,8 @@ components:
             $ref: "../../v1beta2/core/api.yml#/components/schemas/OrganizationSelectionRequiredError"
     OrganizationSelectionRequired:
       $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
     MeshkitError429:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
     500:

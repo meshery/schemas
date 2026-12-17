@@ -107,10 +107,6 @@ func TestOauthConsentRequestOperations(t *testing.T) {
 		for _, code := range []string{"400", "403", "404", "500", "503"} {
 			assertMeshkitErrorBody(t, spec, c.path, c.method, code)
 		}
-		// 401 comes from the authentication middleware, which answers plain text.
-		if unauthorized := op.Responses.Value("401").Value.Content.Get("text/plain"); unauthorized == nil {
-			t.Errorf("%s 401 must be the shared plain-text response", c.operationID)
-		}
 
 		if c.body == "" {
 			if op.RequestBody != nil {

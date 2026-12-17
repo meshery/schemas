@@ -85,15 +85,28 @@ badge-assignment and events-aggregate routes - references `MeshkitError400`, `Me
 `403` and `502` bodies of the four design operations - `refreshPatternFromSource`,
 `updatePatternSource`, `importGithubRepository` and `getGithubRepositoryBranches` - the `400`, `403`
 and `500` bodies of `createInvitation` and `updateInvitation` (plus `updateInvitation`'s `404`),
-the `400`, `404` and `500` bodies of `deleteInvitation`, the `400`, `401`, `404` and `500` bodies of
+the `400`, `404` and `500` bodies of `deleteInvitation`, the `400`, `404` and `500` bodies of
 `acceptInvitation`, and the `404` and `500` bodies of `getEventsAggregate` and
 `getEventSummaryByUser`, whose `404` is Cloud's Provider Admin refusal.
 Cloud's RTK clients JSON-parse error bodies, so a `text/plain` refusal surfaced as a
 `PARSING_ERROR`. The rest were new responses: the connection `409`, the `getEventsAggregate` `403`,
 the `deleteInvitation` `403`, the `assignBadges` `403` and `409`, and the MeshKit refusals of the new `v1beta3/github` operations.
-Every other error response, including the shared `401` that other operations still reference, keeps its plain-text body. `acceptInvitation` declares `MeshkitError401`; Meshery Cloud's echo authentication middleware still answers it as `{"message": ...}` until a planned Meshery Cloud change makes it send the MeshKit body. Descriptions
+Every other error response keeps its plain-text body. Descriptions
 name a MeshKit refusal by its meaning, never by its numeric `code`: codes
-are the emitting service's internal allocation and are renumbered. Two generator constraints shape these:
+are the emitting service's internal allocation and are renumbered.
+
+The `401` of a Meshery Cloud operation follows the server, not the construct. Cloud's
+authentication middleware answers a missing or refused sign-in with the MeshKit body, so an
+operation behind it references `MeshkitError401`. An operation keeps another `401` when Cloud
+answers it differently: a refused `X-Client-Key` (`{"message": ...}`, declared as
+`ClientKeyUnauthorized`), the native token exchange and token introspection protocol endpoints,
+operations that are readable without signing in, and operations Cloud registers no reachable route for.
+`validation/unauthorized_body_contract_test.go` lists those operations, each with its reason, and
+fails when any other Cloud operation declares a `401` without `MeshkitError401`. Meshery Server
+serves some of the same operations and answers their `401` as `{"error": ...}` or a MeshKit body,
+both of which the `MeshkitError` schema allows.
+
+Two generator constraints shape these `MeshkitError*` responses:
 
 - Every `$ref` to a `v1beta2/core` schema generates a Go reference into the unversioned
   `models/core` package, which is generated from `v1alpha1/core`. `MeshkitError` is therefore

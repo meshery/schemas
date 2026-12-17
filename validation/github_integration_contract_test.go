@@ -101,10 +101,10 @@ var githubIntegrationOperations = []githubIntegrationOperation{
 }
 
 // Meshery Cloud answers 400/403/404/409/500/502 from these routes as a MeshKit
-// JSON body; 401 keeps the shared core response.
+// JSON body. The 401 body is pinned for every Cloud operation at once, by
+// TestCloudOperationsDeclareTheUnauthorizedBodyCloudSends.
 var githubIntegrationErrorResponse = map[string]string{
 	"400": "#/components/responses/MeshkitError400",
-	"401": "#/components/responses/401",
 	"403": "#/components/responses/MeshkitError403",
 	"404": "#/components/responses/MeshkitError404",
 	"409": "#/components/responses/MeshkitError409",
@@ -162,6 +162,9 @@ func TestGithubIntegrationOperationsContract(t *testing.T) {
 				t.Errorf("%s responses = %v, want %v", op.operationID, got, op.responseCodes)
 			}
 			for _, code := range op.responseCodes {
+				if code == "401" {
+					continue
+				}
 				response := mustValue(responses, code)
 				if want, isError := githubIntegrationErrorResponse[code]; isError {
 					if ref, _ := mappingValue(response, "$ref"); ref != want {
@@ -170,9 +173,7 @@ func TestGithubIntegrationOperationsContract(t *testing.T) {
 					if _, err := lookupPath(doc, "components", "responses", strings.TrimPrefix(want, "#/components/responses/")); err != nil {
 						t.Errorf("%s %s response does not resolve: %v", op.operationID, code, err)
 					}
-					if code != "401" {
-						assertMeshkitErrorBody(t, spec, op.path, op.method, code)
-					}
+					assertMeshkitErrorBody(t, spec, op.path, op.method, code)
 					continue
 				}
 				_, hasContent := mappingValue(response, "content")
@@ -392,9 +393,6 @@ func TestInvitationAndEventsDeclareMeshkitErrorBodies(t *testing.T) {
 				t.Errorf("%s %s $ref = %v, want %q", op.operationID, code, ref, want)
 			}
 		}
-		if ref, _ := mappingValue(mustValue(responses, "401"), "$ref"); ref != "#/components/responses/401" {
-			t.Errorf("%s 401 $ref = %v, want the shared 401", op.operationID, ref)
-		}
 	}
 
 	invitationSpec := mustLoadAPISpec(t, invitationV1beta3Spec)
@@ -402,7 +400,7 @@ func TestInvitationAndEventsDeclareMeshkitErrorBodies(t *testing.T) {
 		assertMeshkitErrorBody(t, invitationSpec, "/api/organizations/invitations/{invitationId}", "delete", code)
 	}
 
-	// acceptInvitation answers its 400, 401, 404 and 500 as the shared MeshKit
+	// acceptInvitation answers its 400, 404 and 500 as the shared MeshKit
 	// responses.
 	accept := mustLookup(t, invitations, "paths", "/api/organizations/invitations/{invitationId}/accept", "post")
 	if got := mustValue(accept, "operationId"); got != "acceptInvitation" {
@@ -412,13 +410,13 @@ func TestInvitationAndEventsDeclareMeshkitErrorBodies(t *testing.T) {
 	if got := sortedMappingKeys(acceptResponses); !reflect.DeepEqual(got, []string{"200", "400", "401", "404", "500"}) {
 		t.Errorf("acceptInvitation responses = %v", got)
 	}
-	for _, code := range []string{"400", "401", "404", "500"} {
+	for _, code := range []string{"400", "404", "500"} {
 		want := "#/components/responses/MeshkitError" + code
 		if ref, _ := mappingValue(mustValue(acceptResponses, code), "$ref"); ref != want {
 			t.Errorf("acceptInvitation %s $ref = %v, want %q", code, ref, want)
 		}
 	}
-	for _, code := range []string{"400", "401", "404", "500"} {
+	for _, code := range []string{"400", "404", "500"} {
 		assertMeshkitErrorBody(t, invitationSpec, "/api/organizations/invitations/{invitationId}/accept", "post", code)
 	}
 
