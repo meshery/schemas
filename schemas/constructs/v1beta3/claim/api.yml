@@ -330,8 +330,6 @@ components:
   responses:
     400:
       $ref: "../../v1beta2/core/api.yml#/components/responses/400"
-    401:
-      $ref: "../../v1beta2/core/api.yml#/components/responses/401"
     403:
       $ref: "../../v1beta2/core/api.yml#/components/responses/403"
     404:

@@ -419,8 +419,6 @@ components:
   responses:
     400:
       $ref: "../core/api.yml#/components/responses/400"
-    401:
-      $ref: "../core/api.yml#/components/responses/401"
     403:
       description: Caller lacks the permission key required for this organization
       content:

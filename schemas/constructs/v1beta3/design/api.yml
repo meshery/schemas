@@ -160,7 +160,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/MesheryPattern"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "500":

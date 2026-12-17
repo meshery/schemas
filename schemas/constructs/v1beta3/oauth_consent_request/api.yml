@@ -249,8 +249,6 @@ components:
       bearerFormat: JWT
 
   responses:
-    401:
-      $ref: "../../v1beta2/core/api.yml#/components/responses/401"
     MeshkitError400:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError400"
     MeshkitError401:

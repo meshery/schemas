@@ -97,14 +97,17 @@ are the emitting service's internal allocation and are renumbered.
 
 The `401` of a Meshery Cloud operation follows the server, not the construct. Cloud's
 authentication middleware answers a missing or refused sign-in with the MeshKit body, so an
-operation behind it references `MeshkitError401`. An operation keeps another `401` when Cloud
+operation behind it references `MeshkitError401`. So does an operation that anyone may call but
+that refuses an anonymous read of a private resource with the same body (`getPattern`, `getFilter`,
+`getFilterFile`). An operation keeps another `401` when Cloud
 answers it differently: a refused `X-Client-Key` (`{"message": ...}`, declared as
 `ClientKeyUnauthorized`), the native token exchange and token introspection protocol endpoints,
-operations that are readable without signing in, and operations Cloud registers no reachable route for.
+operations Cloud never refuses for lack of a sign-in, and operations Cloud registers no reachable route for.
 `validation/unauthorized_body_contract_test.go` lists those operations, each with its reason, and
 fails when any other Cloud operation declares a `401` without `MeshkitError401`. Meshery Server
-serves some of the same operations and answers their `401` as `{"error": ...}` or a MeshKit body,
-both of which the `MeshkitError` schema allows.
+serves some of the same operations. It answers their `401` as `{"error": ...}` or a MeshKit body,
+both of which the `MeshkitError` schema allows, except that its authentication middleware sends a
+`401` with no body when the session's provider is not the enforced one.
 
 Two generator constraints shape these `MeshkitError*` responses:
 

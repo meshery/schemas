@@ -7,6 +7,7 @@ import httpx
 
 from ... import errors
 from ...client import AuthenticatedClient, Client
+from ...models.delete_key_response_401 import DeleteKeyResponse401
 from ...types import Response
 
 
@@ -26,7 +27,7 @@ def _get_kwargs(
 
 def _parse_response(
     *, client: AuthenticatedClient | Client, response: httpx.Response
-) -> Any | str | None:
+) -> Any | DeleteKeyResponse401 | str | None:
     if response.status_code == 204:
         response_204 = cast(Any, None)
         return response_204
@@ -36,7 +37,8 @@ def _parse_response(
         return response_400
 
     if response.status_code == 401:
-        response_401 = response.text
+        response_401 = DeleteKeyResponse401.from_dict(response.json())
+
         return response_401
 
     if response.status_code == 404:
@@ -55,7 +57,7 @@ def _parse_response(
 
 def _build_response(
     *, client: AuthenticatedClient | Client, response: httpx.Response
-) -> Response[Any | str]:
+) -> Response[Any | DeleteKeyResponse401 | str]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -68,7 +70,7 @@ def sync_detailed(
     key_id: UUID,
     *,
     client: AuthenticatedClient | Client,
-) -> Response[Any | str]:
+) -> Response[Any | DeleteKeyResponse401 | str]:
     """Delete key
 
     Args:
@@ -80,7 +82,7 @@ def sync_detailed(
         httpx.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Any | str]
+        Response[Any | DeleteKeyResponse401 | str]
     """
 
     kwargs = _get_kwargs(
@@ -98,7 +100,7 @@ def sync(
     key_id: UUID,
     *,
     client: AuthenticatedClient | Client,
-) -> Any | str | None:
+) -> Any | DeleteKeyResponse401 | str | None:
     """Delete key
 
     Args:
@@ -110,7 +112,7 @@ def sync(
         httpx.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Any | str
+        Any | DeleteKeyResponse401 | str
     """
 
     return sync_detailed(
@@ -123,7 +125,7 @@ async def asyncio_detailed(
     key_id: UUID,
     *,
     client: AuthenticatedClient | Client,
-) -> Response[Any | str]:
+) -> Response[Any | DeleteKeyResponse401 | str]:
     """Delete key
 
     Args:
@@ -135,7 +137,7 @@ async def asyncio_detailed(
         httpx.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Any | str]
+        Response[Any | DeleteKeyResponse401 | str]
     """
 
     kwargs = _get_kwargs(
@@ -151,7 +153,7 @@ async def asyncio(
     key_id: UUID,
     *,
     client: AuthenticatedClient | Client,
-) -> Any | str | None:
+) -> Any | DeleteKeyResponse401 | str | None:
     """Delete key
 
     Args:
@@ -163,7 +165,7 @@ async def asyncio(
         httpx.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Any | str
+        Any | DeleteKeyResponse401 | str
     """
 
     return (

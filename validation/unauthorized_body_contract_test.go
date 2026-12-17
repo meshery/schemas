@@ -20,19 +20,16 @@ var cloudUnauthorizedExceptions = map[string]string{
 	"exchangeNativeAuthorizationCode": "{code, message}",
 	"introspectToken":                 "plain text",
 
-	// Readable without signing in, so the middleware never refuses them.
+	// Answered without signing in, and never refused for the lack of it.
 	"getAcademyContent":        "public",
 	"getAcademyCurricula":      "public",
 	"getAvailableBadges":       "public",
 	"getCatalogContentClasses": "public",
 	"getCertificateById":       "public",
-	"getFilter":                "public",
-	"getFilterFile":            "public",
 	"getMeshModelModels":       "public",
 	"getOrg":                   "public",
 	"getOrgByDomain":           "public",
 	"getOrgPreferences":        "public",
-	"getPattern":               "public",
 	"getUserProfileById":       "public",
 	"getUsers":                 "public",
 

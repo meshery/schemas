@@ -126,8 +126,6 @@ components:
       $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError429
     400:
       $ref: ../../v1beta2/core/api.yml#/components/responses/400
-    401:
-      $ref: ../../v1beta2/core/api.yml#/components/responses/401
     500:
       $ref: ../../v1beta2/core/api.yml#/components/responses/500
   securitySchemes:
