@@ -83,9 +83,9 @@ events-aggregate routes - references `MeshkitError400`, `MeshkitError403`, `Mesh
 `403` and `502` bodies of the four design operations - `refreshPatternFromSource`,
 `updatePatternSource`, `importGithubRepository` and `getGithubRepositoryBranches` - the `400`, `403`
 and `500` bodies of `createInvitation` and `updateInvitation` (plus `updateInvitation`'s `404`),
-the `500` body of `deleteInvitation`, the `400`, `404` and `500` bodies of `acceptInvitation`, and
-the `404` and `500` bodies of
-`getEventsAggregate` and `getEventSummaryByUser`, whose `404` is Cloud's Provider Admin refusal.
+the `400`, `404` and `500` bodies of `deleteInvitation`, the `400`, `404` and `500` bodies of
+`acceptInvitation`, and the `404` and `500` bodies of `getEventsAggregate` and
+`getEventSummaryByUser`, whose `404` is Cloud's Provider Admin refusal.
 Cloud's RTK clients JSON-parse error bodies, so a `text/plain` refusal surfaced as a
 `PARSING_ERROR`. The rest were new responses: the connection `409`, the `getEventsAggregate` `403`,
 the `deleteInvitation` `403`, and the MeshKit refusals of the new `v1beta3/github` operations.

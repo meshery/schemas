@@ -379,7 +379,7 @@ func TestInvitationAndEventsDeclareMeshkitErrorBodies(t *testing.T) {
 	}{
 		{"/api/organizations/invitations", "post", "createInvitation", []string{"400", "403", "500"}},
 		{"/api/organizations/invitations/{invitationId}", "put", "updateInvitation", []string{"400", "403", "404", "500"}},
-		{"/api/organizations/invitations/{invitationId}", "delete", "deleteInvitation", []string{"403", "500"}},
+		{"/api/organizations/invitations/{invitationId}", "delete", "deleteInvitation", []string{"400", "403", "404", "500"}},
 	} {
 		operation := mustLookup(t, invitations, "paths", op.path, op.method)
 		if got := mustValue(operation, "operationId"); got != op.operationID {
@@ -398,7 +398,7 @@ func TestInvitationAndEventsDeclareMeshkitErrorBodies(t *testing.T) {
 	}
 
 	invitationSpec := mustLoadAPISpec(t, invitationV1beta3Spec)
-	for _, code := range []string{"403", "500"} {
+	for _, code := range []string{"400", "403", "404", "500"} {
 		assertMeshkitErrorBody(t, invitationSpec, "/api/organizations/invitations/{invitationId}", "delete", code)
 	}
 

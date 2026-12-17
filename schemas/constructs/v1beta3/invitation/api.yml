@@ -54,13 +54,13 @@ paths:
         '204':
           description: Invitation deleted
         '400':
-          $ref: '#/components/responses/400'
+          $ref: '#/components/responses/MeshkitError400'
         '401':
           $ref: '#/components/responses/401'
         '403':
           $ref: '#/components/responses/MeshkitError403'
         '404':
-          $ref: '#/components/responses/404'
+          $ref: '#/components/responses/MeshkitError404'
         '500':
           $ref: '#/components/responses/MeshkitError500'
     put:
