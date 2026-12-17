@@ -126,8 +126,8 @@ type InvitationPayload struct {
 	// Name Name of the invitation.
 	Name string `json:"name" yaml:"name"`
 
-	// OrgID ID of the organization to which the user is invited.
-	OrgID uuid.UUID `db:"org_id" json:"orgId" yaml:"orgId"`
+	// OrgID ID of the organization to which the user is invited. Optional; omit it. The server takes the organization from the caller's selected organization, never from this property, and refuses a value that differs from it with a 400. When the caller has all organizations selected, updateInvitation uses the invitation's own organization instead.
+	OrgID *uuid.UUID `db:"org_id" json:"orgId,omitempty" yaml:"orgId,omitempty"`
 
 	// Owner A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	Owner *core.Uuid `db:"owner" json:"owner,omitempty" yaml:"owner,omitempty"`

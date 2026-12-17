@@ -416,9 +416,9 @@ export interface components {
             emails?: string[];
             /**
              * Format: uuid
-             * @description ID of the organization to which the user is invited.
+             * @description ID of the organization to which the user is invited. Optional; omit it. The server takes the organization from the caller's selected organization, never from this property, and refuses a value that differs from it with a 400. When the caller has all organizations selected, updateInvitation uses the invitation's own organization instead.
              */
-            orgId: string;
+            orgId?: string;
             /**
              * Format: date-time
              * @description Timestamp when the invitation expires, if applicable.
@@ -969,9 +969,9 @@ export interface operations {
                     emails?: string[];
                     /**
                      * Format: uuid
-                     * @description ID of the organization to which the user is invited.
+                     * @description ID of the organization to which the user is invited. Optional; omit it. The server takes the organization from the caller's selected organization, never from this property, and refuses a value that differs from it with a 400. When the caller has all organizations selected, updateInvitation uses the invitation's own organization instead.
                      */
-                    orgId: string;
+                    orgId?: string;
                     /**
                      * Format: date-time
                      * @description Timestamp when the invitation expires, if applicable.
@@ -1663,9 +1663,9 @@ export interface operations {
                     emails?: string[];
                     /**
                      * Format: uuid
-                     * @description ID of the organization to which the user is invited.
+                     * @description ID of the organization to which the user is invited. Optional; omit it. The server takes the organization from the caller's selected organization, never from this property, and refuses a value that differs from it with a 400. When the caller has all organizations selected, updateInvitation uses the invitation's own organization instead.
                      */
-                    orgId: string;
+                    orgId?: string;
                     /**
                      * Format: date-time
                      * @description Timestamp when the invitation expires, if applicable.

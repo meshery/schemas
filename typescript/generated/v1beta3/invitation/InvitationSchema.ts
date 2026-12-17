@@ -868,7 +868,6 @@ const InvitationSchema: Record<string, unknown> = {
                 "description": "Payload for creating or updating an invitation.",
                 "required": [
                   "name",
-                  "orgId",
                   "status"
                 ],
                 "properties": {
@@ -935,11 +934,11 @@ const InvitationSchema: Record<string, unknown> = {
                   "orgId": {
                     "type": "string",
                     "format": "uuid",
-                    "description": "ID of the organization to which the user is invited.",
+                    "description": "ID of the organization to which the user is invited. Optional; omit it. The server takes the organization from the caller's selected organization, never from this property, and refuses a value that differs from it with a 400. When the caller has all organizations selected, updateInvitation uses the invitation's own organization instead.",
                     "x-go-name": "OrgID",
                     "x-oapi-codegen-extra-tags": {
                       "db": "org_id",
-                      "json": "orgId"
+                      "json": "orgId,omitempty"
                     },
                     "maxLength": 500
                   },
@@ -2145,7 +2144,6 @@ const InvitationSchema: Record<string, unknown> = {
                 "description": "Payload for creating or updating an invitation.",
                 "required": [
                   "name",
-                  "orgId",
                   "status"
                 ],
                 "properties": {
@@ -2212,11 +2210,11 @@ const InvitationSchema: Record<string, unknown> = {
                   "orgId": {
                     "type": "string",
                     "format": "uuid",
-                    "description": "ID of the organization to which the user is invited.",
+                    "description": "ID of the organization to which the user is invited. Optional; omit it. The server takes the organization from the caller's selected organization, never from this property, and refuses a value that differs from it with a 400. When the caller has all organizations selected, updateInvitation uses the invitation's own organization instead.",
                     "x-go-name": "OrgID",
                     "x-oapi-codegen-extra-tags": {
                       "db": "org_id",
-                      "json": "orgId"
+                      "json": "orgId,omitempty"
                     },
                     "maxLength": 500
                   },
@@ -5779,7 +5777,6 @@ const InvitationSchema: Record<string, unknown> = {
         "description": "Payload for creating or updating an invitation.",
         "required": [
           "name",
-          "orgId",
           "status"
         ],
         "properties": {
@@ -5846,11 +5843,11 @@ const InvitationSchema: Record<string, unknown> = {
           "orgId": {
             "type": "string",
             "format": "uuid",
-            "description": "ID of the organization to which the user is invited.",
+            "description": "ID of the organization to which the user is invited. Optional; omit it. The server takes the organization from the caller's selected organization, never from this property, and refuses a value that differs from it with a 400. When the caller has all organizations selected, updateInvitation uses the invitation's own organization instead.",
             "x-go-name": "OrgID",
             "x-oapi-codegen-extra-tags": {
               "db": "org_id",
-              "json": "orgId"
+              "json": "orgId,omitempty"
             },
             "maxLength": 500
           },
