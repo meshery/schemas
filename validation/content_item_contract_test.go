@@ -176,6 +176,13 @@ func TestContentItemThreadFields(t *testing.T) {
 	if got := mustLookup(t, doc, "components", "schemas", "ContentItemPayload", "properties", "threadIndex", "minimum"); got != 1 {
 		t.Errorf("ContentItemPayload.threadIndex minimum = %v, want 1", got)
 	}
+	// Cloud stores it in a 32-bit integer column, so both schemas stop there.
+	if got := mustLookup(t, entity, "properties", "threadIndex", "maximum"); got != 2147483647 {
+		t.Errorf("ContentItem.threadIndex maximum = %v, want 2147483647", got)
+	}
+	if got := mustLookup(t, doc, "components", "schemas", "ContentItemPayload", "properties", "threadIndex", "maximum"); got != 2147483647 {
+		t.Errorf("ContentItemPayload.threadIndex maximum = %v, want 2147483647", got)
+	}
 
 	schemas := mustLookup(t, doc, "components", "schemas")
 	codes := anyStrings(mustLookup(t, schemas, "ContentItemInsertConflict", "properties", "code", "enum"))
@@ -379,6 +386,7 @@ func TestContentItemPayloadExamples(t *testing.T) {
 		{"data that is not an object", map[string]any{"profile": profile, "data": "post this"}, true},
 		{"a thread position of 0", with("threadIndex", 0), true},
 		{"a thread position as text", with("threadIndex", "1"), true},
+		{"a thread position past a 32-bit integer", with("threadIndex", 2147483648), true},
 		{"rules of engagement", with("rulesOfEngagement", map[string]any{"preset": "cautious"}), true},
 		{"approved at the top level", with("approved", true), true},
 		{"an unknown field", with("foo", "bar"), true},

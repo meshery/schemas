@@ -839,8 +839,10 @@ components:
           description: |
             Position of the item in its thread, the root counting as 0.
             Required exactly when `threadId` is given. Read on insert; on
-            update it must be omitted or equal the stored value.
+            update it must be omitted or equal the stored value. At most
+            2147483647, the largest value a 32-bit integer column holds.
           minimum: 1
+          maximum: 2147483647
         mediaAssetIds:
           type: array
           uniqueItems: true
