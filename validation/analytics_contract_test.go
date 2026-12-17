@@ -463,3 +463,47 @@ func TestRunAggregateTemplates(t *testing.T) {
 		}
 	}
 }
+
+// getActivityResult's bounds (limit, since, until) are optional, additive and
+// change nothing when absent: no default, the existing parameters and the
+// response untouched.
+func TestActivityResultBounds(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), "schemas/constructs/v1beta3/activity_result/api.yml"))
+	op := mustLookup(t, doc, "paths", "/api/analytics/activity-results/{contentItemId}", "get")
+	want := []string{
+		"#/components/parameters/contentItemId", "#/components/parameters/profile", "#/components/parameters/platform",
+		"#/components/parameters/limit", "#/components/parameters/since", "#/components/parameters/until",
+		"#/components/parameters/currentOrgId",
+	}
+	if got := paramRefs(t, op); !reflect.DeepEqual(got, want) {
+		t.Errorf("parameters = %v, want %v", got, want)
+	}
+	params := mustLookup(t, doc, "components", "parameters")
+	for _, name := range []string{"limit", "since", "until"} {
+		p := mustLookup(t, params, name)
+		if mustValue(p, "in") != "query" || mustValue(p, "required") != false {
+			t.Errorf("%s must be an optional query parameter", name)
+		}
+		if _, has := mappingValue(mustLookup(t, p, "schema"), "default"); has {
+			t.Errorf("%s must have no default: absent means the result before it existed", name)
+		}
+	}
+	limit := mustLookup(t, params, "limit", "schema")
+	if mustValue(limit, "type") != "integer" || fmt.Sprint(mustValue(limit, "minimum")) != "1" || fmt.Sprint(mustValue(limit, "maximum")) != "500" {
+		t.Errorf("limit schema = %v, want an integer from 1 to 500", limit)
+	}
+	for _, name := range []string{"since", "until"} {
+		if got := mustLookup(t, params, name, "schema", "format"); got != "date-time" {
+			t.Errorf("%s format = %v, want date-time", name, got)
+		}
+	}
+	if ref := mustLookup(t, op, "responses", "200", "content", "application/json", "schema", "$ref"); ref != "#/components/schemas/ActivityResult" {
+		t.Errorf("200 schema = %v, want ActivityResult unchanged", ref)
+	}
+	desc := fmt.Sprint(mustValue(op, "description"))
+	for _, rule := range []string{"same bytes", "`since` after `until`", "not a UUID"} {
+		if !strings.Contains(strings.Join(strings.Fields(desc), " "), rule) {
+			t.Errorf("description must state %q", rule)
+		}
+	}
+}

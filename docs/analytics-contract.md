@@ -148,6 +148,17 @@ reading at least 7 days after it. Only run records that match the item
 contribute. Anything not collected says so with `collected` false and a
 `reason`. `ActivityResult.contentItemId` names the item.
 
+Three optional parameters bound the work and the answer; without them the
+result is the one the operation answered before they existed. `limit` (1 to
+500, no default) answers the first that many entries in the usual order
+(profile, then platform); the response shape does not change, and a result
+with exactly `limit` entries may have been cut (`profile` reads any one
+entry). `since` and `until` (RFC 3339, inclusive, `since` after `until` is
+`400`) narrow the join on top of its own windows: a run record joins only
+when its `ts` is within them, and a reception or follower reading only when
+its `readingDate` is within their UTC days. A fact outside the range reads as
+not collected, never as zero; the item's recorded outcome always counts.
+
 The key is View Ledger Entries (`analytics:read`) for the whole join, the
 content item and the run records included. This is intended: the result is
 about one item of the organization's own queue, and the run facts it shows
@@ -192,7 +203,9 @@ page is a contract a consumer cannot call. Cloud is to:
   the analytics reads, View Events for `listRuns`, View Plans for the summary.
   `listLedgerEntries` and `getLedgerEntry` check View Ledger Entries as well.
 - Port the activity result join from the posting client and share fixtures
-  with it.
+  with it. Apply `limit` to the profiles before the join runs, so entries
+  past it are never assembled, and push `since` and `until` into the run
+  record and ledger reads as SQL bounds.
 - Compute the run summary and run kinds in SQL over the same deduplicated
   records `listRuns` reads (`GROUP BY` over the metadata fields), never by
   reading the rows into the server.
@@ -206,6 +219,7 @@ page is a contract a consumer cannot call. Cloud is to:
   responses and page shape, the shared cursor parameters, the ledger wording
   of the metric constructs, the `listRuns` organization-scope rule, the summary
   platforms, the run summary and run kinds parameters, bounds and templates,
+  the `getActivityResult` bounds (optional, no default, response unchanged),
   and a valid and several invalid example bodies for each new response.
 - `validation/record_value_constructs_test.go`: payload and entity agree, the
   templates use null for nullable figures, and net figures accept negatives.
