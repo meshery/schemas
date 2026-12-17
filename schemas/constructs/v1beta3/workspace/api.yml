@@ -405,6 +405,8 @@ paths:
           $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
+        "403":
+          $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -587,6 +589,8 @@ paths:
           $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
+        "403":
+          $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
         "404":
           $ref: "#/components/responses/404"
         "500":

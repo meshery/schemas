@@ -96,6 +96,8 @@ paths:
           $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
+        "403":
+          $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
         "500":
           $ref: "#/components/responses/500"
 
@@ -180,6 +182,8 @@ paths:
           $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
+        "403":
+          $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -362,7 +366,7 @@ components:
           description: |
             Requested visibility scope. The server may downgrade a
             requested `published` value to `private` for callers that
-            do not own the filter.
+            do not own the filter. `public` is view-only.
         catalogData:
           $ref: ../../v1beta2/catalog/api.yml#/components/schemas/CatalogData
           description: Catalog metadata to attach when publishing.

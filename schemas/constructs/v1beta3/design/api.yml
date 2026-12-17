@@ -108,6 +108,8 @@ paths:
           $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
         "500":
           $ref: "#/components/responses/500"
 
@@ -272,6 +274,8 @@ paths:
           $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -835,30 +839,63 @@ paths:
         - designs
       summary: Share a resource
       operationId: handleResourceShare
+      description: >-
+        Grants access to the actors listed in grantAccess, revokes access
+        from the actors listed in revokeAccess, and optionally notifies
+        the affected actors. Both lists are carried on a single request so
+        a caller can grant and revoke in the same call. An actor is a user
+        or a team, and a grant lets that user, or every member of that team,
+        edit the resource. Visibility never grants editing: public is
+        view-only.
+
+
+        Sharing takes edit access to the resource and the share permission
+        for its type. On a design whose editorsCanShare setting is false,
+        only the owner or a provider administrator may share it.
+
+
+        This one operation spans multiple resource types (design, filter,
+        view), chosen at call time by resourceType, so the generated RTK
+        Query client cannot auto-invalidate the affected resource's list
+        cache the way a single-resource-type operation would: RTK Query
+        cache tags are static per operation, derived from this operation's
+        own OpenAPI tag, not from a runtime path parameter. A caller of the
+        generated mutation must invalidate or refetch the relevant resource
+        list itself after a successful share.
       parameters:
         - name: resourceType
           in: path
           required: true
+          description: Kind of resource being shared - pattern (a design), filter or view.
           schema:
             type: string
         - name: resourceId
           in: path
           required: true
+          description: ID of the resource being shared.
           schema:
             type: string
       requestBody:
         $ref: "#/components/requestBodies/resourceSharePayload"
       responses:
         "200":
-          description: Resource access mapping
+          description: >-
+            The access records this request granted and revoked. Null when the
+            request changed no record.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ResourceAccessMapping"
+                type: array
+                nullable: true
+                items:
+                  $ref: "#/components/schemas/ResourceAccessMapping"
+                  x-go-type: ResourceAccessMapping
         "400":
           $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -911,9 +948,12 @@ paths:
       description: |
         Shares a design (pattern), view, or filter with a list of email
         addresses. When `share` is true, the content's visibility is flipped to
-        public and an invitation email is sent to each recipient. When `share`
-        is false, visibility is reverted to private. Only the owner of the
-        content may change its sharing mode.
+        public, which lets anyone with the link view it and nobody else edit
+        it, and an invitation email is sent to each recipient. When `share`
+        is false, visibility is reverted to private. Changing the sharing
+        mode takes edit access and the share permission; on a design whose
+        editorsCanShare setting is false, only the owner or a provider
+        administrator may change it.
       requestBody:
         $ref: "#/components/requestBodies/contentSharePayload"
       responses:
@@ -924,7 +964,7 @@ paths:
         "401":
           $ref: "#/components/responses/401"
         "403":
-          description: Caller is not the owner of the content.
+          description: Caller may not change how this content is shared.
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -1113,10 +1153,11 @@ components:
         visibility:
           type: string
           description: >
-            Visibility scope of the design — controls whether non-owners
-            may read or list it. `private` is owner-only, `public` is
-            readable by anyone in the org, and `published` is visible in
-            the catalog.
+            Who may view the design. `private` is limited to its owner,
+            provider administrators and the people and teams it is shared
+            with. `public` lets anyone with the link view it, and is
+            view-only: it never lets anyone edit. `published` is listed in
+            the catalog. Editing is reported by canEdit.
           enum:
             - private
             - public
@@ -1125,6 +1166,31 @@ components:
           maxLength: 32
           x-oapi-codegen-extra-tags:
             db: visibility
+        canEdit:
+          type: boolean
+          readOnly: true
+          description: >
+            Server-computed: whether the caller may change this design -
+            true for its owner, a provider administrator, and a person or
+            team member named by a live access record, whatever the
+            visibility. Never accepted from clients. Absent when the server
+            does not report it.
+          x-oapi-codegen-extra-tags:
+            db: "-"
+            json: "canEdit,omitempty"
+        canShare:
+          type: boolean
+          readOnly: true
+          description: >
+            Server-computed, on single-design reads only: whether the caller
+            may share this design and change its visibility. Takes edit
+            access and the share permission, and, when the design's
+            editorsCanShare setting is false, being its owner or a provider
+            administrator. Never accepted from clients. Absent on lists and
+            when the server does not report it.
+          x-oapi-codegen-extra-tags:
+            db: "-"
+            json: "canShare,omitempty"
         designType:
           type: string
           description: >
@@ -1320,7 +1386,9 @@ components:
           maxLength: 16777216
         visibility:
           type: string
-          description: Visibility scope of the design.
+          description: >
+            Who may view the design - private, public (anyone with the link,
+            view-only) or published (listed in the catalog).
           enum:
             - private
             - public
@@ -1913,9 +1981,166 @@ components:
           maxLength: 5000
       additionalProperties: true
 
+    ResourceAccessActorType:
+      type: string
+      description: >-
+        Kind of actor a resource is shared with - a single user, or a team,
+        whose members share the access.
+      enum:
+        - user
+        - team
+      x-enum-varnames:
+        - ResourceAccessActorTypeUser
+        - ResourceAccessActorTypeTeam
+
+    Actor:
+      type: object
+      additionalProperties: false
+      description: One grant or revoke target in a ResourceAccessMappingPayload.
+      required:
+        - actorId
+        - actorType
+      properties:
+        actorId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: Identifier of the user or team, as actorType says.
+          x-go-name: ActorId
+          x-oapi-codegen-extra-tags:
+            json: "actorId"
+        actorType:
+          $ref: "#/components/schemas/ResourceAccessActorType"
+          description: Whether actorId names a user or a team.
+          x-go-type: ResourceAccessActorType
+          x-go-name: ActorType
+          x-oapi-codegen-extra-tags:
+            json: "actorType"
+
+    ResourceAccessMappingPayload:
+      type: object
+      additionalProperties: false
+      description: >-
+        Request body for POST /api/resource/{resourceType}/share/{resourceId}.
+        Send both lists, empty when there is nothing to grant or revoke, and
+        notifyUsers. The server drops a key it does not know without an
+        error, so a misspelled key reports success and changes nothing.
+      required:
+        - grantAccess
+        - revokeAccess
+        - notifyUsers
+      properties:
+        grantAccess:
+          type: array
+          description: Actors to grant access to. May be empty.
+          items:
+            $ref: "#/components/schemas/Actor"
+          x-go-name: GrantAccess
+          x-oapi-codegen-extra-tags:
+            json: "grantAccess"
+        revokeAccess:
+          type: array
+          description: Actors to revoke access from. May be empty.
+          items:
+            $ref: "#/components/schemas/Actor"
+          x-go-name: RevokeAccess
+          x-oapi-codegen-extra-tags:
+            json: "revokeAccess"
+        notifyUsers:
+          type: boolean
+          description: Whether to notify the affected actors of the change.
+          x-go-name: NotifyUsers
+          x-oapi-codegen-extra-tags:
+            json: "notifyUsers"
+        editorsCanShare:
+          type: boolean
+          description: >-
+            Sets the design's editorsCanShare setting; omit to leave it as
+            stored. Designs only, and only the owner or a provider
+            administrator may send it. A server refuses the whole request
+            with 400 when the resource is not a design, and with 403 when the
+            caller is anyone else. The answer lists access records only, so
+            read the design to confirm the stored value.
+          x-go-name: EditorsCanShare
+          x-oapi-codegen-extra-tags:
+            json: "editorsCanShare,omitempty"
+
     ResourceAccessMapping:
       type: object
-      additionalProperties: true
+      additionalProperties: false
+      description: >-
+        One access record - the grant of a resource to a user or team. A
+        revoked record is kept, with deletedAt set.
+      required:
+        - id
+        - actorId
+        - actorType
+        - resourceId
+        - resourceType
+        - owner
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: Record ID.
+          x-go-name: ID
+        actorId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: User or team the record names.
+          x-go-name: ActorId
+          x-oapi-codegen-extra-tags:
+            db: actor_id
+            json: "actorId"
+        actorType:
+          $ref: "#/components/schemas/ResourceAccessActorType"
+          description: Whether actorId names a user or a team.
+          x-go-type: ResourceAccessActorType
+          x-oapi-codegen-extra-tags:
+            db: actor_type
+            json: "actorType"
+        resourceId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: Shared resource.
+          x-go-name: ResourceId
+          x-oapi-codegen-extra-tags:
+            db: resource_id
+            json: "resourceId"
+        resourceType:
+          type: string
+          description: Kind of the shared resource - pattern (a design), filter or view.
+          maxLength: 255
+          x-oapi-codegen-extra-tags:
+            db: resource_type
+            json: "resourceType"
+        owner:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: Owner of the shared resource.
+          x-oapi-codegen-extra-tags:
+            db: owner
+            json: "owner"
+        createdAt:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Time"
+          description: When the record was created.
+          x-oapi-codegen-extra-tags:
+            db: created_at
+            json: "createdAt"
+        updatedAt:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Time"
+          description: When the record was last changed.
+          x-oapi-codegen-extra-tags:
+            db: updated_at
+            json: "updatedAt"
+        deletedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When access was revoked. Null or absent while the grant is live.
+          x-go-type: meshcore.NullTime
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/core
+            name: meshcore
+          x-oapi-codegen-extra-tags:
+            db: deleted_at
+            json: "deletedAt,omitempty"
 
     ResourceAccessActorsResponse:
       type: object
@@ -1962,8 +2187,8 @@ components:
         share:
           type: boolean
           description: |
-            When true, flip visibility to public and send invitation emails to
-            the recipients. When false, revert visibility to private.
+            When true, flip visibility to public (view-only) and send
+            invitation emails to the recipients. When false, revert visibility to private.
 
   requestBodies:
     catalogContentPayload:
@@ -1978,8 +2203,7 @@ components:
       content:
         application/json:
           schema:
-            type: object
-            additionalProperties: true
+            $ref: "#/components/schemas/ResourceAccessMappingPayload"
     contentSharePayload:
       description: Body for sharing a design, filter, or view with recipients by email.
       required: true
