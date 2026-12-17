@@ -436,7 +436,8 @@ compared with the stored value. They are the fields the fingerprint covers:
 
 **Bookkeeping fields.** These never make a write a content edit: `approvalPolicy`
 (a change to it alone is handled in its own section below), `expectedFingerprint`
-(a precondition, not stored), `id` (ignored on update) and the result and
+(a precondition, not stored), `id` (ignored on update), the
+[thread fields](#threads) (fixed at insert) and the result and
 record keys `date_promoted`, `promotion_link` and `extra["Approved by"]`
 ([Result and record keys](#result-and-record-keys-are-not-an-ai-apps-to-write)),
 except a write that empties a `date_promoted` that was set, which puts the
