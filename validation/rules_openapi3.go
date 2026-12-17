@@ -276,22 +276,20 @@ func checkRule52(filePath string, rawDoc map[string]any, _ *openapi3.T, opts Aud
 //
 // Graph nodes are schema-component subschemas identified by their full JSON
 // Pointer path relative to the component root (e.g. "Foo", "Foo/properties/bar").
-// A ref such as #/components/schemas/B/properties/leaf therefore creates an edge
-// to the node "B/properties/leaf" — the leaf subschema — rather than collapsing
-// to the enclosing component "B". This prevents false-positive cycles: a terminal
-// leaf subschema has no outgoing refs, so it cannot participate in a cycle even
-// when its enclosing component references back to the source.
+// A ref such as #/components/schemas/B/properties/leaf targets the leaf
+// subschema node "B/properties/leaf", not the enclosing component "B", so a
+// terminal leaf subschema (which has no outgoing refs) cannot participate in
+// a cycle and cannot produce false-positive cycles.
 //
-// Only components.schemas entries are graph nodes. Non-schema component kinds
-// (parameters, requestBodies, responses, headers) and inline path/operation
-// schemas are usages of named schemas, not named cycle participants, so they are
-// not walked as graph sources. This keeps same-named parameter/schema components
-// from being conflated and keeps path-level inline schemas from producing
-// spurious edges.
+// Every schema node aggregates all $ref targets found within its subtree as
+// its outgoing edges, so a ref to a component reaches all of that component's
+// nested refs (preserving genuine cycles), while terminal nested subschemas
+// remain dead ends.
 //
-// External refs and non-schema refs are ignored. $defs entries are walked with
-// the parent schema as source (they are definitions within the parent, not
-// standalone nodes).
+// Only components.schemas entries are graph nodes; other component kinds and
+// inline path/operation schemas are not cycle participants. External refs and
+// non-schema refs are ignored. $defs entries share their parent's path.
+// Traversed nodes are visited in sorted order for deterministic diagnostics.
 func extractComponentSchemaRefs(rawDoc map[string]any) map[string][]string {
 	refs := make(map[string]map[string]bool) // dedup edges
 
@@ -304,9 +302,8 @@ func extractComponentSchemaRefs(rawDoc map[string]any) map[string][]string {
 				if !ok || compMap == nil {
 					continue
 				}
-				// compName is the raw YAML map key; ref targets are decoded
-				// per RFC 6901, so a YAML key "A/B" matches a ref "A~1B".
-				walkSchemaSubtree(compMap, compName, refs)
+				// Walk a child schema and collect its references.
+				_ = walkSchemaSubtree(compMap, compName, refs)
 			}
 		}
 	}
@@ -334,56 +331,64 @@ func addEdge(refs map[string]map[string]bool, source, target string) {
 }
 
 // walkSchemaSubtree recursively walks a schema map (from raw YAML), recording
-// every $ref string as an edge attributed to sourceComponent (the enclosing
-// component schema). All refs found anywhere within a component's subtree are
-// attributed to that component, so a ref to a bare component (e.g. A->B)
-// correctly reaches that component's outgoing refs (e.g. B->A), preserving
-// genuine multi-node cycles.
+// every $ref string as a graph edge attributed to the schema node at `path`.
 //
-// The edge target preserves the full JSON Pointer path from the ref string:
-// a ref to #/components/schemas/B/properties/leaf targets the leaf subschema
-// node "B/properties/leaf", not the enclosing component "B". A terminal leaf
-// subschema has no outgoing edges, so it cannot participate in a cycle — this
-// eliminates false-positive cycles where a terminal subschema reference was
-// collapsed to its enclosing component.
+// Every $ref found anywhere within this node's subtree is recorded as an
+// outgoing edge from `path` to the ref's target. Ancestors aggregate subtree
+// targets as their own outgoing edges, so referencing a schema transitively
+// reaches all targets nested within it.
 //
-// nodePath-style tracking is intentionally not used for attribution: source is
-// always the component, which keeps cycle detection at the right granularity
-// while the target carries the subschema identity.
-func walkSchemaSubtree(schemaMap map[string]any, sourceComponent string, refs map[string]map[string]bool) {
+// The returned slice lists the local ref targets found in this subtree.
+// JSON Pointer escape sequences (~0 → ~, ~1 → /) are decoded per RFC 6901 so
+// a YAML key "A/B" matches a ref "A~1B".
+func walkSchemaSubtree(schemaMap map[string]any, path string, refs map[string]map[string]bool) []string {
 	if schemaMap == nil {
-		return
+		return nil
 	}
 
-	// Check if this sub-schema is itself a $ref. kin-openapi discards $ref
-	// siblings, so record the edge and do not recurse.
+	// A $ref subschema discards its siblings under kin-openapi; record the edge
+	// and do not recurse.
 	if refStr, _ := schemaMap["$ref"].(string); refStr != "" {
 		if target, isLocal := refTargetFromRefString(refStr); isLocal {
-			addEdge(refs, sourceComponent, target)
+			addEdge(refs, path, target)
+			return []string{target}
 		}
-		return
+		return nil
+	}
+
+	var targets []string
+
+	// collectSubtree walks a named subschema and merges its targets into targets.
+	collectSubtree := func(key string, sub map[string]any) {
+		if sub == nil {
+			return
+		}
+		subPath := path + "/" + key
+		for _, t := range walkSchemaSubtree(sub, subPath, refs) {
+			targets = append(targets, t)
+		}
 	}
 
 	// Properties map.
 	if props, _ := schemaMap["properties"].(map[string]any); props != nil {
-		for _, propVal := range props {
+		for propName, propVal := range props {
 			if propMap, ok := propVal.(map[string]any); ok {
-				walkSchemaSubtree(propMap, sourceComponent, refs)
+				collectSubtree("properties/"+propName, propMap)
 			}
 		}
 	}
 
 	// Items.
 	if items, _ := schemaMap["items"].(map[string]any); items != nil {
-		walkSchemaSubtree(items, sourceComponent, refs)
+		collectSubtree("items", items)
 	}
 
 	// allOf / anyOf / oneOf / prefixItems slices.
 	for _, key := range []string{"allOf", "anyOf", "oneOf", "prefixItems"} {
 		if arr, _ := schemaMap[key].([]any); arr != nil {
-			for _, item := range arr {
+			for i, item := range arr {
 				if itemMap, ok := item.(map[string]any); ok {
-					walkSchemaSubtree(itemMap, sourceComponent, refs)
+					collectSubtree(fmt.Sprintf("%s[%d]", key, i), itemMap)
 				}
 			}
 		}
@@ -392,58 +397,64 @@ func walkSchemaSubtree(schemaMap map[string]any, sourceComponent string, refs ma
 	// not / contains / propertyNames / if / then / else.
 	for _, key := range []string{"not", "contains", "propertyNames", "if", "then", "else"} {
 		if sub, _ := schemaMap[key].(map[string]any); sub != nil {
-			walkSchemaSubtree(sub, sourceComponent, refs)
+			collectSubtree(key, sub)
 		}
 	}
 
 	// additionalProperties (BoolSchema: boolean or schema object). Only a map
 	// (schema object) is traversed; a boolean terminal is not.
 	if ap, _ := schemaMap["additionalProperties"].(map[string]any); ap != nil {
-		walkSchemaSubtree(ap, sourceComponent, refs)
+		collectSubtree("additionalProperties", ap)
 	}
 
 	// unevaluatedProperties / unevaluatedItems (BoolSchema: boolean or schema
 	// object). Only a map is traversed; a boolean terminal is not.
 	if up, _ := schemaMap["unevaluatedProperties"].(map[string]any); up != nil {
-		walkSchemaSubtree(up, sourceComponent, refs)
+		collectSubtree("unevaluatedProperties", up)
 	}
 	if ui, _ := schemaMap["unevaluatedItems"].(map[string]any); ui != nil {
-		walkSchemaSubtree(ui, sourceComponent, refs)
+		collectSubtree("unevaluatedItems", ui)
 	}
 
 	// patternProperties map.
 	if pp, _ := schemaMap["patternProperties"].(map[string]any); pp != nil {
-		for _, ppVal := range pp {
+		for ppName, ppVal := range pp {
 			if ppMap, ok := ppVal.(map[string]any); ok {
-				walkSchemaSubtree(ppMap, sourceComponent, refs)
+				collectSubtree("patternProperties/"+ppName, ppMap)
 			}
 		}
 	}
 
 	// dependentSchemas map.
 	if ds, _ := schemaMap["dependentSchemas"].(map[string]any); ds != nil {
-		for _, dsVal := range ds {
+		for dsName, dsVal := range ds {
 			if dsMap, ok := dsVal.(map[string]any); ok {
-				walkSchemaSubtree(dsMap, sourceComponent, refs)
+				collectSubtree("dependentSchemas/"+dsName, dsMap)
 			}
 		}
 	}
 
-	// $defs map (OpenAPI 3.1). Walk with the parent schema as source so ref
-	// attribution retains correct identity — $defs entries are not standalone
-	// schemas, they're definitions within the parent schema.
+	// $defs map (OpenAPI 3.1). Share the parent's path; $defs entries are not
+	// standalone nodes.
 	if defs, _ := schemaMap["$defs"].(map[string]any); defs != nil {
 		for _, defVal := range defs {
 			if defMap, ok := defVal.(map[string]any); ok {
-				walkSchemaSubtree(defMap, sourceComponent, refs)
+				collectSubtree("", defMap)
 			}
 		}
 	}
 
 	// contentSchema.
 	if cs, _ := schemaMap["contentSchema"].(map[string]any); cs != nil {
-		walkSchemaSubtree(cs, sourceComponent, refs)
+		collectSubtree("contentSchema", cs)
 	}
+
+	// Aggregate: this node reaches every target found in its subtree.
+	for _, t := range targets {
+		addEdge(refs, path, t)
+	}
+
+	return targets
 }
 
 // refTargetFromRefString parses a $ref string and returns the referenced local

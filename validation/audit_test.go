@@ -2084,6 +2084,62 @@ components:
 	}
 }
 
+// TestRule52_NestedSubschemaCycle checks cycles through nested schemas.
+func TestRule52_NestedSubschemaCycle(t *testing.T) {
+	root := t.TempDir()
+	apiPath := filepath.Join(root, "schemas", "constructs", "v1beta1", "nested-cycle", "api.yml")
+	if err := os.MkdirAll(filepath.Dir(apiPath), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	content := `openapi: "3.0.0"
+info:
+  title: Nested Subschema Cycle
+  version: "1.0.0"
+paths: {}
+components:
+  schemas:
+    A:
+      type: object
+      properties:
+        child:
+          $ref: "#/components/schemas/B/properties/leaf"
+    B:
+      type: object
+      properties:
+        leaf:
+          type: object
+          properties:
+            next:
+              $ref: "#/components/schemas/C"
+        other:
+          type: string
+    C:
+      $ref: "#/components/schemas/A"
+`
+	if err := os.WriteFile(apiPath, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", apiPath, err)
+	}
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	relPath := relativeToRoot(apiPath, root)
+
+	// A -> B/properties/leaf -> C -> A is a genuine cycle.
+	var rule52Advisory bool
+	for _, v := range result.Advisory {
+		if v.File == relPath && v.RuleNumber == 52 && v.Severity == SeverityAdvisory {
+			rule52Advisory = true
+			if !strings.Contains(v.Message, "A") ||
+				!strings.Contains(v.Message, "B/properties/leaf") ||
+				!strings.Contains(v.Message, "C") {
+				t.Errorf("Rule 52 advisory message should reference A, B/properties/leaf, and C: %q", v.Message)
+			}
+		}
+	}
+	if !rule52Advisory {
+		t.Errorf("expected advisory Rule 52 for nested-subschema cycle, got advisory violations: %+v", result.Advisory)
+	}
+}
+
 // TestRule52_DeterministicCycleDiagnostics verifies that equivalent graphs
 // produce stable cycle diagnostics regardless of insertion order. The graph
 // roots and neighbors are sorted, so varying the YAML map order yields
