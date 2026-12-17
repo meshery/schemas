@@ -128,12 +128,7 @@ paths:
               $ref: "#/components/schemas/BadgeAssignmentPayload"
       responses:
         "200":
-          description: Badge assignment result
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: true
+          description: The user's badges match the request. No body.
         "400":
           $ref: "#/components/responses/400"
         "401":
