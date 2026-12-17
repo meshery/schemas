@@ -183,7 +183,7 @@ paths:
         Thread fields are checked against the organization's live content
         items in the same transaction as the insert, and a violation is
         refused with a 400: `threadId` must name a live item of the
-        organization that is not itself part of a thread; `replyToId`
+        organization that has no `threadId` of its own; `replyToId`
         requires `threadId` and must name that root or a live item of the
         same thread; `threadIndex` is required exactly when `threadId` is
         given and must exceed the position of the item `replyToId` names
