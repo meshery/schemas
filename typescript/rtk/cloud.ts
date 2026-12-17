@@ -1932,6 +1932,15 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["GitHub_github"],
       }),
+      getGithubAppInstallation: build.query<GetGithubAppInstallationApiResponse, GetGithubAppInstallationApiArg>({
+        query: (queryArg) => ({
+          url: `/api/integrations/github/app`,
+          params: {
+            returnTo: queryArg?.returnTo,
+          },
+        }),
+        providesTags: ["GitHub_github"],
+      }),
       startGithubAuthorization: build.query<StartGithubAuthorizationApiResponse, StartGithubAuthorizationApiArg>({
         query: (queryArg) => ({
           url: `/api/integrations/github/authorize`,
@@ -23058,7 +23067,25 @@ export type GetGithubAppStatusApiResponse = unknown;
 export type GetGithubAppStatusApiArg = void;
 export type GetGithubInstallationRepositoriesApiResponse =
   /** status 200 One page of the installation's repositories. */ {
-    [key: string]: any;
+    /** Number of repositories the installation can access, across all pages. */
+    totalCount: number;
+    /** The repositories on this page. */
+    repositories: {
+      /** GitHub's repository id. */
+      id: number;
+      /** Repository name, without its owner. */
+      name: string;
+      /** Repository as `<owner>/<repo>`. */
+      fullName: string;
+      /** Whether the repository is private. */
+      private: boolean;
+      /** The repository's default branch. */
+      defaultBranch: string;
+      /** URL of the repository on GitHub. */
+      htmlUrl?: string;
+      /** Login of the account that owns the repository. */
+      ownerLogin?: string;
+    }[];
   };
 export type GetGithubInstallationRepositoriesApiArg = {
   /** GitHub App installation id; must be one of the caller's verified installations. */
@@ -23141,6 +23168,16 @@ export type InstallGithubWorkflowApiArg = {
     repositories: string[];
   };
 };
+export type GetGithubAppInstallationApiResponse = /** status 200 The installation URL and the App's slug. */ {
+  /** `https://github.com/apps/<appSlug>/installations/new`, carrying the issued single-use `state` as a query parameter. */
+  installUrl: string;
+  /** The GitHub App's slug. */
+  appSlug: string;
+};
+export type GetGithubAppInstallationApiArg = {
+  /** Relative path on the calling Meshery Server to return to after the install completes. Validated by Meshery Cloud; see `getGithubAppInstallation`. */
+  returnTo?: string;
+};
 export type StartGithubAuthorizationApiResponse = unknown;
 export type StartGithubAuthorizationApiArg = {
   /** `install` sends the browser to the GitHub App's installation page; `authorize` sends it to GitHub's user-authorization page for the App. */
@@ -23148,7 +23185,7 @@ export type StartGithubAuthorizationApiArg = {
 };
 export type GithubAppCallbackApiResponse = unknown;
 export type GithubAppCallbackApiArg = {
-  /** The single-use state `startGithubAuthorization` issued. */
+  /** The single-use state `startGithubAuthorization` or `getGithubAppInstallation` issued. */
   state: string;
   /** GitHub's one-time authorization code. */
   code?: string;
@@ -31430,6 +31467,8 @@ export const {
   useLazyScanGithubRepositoryQuery,
   useVerifyGithubRepositoryWorkflowMutation,
   useInstallGithubWorkflowMutation,
+  useGetGithubAppInstallationQuery,
+  useLazyGetGithubAppInstallationQuery,
   useStartGithubAuthorizationQuery,
   useLazyStartGithubAuthorizationQuery,
   useGithubAppCallbackQuery,

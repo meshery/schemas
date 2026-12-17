@@ -34,6 +34,15 @@ const (
 	GithubSetupActionUpdate  GithubSetupAction = "update"
 )
 
+// GithubAppInstallation Where a client sends the browser to install or reconfigure the GitHub App.
+type GithubAppInstallation struct {
+	// AppSlug The GitHub App's slug.
+	AppSlug string `json:"appSlug" yaml:"appSlug"`
+
+	// InstallUrl `https://github.com/apps/<appSlug>/installations/new`, carrying the issued single-use `state` as a query parameter.
+	InstallUrl string `json:"installUrl" yaml:"installUrl"`
+}
+
 // GithubConnectionMetadata Metadata of a `kind: github` connection, as Meshery Cloud writes it. `installations`, `installationId` and `installationsVerifiedAt` are server-written: a connection edit can neither set nor erase them (see `updateConnection`).
 type GithubConnectionMetadata struct {
 	// InstallationId The installation the connection wizard opens on; always one of `installations`.
@@ -64,8 +73,38 @@ type GithubInstallation struct {
 // GithubInstallationAccountType Type of the account the App is installed on, as GitHub names it.
 type GithubInstallationAccountType string
 
-// GithubInstallationRepositoryPage One page of GitHub's `GET /installation/repositories` answer, passed through as GitHub returns it (`total_count`, `repositories`).
-type GithubInstallationRepositoryPage map[string]interface{}
+// GithubRepository One repository an installation can access.
+type GithubRepository struct {
+	// DefaultBranch The repository's default branch.
+	DefaultBranch string `json:"defaultBranch" yaml:"defaultBranch"`
+
+	// FullName Repository as `<owner>/<repo>`.
+	FullName string `json:"fullName" yaml:"fullName"`
+
+	// HtmlUrl URL of the repository on GitHub.
+	HtmlUrl *string `json:"htmlUrl,omitempty" yaml:"htmlUrl,omitempty"`
+
+	// Id GitHub's repository id.
+	ID int64 `json:"id" yaml:"id"`
+
+	// Name Repository name, without its owner.
+	Name string `json:"name" yaml:"name"`
+
+	// OwnerLogin Login of the account that owns the repository.
+	OwnerLogin *string `json:"ownerLogin,omitempty" yaml:"ownerLogin,omitempty"`
+
+	// Private Whether the repository is private.
+	Private bool `json:"private" yaml:"private"`
+}
+
+// GithubRepositoryPage One page of the repositories a GitHub App installation can access, projected from GitHub's `GET /installation/repositories` answer to the fields clients need.
+type GithubRepositoryPage struct {
+	// Repositories The repositories on this page.
+	Repositories []GithubRepository `json:"repositories" yaml:"repositories"`
+
+	// TotalCount Number of repositories the installation can access, across all pages.
+	TotalCount int `json:"totalCount" yaml:"totalCount"`
+}
 
 // GithubRepositoryTree One page of a repository's file tree.
 type GithubRepositoryTree = []GithubRepositoryTreeItem
@@ -157,6 +196,9 @@ type RepositoryName = string
 // RepositoryRef defines model for repositoryRef.
 type RepositoryRef = string
 
+// ReturnTo defines model for returnTo.
+type ReturnTo = string
+
 // State defines model for state.
 type State = string
 
@@ -177,3 +219,6 @@ type CoreMeshkitError500 = core.MeshkitError
 
 // CoreMeshkitError502 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError502 = core.MeshkitError
+
+// MeshkitError503 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type MeshkitError503 = core.MeshkitError
