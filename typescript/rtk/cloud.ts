@@ -1734,7 +1734,14 @@ const injectedRtkApi = api
         providesTags: ["Events_events"],
       }),
       createEvent: build.mutation<CreateEventApiResponse, CreateEventApiArg>({
-        query: (queryArg) => ({ url: `/api/events`, method: "POST", body: queryArg.body }),
+        query: (queryArg) => ({
+          url: `/api/events`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
         invalidatesTags: ["Events_events"],
       }),
       getEvents: build.query<GetEventsApiResponse, GetEventsApiArg>({
@@ -1924,6 +1931,15 @@ const injectedRtkApi = api
           },
         }),
         invalidatesTags: ["GitHub_github"],
+      }),
+      getGithubAppInstallation: build.query<GetGithubAppInstallationApiResponse, GetGithubAppInstallationApiArg>({
+        query: (queryArg) => ({
+          url: `/api/integrations/github/app`,
+          params: {
+            returnTo: queryArg?.returnTo,
+          },
+        }),
+        providesTags: ["GitHub_github"],
       }),
       startGithubAuthorization: build.query<StartGithubAuthorizationApiResponse, StartGithubAuthorizationApiArg>({
         query: (queryArg) => ({
@@ -22120,7 +22136,7 @@ export type GetEventsAggregateApiArg = {
   cumulative?: boolean;
 };
 export type CreateEventApiResponse =
-  /** status 200 The event the create resolved to. When no new event was recorded, that is the one already recorded under this caller's `idempotencyKey` (`replayed`, unchanged) or, for a call that identifies a user, the open event of this `correlationKey` with the occurrence counted (`incremented`), or that event closed by the payload's `resolvedAt`, with its `severity` and `description` replaced by the payload's when the payload carries them (an omitted field keeps the stored value) and its `lastSeenAt` brought forward (`resolved`). A call that identifies no user records a new event instead, with the correlation fields stored exactly as sent. A server MAY also answer a legacy create, one carrying neither `correlationKey` nor `idempotencyKey`, with 200 and `Event-Disposition: created`, returning the event it just recorded, for compatibility with released Meshery Servers that treat any non-200 answer as failure. Clients accept any 2xx and read `Event-Disposition` rather than the status code to tell created from replayed.
+  /** status 200 The event the create resolved to. When no new event was recorded, that is the one already recorded under this caller's `idempotencyKey` (`replayed`, unchanged) or, for a call that identifies a user, the open event of this `correlationKey` with the occurrence counted (`incremented`), or that event closed by the payload's `resolvedAt`, with its `severity` and `description` replaced by the payload's when the payload carries them (an omitted field keeps the stored value) and its `lastSeenAt` brought forward (`resolved`). A call that identifies no user records a new event instead, with the correlation fields stored exactly as sent. A server MAY also answer a legacy create, one carrying neither `correlationKey` nor `idempotencyKey`, with 200 and `Event-Disposition: created`, returning the event it just recorded, for compatibility with released Meshery Servers that treat any non-200 answer as failure. Clients accept any 2xx and read `Event-Disposition` rather than the status code to tell created from replayed. A server MAY answer a public special token call with 200 and no body, whichever keys it carries; that call then cannot read back the organization its event was stored in.
      */
     | {
         /** Event ID. */
@@ -22262,6 +22278,8 @@ export type CreateEventApiResponse =
         parentId?: string;
       };
 export type CreateEventApiArg = {
+  /** Organization the created event is stored in, by ID (a UUID), for a signed-in caller who is a live member of it. A header naming an organization the caller is not in is not refused and gives no organization; an empty or malformed value counts as no header. A holder of View All Organizations may name any organization. `all` is accepted only from that holder on the canonical host, and then stores the event in the organization its own fields resolve to, even over the caller's selection. The public special token's requests ignore the header. The full order is in docs/event-organization-contract.md. This create never answers 404 or 409 over the organization, so a mistyped or stale ID is detectable only in the returned `organizationId`, which a signed-in caller's create answers. A public special token call may get no body (see the create's 200 response), so it cannot read it back. */
+  "X-Current-Orgid"?: string;
   body: {
     /** UUID of the user associated with the event. */
     owner?: string;
@@ -23049,7 +23067,25 @@ export type GetGithubAppStatusApiResponse = unknown;
 export type GetGithubAppStatusApiArg = void;
 export type GetGithubInstallationRepositoriesApiResponse =
   /** status 200 One page of the installation's repositories. */ {
-    [key: string]: any;
+    /** Number of repositories the installation can access, across all pages. */
+    totalCount: number;
+    /** The repositories on this page. */
+    repositories: {
+      /** GitHub's repository id. */
+      id: number;
+      /** Repository name, without its owner. */
+      name: string;
+      /** Repository as `<owner>/<repo>`. */
+      fullName: string;
+      /** Whether the repository is private. */
+      private: boolean;
+      /** The repository's default branch. */
+      defaultBranch: string;
+      /** URL of the repository on GitHub. */
+      htmlUrl?: string;
+      /** Login of the account that owns the repository. */
+      ownerLogin?: string;
+    }[];
   };
 export type GetGithubInstallationRepositoriesApiArg = {
   /** GitHub App installation id; must be one of the caller's verified installations. */
@@ -23132,6 +23168,16 @@ export type InstallGithubWorkflowApiArg = {
     repositories: string[];
   };
 };
+export type GetGithubAppInstallationApiResponse = /** status 200 The installation URL and the App's slug. */ {
+  /** `https://github.com/apps/<appSlug>/installations/new`, carrying the issued single-use `state` as a query parameter. */
+  installUrl: string;
+  /** The GitHub App's slug. */
+  appSlug: string;
+};
+export type GetGithubAppInstallationApiArg = {
+  /** Relative path on the calling Meshery Server to return to after the install completes. Validated by Meshery Cloud; see `getGithubAppInstallation`. */
+  returnTo?: string;
+};
 export type StartGithubAuthorizationApiResponse = unknown;
 export type StartGithubAuthorizationApiArg = {
   /** `install` sends the browser to the GitHub App's installation page; `authorize` sends it to GitHub's user-authorization page for the App. */
@@ -23139,7 +23185,7 @@ export type StartGithubAuthorizationApiArg = {
 };
 export type GithubAppCallbackApiResponse = unknown;
 export type GithubAppCallbackApiArg = {
-  /** The single-use state `startGithubAuthorization` issued. */
+  /** The single-use state `startGithubAuthorization` or `getGithubAppInstallation` issued. */
   state: string;
   /** GitHub's one-time authorization code. */
   code?: string;
@@ -23253,8 +23299,8 @@ export type UpdateInvitationApiArg = {
     description?: string;
     /** Email addresses or patterns this invitation is valid for. Optional; omitting it or sending an empty list means any email address may accept the invitation. */
     emails?: string[];
-    /** ID of the organization to which the user is invited. */
-    orgId: string;
+    /** ID of the organization to which the user is invited. Optional; omit it. The server takes the organization from the caller's selected organization, never from this property, and refuses a value that differs from it with a 400. When the caller has all organizations selected, updateInvitation uses the invitation's own organization instead. */
+    orgId?: string;
     /** Timestamp when the invitation expires, if applicable. */
     expiresAt?: string;
     /** Quota for the invitation; limits the number of users that can accept it. */
@@ -23388,8 +23434,8 @@ export type CreateInvitationApiArg = {
     description?: string;
     /** Email addresses or patterns this invitation is valid for. Optional; omitting it or sending an empty list means any email address may accept the invitation. */
     emails?: string[];
-    /** ID of the organization to which the user is invited. */
-    orgId: string;
+    /** ID of the organization to which the user is invited. Optional; omit it. The server takes the organization from the caller's selected organization, never from this property, and refuses a value that differs from it with a 400. When the caller has all organizations selected, updateInvitation uses the invitation's own organization instead. */
+    orgId?: string;
     /** Timestamp when the invitation expires, if applicable. */
     expiresAt?: string;
     /** Quota for the invitation; limits the number of users that can accept it. */
@@ -31421,6 +31467,8 @@ export const {
   useLazyScanGithubRepositoryQuery,
   useVerifyGithubRepositoryWorkflowMutation,
   useInstallGithubWorkflowMutation,
+  useGetGithubAppInstallationQuery,
+  useLazyGetGithubAppInstallationQuery,
   useStartGithubAuthorizationQuery,
   useLazyStartGithubAuthorizationQuery,
   useGithubAppCallbackQuery,

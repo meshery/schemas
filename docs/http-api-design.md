@@ -74,19 +74,23 @@ same `text/plain` body and a description that names its conflict.
 
 Those shared responses declare a `text/plain` body. An operation whose server answers its refusals
 as a MeshKit JSON error body - `{error, code, severity, probableCause, suggestedRemediation}`, as
-Meshery Cloud does from its GitHub integration, invitation-write, invitation-acceptance and
-events-aggregate routes - references `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`,
+Meshery Cloud does from its GitHub integration, invitation-write, invitation-acceptance,
+badge-assignment and events-aggregate routes - references `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`,
 `MeshkitError500` or `MeshkitError502` instead, which carry the `MeshkitError` schema as
 `application/json`. The four design operations that reach GitHub use `MeshkitError403` and
 `MeshkitError502` for those two refusals, and `registerConnection`/`updateConnection` use
-`MeshkitError409`. Three existing contracts changed when these were introduced: the `403` and `502`
-bodies of the four design operations - `refreshPatternFromSource`, `updatePatternSource`,
-`importGithubRepository` and `getGithubRepositoryBranches` - the `400`, `403` and `500` bodies
-of `createInvitation` and `updateInvitation` (plus `updateInvitation`'s `404`), and the `400`,
-`404` and `500` bodies of `acceptInvitation` moved from `text/plain` to the MeshKit JSON
-error body. The rest were new responses: the connection `409`, the `getEventsAggregate` `403`, and
-the MeshKit refusals of the new `v1beta3/github` operations. Every other error response, including the
-shared `401`, keeps its plain-text body. Descriptions name a MeshKit refusal by its meaning, never by its numeric `code`: codes
+`MeshkitError409`. `assignBadges` uses `MeshkitError403` and `MeshkitError409`. Existing contracts moved from `text/plain` or no declared body to the MeshKit JSON error body: the
+`403` and `502` bodies of the four design operations - `refreshPatternFromSource`,
+`updatePatternSource`, `importGithubRepository` and `getGithubRepositoryBranches` - the `400`, `403`
+and `500` bodies of `createInvitation` and `updateInvitation` (plus `updateInvitation`'s `404`),
+the `400`, `404` and `500` bodies of `deleteInvitation`, the `400`, `401`, `404` and `500` bodies of
+`acceptInvitation`, and the `404` and `500` bodies of `getEventsAggregate` and
+`getEventSummaryByUser`, whose `404` is Cloud's Provider Admin refusal.
+Cloud's RTK clients JSON-parse error bodies, so a `text/plain` refusal surfaced as a
+`PARSING_ERROR`. The rest were new responses: the connection `409`, the `getEventsAggregate` `403`,
+the `deleteInvitation` `403`, the `assignBadges` `403` and `409`, and the MeshKit refusals of the new `v1beta3/github` operations.
+Every other error response, including the shared `401` that other operations still reference, keeps its plain-text body. `acceptInvitation` declares `MeshkitError401`; Meshery Cloud's echo authentication middleware still answers it as `{"message": ...}` until a planned Meshery Cloud change makes it send the MeshKit body. Descriptions
+name a MeshKit refusal by its meaning, never by its numeric `code`: codes
 are the emitting service's internal allocation and are renumbered. Two generator constraints shape these:
 
 - Every `$ref` to a `v1beta2/core` schema generates a Go reference into the unversioned
@@ -191,8 +195,8 @@ its accept and reject decisions `oauthConsentDecisions`, apart from the read's
 read would only answer `404` (see [the contract](oauth-consent-request-contract.md)).
 
 The GitHub integration operations that touch no design - the connection status, an installation's
-repositories, a repository's file tree, the Kanvas workflow check and install, and the two browser
-navigations of the authorization trip - are declared in their own `v1beta3/github` construct, so
+repositories, a repository's file tree, the Kanvas workflow check and install, the JSON install-start
+(`getGithubAppInstallation`) and the two browser navigations of the authorization trip - are declared in their own `v1beta3/github` construct, so
 they share the `GitHub_github` tag: a workflow install refetches the status, repository and tree
 reads, and no design write refetches any of them. `validation/github_integration_contract_test.go`
 pins them.
@@ -264,12 +268,26 @@ authorize the App, which the server stores on the caller's GitHub connection
   whether the App is not installed on the repository's account or is installed there for someone
   else, so no route reveals where the App is installed. A distinct `403`, whose MeshKit
   error says the connection must be re-authorized, means the connection predates verification.
-- The authorization trip starts at `startGithubAuthorization` (`GET
-  /api/integrations/github/authorize?flow=install|authorize`), which issues a single-use state the
-  callback (`githubAppCallback`) must present; the UI never links to GitHub directly. Both are
+- The authorization trip starts at `startGithubAuthorization` or, for JSON clients, `getGithubAppInstallation`, which each issue a single-use state the callback
+  (`githubAppCallback`) must present (`GET /api/integrations/github/authorize?flow=install|authorize`
+  for the former); the UI never links to GitHub directly. The authorize and callback operations are
   browser navigations answering `302`, not data calls. The callback's `installation_id` and
   `setup_action` query parameters keep GitHub's names, the one deliberate exception to camelCase
   query parameters in the construct.
+- Clients that cannot follow a browser redirect, such as Kanvas calling through Meshery Server's
+  extension proxy, start the install with `getGithubAppInstallation` (`GET
+  /api/integrations/github/app`), which returns `{installUrl, appSlug}` as JSON and answers `503`
+  when no GitHub App is configured. Its optional `returnTo` (a relative path, at most 2048
+  characters) is stored with the single-use state; a successful `githubAppCallback` redirects to it
+  on a Meshery Server origin Cloud already trusts for the caller, and Cloud refuses an absolute,
+  protocol-relative or backslash path with `400`. Without it the callback lands in Cloud's wizard,
+  and a popup client polls `getConnections` (`kind=github`) instead. The state is single-use and
+  expires, so a client requests a new URL for each install attempt and never reuses a cached one;
+  the answer is `Cache-Control: no-store`, and `502` means GitHub could not be reached while `503`
+  means no App is configured.
+- `getGithubInstallationRepositories` returns the camelCase `GithubRepositoryPage` (`totalCount`,
+  `repositories[]` of `id`, `name`, `fullName`, `private`, `defaultBranch`, `htmlUrl`,
+  `ownerLogin`), not GitHub's snake_case answer; Cloud projects it.
 - `registerConnection` and `updateConnection` refuse with a `409` MeshKit error a write
   that would give a connection the GitHub App connection's identity (name `GitHub App`, sub_type
   `git`), and an edit of that connection cannot set or erase its server-written installation keys.

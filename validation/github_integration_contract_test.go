@@ -47,7 +47,7 @@ var githubIntegrationOperations = []githubIntegrationOperation{
 		path:          "/api/integrations/github",
 		method:        "get",
 		operationID:   "getGithubInstallationRepositories",
-		successSchema: "#/components/schemas/GithubInstallationRepositoryPage",
+		successSchema: "#/components/schemas/GithubRepositoryPage",
 		responseCodes: []string{"200", "400", "401", "403", "500", "502"},
 		params:        []string{"installationIdQuery", "page"},
 	},
@@ -77,6 +77,14 @@ var githubIntegrationOperations = []githubIntegrationOperation{
 		params:        []string{"ignoredInstallationId"},
 	},
 	{
+		path:          "/api/integrations/github/app",
+		method:        "get",
+		operationID:   "getGithubAppInstallation",
+		successSchema: "#/components/schemas/GithubAppInstallation",
+		responseCodes: []string{"200", "400", "401", "500", "502", "503"},
+		params:        []string{"returnTo"},
+	},
+	{
 		path:          "/api/integrations/github/authorize",
 		method:        "get",
 		operationID:   "startGithubAuthorization",
@@ -102,6 +110,7 @@ var githubIntegrationErrorResponse = map[string]string{
 	"409": "#/components/responses/MeshkitError409",
 	"500": "#/components/responses/MeshkitError500",
 	"502": "#/components/responses/MeshkitError502",
+	"503": "#/components/responses/MeshkitError503",
 }
 
 func TestGithubIntegrationOperationsContract(t *testing.T) {
@@ -192,6 +201,7 @@ func TestGithubIntegrationParameters(t *testing.T) {
 		{"repositoryRef", "ref", "query"},
 		{"owner", "owner", "path"},
 		{"repo", "repo", "path"},
+		{"returnTo", "returnTo", "query"},
 		{"flow", "flow", "query"},
 		{"state", "state", "query"},
 		{"code", "code", "query"},
@@ -280,6 +290,25 @@ func TestGithubIntegrationSchemas(t *testing.T) {
 		t.Errorf("GithubRepositoryTreeItem properties = %v", got)
 	}
 
+	// Source: the Kanvas wizard contract (option a) - Cloud projects GitHub's
+	// snake_case repository list to camelCase, so no GitHub field names leak.
+	page := mustValue(schemas, "GithubRepositoryPage")
+	if got := sequenceStrings(mustValue(page, "required")); !reflect.DeepEqual(got, []string{"totalCount", "repositories"}) {
+		t.Errorf("GithubRepositoryPage required = %v, want [totalCount repositories]", got)
+	}
+	if got := mustLookup(t, page, "properties", "repositories", "items", "$ref"); got != "#/components/schemas/GithubRepository" {
+		t.Errorf("GithubRepositoryPage.repositories items = %v, want GithubRepository", got)
+	}
+	if got := sortedMappingKeys(mustLookup(t, schemas, "GithubRepository", "properties")); !reflect.DeepEqual(got, []string{"defaultBranch", "fullName", "htmlUrl", "id", "name", "ownerLogin", "private"}) {
+		t.Errorf("GithubRepository properties = %v", got)
+	}
+	if got := sequenceStrings(mustLookup(t, schemas, "GithubAppInstallation", "required")); !reflect.DeepEqual(got, []string{"installUrl", "appSlug"}) {
+		t.Errorf("GithubAppInstallation required = %v, want [installUrl appSlug]", got)
+	}
+	if got := mustLookup(t, doc, "components", "parameters", "returnTo", "schema", "maxLength"); got != 2048 {
+		t.Errorf("returnTo maxLength = %v, want 2048", got)
+	}
+
 	metadata := mustValue(schemas, "GithubConnectionMetadata")
 	if got := sortedMappingKeys(mustValue(metadata, "properties")); !reflect.DeepEqual(got, []string{"installationId", "installations", "installationsVerifiedAt", "snapshotPaths"}) {
 		t.Errorf("GithubConnectionMetadata properties = %v", got)
@@ -350,6 +379,7 @@ func TestInvitationAndEventsDeclareMeshkitErrorBodies(t *testing.T) {
 	}{
 		{"/api/organizations/invitations", "post", "createInvitation", []string{"400", "403", "500"}},
 		{"/api/organizations/invitations/{invitationId}", "put", "updateInvitation", []string{"400", "403", "404", "500"}},
+		{"/api/organizations/invitations/{invitationId}", "delete", "deleteInvitation", []string{"400", "403", "404", "500"}},
 	} {
 		operation := mustLookup(t, invitations, "paths", op.path, op.method)
 		if got := mustValue(operation, "operationId"); got != op.operationID {
@@ -367,7 +397,12 @@ func TestInvitationAndEventsDeclareMeshkitErrorBodies(t *testing.T) {
 		}
 	}
 
-	// acceptInvitation answers its 400, 404 and 500 as the shared MeshKit
+	invitationSpec := mustLoadAPISpec(t, invitationV1beta3Spec)
+	for _, code := range []string{"400", "403", "404", "500"} {
+		assertMeshkitErrorBody(t, invitationSpec, "/api/organizations/invitations/{invitationId}", "delete", code)
+	}
+
+	// acceptInvitation answers its 400, 401, 404 and 500 as the shared MeshKit
 	// responses.
 	accept := mustLookup(t, invitations, "paths", "/api/organizations/invitations/{invitationId}/accept", "post")
 	if got := mustValue(accept, "operationId"); got != "acceptInvitation" {
@@ -377,17 +412,13 @@ func TestInvitationAndEventsDeclareMeshkitErrorBodies(t *testing.T) {
 	if got := sortedMappingKeys(acceptResponses); !reflect.DeepEqual(got, []string{"200", "400", "401", "404", "500"}) {
 		t.Errorf("acceptInvitation responses = %v", got)
 	}
-	for _, code := range []string{"400", "404", "500"} {
+	for _, code := range []string{"400", "401", "404", "500"} {
 		want := "#/components/responses/MeshkitError" + code
 		if ref, _ := mappingValue(mustValue(acceptResponses, code), "$ref"); ref != want {
 			t.Errorf("acceptInvitation %s $ref = %v, want %q", code, ref, want)
 		}
 	}
-	if ref, _ := mappingValue(mustValue(acceptResponses, "401"), "$ref"); ref != "#/components/responses/401" {
-		t.Errorf("acceptInvitation 401 $ref = %v, want the shared 401", ref)
-	}
-	invitationSpec := mustLoadAPISpec(t, invitationV1beta3Spec)
-	for _, code := range []string{"400", "404", "500"} {
+	for _, code := range []string{"400", "401", "404", "500"} {
 		assertMeshkitErrorBody(t, invitationSpec, "/api/organizations/invitations/{invitationId}/accept", "post", code)
 	}
 
@@ -400,8 +431,19 @@ func TestInvitationAndEventsDeclareMeshkitErrorBodies(t *testing.T) {
 	if ref, _ := mappingValue(mustValue(responses, "403"), "$ref"); ref != "#/components/responses/MeshkitError403" {
 		t.Errorf("getEventsAggregate 403 $ref = %v, want MeshkitError403", ref)
 	}
-	if got := mustLookup(t, responses, "404", "content", "text/plain", "schema", "type"); got != "string" {
-		t.Errorf("getEventsAggregate 404 body = %v, want text/plain string", got)
+	for _, code := range []string{"404", "500"} {
+		want := "#/components/responses/MeshkitError" + code
+		if ref, _ := mappingValue(mustValue(responses, code), "$ref"); ref != want {
+			t.Errorf("getEventsAggregate %s $ref = %v, want %q", code, ref, want)
+		}
+	}
+	eventSpec := mustLoadAPISpec(t, eventV1beta3Spec)
+	for _, code := range []string{"403", "404", "500"} {
+		assertMeshkitErrorBody(t, eventSpec, "/api/events", "get", code)
+	}
+	// getEventSummaryByUser sits behind the same Provider Admin gate.
+	for _, code := range []string{"404", "500"} {
+		assertMeshkitErrorBody(t, eventSpec, "/api/events/summary", "get", code)
 	}
 }
 
@@ -430,7 +472,7 @@ func TestMeshkitErrorContract(t *testing.T) {
 		t.Errorf("MeshkitError.severity enum = %v", got)
 	}
 
-	for _, code := range []string{"400", "403", "404", "409", "500", "502"} {
+	for _, code := range []string{"400", "401", "403", "404", "409", "500", "502"} {
 		ref := mustLookup(t, v1beta2, "components", "responses", "MeshkitError"+code, "content", "application/json", "schema", "$ref")
 		if ref != "../../v1beta2/core/api.yml#/components/schemas/MeshkitError" {
 			t.Errorf("MeshkitError%s schema $ref = %v, want the external form (consumers' Go aliases resolve it to core.MeshkitError)", code, ref)

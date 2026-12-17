@@ -259,6 +259,22 @@ schema is doing the work.
 Full worked contract, including the uniqueness invariant and the migration path:
 [`environment-purpose-contract.md`](environment-purpose-contract.md).
 
+### Payload properties the server resolves from the request context
+
+Some payloads keep a property whose value the server always takes from the
+request context, such as the caller's selected organization. Do not list it in
+the payload's `required`: that makes every client send a value the server never
+uses, and the generated Go field is a plain value, so the server cannot tell an
+omitted property from a zero one. Make it optional with an `omitempty` JSON tag,
+and say in its `description` where the value comes from and what a differing one
+answers.
+
+`InvitationPayload.orgId` (`schemas/constructs/v1beta3/invitation/api.yml`) is
+the worked example: `createInvitation` and `updateInvitation` use the selected
+organization and refuse a differing `orgId` with a `400`. The generated
+`OrgID *uuid.UUID` is `nil` when the client omits it. The `Invitation` entity
+still requires `orgId`, because every response carries it.
+
 ## Defaults and optional fields in the generated TypeScript
 
 A property with a `default` that its object does not list in `required` reads two

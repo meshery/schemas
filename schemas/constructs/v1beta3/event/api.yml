@@ -231,6 +231,10 @@ paths:
       - events
       operationId: getEventsAggregate
       summary: Get events aggregate summary
+      description: >
+        Totals span every organization. A caller without the View Statistics
+        key gets `403`; a caller who holds it but is not a provider-wide
+        Provider Admin gets `404`.
       parameters:
       - $ref: '#/components/parameters/cumulative'
       responses:
@@ -245,15 +249,11 @@ paths:
         '403':
           $ref: '#/components/responses/MeshkitError403'
         '404':
-          description: Not found - the caller is not a provider-wide Provider Admin
-          content:
-            text/plain:
-              schema:
-                type: string
+          $ref: '#/components/responses/MeshkitError404'
         '429':
           $ref: '#/components/responses/MeshkitError429'
         '500':
-          description: Server error
+          $ref: '#/components/responses/MeshkitError500'
     post:
       x-internal: ["cloud", "meshery"]
       tags:
@@ -523,6 +523,10 @@ paths:
       - events
       operationId: getEventSummaryByUser
       summary: Get event summary by user
+      description: >
+        Summarizes events per user across organizations, so only a
+        provider-wide Provider Admin may read it. Any other caller gets
+        `404`, a uniform refusal that does not reveal the route exists.
       parameters:
       - $ref: '#/components/parameters/page'
       - $ref: '#/components/parameters/pagesize'
@@ -539,11 +543,11 @@ paths:
         '401':
           description: Unauthorized
         '404':
-          description: Not found
+          $ref: '#/components/responses/MeshkitError404'
         '429':
           $ref: '#/components/responses/MeshkitError429'
         '500':
-          description: Server error
+          $ref: '#/components/responses/MeshkitError500'
   /api/events/types:
     get:
       x-internal:
@@ -589,6 +593,10 @@ components:
       $ref: ../../v1beta2/core/api.yml#/components/responses/500
     MeshkitError403:
       $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError403
+    MeshkitError404:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError404
+    MeshkitError500:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError500
   headers:
     EventDisposition:
       description: >

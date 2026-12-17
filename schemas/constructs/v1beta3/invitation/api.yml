@@ -54,13 +54,15 @@ paths:
         '204':
           description: Invitation deleted
         '400':
-          $ref: '#/components/responses/400'
+          $ref: '#/components/responses/MeshkitError400'
         '401':
           $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/MeshkitError403'
         '404':
-          $ref: '#/components/responses/404'
+          $ref: '#/components/responses/MeshkitError404'
         '500':
-          $ref: '#/components/responses/500'
+          $ref: '#/components/responses/MeshkitError500'
     put:
       x-internal:
       - cloud
@@ -168,7 +170,7 @@ paths:
         '400':
           $ref: '#/components/responses/MeshkitError400'
         '401':
-          $ref: '#/components/responses/401'
+          $ref: '#/components/responses/MeshkitError401'
         '404':
           $ref: '#/components/responses/MeshkitError404'
         '500':
@@ -464,6 +466,8 @@ components:
       $ref: ../../v1beta2/core/api.yml#/components/responses/500
     MeshkitError400:
       $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError400
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
     MeshkitError403:
       $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError403
     MeshkitError404:
@@ -695,7 +699,6 @@ components:
       description: Payload for creating or updating an invitation.
       required:
       - name
-      - orgId
       - status
       properties:
         id:
@@ -740,11 +743,17 @@ components:
         orgId:
           type: string
           format: uuid
-          description: ID of the organization to which the user is invited.
+          description: >-
+            ID of the organization to which the user is invited. Optional; omit
+            it. The server takes the organization from the caller's selected
+            organization, never from this property, and refuses a value that
+            differs from it with a 400. When the caller has all organizations
+            selected, updateInvitation uses the invitation's own organization
+            instead.
           x-go-name: OrgID
           x-oapi-codegen-extra-tags:
             db: org_id
-            json: orgId
+            json: "orgId,omitempty"
           maxLength: 500
         expiresAt:
           type: string
