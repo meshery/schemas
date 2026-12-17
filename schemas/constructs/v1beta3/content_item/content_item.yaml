@@ -1,0 +1,318 @@
+$schema: http://json-schema.org/draft-07/schema#
+title: Content Item Schema
+description: |
+  Server-returned content item as persisted by the owning service.
+  Content items carry a row number and a server-computed fingerprint over
+  their canonical values; updates are conditional on the fingerprint the
+  writer read, so stale writes are refused rather than silently applied.
+  `data` is typed by `ContentItemData` (the keys the posting client reads).
+  A retracted item keeps its row and records who retracted it. See
+  docs/content-item-contract.md.
+type: object
+additionalProperties: false
+required:
+  - id
+  - organizationId
+  - profile
+  - rowNumber
+  - fingerprint
+  - createdAt
+  - updatedAt
+properties:
+  id:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: Server-generated content item ID.
+    x-oapi-codegen-extra-tags:
+      db: id
+    x-order: 1
+  organizationId:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: Owning organization ID. Derived from the authenticated session, never client-settable.
+    x-go-name: OrganizationID
+    x-oapi-codegen-extra-tags:
+      db: organization_id
+    x-order: 2
+  profile:
+    type: string
+    description: >
+      ID of the owning profile, a profile of the organization. Items stored
+      before writes were checked may carry another subject, which the
+      posting client reads as a profile name.
+    minLength: 1
+    maxLength: 255
+    x-oapi-codegen-extra-tags:
+      db: profile
+    x-order: 3
+  rowNumber:
+    type: integer
+    description: Row number of the content item, unique across the live content items of the organization.
+    minimum: 1
+    x-oapi-codegen-extra-tags:
+      db: row_number
+    x-order: 4
+  fingerprint:
+    type: string
+    description: >
+      Hex digest over the canonical content values (`data`, `profile`,
+      `rowNumber` and, when set, `mediaAssetIds`), typed so null, empty
+      string, zero and false differ. An item without `mediaAssetIds` hashes
+      exactly as it did before the field existed. Every write that changes
+      one of them changes it, a result write-back and a retraction
+      included. Server-computed; used for conditional updates.
+    minLength: 1
+    maxLength: 255
+    x-oapi-codegen-extra-tags:
+      db: fingerprint
+    x-order: 5
+  data:
+    $ref: ./api.yml#/components/schemas/ContentItemData
+    description: >
+      The content values (`ContentItemData`): what the item posts, whether
+      it is marked ready (`approved`), and once posted `date_promoted` and
+      `promotion_link`. Also carries the server-owned `Approved?` mirror of
+      the typed `approved`, and any key a writer kept outside the typed set.
+    x-go-type: core.Map
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/core
+      name: core
+    x-go-type-skip-optional-pointer: true
+    x-oapi-codegen-extra-tags:
+      db: data
+    x-order: 6
+  createdAt:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
+    description: Timestamp of content item creation.
+    x-oapi-codegen-extra-tags:
+      db: created_at
+    x-order: 7
+  updatedAt:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
+    description: Timestamp of last content item modification.
+    x-oapi-codegen-extra-tags:
+      db: updated_at
+    x-order: 8
+  deletedAt:
+    type: string
+    format: date-time
+    description: Timestamp when the content item was soft-deleted.
+    nullable: true
+    x-go-type: core.NullTime
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/core
+      name: core
+    x-oapi-codegen-extra-tags:
+      db: deleted_at
+      json: "deletedAt,omitempty"
+    x-order: 9
+  createdBy:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: >
+      ID of the user whose session created the content item. Derived from the
+      authenticated session, never client-settable, and never changed by an
+      update. Omitted on content items created before it was recorded, and
+      when that user was later purged.
+    x-go-name: CreatedBy
+    x-oapi-codegen-extra-tags:
+      db: created_by
+      json: "createdBy,omitempty"
+    x-order: 10
+  mediaAssetIds:
+    type: array
+    uniqueItems: true
+    maxItems: 20
+    x-go-type: pq.StringArray
+    x-go-type-import:
+      path: github.com/lib/pq
+    x-go-type-skip-optional-pointer: true
+    items:
+      type: string
+      format: uuid
+      description: ID of a media_asset in the same organization.
+    description: >
+      The media assets the item posts, in posting order. Ids only, never
+      URLs. Omitted when the item posts no file. Every id must name a live
+      `ready` media asset of the session organization when the item is
+      written, else the write answers 400: an approver then reviews media
+      whose bytes are final, because a `ready` asset's bytes never change.
+    x-oapi-codegen-extra-tags:
+      db: media_asset_ids
+      json: "mediaAssetIds,omitempty"
+    x-order: 11
+  approved:
+    type: boolean
+    description: >
+      Whether the item is approved to run. Server-set and read-only:
+      it is not in ContentItemPayload. At insert the server sets it from the
+      effective approval, which is resolved at insert, again at each content
+      edit, and again when `approvalPolicy` changes: `false` with a pending `content_item_approval` request
+      when `approvalRequired` is true, and `true` with no request when it is
+      false. Afterwards `approveRequest` in the request construct sets it to
+      true, and so does the one-time backfill of a row written before this
+      field shipped (see below); that operation needs the Decide Content Item
+      Approvals key and is never an AI app tool. A content edit that resolves to required sets
+      it back to false. Any content edit that leaves it unapproved supersedes
+      an open request with a fresh pending one, so after the edit an
+      unapproved item has an open request (see updateContentItem). A change to
+      `approvalPolicy` whose resolved result is required does the same to an
+      approved item, and `retractContentItem` sets it to false and opens a
+      request whatever the policy.
+      The client that runs the queue reads this field: it posts an item only
+      when this is true and `data.approved` is true (the two gates).
+      For one release after this field ships, servers mirror it into the
+      free-form `Approved?` column in `data` for older readers, and backfill
+      `approved` once from that column for rows written before the field
+      shipped, so every row carries a value. A client-sent `Approved?` never
+      approves an item. New readers read this field only. See
+      docs/content-item-contract.md.
+    default: false
+    x-go-type-skip-optional-pointer: true
+    x-oapi-codegen-extra-tags:
+      db: approved
+      json: "approved"
+    x-order: 12
+  createdByClient:
+    type: string
+    description: >
+      OAuth client ID of the AI app that created the item. Provenance only:
+      it takes no part in any rule, the daily creation limit and the approval
+      hold included. Server-set from the access token, never
+      client-settable, and never changed by an update. Empty or omitted on an
+      item a person created.
+    maxLength: 255
+    x-oapi-codegen-extra-tags:
+      db: created_by_client
+      json: "createdByClient,omitempty"
+    x-order: 13
+  approvalPolicy:
+    $ref: ./api.yml#/components/schemas/ApprovalPolicy
+    description: >
+      The item's own approval policy. Absent means inherit. An explicit
+      `required` or `not_required` wins over every higher-level setting;
+      `inherit` or absent inherits from higher-level settings (platform,
+      workspace, profile), hierarchy defined in
+      https://github.com/layer5io/meshery-cloud/issues/6365. Interim: until
+      the upstream policies exist, `inherit` or absent resolves by the
+      organization's plan: to `required` when the plan has publish approval
+      and the writer lacks Decide Content Item Approvals (narrowed by the
+      token's scopes), and to `not_required` otherwise.
+      Only a person with Decide Content Item Approvals may write
+      a value that changes the stored one; an AI app never can. Changing it
+      alone re-resolves the approval. A change whose result is required
+      (`required`, or `inherit` or absent when the interim rule resolves it
+      to required) resets an approved item and opens its request. A change whose
+      result is not required never changes `approved`, and any change leaves
+      an unapproved item with an open request, whatever the result (see
+      updateContentItem).
+      Stored in the
+      nullable `approval_policy` column; null means inherit, and a written
+      `inherit` is stored as null, so reads return it absent.
+    x-oapi-codegen-extra-tags:
+      db: approval_policy
+      json: "approvalPolicy,omitempty"
+    x-order: 14
+  approvalRequired:
+    type: boolean
+    readOnly: true
+    description: >
+      Server-computed and read-only: whether the item needs a person's
+      approval, resolved at insert, again at each content edit, and again
+      when `approvalPolicy` changes (see updateContentItem) from its `approvalPolicy` and the higher-level
+      settings (hierarchy defined in
+      https://github.com/layer5io/meshery-cloud/issues/6365). Stored in the
+      `approval_required` column. Never in a payload. A change to
+      `approvalPolicy` alone re-resolves it; a higher-level setting alone does
+      not, and the next content edit resolves it again. Interim: until the upstream
+      policies exist, an absent or `inherit` policy resolves with approval
+      source `fallback`, to `true` when the organization's plan has publish
+      approval and the writer lacks Decide Content Item Approvals, and to
+      `false` otherwise. Absent on items inserted before this
+      field shipped.
+    x-oapi-codegen-extra-tags:
+      db: approval_required
+      json: "approvalRequired,omitempty"
+    x-order: 15
+  approvalPolicySource:
+    type: string
+    readOnly: true
+    description: >
+      Server-computed and read-only: the level that decided
+      `approvalRequired`, resolved at insert, again at each content edit, and
+      again when `approvalPolicy` changes (see updateContentItem), stored in the `approval_policy_source` column.
+      `item` when the item's own `approvalPolicy` was explicit; `fallback`
+      when no level set a value and the fallback rule decided. The other levels
+      name the higher level that set the value: `workspace`, `profile`,
+      `organization` and `platform`, listed in their planned order (the
+      hierarchy is defined in
+      https://github.com/layer5io/meshery-cloud/issues/6365). Interim: until
+      the upstream policies exist, only `item` and `fallback` are active (an
+      absent or `inherit` policy resolves to `fallback`). The other four
+      levels become active as that hierarchy lands. Never in a payload.
+      Absent on items inserted before this field shipped.
+    enum:
+      - item
+      - workspace
+      - profile
+      - organization
+      - platform
+      - fallback
+    x-enum-varnames:
+      - ApprovalPolicySourceItem
+      - ApprovalPolicySourceWorkspace
+      - ApprovalPolicySourceProfile
+      - ApprovalPolicySourceOrganization
+      - ApprovalPolicySourcePlatform
+      - ApprovalPolicySourceFallback
+    x-oapi-codegen-extra-tags:
+      db: approval_policy_source
+      json: "approvalPolicySource,omitempty"
+    x-order: 16
+  retractedAt:
+    type: string
+    format: date-time
+    description: >
+      When the item was last retracted (`retractContentItem`). Server-set,
+      never in a payload, and kept after the retraction is undone, so it is
+      a record, not the item's state: whether the item is held is
+      `approved`, and whether it is ready is `data.approved`. Omitted on an
+      item never retracted.
+    nullable: true
+    x-go-type: core.NullTime
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/core
+      name: core
+    x-oapi-codegen-extra-tags:
+      db: retracted_at
+      json: "retractedAt,omitempty"
+    x-order: 17
+  retractedBy:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: >
+      ID of the user whose session last retracted the item. Server-set,
+      never in a payload. Omitted on an item never retracted.
+    x-go-name: RetractedBy
+    x-oapi-codegen-extra-tags:
+      db: retracted_by
+      json: "retractedBy,omitempty"
+    x-order: 18
+  retractedByClient:
+    type: string
+    description: >
+      OAuth client ID of the AI app that last retracted the item, from the
+      access token. Server-set, never in a payload. Empty or omitted when a
+      person retracted it, or when it was never retracted.
+    maxLength: 255
+    x-oapi-codegen-extra-tags:
+      db: retracted_by_client
+      json: "retractedByClient,omitempty"
+    x-order: 19
+  retractionReason:
+    type: string
+    description: >
+      The `reason` sent with the last retraction, shown to the person who
+      decides the item's request. Server-set from that call, never in a
+      content payload. Omitted when none was sent.
+    maxLength: 500
+    x-oapi-codegen-extra-tags:
+      db: retraction_reason
+      json: "retractionReason,omitempty"
+    x-order: 20

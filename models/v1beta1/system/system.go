@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	core "github.com/meshery/schemas/models/core"
+	additionalprops "github.com/meshery/schemas/models/internal/additionalprops"
 	connectionv1beta3 "github.com/meshery/schemas/models/v1beta3/connection"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
@@ -226,7 +227,7 @@ type SystemMessageResponse struct {
 type SystemSessionSync struct {
 	// K8sConfig Kubernetes contexts currently tracked by the Meshery server.
 	K8sConfig            *[]SystemSessionSyncK8sContext `json:"k8sConfig,omitempty" yaml:"k8sConfig,omitempty"`
-	AdditionalProperties map[string]interface{}         `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{}         `json:"-" yaml:",inline"`
 }
 
 // SystemSessionSyncK8sContext Kubernetes context tracked by Meshery.
@@ -340,4 +341,10 @@ func (a SystemSessionSync) MarshalJSON() ([]byte, error) {
 		}
 	}
 	return json.Marshal(object)
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a SystemSessionSync) MarshalYAML() (interface{}, error) {
+	type yamlFields SystemSessionSync
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

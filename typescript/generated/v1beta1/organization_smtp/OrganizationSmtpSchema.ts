@@ -233,7 +233,7 @@ const OrganizationSmtpSchema: Record<string, unknown> = {
                     },
                     "purpose": {
                       "type": "string",
-                      "description": "What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust.\n\nAbsent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for \"not user\", so the property fails closed.\n\nAt most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a \"not `user`\" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.\n\nServer-owned and not client-settable. It is absent from `EnvironmentPayload`, which every environment POST and PUT requestBody references, and from the create-or-edit form, so the environment create and update endpoints have no field for it. That exclusion is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.\n\nThe database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.",
+                      "description": "What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).\n\nAbsent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for \"not user\", so the property fails closed.\n\nAt most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a \"not `user`\" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.\n\nPrivileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.\n\nThe database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.",
                       "enum": [
                         "user",
                         "administrative"
@@ -552,7 +552,7 @@ const OrganizationSmtpSchema: Record<string, unknown> = {
                     },
                     "status": {
                       "type": "string",
-                      "description": "Lifecycle and transport verdict, carrying the connection status vocabulary because the configuration IS a connection. `registered` means configured but never proven - the from domain is unverified, or no message has yet been delivered - and mail takes the provider relay. `connected` means the last delivery attempt succeeded and mail is routed through this server. `disconnected` means the most recent delivery attempt did not succeed, and `fallbackToProvider` governs what becomes of that message. It is a verdict on the last attempt alone: a SINGLE failure records it, there is no failure threshold, and the status does not by itself stop the server being dialled for the next message. Read it as \"the last attempt failed\", not as \"this server has been taken out of rotation\" - the circuit breaker that would do the latter is planned, not built, and is tracked in meshery-cloud#6057. `ignored` means an administrator turned it off.\n\nThe writers are disjoint on purpose: only an administrator writes `ignored`, and only a delivery outcome writes `connected` or `disconnected`. That is what keeps a deliberate opt-out distinguishable from a failing relay. It also makes \"enabled while the from domain is unverified\" unrepresentable rather than merely forbidden, which is why this property replaces the separate `enabled` and `verificationState` pair it supersedes.",
+                      "description": "Lifecycle and transport verdict, carrying the connection status vocabulary because the configuration IS a connection. `registered` means configured but never proven - the from domain is unverified, or no message has yet been delivered - and mail takes the provider relay. `connected` means the last delivery attempt succeeded and mail is routed through this server. `disconnected` means the most recent delivery attempt did not succeed, and `fallbackToProvider` governs what becomes of that message. It is a verdict on the last attempt alone: a SINGLE failure records it, there is no failure threshold, and the status does not by itself stop the server being dialled for the next message. Read it as \"the last attempt failed\", not as \"this server has been taken out of rotation\" - the circuit breaker that would do the latter is planned, not built, and is tracked in meshery-cloud#6057. `ignored` means an administrator turned it off.\n\n`connected` and `disconnected` are written by a delivery outcome, by a successful or failed connection probe (the `to`-omitted mode of the test operation) and by a test delivery. Only an administrator writes `ignored`; the enable switch is separate from the verdict. That is what keeps a deliberate opt-out distinguishable from a failing relay. It also makes \"enabled while the from domain is unverified\" unrepresentable rather than merely forbidden, which is why this property replaces the separate `enabled` and `verificationState` pair it supersedes.",
                       "enum": [
                         "registered",
                         "connected",
@@ -637,6 +637,7 @@ const OrganizationSmtpSchema: Record<string, unknown> = {
                         "tls_failed",
                         "starttls_unsupported",
                         "auth_rejected",
+                        "auth_mechanism_unsupported",
                         "relay_rejected_sender",
                         "relay_rejected_recipient",
                         "delivery_failed",
@@ -764,7 +765,7 @@ const OrganizationSmtpSchema: Record<string, unknown> = {
         ],
         "operationId": "createOrganizationSmtpConfiguration",
         "summary": "Register an organization's SMTP server",
-        "description": "Creates the configuration, provisioning the mail-relay environment on the organization's behalf when it does not yet exist. This is the only operation that accepts the password alongside the settings; afterwards the two are written separately.\nThe new configuration starts unproven, so mail continues to take the provider relay until the from domain is verified and a test delivery succeeds.\nDeclares no 404 for the same reason the delete does not: this operation brings the configuration into existence, so its absence beforehand is the normal case rather than an error.",
+        "description": "Creates the configuration, provisioning the mail-relay environment on the organization's behalf when it does not yet exist. This is the only operation that accepts the password alongside the settings; afterwards the two are written separately.\nThe new configuration starts unproven, so mail continues to take the provider relay until the from domain is verified and a connection test or test delivery passes.\nDeclares no 404 for the same reason the delete does not: this operation brings the configuration into existence, so its absence beforehand is the normal case rather than an error.",
         "parameters": [
           {
             "name": "orgId",
@@ -1057,7 +1058,7 @@ const OrganizationSmtpSchema: Record<string, unknown> = {
                     },
                     "status": {
                       "type": "string",
-                      "description": "Lifecycle and transport verdict, carrying the connection status vocabulary because the configuration IS a connection. `registered` means configured but never proven - the from domain is unverified, or no message has yet been delivered - and mail takes the provider relay. `connected` means the last delivery attempt succeeded and mail is routed through this server. `disconnected` means the most recent delivery attempt did not succeed, and `fallbackToProvider` governs what becomes of that message. It is a verdict on the last attempt alone: a SINGLE failure records it, there is no failure threshold, and the status does not by itself stop the server being dialled for the next message. Read it as \"the last attempt failed\", not as \"this server has been taken out of rotation\" - the circuit breaker that would do the latter is planned, not built, and is tracked in meshery-cloud#6057. `ignored` means an administrator turned it off.\n\nThe writers are disjoint on purpose: only an administrator writes `ignored`, and only a delivery outcome writes `connected` or `disconnected`. That is what keeps a deliberate opt-out distinguishable from a failing relay. It also makes \"enabled while the from domain is unverified\" unrepresentable rather than merely forbidden, which is why this property replaces the separate `enabled` and `verificationState` pair it supersedes.",
+                      "description": "Lifecycle and transport verdict, carrying the connection status vocabulary because the configuration IS a connection. `registered` means configured but never proven - the from domain is unverified, or no message has yet been delivered - and mail takes the provider relay. `connected` means the last delivery attempt succeeded and mail is routed through this server. `disconnected` means the most recent delivery attempt did not succeed, and `fallbackToProvider` governs what becomes of that message. It is a verdict on the last attempt alone: a SINGLE failure records it, there is no failure threshold, and the status does not by itself stop the server being dialled for the next message. Read it as \"the last attempt failed\", not as \"this server has been taken out of rotation\" - the circuit breaker that would do the latter is planned, not built, and is tracked in meshery-cloud#6057. `ignored` means an administrator turned it off.\n\n`connected` and `disconnected` are written by a delivery outcome, by a successful or failed connection probe (the `to`-omitted mode of the test operation) and by a test delivery. Only an administrator writes `ignored`; the enable switch is separate from the verdict. That is what keeps a deliberate opt-out distinguishable from a failing relay. It also makes \"enabled while the from domain is unverified\" unrepresentable rather than merely forbidden, which is why this property replaces the separate `enabled` and `verificationState` pair it supersedes.",
                       "enum": [
                         "registered",
                         "connected",
@@ -1142,6 +1143,7 @@ const OrganizationSmtpSchema: Record<string, unknown> = {
                         "tls_failed",
                         "starttls_unsupported",
                         "auth_rejected",
+                        "auth_mechanism_unsupported",
                         "relay_rejected_sender",
                         "relay_rejected_recipient",
                         "delivery_failed",
@@ -1562,7 +1564,7 @@ const OrganizationSmtpSchema: Record<string, unknown> = {
                     },
                     "status": {
                       "type": "string",
-                      "description": "Lifecycle and transport verdict, carrying the connection status vocabulary because the configuration IS a connection. `registered` means configured but never proven - the from domain is unverified, or no message has yet been delivered - and mail takes the provider relay. `connected` means the last delivery attempt succeeded and mail is routed through this server. `disconnected` means the most recent delivery attempt did not succeed, and `fallbackToProvider` governs what becomes of that message. It is a verdict on the last attempt alone: a SINGLE failure records it, there is no failure threshold, and the status does not by itself stop the server being dialled for the next message. Read it as \"the last attempt failed\", not as \"this server has been taken out of rotation\" - the circuit breaker that would do the latter is planned, not built, and is tracked in meshery-cloud#6057. `ignored` means an administrator turned it off.\n\nThe writers are disjoint on purpose: only an administrator writes `ignored`, and only a delivery outcome writes `connected` or `disconnected`. That is what keeps a deliberate opt-out distinguishable from a failing relay. It also makes \"enabled while the from domain is unverified\" unrepresentable rather than merely forbidden, which is why this property replaces the separate `enabled` and `verificationState` pair it supersedes.",
+                      "description": "Lifecycle and transport verdict, carrying the connection status vocabulary because the configuration IS a connection. `registered` means configured but never proven - the from domain is unverified, or no message has yet been delivered - and mail takes the provider relay. `connected` means the last delivery attempt succeeded and mail is routed through this server. `disconnected` means the most recent delivery attempt did not succeed, and `fallbackToProvider` governs what becomes of that message. It is a verdict on the last attempt alone: a SINGLE failure records it, there is no failure threshold, and the status does not by itself stop the server being dialled for the next message. Read it as \"the last attempt failed\", not as \"this server has been taken out of rotation\" - the circuit breaker that would do the latter is planned, not built, and is tracked in meshery-cloud#6057. `ignored` means an administrator turned it off.\n\n`connected` and `disconnected` are written by a delivery outcome, by a successful or failed connection probe (the `to`-omitted mode of the test operation) and by a test delivery. Only an administrator writes `ignored`; the enable switch is separate from the verdict. That is what keeps a deliberate opt-out distinguishable from a failing relay. It also makes \"enabled while the from domain is unverified\" unrepresentable rather than merely forbidden, which is why this property replaces the separate `enabled` and `verificationState` pair it supersedes.",
                       "enum": [
                         "registered",
                         "connected",
@@ -1647,6 +1649,7 @@ const OrganizationSmtpSchema: Record<string, unknown> = {
                         "tls_failed",
                         "starttls_unsupported",
                         "auth_rejected",
+                        "auth_mechanism_unsupported",
                         "relay_rejected_sender",
                         "relay_rejected_recipient",
                         "delivery_failed",
@@ -1992,7 +1995,7 @@ const OrganizationSmtpSchema: Record<string, unknown> = {
                     },
                     "status": {
                       "type": "string",
-                      "description": "Lifecycle and transport verdict, carrying the connection status vocabulary because the configuration IS a connection. `registered` means configured but never proven - the from domain is unverified, or no message has yet been delivered - and mail takes the provider relay. `connected` means the last delivery attempt succeeded and mail is routed through this server. `disconnected` means the most recent delivery attempt did not succeed, and `fallbackToProvider` governs what becomes of that message. It is a verdict on the last attempt alone: a SINGLE failure records it, there is no failure threshold, and the status does not by itself stop the server being dialled for the next message. Read it as \"the last attempt failed\", not as \"this server has been taken out of rotation\" - the circuit breaker that would do the latter is planned, not built, and is tracked in meshery-cloud#6057. `ignored` means an administrator turned it off.\n\nThe writers are disjoint on purpose: only an administrator writes `ignored`, and only a delivery outcome writes `connected` or `disconnected`. That is what keeps a deliberate opt-out distinguishable from a failing relay. It also makes \"enabled while the from domain is unverified\" unrepresentable rather than merely forbidden, which is why this property replaces the separate `enabled` and `verificationState` pair it supersedes.",
+                      "description": "Lifecycle and transport verdict, carrying the connection status vocabulary because the configuration IS a connection. `registered` means configured but never proven - the from domain is unverified, or no message has yet been delivered - and mail takes the provider relay. `connected` means the last delivery attempt succeeded and mail is routed through this server. `disconnected` means the most recent delivery attempt did not succeed, and `fallbackToProvider` governs what becomes of that message. It is a verdict on the last attempt alone: a SINGLE failure records it, there is no failure threshold, and the status does not by itself stop the server being dialled for the next message. Read it as \"the last attempt failed\", not as \"this server has been taken out of rotation\" - the circuit breaker that would do the latter is planned, not built, and is tracked in meshery-cloud#6057. `ignored` means an administrator turned it off.\n\n`connected` and `disconnected` are written by a delivery outcome, by a successful or failed connection probe (the `to`-omitted mode of the test operation) and by a test delivery. Only an administrator writes `ignored`; the enable switch is separate from the verdict. That is what keeps a deliberate opt-out distinguishable from a failing relay. It also makes \"enabled while the from domain is unverified\" unrepresentable rather than merely forbidden, which is why this property replaces the separate `enabled` and `verificationState` pair it supersedes.",
                       "enum": [
                         "registered",
                         "connected",
@@ -2077,6 +2080,7 @@ const OrganizationSmtpSchema: Record<string, unknown> = {
                         "tls_failed",
                         "starttls_unsupported",
                         "auth_rejected",
+                        "auth_mechanism_unsupported",
                         "relay_rejected_sender",
                         "relay_rejected_recipient",
                         "delivery_failed",
@@ -2420,7 +2424,7 @@ const OrganizationSmtpSchema: Record<string, unknown> = {
                     },
                     "status": {
                       "type": "string",
-                      "description": "Lifecycle and transport verdict, carrying the connection status vocabulary because the configuration IS a connection. `registered` means configured but never proven - the from domain is unverified, or no message has yet been delivered - and mail takes the provider relay. `connected` means the last delivery attempt succeeded and mail is routed through this server. `disconnected` means the most recent delivery attempt did not succeed, and `fallbackToProvider` governs what becomes of that message. It is a verdict on the last attempt alone: a SINGLE failure records it, there is no failure threshold, and the status does not by itself stop the server being dialled for the next message. Read it as \"the last attempt failed\", not as \"this server has been taken out of rotation\" - the circuit breaker that would do the latter is planned, not built, and is tracked in meshery-cloud#6057. `ignored` means an administrator turned it off.\n\nThe writers are disjoint on purpose: only an administrator writes `ignored`, and only a delivery outcome writes `connected` or `disconnected`. That is what keeps a deliberate opt-out distinguishable from a failing relay. It also makes \"enabled while the from domain is unverified\" unrepresentable rather than merely forbidden, which is why this property replaces the separate `enabled` and `verificationState` pair it supersedes.",
+                      "description": "Lifecycle and transport verdict, carrying the connection status vocabulary because the configuration IS a connection. `registered` means configured but never proven - the from domain is unverified, or no message has yet been delivered - and mail takes the provider relay. `connected` means the last delivery attempt succeeded and mail is routed through this server. `disconnected` means the most recent delivery attempt did not succeed, and `fallbackToProvider` governs what becomes of that message. It is a verdict on the last attempt alone: a SINGLE failure records it, there is no failure threshold, and the status does not by itself stop the server being dialled for the next message. Read it as \"the last attempt failed\", not as \"this server has been taken out of rotation\" - the circuit breaker that would do the latter is planned, not built, and is tracked in meshery-cloud#6057. `ignored` means an administrator turned it off.\n\n`connected` and `disconnected` are written by a delivery outcome, by a successful or failed connection probe (the `to`-omitted mode of the test operation) and by a test delivery. Only an administrator writes `ignored`; the enable switch is separate from the verdict. That is what keeps a deliberate opt-out distinguishable from a failing relay. It also makes \"enabled while the from domain is unverified\" unrepresentable rather than merely forbidden, which is why this property replaces the separate `enabled` and `verificationState` pair it supersedes.",
                       "enum": [
                         "registered",
                         "connected",
@@ -2505,6 +2509,7 @@ const OrganizationSmtpSchema: Record<string, unknown> = {
                         "tls_failed",
                         "starttls_unsupported",
                         "auth_rejected",
+                        "auth_mechanism_unsupported",
                         "relay_rejected_sender",
                         "relay_rejected_recipient",
                         "delivery_failed",
@@ -2653,8 +2658,8 @@ const OrganizationSmtpSchema: Record<string, unknown> = {
           "OrganizationSmtp"
         ],
         "operationId": "testOrganizationSmtpConfiguration",
-        "summary": "Send a test message through an organization's SMTP configuration",
-        "description": "Delivers a real message through the configured server and reports a classified outcome. A real delivery rather than a connection probe on purpose: a server that connects and authenticates but refuses the sender or the recipient is the most common misconfiguration, and a probe reports it healthy.\nA successful test is also what promotes a verified configuration from `registered` to `connected`, so this operation is part of the lifecycle rather than a convenience. It takes the same permission as a write, because there is no read-only form of dialling an arbitrary host, and it is rate limited per organization.\nThe recipient defaults to the calling administrator's own address. The outcome is a classification, never the remote server's own text.",
+        "summary": "Test an organization's SMTP configuration, optionally by sending a test message",
+        "description": "Two modes, chosen by whether `to` is supplied. With `to`, delivers a real, clearly-labelled test message to a single address through the configured server and reports a classified outcome. While the configuration's from domain is not yet verified (`fromDomainVerifiedAt` unset) the recipient must be the calling administrator's own account address; any other recipient is refused with `400` and nothing is sent. Once the from domain is verified any single address is allowed. A real delivery rather than only a connection probe on purpose: a server that connects and authenticates but refuses the sender or the recipient is the most common misconfiguration, and a probe reports it healthy. With `to` omitted (including an empty body), nothing is sent: the server only connects, negotiates encryption and authenticates, then hangs up, and the result carries neither `sentTo` nor `messageId`.\nA test records only the transport verdict: `connected` or `disconnected` with `lastSuccessAt` or `lastFailureReason`. A success (an accepted message, or a probe whose connection, encryption and authentication all succeeded) records `connected`; any other outcome records `disconnected` and `lastFailureReason`, EXCEPT a recipient refusal (`relay_rejected_recipient`): that outcome is reported, but the stored relay verdict is left unchanged, because a refused recipient is evidence about the address and not about the relay. A test never switches the relay on or off. The administrator's enable switch (`setOrganizationSmtpEnablement`) is separate, and a configuration that is `ignored` stays `ignored`.\nThe operation takes the same permission as a write, because there is no read-only form of dialling an arbitrary host, and a test that sends a message is rate limited per organization, per caller and globally (`429` with `Retry-After`).\nFailures are classified outcomes and carry no text from the remote server. The one exception is `serverReply`, present only when `sentTo` is present and the outcome is `delivered`: the server's sanitized final reply, returned once in this response and never stored, so an administrator can trace the message in the relay's logs.",
         "parameters": [
           {
             "name": "orgId",
@@ -2679,10 +2684,10 @@ const OrganizationSmtpSchema: Record<string, unknown> = {
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
-                "description": "Options for a test delivery.",
+                "description": "Options for testing an organization's SMTP configuration, with or without a test delivery.",
                 "properties": {
                   "to": {
-                    "description": "Recipient of the test message. Defaults to the calling administrator's own address.",
+                    "description": "Recipient of the test message. While the configuration's from domain is not yet verified (`fromDomainVerifiedAt` unset) it must be the calling administrator's own account address; any other recipient is refused with `400` and nothing is sent. Once the from domain is verified any single address is allowed. When supplied, a real, clearly-labelled test message is delivered to this single address through the organization's configured mail server, even before the configuration is enabled or its from domain is verified. When omitted, nothing is sent: the server only connects, negotiates encryption and authenticates, and hangs up (`sentTo` and `messageId` are then absent in the result). The API does not guess a recipient.",
                     "x-order": 1,
                     "x-oapi-codegen-extra-tags": {
                       "json": "to,omitempty"
@@ -2698,13 +2703,13 @@ const OrganizationSmtpSchema: Record<string, unknown> = {
         },
         "responses": {
           "200": {
-            "description": "The classified outcome of the delivery attempt.",
+            "description": "The classified outcome of the test, whether a delivery attempt or a connection probe.",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "additionalProperties": false,
-                  "description": "Classified outcome of a test delivery. Carries no text from the remote server, so a refusal reveals nothing about what the network can reach.",
+                  "description": "Classified outcome of a test delivery or connection probe. Failures carry no text from the remote server, so a refusal reveals nothing about what the network can reach. The single exception is `serverReply`, which the server sanitizes and bounds and which is present only when `sentTo` is present and the outcome is `delivered`.",
                   "required": [
                     "outcome",
                     "testedAt"
@@ -2712,7 +2717,7 @@ const OrganizationSmtpSchema: Record<string, unknown> = {
                   "properties": {
                     "outcome": {
                       "type": "string",
-                      "description": "What happened. `delivered` means the server accepted the message; every other value names the stage that refused it.",
+                      "description": "What happened. `delivered` means every stage that ran succeeded. With `sentTo` present it means the server accepted the message for that recipient. In the `to`-omitted probe mode it means the connection, encryption negotiation and authentication succeeded and no message was sent. A successful probe also records `connected` (the transport verdict), as a successful delivery does. Every other value names the stage that refused.",
                       "enum": [
                         "delivered",
                         "blocked_target",
@@ -2721,6 +2726,7 @@ const OrganizationSmtpSchema: Record<string, unknown> = {
                         "tls_failed",
                         "starttls_unsupported",
                         "auth_rejected",
+                        "auth_mechanism_unsupported",
                         "relay_rejected_sender",
                         "relay_rejected_recipient",
                         "delivery_failed",
@@ -2739,7 +2745,7 @@ const OrganizationSmtpSchema: Record<string, unknown> = {
                       }
                     },
                     "sentTo": {
-                      "description": "Address the test message was addressed to.",
+                      "description": "Address the test message was addressed to. Present if and only if the request supplied `to`, whatever the outcome; absent in the `to`-omitted probe mode, together with `messageId`.",
                       "x-order": 3,
                       "x-oapi-codegen-extra-tags": {
                         "json": "sentTo,omitempty"
@@ -2751,10 +2757,28 @@ const OrganizationSmtpSchema: Record<string, unknown> = {
                     "testedAt": {
                       "type": "string",
                       "format": "date-time",
-                      "description": "When the delivery was attempted.",
+                      "description": "When the test was attempted.",
                       "x-go-type": "time.Time",
                       "x-order": 4,
                       "x-go-type-skip-optional-pointer": true
+                    },
+                    "messageId": {
+                      "type": "string",
+                      "description": "RFC 5322 Message-ID, without angle brackets, the server minted for the test message; the part after `@` is the domain of the configured from address, never a Layer5 host name. Present if and only if the request supplied `to`, whatever the outcome (so exactly when `sentTo` is present); absent in the `to`-omitted probe mode.",
+                      "maxLength": 255,
+                      "x-order": 5,
+                      "x-oapi-codegen-extra-tags": {
+                        "json": "messageId,omitempty"
+                      }
+                    },
+                    "serverReply": {
+                      "type": "string",
+                      "description": "The mail server's final reply to the end of DATA (for example `250 2.0.0 Ok: queued as 4FJ2K1`). Printable ASCII (0x20-0x7E) only, with control characters removed; a multi-line reply is joined with single spaces and the result is truncated to 200 characters. Present only when `sentTo` is present and `outcome` is `delivered`. Returned once in this response, never stored and never re-served by a read; clients must render it as plain text.",
+                      "maxLength": 200,
+                      "x-order": 6,
+                      "x-oapi-codegen-extra-tags": {
+                        "json": "serverReply,omitempty"
+                      }
                     }
                   }
                 }
@@ -3528,10 +3552,10 @@ const OrganizationSmtpSchema: Record<string, unknown> = {
             "schema": {
               "type": "object",
               "additionalProperties": false,
-              "description": "Options for a test delivery.",
+              "description": "Options for testing an organization's SMTP configuration, with or without a test delivery.",
               "properties": {
                 "to": {
-                  "description": "Recipient of the test message. Defaults to the calling administrator's own address.",
+                  "description": "Recipient of the test message. While the configuration's from domain is not yet verified (`fromDomainVerifiedAt` unset) it must be the calling administrator's own account address; any other recipient is refused with `400` and nothing is sent. Once the from domain is verified any single address is allowed. When supplied, a real, clearly-labelled test message is delivered to this single address through the organization's configured mail server, even before the configuration is enabled or its from domain is verified. When omitted, nothing is sent: the server only connects, negotiates encryption and authenticates, and hangs up (`sentTo` and `messageId` are then absent in the result). The API does not guess a recipient.",
                   "x-order": 1,
                   "x-oapi-codegen-extra-tags": {
                     "json": "to,omitempty"
@@ -3705,7 +3729,7 @@ const OrganizationSmtpSchema: Record<string, unknown> = {
           },
           "status": {
             "type": "string",
-            "description": "Lifecycle and transport verdict, carrying the connection status vocabulary because the configuration IS a connection. `registered` means configured but never proven - the from domain is unverified, or no message has yet been delivered - and mail takes the provider relay. `connected` means the last delivery attempt succeeded and mail is routed through this server. `disconnected` means the most recent delivery attempt did not succeed, and `fallbackToProvider` governs what becomes of that message. It is a verdict on the last attempt alone: a SINGLE failure records it, there is no failure threshold, and the status does not by itself stop the server being dialled for the next message. Read it as \"the last attempt failed\", not as \"this server has been taken out of rotation\" - the circuit breaker that would do the latter is planned, not built, and is tracked in meshery-cloud#6057. `ignored` means an administrator turned it off.\n\nThe writers are disjoint on purpose: only an administrator writes `ignored`, and only a delivery outcome writes `connected` or `disconnected`. That is what keeps a deliberate opt-out distinguishable from a failing relay. It also makes \"enabled while the from domain is unverified\" unrepresentable rather than merely forbidden, which is why this property replaces the separate `enabled` and `verificationState` pair it supersedes.",
+            "description": "Lifecycle and transport verdict, carrying the connection status vocabulary because the configuration IS a connection. `registered` means configured but never proven - the from domain is unverified, or no message has yet been delivered - and mail takes the provider relay. `connected` means the last delivery attempt succeeded and mail is routed through this server. `disconnected` means the most recent delivery attempt did not succeed, and `fallbackToProvider` governs what becomes of that message. It is a verdict on the last attempt alone: a SINGLE failure records it, there is no failure threshold, and the status does not by itself stop the server being dialled for the next message. Read it as \"the last attempt failed\", not as \"this server has been taken out of rotation\" - the circuit breaker that would do the latter is planned, not built, and is tracked in meshery-cloud#6057. `ignored` means an administrator turned it off.\n\n`connected` and `disconnected` are written by a delivery outcome, by a successful or failed connection probe (the `to`-omitted mode of the test operation) and by a test delivery. Only an administrator writes `ignored`; the enable switch is separate from the verdict. That is what keeps a deliberate opt-out distinguishable from a failing relay. It also makes \"enabled while the from domain is unverified\" unrepresentable rather than merely forbidden, which is why this property replaces the separate `enabled` and `verificationState` pair it supersedes.",
             "enum": [
               "registered",
               "connected",
@@ -3790,6 +3814,7 @@ const OrganizationSmtpSchema: Record<string, unknown> = {
               "tls_failed",
               "starttls_unsupported",
               "auth_rejected",
+              "auth_mechanism_unsupported",
               "relay_rejected_sender",
               "relay_rejected_recipient",
               "delivery_failed",
@@ -4100,10 +4125,10 @@ const OrganizationSmtpSchema: Record<string, unknown> = {
       "OrganizationSmtpTestRequest": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Options for a test delivery.",
+        "description": "Options for testing an organization's SMTP configuration, with or without a test delivery.",
         "properties": {
           "to": {
-            "description": "Recipient of the test message. Defaults to the calling administrator's own address.",
+            "description": "Recipient of the test message. While the configuration's from domain is not yet verified (`fromDomainVerifiedAt` unset) it must be the calling administrator's own account address; any other recipient is refused with `400` and nothing is sent. Once the from domain is verified any single address is allowed. When supplied, a real, clearly-labelled test message is delivered to this single address through the organization's configured mail server, even before the configuration is enabled or its from domain is verified. When omitted, nothing is sent: the server only connects, negotiates encryption and authenticates, and hangs up (`sentTo` and `messageId` are then absent in the result). The API does not guess a recipient.",
             "x-order": 1,
             "x-oapi-codegen-extra-tags": {
               "json": "to,omitempty"
@@ -4117,7 +4142,7 @@ const OrganizationSmtpSchema: Record<string, unknown> = {
       "OrganizationSmtpTestResult": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Classified outcome of a test delivery. Carries no text from the remote server, so a refusal reveals nothing about what the network can reach.",
+        "description": "Classified outcome of a test delivery or connection probe. Failures carry no text from the remote server, so a refusal reveals nothing about what the network can reach. The single exception is `serverReply`, which the server sanitizes and bounds and which is present only when `sentTo` is present and the outcome is `delivered`.",
         "required": [
           "outcome",
           "testedAt"
@@ -4125,7 +4150,7 @@ const OrganizationSmtpSchema: Record<string, unknown> = {
         "properties": {
           "outcome": {
             "type": "string",
-            "description": "What happened. `delivered` means the server accepted the message; every other value names the stage that refused it.",
+            "description": "What happened. `delivered` means every stage that ran succeeded. With `sentTo` present it means the server accepted the message for that recipient. In the `to`-omitted probe mode it means the connection, encryption negotiation and authentication succeeded and no message was sent. A successful probe also records `connected` (the transport verdict), as a successful delivery does. Every other value names the stage that refused.",
             "enum": [
               "delivered",
               "blocked_target",
@@ -4134,6 +4159,7 @@ const OrganizationSmtpSchema: Record<string, unknown> = {
               "tls_failed",
               "starttls_unsupported",
               "auth_rejected",
+              "auth_mechanism_unsupported",
               "relay_rejected_sender",
               "relay_rejected_recipient",
               "delivery_failed",
@@ -4152,7 +4178,7 @@ const OrganizationSmtpSchema: Record<string, unknown> = {
             }
           },
           "sentTo": {
-            "description": "Address the test message was addressed to.",
+            "description": "Address the test message was addressed to. Present if and only if the request supplied `to`, whatever the outcome; absent in the `to`-omitted probe mode, together with `messageId`.",
             "x-order": 3,
             "x-oapi-codegen-extra-tags": {
               "json": "sentTo,omitempty"
@@ -4164,10 +4190,28 @@ const OrganizationSmtpSchema: Record<string, unknown> = {
           "testedAt": {
             "type": "string",
             "format": "date-time",
-            "description": "When the delivery was attempted.",
+            "description": "When the test was attempted.",
             "x-go-type": "time.Time",
             "x-order": 4,
             "x-go-type-skip-optional-pointer": true
+          },
+          "messageId": {
+            "type": "string",
+            "description": "RFC 5322 Message-ID, without angle brackets, the server minted for the test message; the part after `@` is the domain of the configured from address, never a Layer5 host name. Present if and only if the request supplied `to`, whatever the outcome (so exactly when `sentTo` is present); absent in the `to`-omitted probe mode.",
+            "maxLength": 255,
+            "x-order": 5,
+            "x-oapi-codegen-extra-tags": {
+              "json": "messageId,omitempty"
+            }
+          },
+          "serverReply": {
+            "type": "string",
+            "description": "The mail server's final reply to the end of DATA (for example `250 2.0.0 Ok: queued as 4FJ2K1`). Printable ASCII (0x20-0x7E) only, with control characters removed; a multi-line reply is joined with single spaces and the result is truncated to 200 characters. Present only when `sentTo` is present and `outcome` is `delivered`. Returned once in this response, never stored and never re-served by a read; clients must render it as plain text.",
+            "maxLength": 200,
+            "x-order": 6,
+            "x-oapi-codegen-extra-tags": {
+              "json": "serverReply,omitempty"
+            }
           }
         }
       },

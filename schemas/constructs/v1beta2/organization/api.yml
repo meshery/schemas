@@ -24,9 +24,23 @@ paths:
       security:
         - jwt: []
       summary: Read organizations
-      description: Returns organizations for the current user.
+      description: >-
+        Returns organizations for the current user. `all` widens the list to
+        every organization of the deployment and needs View All
+        Organizations; without it the call answers 403. The list does not
+        depend on an acting organization: `X-Current-Orgid` is accepted and
+        does not narrow it. An `X-Current-Orgid` that is not a UUID answers
+        400.
       operationId: getOrgs
+      x-mcp:
+        expose: true
+        title: List my organizations
+        scope: account:read
+        outputSchema: "#/components/schemas/OrganizationSummaryPage"
+        description: >-
+          Read-only. Returns a page of the organizations the caller is a live member of, each with its `id`, `name` and `description` only. Use an `id` as the `organizationId` argument of another tool to act in that organization, and ask the person which one they mean when more than one could fit. The list does not depend on the organization a call acts in. `search` matches the name. Never send `all`: it lists organizations the caller is not a member of, needs a key no scope carries, and answers 403. An `X-Current-Orgid` that is not a UUID answers 400.
       parameters:
+        - $ref: "#/components/parameters/currentOrgId"
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSize"
         - $ref: "#/components/parameters/search"
@@ -41,8 +55,14 @@ paths:
                 $ref: "#/components/schemas/OrganizationsPage"
         "204":
           description: No content
+        "400":
+          $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
         "500":
           $ref: "#/components/responses/500"
     post:
@@ -78,6 +98,10 @@ paths:
       tags:
         - Organizations
       summary: Get organization by domain
+      description: >-
+        Unauthenticated lookup. Servers MUST omit `preferences.schedulePause`
+        and `preferences.riskDefaults` from this response; both are read
+        through getOrgPreferences.
       operationId: getOrgByDomain
       parameters:
         - name: domain
@@ -134,7 +158,11 @@ paths:
       security:
         - jwt: []
       summary: Delete an organization
-      description: Deletes the organization.
+      description: >-
+        Soft-deletes the organization. An organization that still has live
+        child organizations is not deleted: the request is refused with 409
+        and nothing changes. Children are neither reparented nor
+        cascade-deleted; delete or leave them first.
       operationId: deleteOrg
       parameters:
         - $ref: "#/components/parameters/orgId"
@@ -149,6 +177,8 @@ paths:
           $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
+        "409":
+          description: Conflict - the organization still has live child organizations, so it was not deleted
         "500":
           $ref: "#/components/responses/500"
     put:
@@ -158,7 +188,10 @@ paths:
       security:
         - jwt: []
       summary: Update an organization
-      description: Updates the organization.
+      description: >-
+        Updates the organization. Changing `preferences.schedulePause` or
+        `preferences.riskDefaults` is restricted to organization admins
+        (otherwise 403); omitting either keeps its current value unchanged.
       operationId: updateOrg
       parameters:
         - $ref: "#/components/parameters/orgId"
@@ -167,6 +200,86 @@ paths:
       responses:
         "200":
           description: Single-organization page response for the updated organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationPage"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "500":
+          $ref: "#/components/responses/500"
+  /api/identity/orgs/{orgId}/children:
+    get:
+      x-internal: ["cloud", "meshery"]
+      tags:
+        - Organizations
+      security:
+        - jwt: []
+      summary: Read the direct child organizations of an organization
+      description: >-
+        Returns the live organizations whose parent is the organization named by
+        orgId, as the ChildOrganization projection. Only direct children are
+        returned; the hierarchy has no depth limit, and a listed child may itself
+        be a parent, but this operation never walks grandchildren or ancestors.
+        Authorization is the View Organizations permission key evaluated in the
+        parent (orgId); a caller without it receives 403 before any lookup, and a
+        parent the caller may see but that has no children is a 200 with an
+        empty page. The Provider Organization is never a parent, so it has no
+        children to list.
+      operationId: getChildOrgs
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+        - $ref: "#/components/parameters/page"
+        - $ref: "#/components/parameters/pageSize"
+      responses:
+        "200":
+          description: Direct child organizations of the parent organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChildOrganizationsPage"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "500":
+          $ref: "#/components/responses/500"
+    post:
+      x-internal: ["cloud", "meshery"]
+      tags:
+        - Organizations
+      security:
+        - jwt: []
+      summary: Create a child organization
+      description: >-
+        Creates a new organization whose parent is the organization named by
+        orgId. The path is the parent; the body is the same organization
+        payload the flat create accepts (name, country, region, description)
+        and carries no parentId - a parentId in the body is ignored. The
+        parent is stamped at creation and cannot be changed afterwards.
+        Authorization is the Create Organization permission key evaluated in
+        the parent (orgId). The Provider Organization is never a valid parent:
+        naming it, or the "all" scope, as orgId is refused with 403. A missing
+        or soft-deleted parent is 404, and the body does not distinguish the
+        two. An empty name is 400. On success the creator receives Organization
+        Admin in the new child and the response is the same single-organization
+        page wrapper the flat create returns; parentId is absent from it.
+      operationId: createChildOrg
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+      requestBody:
+        $ref: "#/components/requestBodies/organizationPayload"
+      responses:
+        "201":
+          description: Single-organization page response for the created child organization
           content:
             application/json:
               schema:
@@ -196,6 +309,9 @@ paths:
       responses:
         "200":
           description: Organization metadata, including preferences
+          headers:
+            ETag:
+              $ref: "#/components/headers/PreferencesETag"
           content:
             application/json:
               schema:
@@ -206,6 +322,177 @@ paths:
           $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
+        "500":
+          $ref: "#/components/responses/500"
+    patch:
+      x-internal: ["cloud", "meshery"]
+      tags:
+        - Organizations
+      security:
+        - jwt: []
+      summary: Partially update organization preferences
+      description: >-
+        Merges the body into the organization's stored preferences. Every
+        member of the body is optional: a member that is present replaces that
+        member of the stored preferences as a whole, and a member that is
+        omitted stays unchanged. An empty body changes nothing and returns the
+        current preferences. Members may not be null. Authorization is the same
+        as updating the organization (updateOrg) for every member, and changing
+        `schedulePause` or `riskDefaults` is additionally restricted to
+        organization admins (otherwise 403, and nothing is written). Lifting the pause clears its
+        reason and server-recorded fields exactly as updateOrg does. The
+        optional `If-Match` header makes the write conditional on the entity
+        tag the preferences carried when they were read (see the `ETag`
+        header of getOrgPreferences and of this response): when it no longer
+        matches, the request is refused with 412 and nothing is written.
+        Without `If-Match` the write is unconditional.
+      operationId: patchOrgPreferences
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+        - $ref: "#/components/parameters/ifMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreferencesPatchPayload"
+      responses:
+        "200":
+          description: Organization metadata with the merged preferences
+          headers:
+            ETag:
+              $ref: "#/components/headers/PreferencesETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrgMetadata"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "412":
+          description: >-
+            Precondition failed - `If-Match` does not match the current entity
+            tag of the organization's preferences, so nothing was written. Read
+            the preferences again and reapply the change.
+        "500":
+          $ref: "#/components/responses/500"
+
+  /api/identity/orgs/{orgId}/schedule-pause:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - Organizations
+      security:
+        - jwt: []
+      summary: Get the organization schedule pause
+      operationId: getOrgSchedulePause
+      x-mcp:
+        expose: true
+        title: Get the organization schedule pause
+        scope: schedule:read
+        description: >-
+          Read-only. Returns whether all scheduled work of the organization named by `orgId` is paused: `paused`, and while it holds the `reason`, `pausedAt` and `pausedBy`. While it holds, no desktop app of the organization starts a scheduled run; a run already in progress finishes. When `X-Current-Orgid` is also sent it must name the same organization as `orgId`, else 400.
+      description: >-
+        Returns the organization-wide schedule pause and nothing else about
+        the organization. Unset reads as `paused` false. Authorization is one
+        permission key in the organization named by `orgId` ("Workflow
+        Management / Schedules: View Schedules", in the Schedule View
+        keychain, whose OAuth scope is `schedule:read`); a caller without it
+        receives 403. The caller must be a live member of that organization;
+        a caller who is not receives 404. When `X-Current-Orgid` is also sent
+        it must name the same organization as `orgId` (the organization
+        selector in docs/mcp-operation-contract.md); a mismatch answers 400.
+        See docs/schedule-pause-contract.md.
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+        - $ref: "../core/api.yml#/components/parameters/currentOrgId"
+      responses:
+        "200":
+          description: The organization schedule pause
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SchedulePause"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "429":
+          $ref: "../core/api.yml#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+    put:
+      x-internal: ["cloud"]
+      tags:
+        - Organizations
+      security:
+        - jwt: []
+      summary: Set or lift the organization schedule pause
+      x-mcp:
+        expose: true
+        title: Pause or resume all scheduled work
+        scope: controls:write
+        description: >-
+          Pauses or resumes all scheduled work of the organization named by `orgId`, and changes nothing else about it. Send `paused` true, with an optional `reason`, to pause: no desktop app of the organization starts a scheduled run while it holds, and a run already in progress finishes (stop all scheduled work with `updateOrgScheduleStop` instead). Send `paused` false to resume. Sending the state the organization is already in succeeds and returns it. Needs the Pause schedules permission, which organization admins hold; otherwise 403. When `X-Current-Orgid` is also sent it must name the same organization as `orgId`, else 400.
+      description: >-
+        Sets or lifts the organization-wide schedule pause and changes
+        nothing else about the organization: no other preference, no
+        branding, no links. The body is the closed SchedulePausePayload
+        (`paused` required, `reason` optional); an echoed `pausedAt` or
+        `pausedBy` is refused with 400. `paused` true pauses every schedule
+        in the organization, and the server records `pausedAt` and
+        `pausedBy`. `paused` false lifts the pause and clears `reason`,
+        `pausedAt` and `pausedBy`. The call is idempotent: sending the state
+        the organization is already in succeeds and returns it. It answers
+        the resulting SchedulePause. Authorization is one permission key in
+        the organization named by `orgId` ("Workflow Management / Schedules:
+        Pause schedules", in the Control Edit keychain, whose OAuth scope is
+        `controls:write`), seeded to the organization admin role; a caller
+        without it receives 403 and nothing is written. The broad
+        updateOrg and patchOrgPreferences operations can still change
+        `schedulePause`; there the change requires organization admin, as
+        before. The caller must be a
+        live member of the organization named by `orgId`; a caller who is not
+        receives 404. When `X-Current-Orgid` is also sent it must name the
+        same organization as `orgId` (the organization selector in
+        docs/mcp-operation-contract.md); a mismatch answers 400 and nothing
+        is written. See docs/schedule-pause-contract.md.
+      operationId: updateOrgSchedulePause
+      parameters:
+        - $ref: "#/components/parameters/orgId"
+        - $ref: "../core/api.yml#/components/parameters/currentOrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SchedulePausePayload"
+      responses:
+        "200":
+          description: The organization schedule pause after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SchedulePause"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "429":
+          $ref: "../core/api.yml#/components/responses/MeshkitError429"
         "500":
           $ref: "#/components/responses/500"
 
@@ -340,6 +627,8 @@ components:
       bearerFormat: JWT
 
   responses:
+    OrganizationSelectionRequired:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
     400:
       $ref: "../../v1alpha1/core/api.yml#/components/responses/400"
     401:
@@ -352,6 +641,9 @@ components:
       $ref: "../../v1alpha1/core/api.yml#/components/responses/500"
 
   parameters:
+    currentOrgId:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/currentOrgId"
+
     orgId:
       name: orgId
       in: path
@@ -400,6 +692,27 @@ components:
 
     all:
       $ref: "../../v1alpha1/core/api.yml#/components/parameters/all"
+
+    ifMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: >-
+        Entity tag of the organization's preferences as last read, from the
+        `ETag` header of getOrgPreferences or patchOrgPreferences. When present
+        the write applies only if it still matches; otherwise 412.
+      schema:
+        type: string
+        maxLength: 255
+
+  headers:
+    PreferencesETag:
+      description: >-
+        Strong entity tag of the organization's stored preferences. It changes
+        whenever the preferences change; send it back as `If-Match` to make a
+        patchOrgPreferences write conditional.
+      schema:
+        type: string
 
   requestBodies:
     organizationPayload:
@@ -650,6 +963,261 @@ components:
           description: >-
             Whether the feature carousel renders on the organization's auth
             pages. Unset is treated as true (shown); set false to hide it.
+        schedulePause:
+          x-go-type: "SchedulePause"
+          $ref: "#/components/schemas/SchedulePause"
+          description: >-
+            Organization-wide schedule pause. Changing it through updateOrg or
+            patchOrgPreferences requires organization admin; a write from anyone
+            else that changes it is refused with 403. updateOrgSchedulePause sets
+            it under the Pause schedules key instead. Omitting schedulePause
+            from a preferences write keeps the current pause unchanged; it does
+            not lift the pause.
+        riskDefaults:
+          x-go-type: "RiskDefaults"
+          $ref: "#/components/schemas/RiskDefaults"
+          description: >-
+            The organization's Risk Profile preset per platform. Changing it
+            through updateOrg or patchOrgPreferences requires organization
+            admin; a write from anyone else that changes it is refused with
+            403. Omitting riskDefaults from a preferences write keeps the
+            current value unchanged; it does not clear any platform's preset.
+
+    SchedulePause:
+      type: object
+      additionalProperties: false
+      description: >-
+        Organization-wide pause of scheduled work, stored in
+        organization.metadata.preferences. While `paused` is true no schedule
+        in the organization is claimed. Set or lift it by updating
+        the organization's preferences, or alone through
+        updateOrgSchedulePause. Unset is
+        treated as not paused. Lifting the pause (`paused` false) clears
+        `reason`, `pausedAt` and `pausedBy` on the server, so a stored
+        `paused` false never carries a stale pause time or identity.
+      properties:
+        paused:
+          type: boolean
+          description: Whether every schedule in the organization is paused.
+        reason:
+          type: string
+          maxLength: 1000
+          description: Reason given for the pause. Cleared when the pause is lifted.
+        pausedAt:
+          type: string
+          format: date-time
+          description: Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted.
+        pausedBy:
+          type: string
+          maxLength: 255
+          description: Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted.
+
+    SchedulePausePayload:
+      type: object
+      additionalProperties: false
+      description: >-
+        Client-settable organization pause. Carries only `paused` and `reason`;
+        `pausedAt` and `pausedBy` are recorded by the server and refused here.
+        `paused` is required whenever `schedulePause` is sent, so a write can
+        never lift the pause by omission.
+      required:
+        - paused
+      properties:
+        paused:
+          type: boolean
+          description: Whether every schedule in the organization is paused.
+        reason:
+          type: string
+          maxLength: 1000
+          description: Reason given for the pause. Cleared when the pause is lifted.
+
+    RiskDefaultsPlatforms:
+      type: object
+      additionalProperties: false
+      description: One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform).
+      properties:
+          linkedin:
+            $ref: "../../v1beta3/posture/api.yml#/components/schemas/Posture"
+            x-go-type: "*posturev1beta3.Posture"
+            x-go-type-import:
+              path: github.com/meshery/schemas/models/v1beta3/posture
+              name: posturev1beta3
+          x:
+            $ref: "../../v1beta3/posture/api.yml#/components/schemas/Posture"
+            x-go-type: "*posturev1beta3.Posture"
+            x-go-type-import:
+              path: github.com/meshery/schemas/models/v1beta3/posture
+              name: posturev1beta3
+          bluesky:
+            $ref: "../../v1beta3/posture/api.yml#/components/schemas/Posture"
+            x-go-type: "*posturev1beta3.Posture"
+            x-go-type-import:
+              path: github.com/meshery/schemas/models/v1beta3/posture
+              name: posturev1beta3
+          reddit:
+            $ref: "../../v1beta3/posture/api.yml#/components/schemas/Posture"
+            x-go-type: "*posturev1beta3.Posture"
+            x-go-type-import:
+              path: github.com/meshery/schemas/models/v1beta3/posture
+              name: posturev1beta3
+          hn:
+            $ref: "../../v1beta3/posture/api.yml#/components/schemas/Posture"
+            x-go-type: "*posturev1beta3.Posture"
+            x-go-type-import:
+              path: github.com/meshery/schemas/models/v1beta3/posture
+              name: posturev1beta3
+          slack:
+            $ref: "../../v1beta3/posture/api.yml#/components/schemas/Posture"
+            x-go-type: "*posturev1beta3.Posture"
+            x-go-type-import:
+              path: github.com/meshery/schemas/models/v1beta3/posture
+              name: posturev1beta3
+          github:
+            $ref: "../../v1beta3/posture/api.yml#/components/schemas/Posture"
+            x-go-type: "*posturev1beta3.Posture"
+            x-go-type-import:
+              path: github.com/meshery/schemas/models/v1beta3/posture
+              name: posturev1beta3
+
+    RiskDefaults:
+      type: object
+      additionalProperties: false
+      description: >-
+        The organization's Risk Profile preset per platform, stored in
+        organization.metadata.preferences under `riskDefaults`: "LinkedIn runs
+        cautious for every profile". Every client that runs the organization's
+        work reads it, so a choice made on one computer holds on all of them. A
+        platform absent from `platforms` has no choice of its own, and its
+        profiles fall through to their own choice or to the account default.
+        Where a platform's choice and a profile's own choice both exist, the
+        client applies the more careful of the two; a per-profile,
+        per-platform binding still overrides both. Set it by updating the
+        organization's preferences; there is no route of its own. Unset is
+        treated as no platform having a choice. Each preset is a Posture
+        value; each key is a Platform value (v1beta3/platform), as pinned by
+        validation/platform_contract_test.go.
+      required:
+        - platforms
+      properties:
+        platforms:
+          x-go-type: "RiskDefaultsPlatforms"
+          $ref: "#/components/schemas/RiskDefaultsPlatforms"
+        updatedAt:
+          type: string
+          format: date-time
+          description: Time the map last changed. Server-managed.
+        updatedBy:
+          type: string
+          maxLength: 255
+          description: Identity that last changed the map. Server-managed.
+
+    RiskDefaultsPayload:
+      type: object
+      additionalProperties: false
+      description: >-
+        Client-settable organization Risk Profile defaults: the member a client
+        sends under `riskDefaults` in an organization preferences write.
+        Carries only `platforms`, the whole map, which replaces the stored
+        one; a client reads the map, changes one platform and sends it back
+        under the read's ETag. `updatedAt` and `updatedBy` are recorded by the
+        server and refused here. Only organization admins may change it, as
+        with the schedule pause.
+      required:
+        - platforms
+      properties:
+        platforms:
+          x-go-type: "RiskDefaultsPlatforms"
+          $ref: "#/components/schemas/RiskDefaultsPlatforms"
+
+    PreferencesPayload:
+      type: object
+      description: Client-settable organization preferences. Identical to Preferences except that schedulePause is SchedulePausePayload and riskDefaults is RiskDefaultsPayload.
+      required:
+        - theme
+        - dashboard
+      properties:
+        theme:
+          x-go-type: "Theme"
+          $ref: "#/components/schemas/Theme"
+        dashboard:
+          x-go-type: "DashboardPrefs"
+          $ref: "#/components/schemas/DashboardPrefs"
+        authBranding:
+          x-go-type: "AuthBranding"
+          $ref: "#/components/schemas/AuthBranding"
+        links:
+          x-go-type: "Links"
+          $ref: "#/components/schemas/Links"
+        showAuthCarousel:
+          type: boolean
+          default: true
+          description: >-
+            Whether the feature carousel renders on the organization's auth
+            pages. Unset is treated as true (shown); set false to hide it.
+        schedulePause:
+          x-go-type: "SchedulePausePayload"
+          $ref: "#/components/schemas/SchedulePausePayload"
+          description: >-
+            Organization-wide schedule pause. Changing it through updateOrg or
+            patchOrgPreferences requires organization admin; a write from anyone
+            else that changes it is refused with 403. updateOrgSchedulePause sets
+            it under the Pause schedules key instead. Omitting schedulePause
+            from a preferences write keeps the current pause unchanged; it does
+            not lift the pause.
+        riskDefaults:
+          x-go-type: "RiskDefaultsPayload"
+          $ref: "#/components/schemas/RiskDefaultsPayload"
+          description: >-
+            The organization's Risk Profile preset per platform. Changing it
+            through updateOrg or patchOrgPreferences requires organization
+            admin; a write from anyone else that changes it is refused with
+            403. Omitting riskDefaults from a preferences write keeps the
+            current value unchanged; it does not clear any platform's preset.
+
+    PreferencesPatchPayload:
+      type: object
+      additionalProperties: false
+      description: >-
+        Partial update of organization preferences (patchOrgPreferences). Every
+        member is optional: a present member replaces that member of the stored
+        preferences as a whole, and an omitted member stays unchanged. Members
+        are those of PreferencesPayload, with the same schemas, and may not be
+        null.
+      properties:
+        theme:
+          x-go-type: "Theme"
+          $ref: "#/components/schemas/Theme"
+        dashboard:
+          x-go-type: "DashboardPrefs"
+          $ref: "#/components/schemas/DashboardPrefs"
+        authBranding:
+          x-go-type: "AuthBranding"
+          $ref: "#/components/schemas/AuthBranding"
+        links:
+          x-go-type: "Links"
+          $ref: "#/components/schemas/Links"
+        showAuthCarousel:
+          type: boolean
+          description: >-
+            Whether the feature carousel renders on the organization's auth
+            pages. Omitted keeps the stored value.
+        schedulePause:
+          x-go-type: "SchedulePausePayload"
+          $ref: "#/components/schemas/SchedulePausePayload"
+          description: >-
+            Organization-wide schedule pause. Changing it through updateOrg or
+            patchOrgPreferences requires organization admin; a write from anyone
+            else that changes it is refused with 403. updateOrgSchedulePause sets
+            it under the Pause schedules key instead. Omitted keeps the current
+            pause unchanged; it does not lift the pause.
+        riskDefaults:
+          x-go-type: "RiskDefaultsPayload"
+          $ref: "#/components/schemas/RiskDefaultsPayload"
+          description: >-
+            The organization's Risk Profile preset per platform, replaced as a
+            whole when present. Changing it requires organization admin; a
+            write from anyone else that changes it is refused with 403.
+            Omitted keeps the current value unchanged.
 
     OrgMetadata:
       type: object
@@ -736,6 +1304,54 @@ components:
           items:
             $ref: "#/components/schemas/AvailableOrganization"
 
+    OrganizationSummary:
+      type: object
+      description: >-
+        An organization as a hosted MCP tool returns it (each item of
+        OrganizationSummaryPage, the `outputSchema` of getOrgs): its `id`,
+        `name` and `description` only, the fields an organization selection
+        `choices` item carries. A projection of AvailableOrganization that
+        never carries the open invitation id, the custom domain, the owner,
+        the location or the metadata a server may serve on the row.
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/UUID"
+          description: Organization ID.
+          x-go-name: ID
+        name:
+          $ref: "#/components/schemas/Text"
+          description: Name of the organization.
+        description:
+          $ref: "#/components/schemas/Text"
+          description: Description of the organization.
+
+    OrganizationSummaryPage:
+      type: object
+      description: >-
+        A page of organizations, each as an OrganizationSummary: the
+        projection a hosted MCP tool returns for getOrgs.
+      additionalProperties: false
+      properties:
+        page:
+          type: integer
+          description: Zero-based page index returned in this response.
+          minimum: 0
+        pageSize:
+          type: integer
+          description: Maximum number of items returned on each page.
+          minimum: 1
+        totalCount:
+          type: integer
+          description: Total number of items across all pages.
+          minimum: 0
+        organizations:
+          type: array
+          description: Organizations in this page.
+          items:
+            x-go-type: OrganizationSummary
+            $ref: "#/components/schemas/OrganizationSummary"
+
     OrganizationPage:
       type: object
       description: Single-organization wrapper used by current meshery-cloud organization handlers.
@@ -763,6 +1379,84 @@ components:
           items:
             $ref: "#/components/schemas/AvailableOrganization"
 
+    ChildOrganization:
+      type: object
+      description: >-
+        Direct child organization as listed under its parent. A deliberately
+        narrow projection of the organization record: it carries no owner,
+        metadata, invite id, or members, because every holder of View
+        Organizations in the parent can read this list and those fields are not
+        part of what the parent is entitled to see. parentId, when present, is
+        the id of the parent organization named in the request path.
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          $ref: "#/components/schemas/UUID"
+          description: Organization ID of the child.
+          x-go-name: ID
+        name:
+          $ref: "#/components/schemas/Text"
+          description: Name of the child organization.
+        description:
+          $ref: "#/components/schemas/Text"
+          description: Description of the child organization.
+        country:
+          $ref: "#/components/schemas/Text"
+          description: Country of the child organization.
+        region:
+          $ref: "#/components/schemas/Text"
+          description: Region of the child organization.
+        domain:
+          $ref: "#/components/schemas/Text"
+          description: Custom domain assigned to the child organization, when configured.
+        parentId:
+          $ref: "#/components/schemas/UUID"
+          description: >-
+            ID of the parent organization. Stamped at creation and never
+            changed; absent only on a top-level organization, which this
+            listing never returns.
+          x-go-name: ParentID
+          x-oapi-codegen-extra-tags:
+            json: "parentId,omitempty"
+        createdAt:
+          $ref: "#/components/schemas/Time"
+          description: Timestamp when the child organization was created.
+          x-oapi-codegen-extra-tags:
+            json: "createdAt"
+        updatedAt:
+          $ref: "#/components/schemas/Time"
+          description: Timestamp when the child organization was last updated.
+          x-oapi-codegen-extra-tags:
+            json: "updatedAt"
+
+    ChildOrganizationsPage:
+      type: object
+      description: >-
+        Page of the direct child organizations of one parent. Carries only the
+        organizations list and the total count; it is not the OrganizationsPage
+        wrapper, whose AvailableOrganization rows expose owner and metadata.
+      additionalProperties: false
+      required:
+        - organizations
+        - totalCount
+      properties:
+        organizations:
+          type: array
+          description: Direct child organizations in this page.
+          items:
+            $ref: "#/components/schemas/ChildOrganization"
+        totalCount:
+          type: integer
+          description: Total number of live direct children across all pages.
+          minimum: 0
+          x-oapi-codegen-extra-tags:
+            json: "totalCount"
+
     OrganizationPayload:
       type: object
       description: Payload for creating or updating an organization. Contains only client-settable fields.
@@ -783,7 +1477,7 @@ components:
           type: boolean
           description: Indicates whether organization members should be notified of this update.
         preferences:
-          $ref: "#/components/schemas/Preferences"
+          $ref: "#/components/schemas/PreferencesPayload"
           description: Organization-level user experience preferences.
 
     AvailableTeam:

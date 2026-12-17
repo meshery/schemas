@@ -13,6 +13,7 @@ const COL_KEYCHAIN_ID = 0;
 const COL_FUNCTION = 2;
 const COL_FEATURE = 3;
 const COL_KEY_ID = 29;
+const COL_KEYCHAIN_DEFINITION_ID = 27;
 
 // Default number of header rows to skip in permissions CSV
 const DEFAULT_SKIP_ROWS = 2;
@@ -126,6 +127,376 @@ function parsePermissions(csvContent, options = {}) {
   return permissions;
 }
 
+// Keychain rows sit in the "Security Management / Keychains" category: the
+// keychain name is the Function column and its ID is the Keychain ID column.
+const KEYCHAIN_CATEGORY = "Security Management";
+const KEYCHAIN_SUBCATEGORY = "Keychains";
+
+/**
+ * Parse the keychain definitions from CSV content
+ * @param {string} csvContent - Raw CSV content
+ * @param {Object} [options] - Parse options
+ * @param {number} [options.skipRows=2] - Number of header rows to skip
+ * @returns {Map<string, {name: string, id: string, description: string}>} Keychains by name
+ */
+function parseKeychains(csvContent, options = {}) {
+  const { skipRows = DEFAULT_SKIP_ROWS } = options;
+  const keychains = new Map();
+  for (const fields of parseCSV(csvContent, { skipRows })) {
+    if (fields[0] !== KEYCHAIN_CATEGORY || fields[1] !== KEYCHAIN_SUBCATEGORY) continue;
+    const name = fields[COL_FUNCTION] || "";
+    const id = fields[COL_KEYCHAIN_DEFINITION_ID] || "";
+    if (!name || !isValidUUID(id)) continue;
+    keychains.set(name, { name, id, description: fields[COL_FEATURE] || "" });
+  }
+  return keychains;
+}
+
+// A scope keychain never carries a key that deletes or removes (destroys,
+// purges, erases, revokes), or one that decides a request (approves, denies,
+// rejects, decides, accepts): an AI app holding a
+// scope can never destroy data or approve its own work. The verb is read from
+// the key's Function column, so a key added to the sheet later is covered
+// without a list to keep in step. validation/oauth_scope_grants_test.go holds
+// the same rule and also refuses every deciding key a request kind names in
+// x-decision-key, which this generator does not read.
+const FORBIDDEN_SCOPE_KEY_VERBS = /\b(delete|deletes|remove|removes|destroy|destroys|purge|purges|erase|erases|revoke|revokes|approve|approves|deny|denies|reject|rejects|decide|decides|accept|accepts)\b/i;
+
+/**
+ * Why a permission key may not sit in an OAuth scope keychain, or "" when it may.
+ * @param {{name: string, function?: string}} key - Parsed permission key
+ * @returns {string} The reason, or an empty string
+ */
+function forbiddenScopeKeyReason(key) {
+  const match = FORBIDDEN_SCOPE_KEY_VERBS.exec(key.function || "");
+  if (!match) return "";
+  return `its function "${key.function}" names the verb "${match[1].toLowerCase()}"; no scope keychain may carry a key that deletes, removes or decides a request`;
+}
+
+/**
+ * Resolve the OAuth scope map (build/oauth-scopes.json) against the keychains
+ * and permission keys of the permissions source. Every scope names one
+ * keychain defined in the source, no two scopes share a keychain, every
+ * key is an existing generated constant, and no key deletes, removes or
+ * decides a request (forbiddenScopeKeyReason).
+ * @param {Object} scopeFile - Parsed oauth-scopes.json
+ * @param {Array<{name: string, uuid: string}>} permissions - Parsed permission keys
+ * @param {Map<string, {name: string, id: string}>} keychains - Parsed keychains
+ * @returns {Array<{scope: string, description: string, keychain: string, keychainId: string, keys: Array<{name: string, uuid: string}>}>}
+ */
+function resolveOAuthScopes(scopeFile, permissions, keychains) {
+  const byName = new Map(permissions.map((p) => [p.name, p]));
+  const usedKeychains = new Map();
+  const resolved = [];
+  for (const [scope, entry] of Object.entries(scopeFile?.scopes || {})) {
+    if (!/^[a-z][a-z0-9]*:[a-z][a-z0-9]*$/.test(scope)) {
+      throw new Error(`OAuth scope "${scope}" must be lowercase words joined as resource:action`);
+    }
+    const keychain = keychains.get(entry.keychain);
+    if (!keychain) {
+      throw new Error(
+        `OAuth scope "${scope}" names keychain "${entry.keychain}", which is not defined in the permissions source (Security Management / Keychains)`,
+      );
+    }
+    if (usedKeychains.has(keychain.name)) {
+      throw new Error(
+        `OAuth scopes "${usedKeychains.get(keychain.name)}" and "${scope}" share keychain "${keychain.name}"; a scope is exactly one keychain`,
+      );
+    }
+    usedKeychains.set(keychain.name, scope);
+    const keys = (entry.keys || []).map((name) => {
+      const key = byName.get(name);
+      if (!key) {
+        throw new Error(`OAuth scope "${scope}" lists permission key "${name}", which is not in the permissions source`);
+      }
+      const forbidden = forbiddenScopeKeyReason(key);
+      if (forbidden) {
+        throw new Error(`OAuth scope "${scope}" lists permission key "${name}": ${forbidden}`);
+      }
+      return { name: key.name, uuid: key.uuid };
+    });
+    resolved.push({
+      scope,
+      description: entry.description || "",
+      keychain: keychain.name,
+      keychainId: keychain.id,
+      keys,
+    });
+  }
+  return resolved;
+}
+
+/**
+ * Load the OAuth scope grants for a permissions source
+ * @param {string} csvContent - Permissions CSV content, already loaded once by the caller
+ * @param {Object} [options] - Parse options (skipRows)
+ * @param {string} [scopeFilePath] - Path to oauth-scopes.json
+ * @returns {Array} Resolved scopes; throws when the scope file is missing, so generation fails closed
+ */
+function loadOAuthScopes(csvContent, options = {}, scopeFilePath) {
+  const file = scopeFilePath || paths.fromRoot("build/oauth-scopes.json");
+  if (!fs.existsSync(file)) {
+    throw new Error(`OAuth scope map not found: ${file}`);
+  }
+  const permissions = parsePermissions(csvContent, options);
+  const keychains = parseKeychains(csvContent, options);
+  return resolveOAuthScopes(JSON.parse(fs.readFileSync(file, "utf-8")), permissions, keychains);
+}
+
+/**
+ * PascalCase identifier for a scope string, for example content:read -> ContentRead
+ * @param {string} scope - Scope string
+ * @returns {string} PascalCase suffix
+ */
+function scopeIdentifier(scope) {
+  return scope
+    .split(":")
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join("");
+}
+
+/**
+ * Generate the Go declarations for the OAuth scopes
+ * @param {Array} scopes - Resolved scopes
+ * @returns {string[]} Go source lines
+ */
+function generateGoScopeLines(scopes) {
+  if (!scopes || scopes.length === 0) return [];
+  const lines = [
+    "",
+    "// OAuthScope is an OAuth scope string. A scope names exactly one keychain.",
+    "type OAuthScope string",
+    "",
+    "const (",
+  ];
+  for (const s of scopes) {
+    lines.push(`\t// OAuthScope${scopeIdentifier(s.scope)} - ${s.description || "No description available"}`);
+    lines.push(`\tOAuthScope${scopeIdentifier(s.scope)} OAuthScope = "${s.scope}"`);
+    lines.push("");
+  }
+  lines.push(")");
+  lines.push("");
+  lines.push("// OAuthScopeGrant is the keychain a scope names and the permission keys that keychain carries for it.");
+  lines.push("type OAuthScopeGrant struct {");
+  lines.push("\tKeychain   string");
+  lines.push("\tKeychainID uuid.UUID");
+  lines.push("\tKeys       []PermissionKey");
+  lines.push("}");
+  lines.push("");
+  lines.push("// OAuthScopeGrants maps each OAuth scope to its keychain and permission keys.");
+  lines.push("var OAuthScopeGrants = map[OAuthScope]OAuthScopeGrant{");
+  for (const s of scopes) {
+    lines.push(`\tOAuthScope${scopeIdentifier(s.scope)}: {`);
+    lines.push(`\t\tKeychain:   "${s.keychain}",`);
+    lines.push(`\t\tKeychainID: uuid.Must(uuid.FromString("${s.keychainId}")),`);
+    lines.push("\t\tKeys: []PermissionKey{");
+    for (const k of s.keys) lines.push(`\t\t\t${k.name},`);
+    lines.push("\t\t},");
+    lines.push("\t},");
+  }
+  lines.push("}");
+  lines.push("");
+  return lines;
+}
+
+/**
+ * Generate the TypeScript declarations for the OAuth scopes
+ * @param {Array} scopes - Resolved scopes
+ * @returns {string[]} TypeScript source lines
+ */
+function generateTypeScriptScopeLines(scopes) {
+  if (!scopes || scopes.length === 0) return [];
+  const lines = [
+    "/**",
+    " * OAuth scopes. A scope names exactly one keychain and lists the permission",
+    " * keys that keychain carries for it. Generated from build/oauth-scopes.json.",
+    " */",
+    "export const OAuthScopes = {",
+  ];
+  for (const s of scopes) {
+    lines.push(`  "${s.scope}": {`);
+    lines.push(`    description: ${JSON.stringify(s.description)},`);
+    lines.push(`    keychain: ${JSON.stringify(s.keychain)},`);
+    lines.push(`    keychainId: "${s.keychainId}",`);
+    lines.push(`    keys: [${s.keys.map((k) => `PermissionKeys.${k.name}`).join(", ")}],`);
+    lines.push("  },");
+  }
+  lines.push("} as const;");
+  lines.push("");
+  lines.push("/**");
+  lines.push(" * Type representing all valid OAuth scope strings.");
+  lines.push(" */");
+  lines.push("export type OAuthScope = keyof typeof OAuthScopes;");
+  lines.push("");
+  return lines;
+}
+
+/**
+ * Load the canonical verified-client list (build/oauth-verified-clients.json)
+ * @param {string} [filePath] - Path to oauth-verified-clients.json
+ * @returns {Array<{name: string, redirectUris: string[], sources: string[]}>} Entries in file order; throws when the file is missing or malformed, so generation fails closed
+ */
+function loadOAuthVerifiedClients(filePath) {
+  const file = filePath || paths.fromRoot("build/oauth-verified-clients.json");
+  if (!fs.existsSync(file)) {
+    throw new Error(`OAuth verified-client list not found: ${file}`);
+  }
+  return validateOAuthVerifiedClients(JSON.parse(fs.readFileSync(file, "utf-8")), file);
+}
+
+/**
+ * Return every rule a listed redirect URI breaks (empty when it is valid).
+ * A listed URI is the vendor's final https callback: absolute, lowercase ASCII
+ * host, no IP literal in any form, no localhost, userinfo, port, query,
+ * fragment or wildcard, and a path with no percent-escape, "..", or backslash.
+ * @param {string} uri - Redirect URI as written in the file
+ * @returns {string[]} Violations
+ */
+function oauthVerifiedRedirectUriViolations(uri) {
+  if (typeof uri !== "string") return ["not a string"];
+  const m = /^https:\/\/([^/?#]*)(.*)$/.exec(uri);
+  if (!m) return ["not an absolute https URL"];
+  const [, authority, rest] = m;
+  const out = [];
+  if (uri.includes("*")) out.push("wildcard");
+  if (authority.includes("@")) out.push("userinfo");
+  const host = authority.includes("@") ? authority.slice(authority.lastIndexOf("@") + 1) : authority;
+  if (host.startsWith("[") || host.includes(":")) {
+    out.push(host.startsWith("[") ? "IPv6 literal" : "port");
+  }
+  const bare = host.replace(/:.*$/, "");
+  if (!bare) out.push("no host");
+  if (/[^\x21-\x7e]/.test(bare)) out.push("host is not ASCII");
+  if (bare !== bare.toLowerCase()) out.push("host is not lowercase");
+  if (bare.endsWith(".")) out.push("host has a trailing dot");
+  if (bare === "localhost" || bare.endsWith(".localhost")) out.push("loopback name");
+  // Dotted, hex, octal or integer IPv4 forms: every label numeric or 0x-hex.
+  const labels = bare.toLowerCase().split(".");
+  if (labels.every((l) => /^(0x[0-9a-f]*|\d+)$/.test(l))) out.push("IP literal");
+  if (rest.includes("?")) out.push("query");
+  if (rest.includes("#")) out.push("fragment");
+  const pathOnly = rest.split(/[?#]/)[0];
+  if (pathOnly.includes("%")) out.push("percent-escape in path");
+  if (pathOnly.includes("\\")) out.push("backslash in path");
+  if (pathOnly.split("/").includes("..")) out.push("dot-dot segment in path");
+  return out;
+}
+
+/**
+ * Validate a parsed verified-client list. Throws on the first invalid entry so
+ * generation fails closed; this is the one place the rules are enforced.
+ * @param {Object} parsed - Parsed oauth-verified-clients.json
+ * @param {string} [label] - Name used in error messages
+ * @returns {Array<{name: string, redirectUris: string[], sources: string[]}>} The clients
+ */
+function validateOAuthVerifiedClients(parsed, label = "OAuth verified-client list") {
+  const fail = (msg) => {
+    throw new Error(`${label}: ${msg}`);
+  };
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) fail("must be a JSON object");
+  for (const k of Object.keys(parsed)) {
+    if (k !== "$comment" && k !== "clients") fail(`unknown top-level key "${k}"`);
+  }
+  if (!Array.isArray(parsed.clients) || parsed.clients.length === 0) {
+    fail('must have a non-empty "clients" array');
+  }
+  const names = new Set();
+  const uris = new Map();
+  for (const c of parsed.clients) {
+    if (!c || typeof c !== "object" || Array.isArray(c)) fail("every entry must be an object");
+    for (const k of Object.keys(c)) {
+      if (!["name", "redirectUris", "sources"].includes(k)) fail(`entry "${c.name}" has unknown key "${k}"`);
+    }
+    if (typeof c.name !== "string" || c.name.length === 0 || c.name.length > 64) {
+      fail(`entry name ${JSON.stringify(c.name)} must be a string of 1 to 64 characters`);
+    }
+    if (names.has(c.name)) fail(`name "${c.name}" is listed twice`);
+    names.add(c.name);
+    if (!Array.isArray(c.redirectUris) || c.redirectUris.length === 0) {
+      fail(`"${c.name}" must list at least one redirect URI`);
+    }
+    for (const u of c.redirectUris) {
+      const v = oauthVerifiedRedirectUriViolations(u);
+      if (v.length > 0) fail(`"${c.name}" redirect URI ${JSON.stringify(u)}: ${v.join(", ")}`);
+      if (uris.has(u)) fail(`redirect URI ${JSON.stringify(u)} is listed under both "${uris.get(u)}" and "${c.name}"`);
+      uris.set(u, c.name);
+    }
+    if (!Array.isArray(c.sources) || c.sources.length === 0) fail(`"${c.name}" must cite at least one source`);
+    for (const s of c.sources) {
+      if (typeof s !== "string" || !/^https:\/\/[^\s/]+/.test(s)) fail(`"${c.name}" source ${JSON.stringify(s)} is not an https URL`);
+    }
+  }
+  return parsed.clients;
+}
+
+/**
+ * Generate the Go declarations for the verified-client list
+ * @param {Array} clients - Entries from loadOAuthVerifiedClients
+ * @returns {string[]} Go source lines
+ */
+function generateGoVerifiedClientLines(clients) {
+  if (!clients || clients.length === 0) return [];
+  const lines = [
+    "",
+    "// OAuthVerifiedClient is one entry of the canonical verified-client list",
+    "// (build/oauth-verified-clients.json). A dynamically registered client is",
+    "// verified only when every redirect URI exactly matches one of RedirectURIs of",
+    "// a single entry; Name is then the name the consent page shows.",
+    "type OAuthVerifiedClient struct {",
+    "\tName         string",
+    "\tRedirectURIs []string",
+    "}",
+    "",
+    "// OAuthVerifiedClients is the canonical verified-client list, in file order.",
+    "var OAuthVerifiedClients = []OAuthVerifiedClient{",
+  ];
+  for (const c of clients) {
+    lines.push("\t{");
+    lines.push(`\t\tName: ${JSON.stringify(c.name)},`);
+    lines.push("\t\tRedirectURIs: []string{");
+    for (const u of c.redirectUris) lines.push(`\t\t\t${JSON.stringify(u)},`);
+    lines.push("\t\t},");
+    lines.push("\t},");
+  }
+  lines.push("}");
+  lines.push("");
+  return lines;
+}
+
+/**
+ * Generate the TypeScript declarations for the verified-client list
+ * @param {Array} clients - Entries from loadOAuthVerifiedClients
+ * @returns {string[]} TypeScript source lines
+ */
+function generateTypeScriptVerifiedClientLines(clients) {
+  if (!clients || clients.length === 0) return [];
+  const lines = [
+    "/**",
+    " * The canonical verified-client list. A dynamically registered client is",
+    " * verified only when every redirect URI exactly matches one of the",
+    " * redirectUris of a single entry; name is then the name the consent page",
+    " * shows. Generated from build/oauth-verified-clients.json.",
+    " */",
+    "export const OAuthVerifiedClients = [",
+  ];
+  for (const c of clients) {
+    lines.push("  {");
+    lines.push(`    name: ${JSON.stringify(c.name)},`);
+    lines.push("    redirectUris: [");
+    for (const u of c.redirectUris) lines.push(`      ${JSON.stringify(u)},`);
+    lines.push("    ],");
+    lines.push("  },");
+  }
+  lines.push("] as const;");
+  lines.push("");
+  lines.push("/**");
+  lines.push(" * Type of one verified-client list entry.");
+  lines.push(" */");
+  lines.push("export type OAuthVerifiedClient = (typeof OAuthVerifiedClients)[number];");
+  lines.push("");
+  return lines;
+}
+
 /**
  * Load and parse permissions from a source (file path, URL, or Google Sheets)
  * @param {string} source - Local file path, URL, or Google Sheets URL
@@ -142,14 +513,28 @@ async function loadPermissions(source, options = {}) {
 }
 
 /**
+ * Load the permissions source once and parse it, returning the raw CSV too so
+ * the OAuth scope map resolves against the same revision of the source.
+ * @param {string} source - Local file path, URL, or Google Sheets URL
+ * @param {Object} [options] - Load options (gid, skipRows)
+ * @returns {Promise<{csvContent: string, permissions: Array}>}
+ */
+async function loadPermissionsSource(source, options = {}) {
+  const csvContent = await loadCSV(source, options);
+  const lines = csvContent.split("\n").length;
+  logger.info(`Loaded CSV content (${lines} lines)`);
+  return { csvContent, permissions: parsePermissions(csvContent, options) };
+}
+
+/**
  * Generate Go file content for permissions
  * @param {Array<{name: string, uuid: string, feature: string}>} permissions - Parsed permissions
  * @returns {string} Go file content
  */
-function generateGoFile(permissions, indexId) {
+function generateGoFile(permissions, indexId, scopes = [], verifiedClients = []) {
   const lines = [
     "// Package permissions contains auto-generated permission key constants.",
-    "// This file is generated from permissions.csv - DO NOT EDIT MANUALLY.",
+    "// This file is generated from permissions.csv and build/oauth-verified-clients.json - DO NOT EDIT MANUALLY.",
     "// To regenerate, run: node build/generate-permission-golang.js",
     "package permissions",
     'import "github.com/gofrs/uuid"',
@@ -190,6 +575,8 @@ function generateGoFile(permissions, indexId) {
 
   lines.push(")");
   lines.push("");
+  lines.push(...generateGoScopeLines(scopes));
+  lines.push(...generateGoVerifiedClientLines(verifiedClients));
 
   return lines.join("\n");
 }
@@ -208,10 +595,10 @@ function escapeJSDocComment(str) {
  * @param {Array<{name: string, uuid: string, feature: string}>} permissions - Parsed permissions
  * @returns {string} TypeScript file content
  */
-function generateTypeScriptFile(permissions, indexId) {
+function generateTypeScriptFile(permissions, indexId, scopes = [], verifiedClients = []) {
   const lines = [
     "/**",
-    " * Permission key constants generated from permissions.csv",
+    " * Permission key constants generated from permissions.csv and build/oauth-verified-clients.json",
     " * This file is auto-generated - DO NOT EDIT MANUALLY.",
     " * To regenerate, run: node build/generate-permissions-ts.js",
     " */",
@@ -325,6 +712,8 @@ function generateTypeScriptFile(permissions, indexId) {
     "export const AllPermissionKeyNames = Object.keys(PermissionKeys) as PermissionKeyName[];",
   );
   lines.push("");
+  lines.push(...generateTypeScriptScopeLines(scopes));
+  lines.push(...generateTypeScriptVerifiedClientLines(verifiedClients));
 
   return lines.join("\n");
 }
@@ -418,6 +807,14 @@ module.exports = {
   DEFAULT_SKIP_ROWS,
   generateConstantName,
   parsePermissions,
+  parseKeychains,
+  resolveOAuthScopes,
+  forbiddenScopeKeyReason,
+  loadOAuthScopes,
+  loadOAuthVerifiedClients,
+  validateOAuthVerifiedClients,
+  oauthVerifiedRedirectUriViolations,
+  loadPermissionsSource,
   loadPermissions,
   generateGoFile,
   generateTypeScriptFile,

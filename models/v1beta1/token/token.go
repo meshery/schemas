@@ -55,7 +55,6 @@ type UserToken struct {
 }
 
 // Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-// Id defines model for id.
 type Id = core.Uuid
 
 // IsOAuth defines model for isOAuth.
@@ -81,6 +80,9 @@ type Purpose = string
 
 // Search defines model for search.
 type Search = string
+
+// TokenId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+type TokenId = core.Uuid
 
 // UserId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 type UserId = core.Uuid
