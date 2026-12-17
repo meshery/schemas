@@ -24,7 +24,7 @@ export interface Key {
 /**
  * Permissions Index ID used for this generated file.
  */
-export const PERMISSIONS_INDEX_ID = "519d12a1cf9f2eb4f12c23c57ec823beb724eb88bed1a4982288b2dffcb31ee0" as const;
+export const PERMISSIONS_INDEX_ID = "5359b3861816c43a85a7a50ea521074cb5f65171ef0285b489f98193a2faffcf" as const;
 
 /**
  * Creates a PermissionKey from a UUID string.
@@ -1126,6 +1126,17 @@ export const Keys = {
     subcategory: "Users",
     function: "Update User Profile",
     description: "Directly create a new user account within a team."
+  },
+
+  /**
+   * Award or withdraw a recognition badge on the profile of another user.
+   */
+  IdentityAccessManagementAssignBadges: {
+    id: "07993f73-fac7-414c-95a3-9bbb211753fc" as PermissionKey,
+    category: "Identity & Access Management",
+    subcategory: "Users",
+    function: "Assign Badges",
+    description: "Award or withdraw a recognition badge on the profile of another user."
   },
 
   /**
@@ -5775,6 +5786,11 @@ export const PermissionKeys = {
    * Directly create a new user account within a team.
    */
   IdentityAccessManagementUpdateUserProfile: "b9a86a74-d6e9-46e4-abae-fe5235ba0e26" as PermissionKey,
+
+  /**
+   * Award or withdraw a recognition badge on the profile of another user.
+   */
+  IdentityAccessManagementAssignBadges: "07993f73-fac7-414c-95a3-9bbb211753fc" as PermissionKey,
 
   /**
    * Send a request for a user to join a team.
