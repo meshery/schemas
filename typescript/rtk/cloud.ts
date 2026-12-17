@@ -18980,7 +18980,7 @@ export type ClonePatternApiArg = {
     name?: string;
   };
 };
-export type GetDesignPatternFileApiResponse = unknown;
+export type GetDesignPatternFileApiResponse = /** status 200 Design file content */ string;
 export type GetDesignPatternFileApiArg = {
   /** Design (Pattern) ID */
   designId: string;
@@ -23090,7 +23090,7 @@ export type CloneFilterApiArg = {
     name?: string;
   };
 };
-export type GetFilterFileApiResponse = unknown;
+export type GetFilterFileApiResponse = /** status 200 Filter file content */ Blob;
 export type GetFilterFileApiArg = {
   /** Filter ID */
   filterId: string;
