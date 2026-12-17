@@ -272,6 +272,17 @@ authorize the App, which the server stores on the caller's GitHub connection
   browser navigations answering `302`, not data calls. The callback's `installation_id` and
   `setup_action` query parameters keep GitHub's names, the one deliberate exception to camelCase
   query parameters in the construct.
+- Clients that cannot follow a browser redirect, such as Kanvas calling through Meshery Server's
+  extension proxy, start the install with `getGithubAppInstallation` (`GET
+  /api/integrations/github/app`), which returns `{installUrl, appSlug}` as JSON and answers `503`
+  when no GitHub App is configured. Its optional `returnTo` (a relative path, at most 2048
+  characters) is stored with the single-use state; a successful `githubAppCallback` redirects to it
+  on a Meshery Server origin Cloud already trusts for the caller, and Cloud refuses an absolute,
+  protocol-relative or backslash path with `400`. Without it the callback lands in Cloud's wizard,
+  and a popup client polls `getConnections` (`kind=github`) instead.
+- `getGithubInstallationRepositories` returns the camelCase `GithubRepositoryPage` (`totalCount`,
+  `repositories[]` of `id`, `name`, `fullName`, `private`, `defaultBranch`, `htmlUrl`,
+  `ownerLogin`), not GitHub's snake_case answer; Cloud projects it.
 - `registerConnection` and `updateConnection` refuse with a `409` MeshKit error a write
   that would give a connection the GitHub App connection's identity (name `GitHub App`, sub_type
   `git`), and an edit of that connection cannot set or erase its server-written installation keys.

@@ -47,7 +47,7 @@ var githubIntegrationOperations = []githubIntegrationOperation{
 		path:          "/api/integrations/github",
 		method:        "get",
 		operationID:   "getGithubInstallationRepositories",
-		successSchema: "#/components/schemas/GithubInstallationRepositoryPage",
+		successSchema: "#/components/schemas/GithubRepositoryPage",
 		responseCodes: []string{"200", "400", "401", "403", "500", "502"},
 		params:        []string{"installationIdQuery", "page"},
 	},
@@ -77,6 +77,14 @@ var githubIntegrationOperations = []githubIntegrationOperation{
 		params:        []string{"ignoredInstallationId"},
 	},
 	{
+		path:          "/api/integrations/github/app",
+		method:        "get",
+		operationID:   "getGithubAppInstallation",
+		successSchema: "#/components/schemas/GithubAppInstallation",
+		responseCodes: []string{"200", "400", "401", "500", "503"},
+		params:        []string{"returnTo"},
+	},
+	{
 		path:          "/api/integrations/github/authorize",
 		method:        "get",
 		operationID:   "startGithubAuthorization",
@@ -102,6 +110,7 @@ var githubIntegrationErrorResponse = map[string]string{
 	"409": "#/components/responses/MeshkitError409",
 	"500": "#/components/responses/MeshkitError500",
 	"502": "#/components/responses/MeshkitError502",
+	"503": "#/components/responses/MeshkitError503",
 }
 
 func TestGithubIntegrationOperationsContract(t *testing.T) {
@@ -192,6 +201,7 @@ func TestGithubIntegrationParameters(t *testing.T) {
 		{"repositoryRef", "ref", "query"},
 		{"owner", "owner", "path"},
 		{"repo", "repo", "path"},
+		{"returnTo", "returnTo", "query"},
 		{"flow", "flow", "query"},
 		{"state", "state", "query"},
 		{"code", "code", "query"},
@@ -278,6 +288,25 @@ func TestGithubIntegrationSchemas(t *testing.T) {
 	}
 	if got := sortedMappingKeys(mustLookup(t, schemas, "GithubRepositoryTreeItem", "properties")); !reflect.DeepEqual(got, []string{"children", "entry", "id", "label", "type"}) {
 		t.Errorf("GithubRepositoryTreeItem properties = %v", got)
+	}
+
+	// Source: the Kanvas wizard contract (option a) - Cloud projects GitHub's
+	// snake_case repository list to camelCase, so no GitHub field names leak.
+	page := mustValue(schemas, "GithubRepositoryPage")
+	if got := sequenceStrings(mustValue(page, "required")); !reflect.DeepEqual(got, []string{"totalCount", "repositories"}) {
+		t.Errorf("GithubRepositoryPage required = %v, want [totalCount repositories]", got)
+	}
+	if got := mustLookup(t, page, "properties", "repositories", "items", "$ref"); got != "#/components/schemas/GithubRepository" {
+		t.Errorf("GithubRepositoryPage.repositories items = %v, want GithubRepository", got)
+	}
+	if got := sortedMappingKeys(mustLookup(t, schemas, "GithubRepository", "properties")); !reflect.DeepEqual(got, []string{"defaultBranch", "fullName", "htmlUrl", "id", "name", "ownerLogin", "private"}) {
+		t.Errorf("GithubRepository properties = %v", got)
+	}
+	if got := sequenceStrings(mustLookup(t, schemas, "GithubAppInstallation", "required")); !reflect.DeepEqual(got, []string{"installUrl", "appSlug"}) {
+		t.Errorf("GithubAppInstallation required = %v, want [installUrl appSlug]", got)
+	}
+	if got := mustLookup(t, doc, "components", "parameters", "returnTo", "schema", "maxLength"); got != 2048 {
+		t.Errorf("returnTo maxLength = %v, want 2048", got)
 	}
 
 	metadata := mustValue(schemas, "GithubConnectionMetadata")
