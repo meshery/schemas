@@ -172,6 +172,40 @@ components:
 	}
 }
 
+func TestAuditAPISpec_DeprecatedStrictExcludesRule52(t *testing.T) {
+	dir := t.TempDir()
+	content := `openapi: "3.0.0"
+info:
+  title: Test
+  version: "1.0.0"
+paths: {}
+components:
+  schemas:
+    A:
+      $ref: "#/components/schemas/B"
+    B:
+      $ref: "#/components/schemas/A"
+`
+	apiPath := filepath.Join(dir, "api.yml")
+	if err := os.WriteFile(apiPath, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", apiPath, err)
+	}
+	doc, err := loadAPISpec(apiPath)
+	if err != nil {
+		t.Fatalf("loadAPISpec %s: %v", apiPath, err)
+	}
+
+	result := &AuditResult{}
+	auditAPISpec(apiPath, dir, AuditOptions{Strict: true}, make(map[string]bool), result,
+		make(map[string][]schemaLocation), "", doc, nil, false, true)
+
+	for _, v := range result.Blocking {
+		if v.RuleNumber == 52 {
+			t.Errorf("deprecated strict audit must not include Rule 52: %+v", v)
+		}
+	}
+}
+
 // TestAuditAPISpec_Rule2SeverityByDeprecation verifies deprecated APIs retain
 // blocking Rule 2 findings while suppressing its advisory findings. Active APIs
 // keep both existing Rule 2 severities.
@@ -1547,6 +1581,23 @@ paths: {}
 `)
 	if !isValidOpenAPIParse(valid) {
 		t.Error("expected valid OpenAPI document to pass typed decode check")
+	}
+
+	pathItemMetadata := []byte(`openapi: "3.0.0"
+info:
+  title: Test
+  version: "1.0.0"
+paths:
+  /items:
+    $ref: "#/components/pathItems/Items"
+    summary: Item operations
+    description: Operations for items
+    servers:
+      - url: https://example.com
+    x-custom: true
+`)
+	if !isValidOpenAPIParse(pathItemMetadata) {
+		t.Error("expected path-item metadata and extensions to pass typed decode check")
 	}
 
 	// Invalid field type: openapi version is a number, not a string.

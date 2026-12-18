@@ -364,6 +364,7 @@ func TestRule52_RefTargetFromRefString(t *testing.T) {
 		{"#/components/schemas/Foo", "Foo", true},
 		{"#/components/schemas/Foo/properties/bar", "Foo/properties/bar", true},
 		{"#/components/schemas/Foo~1Bar/$defs/B~1C", "Foo~1Bar/$defs/B~1C", true},
+		{"#/components/schemas/A/properties/foo%20bar", "A/properties/foo bar", true},
 		{"#/components/schemas/", "", false},
 		{"#/components/responses/foo", "", false},
 		{"#/components/parameters/foo", "", false},
@@ -402,6 +403,17 @@ func TestRule52_EncodedPointerSegmentsPreserveCycles(t *testing.T) {
 					"properties": map[string]any{
 						"B/C": map[string]any{"$ref": "#/components/schemas/A/properties/D"},
 						"D":   map[string]any{"$ref": "#/components/schemas/A/properties/B~1C"},
+					},
+				},
+			},
+		},
+		{
+			name: "percent-encoded property name",
+			schema: map[string]any{
+				"A": map[string]any{
+					"properties": map[string]any{
+						"foo bar": map[string]any{"$ref": "#/components/schemas/A/properties/baz"},
+						"baz":     map[string]any{"$ref": "#/components/schemas/A/properties/foo%20bar"},
 					},
 				},
 			},

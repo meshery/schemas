@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"gopkg.in/yaml.v3"
@@ -202,8 +203,12 @@ func isValidOpenAPIParse(data []byte) bool {
 				return false
 			}
 			for method, methodVal := range pathMap {
-				if method == "parameters" || method == "summary" || method == "description" {
-					continue // path-level metadata, not an operation
+				switch method {
+				case "parameters", "summary", "description", "$ref", "servers":
+					continue
+				}
+				if strings.HasPrefix(method, "x-") {
+					continue
 				}
 				if _, isMap := methodVal.(map[string]any); !isMap {
 					return false

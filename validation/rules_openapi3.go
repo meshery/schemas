@@ -2,6 +2,7 @@ package validation
 
 import (
 	"fmt"
+	"net/url"
 	"sort"
 	"strings"
 
@@ -480,7 +481,11 @@ func refTargetFromRefString(ref string) (string, bool) {
 	if rest == "" {
 		return "", false
 	}
-	parts := strings.Split(rest, "/")
+	decoded, err := url.PathUnescape(rest)
+	if err != nil {
+		return "", false
+	}
+	parts := strings.Split(decoded, "/")
 	if len(parts) == 0 {
 		return "", false
 	}

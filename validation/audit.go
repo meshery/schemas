@@ -457,7 +457,6 @@ func auditAPISpec(apiYmlPath, constructDir string, opts AuditOptions,
 		blockingOnly(checkRule14(relPath, doc, opts))
 		// Rules 15–16: cross-construct $ref annotations.
 		blockingOnly(checkRule15(relPath, rawDoc, doc, opts, true))
-		blockingOnly(checkRule52(relPath, rawDoc, doc, opts))
 		blockingOnly(checkRule17(relPath, doc, opts))
 		blockingOnly(checkRule27(relPath, doc, opts))
 		return
