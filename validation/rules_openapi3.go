@@ -428,6 +428,12 @@ func walkSchemaSubtree(schemaMap map[string]any, path string, refs map[string]ma
 		collectSubtree("unevaluatedItems", ui)
 	}
 
+	// additionalItems (BoolSchema: boolean or schema object). Only a map
+	// (schema object) is traversed; a boolean terminal is not.
+	if ai, _ := schemaMap["additionalItems"].(map[string]any); ai != nil {
+		collectSubtree("additionalItems", ai)
+	}
+
 	// patternProperties map.
 	if pp, _ := schemaMap["patternProperties"].(map[string]any); pp != nil {
 		for ppName, ppVal := range pp {
@@ -476,20 +482,24 @@ func walkSchemaSubtree(schemaMap map[string]any, path string, refs map[string]ma
 //   - ./external.yaml#/components/schemas/Foo -> "", false (external)
 //   - #/components/responses/foo        -> "", false (not a schema ref)
 //
+// The fragment is percent-URL-decoded before checking the prefix, so
+// percent-encoded characters (e.g. %2F for /, %20 for space) in the ref
+// path are handled correctly, and a percent-encoded # or / at the start of
+// the fragment does not cause a false external-ref classification.
 // JSON Pointer segments are normalized to canonical escaping for graph paths.
 func refTargetFromRefString(ref string) (string, bool) {
-	if !strings.HasPrefix(ref, "#/components/schemas/") {
-		return "", false
-	}
-	rest := strings.TrimPrefix(ref, "#/components/schemas/")
-	if rest == "" {
-		return "", false
-	}
-	decoded, err := url.PathUnescape(rest)
+	decoded, err := url.PathUnescape(ref)
 	if err != nil {
 		return "", false
 	}
-	parts := strings.Split(decoded, "/")
+	if !strings.HasPrefix(decoded, "#/components/schemas/") {
+		return "", false
+	}
+	rest := strings.TrimPrefix(decoded, "#/components/schemas/")
+	if rest == "" {
+		return "", false
+	}
+	parts := strings.Split(rest, "/")
 	if len(parts) == 0 {
 		return "", false
 	}

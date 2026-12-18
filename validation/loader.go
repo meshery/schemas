@@ -142,7 +142,70 @@ func loadSpecWithRefCheck(filePath string) (*openapi3.T, error, bool) {
 		return nil, err, false
 	}
 
+	// External ref unresolvable (missing file or missing fragment target) ⇒
+	// broken $ref ⇒ Rule 49.
+	if externalRefUnresolvable(filePath, raw, map[string]bool{filepath.Clean(filePath): true}) {
+		return nil, err, true
+	}
+
+	// Require evidence of an actual target-resolution failure before
+	// classifying as Rule 49. Scan for local $ref targets that don't exist
+	// in components.schemas. If none found, the load failure is not a
+	// broken ref ⇒ Rule 12 (e.g. a Parameter with both schema and content
+	// but no $ref, which kin-openapi rejects for reasons unrelated to ref
+	// resolution).
+	if !hasUnresolvableLocalRef(raw) {
+		return nil, err, false
+	}
+
 	return nil, err, true
+}
+
+// hasUnresolvableLocalRef scans the raw YAML document for local $ref values
+// (#/components/schemas/...) whose target component does not exist in
+// components.schemas. Returns true if any unresolvable local ref is found,
+// which is evidence that a load failure is due to a broken $ref (Rule 49)
+// rather than another error (Rule 12).
+func hasUnresolvableLocalRef(rawDoc map[string]any) bool {
+	var refs []string
+	var visit func(any)
+	visit = func(value any) {
+		switch node := value.(type) {
+		case map[string]any:
+			if ref, ok := node["$ref"].(string); ok && ref != "" {
+				refs = append(refs, ref)
+			}
+			for _, child := range node {
+				visit(child)
+			}
+		case []any:
+			for _, child := range node {
+				visit(child)
+			}
+		}
+	}
+	visit(rawDoc)
+
+	components, _ := rawDoc["components"].(map[string]any)
+	schemas := make(map[string]bool)
+	if components != nil {
+		if s, ok := components["schemas"].(map[string]any); ok {
+			for name := range s {
+				// Escape to match refTargetFromRefString's normalized output.
+				schemas[escapeJSONPointer(name)] = true
+			}
+		}
+	}
+
+	for _, ref := range refs {
+		if target, isLocal := refTargetFromRefString(ref); isLocal {
+			parts := strings.SplitN(target, "/", 2)
+			if len(parts) > 0 && parts[0] != "" && !schemas[parts[0]] {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func externalOpenAPIDocHasDecodeFailure(filePath string, raw map[string]any, visited map[string]bool, allowSchemaTypeArray bool) bool {
@@ -164,19 +227,25 @@ func externalOpenAPIDocHasDecodeFailure(filePath string, raw map[string]any, vis
 
 		data, err := os.ReadFile(targetPath)
 		if err != nil {
+			// Missing external file is a broken ref (Rule 49), not a doc
+			// decode failure (Rule 12). Skip here; handled by
+			// externalRefUnresolvable.
 			continue
 		}
 		var target map[string]any
 		if err := yaml.Unmarshal(data, &target); err != nil {
+			// External file YAML syntax error ⇒ Rule 12.
 			return true
 		}
 		targetAllowsSchemaTypeArray := allowSchemaTypeArray
 		if _, isOpenAPIDoc := target["openapi"]; isOpenAPIDoc {
 			if !isValidOpenAPIParse(data) {
+				// External OpenAPI doc typed decode failure ⇒ Rule 12.
 				return true
 			}
 			targetAllowsSchemaTypeArray = isOpenAPI31(target)
 		} else if !isValidStandaloneSchemaParse(data, targetAllowsSchemaTypeArray) {
+			// External standalone schema typed decode failure ⇒ Rule 12.
 			return true
 		}
 		if externalOpenAPIDocHasDecodeFailure(targetPath, target, visited, targetAllowsSchemaTypeArray) {
@@ -184,6 +253,116 @@ func externalOpenAPIDocHasDecodeFailure(filePath string, raw map[string]any, vis
 		}
 	}
 	return false
+}
+
+// externalRefUnresolvable checks whether any external $ref in rawDoc points
+// to a missing file or a missing fragment target within an existing file.
+// Returns true if any unresolvable external ref is found, which is evidence
+// that a load failure is due to a broken $ref (Rule 49) rather than another
+// error (Rule 12).
+func externalRefUnresolvable(filePath string, rawDoc map[string]any, visited map[string]bool) bool {
+	for _, ref := range externalRefStrings(rawDoc) {
+		refURL, err := url.Parse(ref)
+		if err != nil || refURL.Scheme != "" || refURL.Path == "" {
+			continue
+		}
+
+		targetPath := filepath.FromSlash(refURL.Path)
+		if !filepath.IsAbs(targetPath) {
+			targetPath = filepath.Join(filepath.Dir(filePath), targetPath)
+		}
+		targetPath = filepath.Clean(targetPath)
+		if visited[targetPath] {
+			continue
+		}
+		visited[targetPath] = true
+
+		data, err := os.ReadFile(targetPath)
+		if err != nil {
+			// External file missing ⇒ broken ref ⇒ Rule 49.
+			return true
+		}
+		var target map[string]any
+		if err := yaml.Unmarshal(data, &target); err != nil {
+			// External file YAML syntax error ⇒ Rule 12, handled by
+			// externalOpenAPIDocHasDecodeFailure.
+			continue
+		}
+
+		// Check that the fragment target exists in the external document.
+		if refURL.Fragment != "" && !externalFragmentTargetExists(target, refURL.Fragment) {
+			// Fragment target missing ⇒ broken ref ⇒ Rule 49.
+			return true
+		}
+
+		// Recurse into the external document's own external refs.
+		if externalRefUnresolvable(targetPath, target, visited) {
+			return true
+		}
+	}
+	return false
+}
+
+// externalFragmentTargetExists checks whether the JSON Pointer fragment target
+// (e.g. /components/schemas/Foo or /components/schemas/Foo/properties/bar)
+// exists in the external document. Returns true if the target exists, false
+// otherwise. Used to distinguish missing external fragment targets
+// (Rule 49 broken ref) from other load failures (Rule 12).
+func externalFragmentTargetExists(target map[string]any, fragment string) bool {
+	if !strings.HasPrefix(fragment, "/components/schemas/") {
+		// Non-schema fragment; cannot verify, assume OK.
+		return true
+	}
+	rest := strings.TrimPrefix(fragment, "/components/schemas/")
+	if rest == "" {
+		// Bare #/components/schemas/; assume OK.
+		return true
+	}
+
+	// Percent-URL-decode the fragment, then split into JSON Pointer segments.
+	decoded, err := url.PathUnescape(rest)
+	if err != nil {
+		return false
+	}
+	parts := strings.Split(decoded, "/")
+	if len(parts) == 0 {
+		return false
+	}
+
+	// Navigate to components.schemas.
+	components, _ := target["components"].(map[string]any)
+	if components == nil {
+		return false
+	}
+	schemas, _ := components["schemas"].(map[string]any)
+	if schemas == nil {
+		return false
+	}
+
+	// First segment is the component name (normalize JSON Pointer escapes).
+	compName := escapeJSONPointer(unescapeJSONPointer(parts[0]))
+	comp, exists := schemas[compName]
+	if !exists {
+		return false
+	}
+	if len(parts) == 1 {
+		return true // Component exists, no subschema path.
+	}
+
+	// Navigate the remaining subschema path segments.
+	current := comp
+	for i := 1; i < len(parts); i++ {
+		seg := escapeJSONPointer(unescapeJSONPointer(parts[i]))
+		subMap, ok := current.(map[string]any)
+		if !ok {
+			return false
+		}
+		current, exists = subMap[seg]
+		if !exists {
+			return false
+		}
+	}
+	return true
 }
 
 func isOpenAPI31(raw map[string]any) bool {

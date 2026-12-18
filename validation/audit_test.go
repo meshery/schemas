@@ -1485,6 +1485,46 @@ components:
 	}
 }
 
+func TestLoadSpecWithRefCheck_ParameterSchemaAndContentNoRef(t *testing.T) {
+	dir := t.TempDir()
+
+	// Parameter with both schema and content but no $ref. kin-openapi may
+	// reject this (schema and content are mutually exclusive per OpenAPI 3.0),
+	// but the failure is NOT a broken $ref ⇒ Rule 12, not Rule 49.
+	path := filepath.Join(dir, "param-schema-and-content.yml")
+	content := `openapi: "3.0.0"
+info:
+  title: Test
+  version: "1.0.0"
+paths:
+  /items:
+    get:
+      parameters:
+        - name: id
+          in: query
+          schema:
+            type: string
+          content:
+            application/json:
+              schema:
+                type: string
+components:
+  schemas: {}
+`
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", path, err)
+	}
+
+	_, err, isRefErr := loadSpecWithRefCheck(path)
+	if err == nil {
+		// If kin-openapi loads it successfully, there's no error to classify.
+		return
+	}
+	if isRefErr {
+		t.Errorf("Parameter with schema+content but no $ref should classify as Rule 12, got Rule 49 classification")
+	}
+}
+
 func TestLoadSpecWithRefCheck_ExternalTypedDecodeFailure(t *testing.T) {
 	dir := t.TempDir()
 	rootPath := filepath.Join(dir, "root.yml")

@@ -439,6 +439,8 @@ func TestRule52_RefTargetFromRefString(t *testing.T) {
 		{"#/components/schemas/Foo/properties/bar", "Foo/properties/bar", true},
 		{"#/components/schemas/Foo~1Bar/$defs/B~1C", "Foo~1Bar/$defs/B~1C", true},
 		{"#/components/schemas/A/properties/foo%20bar", "A/properties/foo bar", true},
+		{"%23/components/schemas/Foo", "Foo", true},
+		{"#/components/schemas%2FA", "A", true},
 		{"#/components/schemas/", "", false},
 		{"#/components/responses/foo", "", false},
 		{"#/components/parameters/foo", "", false},
@@ -674,4 +676,127 @@ func cycleContains(cycle []string, nodes ...string) bool {
 		}
 	}
 	return true
+}
+
+// TestRule52_AdditionalItemsTraversal verifies refs nested in additionalItems
+// (schema object form) are traversed and attributed to the enclosing
+// component, so a cycle through additionalItems is detected.
+func TestRule52_AdditionalItemsTraversal(t *testing.T) {
+	raw := map[string]any{
+		"components": map[string]any{
+			"schemas": map[string]any{
+				"A": map[string]any{
+					"type": "object",
+					"additionalItems": map[string]any{
+						"$ref": "#/components/schemas/B",
+					},
+				},
+				"B": map[string]any{
+					"$ref": "#/components/schemas/A",
+				},
+			},
+		},
+	}
+
+	refs := extractComponentSchemaRefs(raw)
+	if !hasEdge(refs, "A", "B") {
+		t.Errorf("expected edge A -> B via additionalItems, got %v", refs["A"])
+	}
+	if !hasEdge(refs, "B", "A") {
+		t.Errorf("expected edge B -> A via $ref, got %v", refs["B"])
+	}
+
+	violations := checkRule52("api.yml", raw, nil, AuditOptions{Strict: true})
+	if len(violations) == 0 {
+		t.Fatalf("expected Rule 52 violation for cycle through additionalItems")
+	}
+}
+
+// TestRule52_AdditionalItemsBooleanTerminal verifies additionalItems: true
+// (boolean terminal) is not traversed and produces no ref edge.
+func TestRule52_AdditionalItemsBooleanTerminal(t *testing.T) {
+	raw := map[string]any{
+		"components": map[string]any{
+			"schemas": map[string]any{
+				"A": map[string]any{
+					"type":            "object",
+					"additionalItems": true,
+				},
+			},
+		},
+	}
+
+	refs := extractComponentSchemaRefs(raw)
+	if _, ok := refs["A"]; ok {
+		t.Errorf("expected no edges for boolean additionalItems terminal, got %v", refs["A"])
+	}
+}
+
+// TestRule52_PercentEncodedRefPrefixCycle verifies that a cycle through a
+// percent-encoded component reference is detected. The fragment is decoded
+// before checking the #/components/schemas/ prefix, so percent-encoded
+// characters in the ref path are handled correctly.
+func TestRule52_PercentEncodedRefPrefixCycle(t *testing.T) {
+	raw := map[string]any{
+		"components": map[string]any{
+			"schemas": map[string]any{
+				"A/B": map[string]any{
+					"$ref": "#/components/schemas/C",
+				},
+				"C": map[string]any{
+					"$ref": "#/components/schemas/A~1B",
+				},
+			},
+		},
+	}
+
+	violations := checkRule52("api.yml", raw, nil, AuditOptions{Strict: true})
+	if len(violations) == 0 {
+		t.Fatalf("expected Rule 52 violation for percent-encoded component cycle")
+	}
+}
+
+// TestHasUnresolvableLocalRef verifies the helper that detects local $ref
+// targets that don't exist in components.schemas.
+func TestHasUnresolvableLocalRef(t *testing.T) {
+	// No $ref at all → no unresolvable refs.
+	rawNoRef := map[string]any{
+		"components": map[string]any{
+			"schemas": map[string]any{
+				"A": map[string]any{"type": "object"},
+			},
+		},
+	}
+	if hasUnresolvableLocalRef(rawNoRef) {
+		t.Error("expected no unresolvable refs when no $ref exists")
+	}
+
+	// $ref to existing component → no unresolvable refs.
+	rawExisting := map[string]any{
+		"components": map[string]any{
+			"schemas": map[string]any{
+				"A": map[string]any{
+					"$ref": "#/components/schemas/B",
+				},
+				"B": map[string]any{"type": "object"},
+			},
+		},
+	}
+	if hasUnresolvableLocalRef(rawExisting) {
+		t.Error("expected no unresolvable refs when target exists")
+	}
+
+	// $ref to non-existent component → unresolvable ref found.
+	rawMissing := map[string]any{
+		"components": map[string]any{
+			"schemas": map[string]any{
+				"A": map[string]any{
+					"$ref": "#/components/schemas/Nonexistent",
+				},
+			},
+		},
+	}
+	if !hasUnresolvableLocalRef(rawMissing) {
+		t.Error("expected unresolvable ref when target does not exist")
+	}
 }
