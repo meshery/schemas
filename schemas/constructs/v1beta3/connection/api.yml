@@ -1250,6 +1250,12 @@ paths:
         to `/spaces/integrations`.
 
 
+        An attempt started from a connect address is the exception to this
+        return path and to the `401` below: it needs no session and ends on
+        Cloud's own result page. See "Connecting from a client with no browser
+        session" in `docs/http-api-design.md`.
+
+
         An unauthenticated caller is refused with `401`. A guest (anonymous)
         session is refused with a MeshKit `403`.
       parameters:
@@ -1324,8 +1330,9 @@ components:
       required: false
       description: >-
         Same-site path, with any query of its own, that the browser returns to
-        with the outcome. When it is absent, or the server refuses it as not
-        same-site, the browser returns to `/spaces/integrations`.
+        with the outcome. When it is absent, or the server refuses it as
+        unsafe (for example another site, a sign-in page or a static image),
+        the browser returns to `/spaces/integrations`.
       schema:
         type: string
     gdriveState:

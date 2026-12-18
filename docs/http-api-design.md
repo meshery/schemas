@@ -326,8 +326,9 @@ data calls, and are Cloud-only (`x-internal: [cloud]`).
   `authorization-unavailable`.
 - An optional `returnTo` query names the page the browser comes back to, a
   same-site path with any query of its own. Without one, or when Cloud refuses
-  it as not same-site, the return path is `/spaces/integrations`. Cloud seals
-  it in the state, so the callback cannot be steered elsewhere.
+  it as unsafe (for example another site, a sign-in page or a static image),
+  the return path is `/spaces/integrations`. Cloud seals it in the state, so the
+  callback cannot be steered elsewhere.
 - The `redirect_uri` sent to Google is the request host plus
   `/api/integrations/gdrive/callback` when that host is a served Cloud host
   (the canonical host, a product Cloud host, or a registered custom domain);
