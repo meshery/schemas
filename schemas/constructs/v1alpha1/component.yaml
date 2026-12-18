@@ -38,7 +38,7 @@ properties:
     $ref: ./model.yaml#
     description: Model of the component. Learn more at https://docs.meshery.io/concepts/models
   displayName:
-    $ref: core/api.yml#/components/schemas/inputString
+    $ref: core/api.yml#/components/schemas/displayNameString
     description: Display name of the component.
   format:
     type: string

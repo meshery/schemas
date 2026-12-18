@@ -165,7 +165,7 @@ capabilities:
   kind: action
   type: operator
   subType: perf-test
-  key: ''
+  key: perf-test
   entityState:
   - instance
   status: enabled
@@ -177,7 +177,7 @@ capabilities:
   kind: mutate
   type: configuration
   subType: config
-  key: ''
+  key: workload-configuration
   entityState:
   - declaration
   status: enabled
@@ -189,7 +189,7 @@ capabilities:
   kind: mutate
   type: configuration
   subType: labels-and-annotations
-  key: ''
+  key: labels-and-annotations-configuration
   entityState:
   - declaration
   status: enabled
@@ -201,7 +201,7 @@ capabilities:
   kind: view
   type: configuration
   subType: relationship
-  key: ''
+  key: relationships
   entityState:
   - declaration
   - instance
@@ -214,7 +214,7 @@ capabilities:
   kind: view
   type: configuration
   subType: definition
-  key: ''
+  key: json-schema
   entityState:
   - declaration
   - instance
@@ -226,8 +226,8 @@ capabilities:
   description: Configure the visual styles for the component
   kind: mutate
   type: style
-  subType: ''
-  key: ''
+  subType: style
+  key: styling
   entityState:
   - declaration
   status: enabled
@@ -239,7 +239,7 @@ capabilities:
   kind: mutate
   type: style
   subType: shape
-  key: ''
+  key: change-shape
   entityState:
   - declaration
   status: enabled
@@ -251,7 +251,7 @@ capabilities:
   kind: interaction
   type: graph
   subType: compoundDnd
-  key: ''
+  key: compound-drag-and-drop
   entityState:
   - declaration
   status: enabled
