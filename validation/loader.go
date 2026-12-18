@@ -210,10 +210,10 @@ func inspectReferenceTargets(rootPath string, root map[string]any) (bool, bool) 
 	if rootPath != "" {
 		visited[filepath.Clean(rootPath)] = true
 	}
-	return inspectReferenceDocument(rootPath, root, referenceUnknown, isOpenAPI31(root), cache, visited)
+	return inspectReferenceDocument(rootPath, root, referenceUnknown, cache, visited)
 }
 
-func inspectReferenceDocument(filePath string, raw map[string]any, kind referenceKind, allowTypeArray bool, cache map[string]externalDocument, visited map[string]bool) (brokenRef, decodeFailure bool) {
+func inspectReferenceDocument(filePath string, raw map[string]any, kind referenceKind, cache map[string]externalDocument, visited map[string]bool) (brokenRef, decodeFailure bool) {
 	for _, ref := range collectOpenAPIReferences(raw, kind) {
 		parsed, err := url.Parse(ref.value)
 		if err != nil {
@@ -229,7 +229,7 @@ func inspectReferenceDocument(filePath string, raw map[string]any, kind referenc
 				brokenRef = true
 				continue
 			}
-			if !validReferenceValue(target, ref.kind, allowTypeArray) {
+			if !validReferenceValue(target, ref.kind) {
 				decodeFailure = true
 			}
 			continue
@@ -254,14 +254,12 @@ func inspectReferenceDocument(filePath string, raw map[string]any, kind referenc
 			continue
 		}
 
-		docTypeArray := allowTypeArray
 		if document.openAPI {
 			if !isValidOpenAPIParse(document.data) {
 				decodeFailure = true
 				continue
 			}
-			docTypeArray = isOpenAPI31(document.raw.(map[string]any))
-		} else if !validReferenceDocument(document.data, ref.kind, docTypeArray) {
+		} else if !validReferenceDocument(document.data, ref.kind) {
 			decodeFailure = true
 			continue
 		}
@@ -271,7 +269,7 @@ func inspectReferenceDocument(filePath string, raw map[string]any, kind referenc
 			brokenRef = true
 			continue
 		}
-		if parsed.Fragment != "" && !validReferenceValue(target, ref.kind, docTypeArray) {
+		if parsed.Fragment != "" && !validReferenceValue(target, ref.kind) {
 			decodeFailure = true
 		}
 		if visited[targetPath] {
@@ -283,7 +281,7 @@ func inspectReferenceDocument(filePath string, raw map[string]any, kind referenc
 			if !document.openAPI {
 				childKind = ref.kind
 			}
-			childBroken, childDecode := inspectReferenceDocument(targetPath, targetDoc, childKind, docTypeArray, cache, visited)
+			childBroken, childDecode := inspectReferenceDocument(targetPath, targetDoc, childKind, cache, visited)
 			brokenRef = brokenRef || childBroken
 			decodeFailure = decodeFailure || childDecode
 		}
@@ -462,20 +460,20 @@ func anchorTarget(document any, anchor string) (any, bool) {
 	return result, found
 }
 
-func validReferenceDocument(data []byte, kind referenceKind, allowTypeArray bool) bool {
+func validReferenceDocument(data []byte, kind referenceKind) bool {
 	if !decodeOpenAPIValue(data, referenceTarget(kind)) {
 		return false
 	}
 	if kind == referenceSchema {
 		raw, err := decodeYAMLValue(data)
-		return err == nil && validStandaloneSchemaType(raw, allowTypeArray)
+		return err == nil && validStandaloneSchemaType(raw)
 	}
 	return true
 }
 
-func validReferenceValue(value any, kind referenceKind, allowTypeArray bool) bool {
+func validReferenceValue(value any, kind referenceKind) bool {
 	data, err := json.Marshal(value)
-	return err == nil && validReferenceDocument(data, kind, allowTypeArray)
+	return err == nil && validReferenceDocument(data, kind)
 }
 
 func referenceTarget(kind referenceKind) any {
@@ -510,11 +508,6 @@ func jsonPointerTargetExists(root any, pointer string) bool {
 	return ok
 }
 
-func isOpenAPI31(raw map[string]any) bool {
-	version, ok := raw["openapi"].(string)
-	return ok && strings.HasPrefix(version, "3.1.")
-}
-
 // isValidOpenAPIParse reports whether kin-openapi can decode a document without
 // resolving references, using the same JSON-first and YAML normalization path.
 func isValidOpenAPIParse(data []byte) bool {
@@ -536,7 +529,7 @@ func decodeYAMLValue(data []byte) (any, error) {
 	return raw, err
 }
 
-func validStandaloneSchemaType(raw any, allowTypeArray bool) bool {
+func validStandaloneSchemaType(raw any) bool {
 	if _, ok := raw.(bool); ok {
 		return true
 	}
@@ -550,9 +543,6 @@ func validStandaloneSchemaType(raw any, allowTypeArray bool) bool {
 	}
 	if _, ok := value.(string); ok {
 		return true
-	}
-	if !allowTypeArray {
-		return false
 	}
 	values, ok := value.([]any)
 	if !ok {

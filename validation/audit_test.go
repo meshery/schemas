@@ -1250,36 +1250,6 @@ components:
 			wantRefErr: true,
 		},
 		{
-			name: "schema type array in OpenAPI 3.1",
-			root: `openapi: "3.1.0"
-info: {title: Test, version: "1.0.0"}
-paths: {}
-components:
-  schemas:
-    External:
-      $ref: "./schema.yml"
-    Broken:
-      $ref: "#/components/schemas/Missing"
-`,
-			files:      map[string]string{"schema.yml": "type: [string, 'null']\n"},
-			wantRefErr: true,
-		},
-		{
-			name: "schema type array rejected in OpenAPI 3.0",
-			root: `openapi: "3.0.0"
-info: {title: Test, version: "1.0.0"}
-paths: {}
-components:
-  schemas:
-    External:
-      $ref: "./schema.yml"
-    Broken:
-      $ref: "#/components/schemas/Missing"
-`,
-			files:      map[string]string{"schema.yml": "type: [string, 'null']\n"},
-			wantRefErr: false,
-		},
-		{
 			name: "local ref in standalone external schema",
 			root: `openapi: "3.0.0"
 info: {title: Test, version: "1.0.0"}
@@ -1388,6 +1358,40 @@ components:
 			}
 			if isRefErr != tt.wantRefErr {
 				t.Fatalf("isRefErr = %v, want %v; load error: %v", isRefErr, tt.wantRefErr, err)
+			}
+		})
+	}
+}
+
+func TestLoadSpecWithRefCheck_StandaloneSchemaTypeArray(t *testing.T) {
+	for _, version := range []string{"3.0.0", "3.1.0"} {
+		t.Run(version, func(t *testing.T) {
+			dir := t.TempDir()
+			rootPath := filepath.Join(dir, "root.yml")
+			root := fmt.Sprintf(`openapi: %q
+info: {title: Test, version: "1.0.0"}
+paths: {}
+components:
+  schemas:
+    External:
+      $ref: "./schema.yml"
+`, version)
+			if err := os.WriteFile(rootPath, []byte(root), 0o644); err != nil {
+				t.Fatalf("write root spec: %v", err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "schema.yml"), []byte("type: [string, 'null']\n"), 0o644); err != nil {
+				t.Fatalf("write standalone schema: %v", err)
+			}
+
+			doc, err, isRefErr := loadSpecWithRefCheck(rootPath)
+			if err != nil {
+				t.Fatalf("standalone type array should be typed as a schema, got err=%v isRefErr=%v", err, isRefErr)
+			}
+			if doc == nil {
+				t.Fatal("expected standalone type-array schema fixture to load")
+			}
+			if isRefErr {
+				t.Fatal("standalone type array should not be classified as a broken $ref")
 			}
 		})
 	}
@@ -1936,7 +1940,7 @@ func TestLoadSpecWithRefCheck_ExternalStandaloneSchemaTypedDecodeFailure(t *test
 	}
 
 	schemaPath := filepath.Join(dir, "schema.yaml")
-	if err := os.WriteFile(schemaPath, []byte("type: [object]\n"), 0o644); err != nil {
+	if err := os.WriteFile(schemaPath, []byte("type: [123]\n"), 0o644); err != nil {
 		t.Fatalf("write %s: %v", schemaPath, err)
 	}
 
@@ -2426,7 +2430,12 @@ components:
 	assertAuditSpecLoaded(t, result, relPath)
 	for _, v := range result.Blocking {
 		if v.File == relPath && v.RuleNumber == 52 {
-			t.Errorf("external ref should not produce Rule 52 cycle violation, got: %+v", v)
+			t.Errorf("external ref should not produce blocking Rule 52 cycle violation, got: %+v", v)
+		}
+	}
+	for _, v := range result.Advisory {
+		if v.File == relPath && v.RuleNumber == 52 {
+			t.Errorf("external ref should not produce advisory Rule 52 cycle violation, got: %+v", v)
 		}
 	}
 }
@@ -2546,6 +2555,7 @@ components:
 
 	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
 	relPath := relativeToRoot(apiPath, root)
+	assertAuditSpecLoaded(t, result, relPath)
 	// Direct self-reference (A/B -> A/B, via escaped pointer A~1B) should NOT be flagged.
 	for _, v := range result.Advisory {
 		if v.File == relPath && v.RuleNumber == 52 {
