@@ -138,14 +138,14 @@ func loadSpecWithRefCheck(filePath string) (*openapi3.T, error, bool) {
 		return nil, err, false
 	}
 
-	if externalOpenAPIDocHasDecodeFailure(filePath, raw, map[string]bool{filepath.Clean(filePath): true}) {
+	if externalOpenAPIDocHasDecodeFailure(filePath, raw, map[string]bool{filepath.Clean(filePath): true}, isOpenAPI31(raw)) {
 		return nil, err, false
 	}
 
 	return nil, err, true
 }
 
-func externalOpenAPIDocHasDecodeFailure(filePath string, raw map[string]any, visited map[string]bool) bool {
+func externalOpenAPIDocHasDecodeFailure(filePath string, raw map[string]any, visited map[string]bool, allowSchemaTypeArray bool) bool {
 	for _, ref := range externalRefStrings(raw) {
 		refURL, err := url.Parse(ref)
 		if err != nil || refURL.Scheme != "" || refURL.Path == "" {
@@ -170,14 +170,25 @@ func externalOpenAPIDocHasDecodeFailure(filePath string, raw map[string]any, vis
 		if err := yaml.Unmarshal(data, &target); err != nil {
 			return true
 		}
-		if _, isOpenAPIDoc := target["openapi"]; isOpenAPIDoc && !isValidOpenAPIParse(data) {
+		targetAllowsSchemaTypeArray := allowSchemaTypeArray
+		if _, isOpenAPIDoc := target["openapi"]; isOpenAPIDoc {
+			if !isValidOpenAPIParse(data) {
+				return true
+			}
+			targetAllowsSchemaTypeArray = isOpenAPI31(target)
+		} else if !isValidStandaloneSchemaParse(data, targetAllowsSchemaTypeArray) {
 			return true
 		}
-		if externalOpenAPIDocHasDecodeFailure(targetPath, target, visited) {
+		if externalOpenAPIDocHasDecodeFailure(targetPath, target, visited, targetAllowsSchemaTypeArray) {
 			return true
 		}
 	}
 	return false
+}
+
+func isOpenAPI31(raw map[string]any) bool {
+	version, ok := raw["openapi"].(string)
+	return ok && strings.HasPrefix(version, "3.1.")
 }
 
 func externalRefStrings(value any) []string {
@@ -230,6 +241,53 @@ func isValidOpenAPIParse(data []byte) bool {
 	}
 	doc = &openapi3.T{}
 	return json.Unmarshal(normalized, doc) == nil
+}
+
+func isValidStandaloneSchemaParse(data []byte, allowTypeArray bool) bool {
+	schema := &openapi3.Schema{}
+	if err := json.Unmarshal(data, schema); err == nil {
+		var raw map[string]any
+		if err := yaml.Unmarshal(data, &raw); err == nil {
+			if validStandaloneSchemaType(raw, allowTypeArray) {
+				return true
+			}
+		}
+	}
+
+	var raw map[string]any
+	if err := yaml.Unmarshal(data, &raw); err != nil {
+		return false
+	}
+
+	normalized, err := json.Marshal(raw)
+	if err != nil {
+		return false
+	}
+	schema = &openapi3.Schema{}
+	return json.Unmarshal(normalized, schema) == nil && validStandaloneSchemaType(raw, allowTypeArray)
+}
+
+func validStandaloneSchemaType(raw map[string]any, allowTypeArray bool) bool {
+	value, present := raw["type"]
+	if !present {
+		return true
+	}
+	if _, ok := value.(string); ok {
+		return true
+	}
+	if !allowTypeArray {
+		return false
+	}
+	values, ok := value.([]any)
+	if !ok {
+		return false
+	}
+	for _, value := range values {
+		if _, ok := value.(string); !ok {
+			return false
+		}
+	}
+	return true
 }
 
 // loadEntitySchema loads a standalone entity YAML file using yaml.v3.

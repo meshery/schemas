@@ -1523,6 +1523,33 @@ components:
 	}
 }
 
+func TestLoadSpecWithRefCheck_ExternalStandaloneSchemaTypedDecodeFailure(t *testing.T) {
+	dir := t.TempDir()
+	rootPath := filepath.Join(dir, "root.yml")
+	root := minAPI(`
+    MySchema:
+      $ref: "./schema.yaml"
+    Broken:
+      $ref: "#/components/schemas/Nonexistent"
+`)
+	if err := os.WriteFile(rootPath, []byte(root), 0o644); err != nil {
+		t.Fatalf("write %s: %v", rootPath, err)
+	}
+
+	schemaPath := filepath.Join(dir, "schema.yaml")
+	if err := os.WriteFile(schemaPath, []byte("type: [object]\n"), 0o644); err != nil {
+		t.Fatalf("write %s: %v", schemaPath, err)
+	}
+
+	_, err, isRefErr := loadSpecWithRefCheck(rootPath)
+	if err == nil {
+		t.Fatal("expected external standalone schema typed decode failure")
+	}
+	if isRefErr {
+		t.Fatal("expected external standalone schema typed decode failure to classify as Rule 12, not Rule 49")
+	}
+}
+
 // TestAuditRule49_TypedDecodeFailure verifies that a document which is
 // syntactically valid YAML but fails kin-openapi typed OpenAPI decoding
 // (e.g. invalid field type) produces Rule 12, not Rule 49.
