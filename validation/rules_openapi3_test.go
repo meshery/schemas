@@ -441,13 +441,13 @@ func TestRule52_RefTargetFromRefString(t *testing.T) {
 		{"#/components/schemas/Foo/properties/bar", "Foo/properties/bar", true},
 		{"#/components/schemas/Foo~1Bar/$defs/B~1C", "Foo~1Bar/$defs/B~1C", true},
 		{"#/components/schemas/A/properties/foo%20bar", "A/properties/foo bar", true},
-		{"%23/components/schemas/Foo", "Foo", true},
+		{"%23/components/schemas/Foo", "", false},
 		{"#/components/schemas%2FA", "A", true},
+		{"#%2Fcomponents%2Fschemas%2FFoo", "Foo", true},
 		{"#/components/schemas/", "", false},
 		{"#/components/responses/foo", "", false},
 		{"#/components/parameters/foo", "", false},
 		{"./external.yaml#/components/schemas/Foo", "", false},
-		{"#/components/schemas/", "", false},
 		{"", "", false},
 	}
 
@@ -459,6 +459,14 @@ func TestRule52_RefTargetFromRefString(t *testing.T) {
 		if ok && got != tc.want {
 			t.Errorf("refTargetFromRefString(%q): got %q, want %q", tc.ref, got, tc.want)
 		}
+	}
+}
+
+func TestRule52_FormatCyclePreservesPointerSegmentBoundaries(t *testing.T) {
+	propertyKey := formatSchemaPathCycle([]string{"A", "properties", "a~1b", "A"})
+	nestedPath := formatSchemaPathCycle([]string{"A", "properties", "a", "b", "A"})
+	if propertyKey == nestedPath {
+		t.Fatalf("distinct JSON Pointer paths collide in diagnostic identity: %q", propertyKey)
 	}
 }
 
@@ -742,11 +750,11 @@ func TestRule52_PercentEncodedRefPrefixCycle(t *testing.T) {
 	raw := map[string]any{
 		"components": map[string]any{
 			"schemas": map[string]any{
-				"A/B": map[string]any{
-					"$ref": "#/components/schemas/C",
+				"A": map[string]any{
+					"$ref": "#%2Fcomponents%2Fschemas%2FB",
 				},
-				"C": map[string]any{
-					"$ref": "#/components/schemas/A~1B",
+				"B": map[string]any{
+					"$ref": "#/components/schemas/A",
 				},
 			},
 		},
@@ -951,99 +959,32 @@ func TestRule52_MissingNestedPointerTarget(t *testing.T) {
 	}
 }
 
-// TestLocalRefTargetExists_ValidNestedArrayIndex verifies that a reference to
-// a nested array element (e.g. allOf/0) is resolvable when the index exists.
-func TestLocalRefTargetExists_ValidNestedArrayIndex(t *testing.T) {
-	raw := map[string]any{
-		"components": map[string]any{
-			"schemas": map[string]any{
-				"User": map[string]any{
-					"type": "object",
-					"allOf": []any{
-						map[string]any{
-							"type": "object",
-						},
+func TestLocalRefTargetExistsArrayIndexes(t *testing.T) {
+	tests := []struct {
+		name  string
+		index string
+		want  bool
+	}{
+		{name: "existing", index: "0", want: true},
+		{name: "out of range", index: "5"},
+		{name: "non-numeric", index: "abc"},
+		{name: "negative", index: "-1"},
+		{name: "leading zero", index: "00"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			raw := map[string]any{
+				"components": map[string]any{
+					"schemas": map[string]any{
+						"User":     map[string]any{"allOf": []any{map[string]any{"type": "object"}}},
+						"MySchema": map[string]any{"$ref": "#/components/schemas/User/allOf/" + tt.index},
 					},
 				},
-				"MySchema": map[string]any{
-					"$ref": "#/components/schemas/User/allOf/0",
-				},
-			},
-		},
-	}
-
-	if hasUnresolvableLocalRef(raw) {
-		t.Error("expected resolvable ref for existing allOf/0")
-	}
-}
-
-// TestLocalRefTargetExists_MissingNestedArrayIndex verifies that a reference
-// to an out-of-range array index (e.g. allOf/5) is unresolvable.
-func TestLocalRefTargetExists_MissingNestedArrayIndex(t *testing.T) {
-	raw := map[string]any{
-		"components": map[string]any{
-			"schemas": map[string]any{
-				"User": map[string]any{
-					"type": "object",
-					"allOf": []any{
-						map[string]any{
-							"type": "object",
-						},
-					},
-				},
-				"MySchema": map[string]any{
-					"$ref": "#/components/schemas/User/allOf/5",
-				},
-			},
-		},
-	}
-
-	if !hasUnresolvableLocalRef(raw) {
-		t.Error("expected unresolvable ref for missing allOf/5")
-	}
-}
-
-// TestLocalRefTargetExists_InvalidArrayIndex verifies that non-numeric and
-// out-of-range array indices are unresolvable.
-func TestLocalRefTargetExists_InvalidArrayIndex(t *testing.T) {
-	raw := map[string]any{
-		"components": map[string]any{
-			"schemas": map[string]any{
-				"User": map[string]any{
-					"type": "object",
-					"allOf": []any{
-						map[string]any{"type": "object"},
-					},
-				},
-				"MySchema": map[string]any{
-					"$ref": "#/components/schemas/User/allOf/abc",
-				},
-			},
-		},
-	}
-
-	if !hasUnresolvableLocalRef(raw) {
-		t.Error("expected unresolvable ref for non-numeric array index allOf/abc")
-	}
-
-	raw2 := map[string]any{
-		"components": map[string]any{
-			"schemas": map[string]any{
-				"User": map[string]any{
-					"type": "object",
-					"allOf": []any{
-						map[string]any{"type": "object"},
-					},
-				},
-				"MySchema": map[string]any{
-					"$ref": "#/components/schemas/User/allOf/-1",
-				},
-			},
-		},
-	}
-
-	if !hasUnresolvableLocalRef(raw2) {
-		t.Error("expected unresolvable ref for negative array index allOf/-1")
+			}
+			if got := !hasUnresolvableLocalRef(raw); got != tt.want {
+				t.Errorf("reference at allOf/%s resolves = %v, want %v", tt.index, got, tt.want)
+			}
+		})
 	}
 }
 
@@ -1153,5 +1094,43 @@ func TestAuditRule49_MissingNestedPointerTargetIntegration(t *testing.T) {
 	}
 	if isRefErr {
 		t.Errorf("typed decode failure should be Rule 12, got isRefErr=true")
+	}
+}
+
+func TestRule52_ExtractComponentSchemaRefsIncludesDefinitions(t *testing.T) {
+	raw := map[string]any{
+		"components": map[string]any{
+			"schemas": map[string]any{
+				"A": map[string]any{
+					"definitions": map[string]any{
+						"Nested": map[string]any{
+							"$ref": "#/components/schemas/B",
+						},
+					},
+				},
+				"B": map[string]any{
+					"properties": map[string]any{
+						"back": map[string]any{
+							"$ref": "#/components/schemas/A",
+						},
+					},
+				},
+			},
+		},
+	}
+
+	refs := extractComponentSchemaRefs(raw)
+
+	if !hasEdge(refs, "A", "B") {
+		t.Fatal("expected reference inside definitions to create edge A -> B")
+	}
+
+	if !hasEdge(refs, "B", "A") {
+		t.Fatal("expected reference from B to A")
+	}
+
+	cycles := findCycles(refs)
+	if len(cycles) != 1 {
+		t.Fatalf("expected one cycle through definitions, got %d: %v", len(cycles), cycles)
 	}
 }

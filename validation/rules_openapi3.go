@@ -273,11 +273,7 @@ func checkRule52(filePath string, rawDoc map[string]any, _ *openapi3.T, opts Aud
 }
 
 func formatSchemaPathCycle(cycle []string) string {
-	paths := make([]string, len(cycle))
-	for i, path := range cycle {
-		paths[i] = unescapeJSONPointer(path)
-	}
-	return strings.Join(paths, " -> ")
+	return strings.Join(cycle, " -> ")
 }
 
 // extractComponentSchemaRefs walks the raw YAML document and builds a graph
@@ -461,6 +457,15 @@ func walkSchemaSubtree(schemaMap map[string]any, path string, refs map[string]ma
 		}
 	}
 
+	// definitions map (older JSON Schema drafts).
+	if defs, _ := schemaMap["definitions"].(map[string]any); defs != nil {
+		for defName, defVal := range defs {
+			if defMap, ok := defVal.(map[string]any); ok {
+				collectSubtree("definitions/"+escapeJSONPointer(defName), defMap)
+			}
+		}
+	}
+
 	// contentSchema.
 	if cs, _ := schemaMap["contentSchema"].(map[string]any); cs != nil {
 		collectSubtree("contentSchema", cs)
@@ -488,30 +493,34 @@ func walkSchemaSubtree(schemaMap map[string]any, path string, refs map[string]ma
 // the fragment does not cause a false external-ref classification.
 // JSON Pointer segments are normalized to canonical escaping for graph paths.
 func refTargetFromRefString(ref string) (string, bool) {
-	decoded, err := url.PathUnescape(ref)
-	if err != nil {
+	parsed, err := url.Parse(ref)
+	if err != nil || parsed.Path != "" {
 		return "", false
 	}
-	if !strings.HasPrefix(decoded, "#/components/schemas/") {
+
+	fragment := parsed.Fragment
+	const prefix = "/components/schemas/"
+
+	if !strings.HasPrefix(fragment, prefix) {
 		return "", false
 	}
-	rest := strings.TrimPrefix(decoded, "#/components/schemas/")
+
+	rest := strings.TrimPrefix(fragment, prefix)
 	if rest == "" {
 		return "", false
 	}
+
 	parts := strings.Split(rest, "/")
-	if len(parts) == 0 {
-		return "", false
-	}
-	// Normalize every JSON Pointer segment; the first is the component name,
-	// the remainder is the subschema pointer path.
 	normalized := make([]string, len(parts))
-	for i, p := range parts {
-		normalized[i] = escapeJSONPointer(unescapeJSONPointer(p))
+
+	for i, part := range parts {
+		normalized[i] = escapeJSONPointer(unescapeJSONPointer(part))
 	}
+
 	if normalized[0] == "" {
 		return "", false
 	}
+
 	return strings.Join(normalized, "/"), true
 }
 

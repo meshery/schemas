@@ -1089,6 +1089,267 @@ components:
   schemas:` + components
 }
 
+func assertAuditSpecLoaded(t *testing.T, result AuditResult, file string) {
+	t.Helper()
+	for _, violations := range [][]Violation{result.Blocking, result.Advisory} {
+		for _, violation := range violations {
+			if violation.File == file && (violation.RuleNumber == 12 || violation.RuleNumber == 49) {
+				t.Fatalf("fixture did not load cleanly: %+v", violation)
+			}
+		}
+	}
+}
+
+func TestLoadSpecWithRefCheck_ReferenceClassificationCases(t *testing.T) {
+	tests := []struct {
+		name       string
+		root       string
+		files      map[string]string
+		wantRefErr bool
+	}{
+		{
+			name: "missing local parameter",
+			root: `openapi: "3.0.0"
+info: {title: Test, version: "1.0.0"}
+paths: {}
+components:
+  parameters:
+    P:
+      $ref: "#/components/parameters/Missing"
+`,
+			wantRefErr: true,
+		},
+		{
+			name: "missing local response",
+			root: `openapi: "3.0.0"
+info: {title: Test, version: "1.0.0"}
+paths:
+  /items:
+    get:
+      responses:
+        "200":
+          $ref: "#/components/responses/Missing"
+`,
+			wantRefErr: true,
+		},
+		{
+			name: "missing external parameter",
+			root: `openapi: "3.0.0"
+info: {title: Test, version: "1.0.0"}
+paths:
+  /items:
+    get:
+      parameters:
+        - $ref: "./external.yml#/components/parameters/Missing"
+`,
+			files: map[string]string{
+				"external.yml": `openapi: "3.0.0"
+info: {title: External, version: "1.0.0"}
+paths: {}
+components:
+  parameters: {}
+`,
+			},
+			wantRefErr: true,
+		},
+		{
+			name: "missing external response",
+			root: `openapi: "3.0.0"
+info: {title: Test, version: "1.0.0"}
+paths:
+  /items:
+    get:
+      responses:
+        "200":
+          $ref: "./external.yml#/components/responses/Missing"
+`,
+			files: map[string]string{
+				"external.yml": `openapi: "3.0.0"
+info: {title: External, version: "1.0.0"}
+paths: {}
+components:
+  responses: {}
+`,
+			},
+			wantRefErr: true,
+		},
+		{
+			name: "malformed external parameter",
+			root: `openapi: "3.0.0"
+info: {title: Test, version: "1.0.0"}
+paths:
+  /items:
+    get:
+      parameters:
+        - $ref: "./parameter.yml"
+components:
+  schemas:
+    Broken:
+      $ref: "#/components/schemas/Missing"
+`,
+			files: map[string]string{
+				"parameter.yml": "name: id\nin: query\nexplode: invalid\n",
+			},
+		},
+		{
+			name: "boolean schema in OpenAPI 3.1",
+			root: `openapi: "3.1.0"
+info: {title: Test, version: "1.0.0"}
+paths: {}
+components:
+  schemas:
+    External:
+      $ref: "./schema.yml"
+    Broken:
+      $ref: "#/components/schemas/Missing"
+`,
+			files:      map[string]string{"schema.yml": "true\n"},
+			wantRefErr: true,
+		},
+		{
+			name: "schema type array in OpenAPI 3.1",
+			root: `openapi: "3.1.0"
+info: {title: Test, version: "1.0.0"}
+paths: {}
+components:
+  schemas:
+    External:
+      $ref: "./schema.yml"
+    Broken:
+      $ref: "#/components/schemas/Missing"
+`,
+			files:      map[string]string{"schema.yml": "type: [string, 'null']\n"},
+			wantRefErr: true,
+		},
+		{
+			name: "schema type array rejected in OpenAPI 3.0",
+			root: `openapi: "3.0.0"
+info: {title: Test, version: "1.0.0"}
+paths: {}
+components:
+  schemas:
+    External:
+      $ref: "./schema.yml"
+    Broken:
+      $ref: "#/components/schemas/Missing"
+`,
+			files:      map[string]string{"schema.yml": "type: [string, 'null']\n"},
+			wantRefErr: false,
+		},
+		{
+			name: "local ref in standalone external schema",
+			root: `openapi: "3.0.0"
+info: {title: Test, version: "1.0.0"}
+paths: {}
+components:
+  schemas:
+    External:
+      $ref: "./schema.yml"
+`,
+			files: map[string]string{
+				"schema.yml": `type: object
+properties:
+  child:
+    $ref: "#/definitions/Missing"
+`,
+			},
+			wantRefErr: true,
+		},
+		{
+			name: "example payload ref is data",
+			root: `openapi: "3.0.0"
+info: {title: Test, version: "1.0.0"}
+paths: {}
+components:
+  schemas:
+    Example:
+      type: object
+      example:
+        $ref: "./example.yml"
+    Broken:
+      $ref: "#/components/schemas/Missing"
+`,
+			files:      map[string]string{"example.yml": "malformed: [\n"},
+			wantRefErr: true,
+		},
+		{
+			name: "x-prefixed schema property is traversed",
+			root: `openapi: "3.0.0"
+info: {title: Test, version: "1.0.0"}
+paths: {}
+components:
+  schemas:
+    WithProperty:
+      type: object
+      properties:
+        x-rate:
+          $ref: "./schema.yml"
+    Broken:
+      $ref: "#/components/schemas/Missing"
+`,
+			files: map[string]string{"schema.yml": "description: 123\n"},
+		},
+		{
+			name: "extension non-string key uses kin-openapi YAML normalization",
+			root: `openapi: "3.0.0"
+info: {title: Test, version: "1.0.0"}
+paths: {}
+x-data: {1: value}
+components:
+  schemas:
+    Broken:
+      $ref: "#/components/schemas/Missing"
+`,
+			wantRefErr: true,
+		},
+		{
+			name: "every fragment checked in a cached external document",
+			root: `openapi: "3.0.0"
+info: {title: Test, version: "1.0.0"}
+paths: {}
+components:
+  schemas:
+    Existing:
+      $ref: "./external.yml#/components/schemas/Existing"
+    Missing:
+      $ref: "./external.yml#/components/schemas/Missing"
+`,
+			files: map[string]string{
+				"external.yml": `openapi: "3.0.0"
+info: {title: External, version: "1.0.0"}
+paths: {}
+components:
+  schemas:
+    Existing: {type: object}
+`,
+			},
+			wantRefErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			rootPath := filepath.Join(dir, "root.yml")
+			if err := os.WriteFile(rootPath, []byte(tt.root), 0o644); err != nil {
+				t.Fatalf("write root spec: %v", err)
+			}
+			for name, content := range tt.files {
+				if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+					t.Fatalf("write %s: %v", name, err)
+				}
+			}
+			_, err, isRefErr := loadSpecWithRefCheck(rootPath)
+			if err == nil {
+				t.Fatal("expected the fixture to fail loading")
+			}
+			if isRefErr != tt.wantRefErr {
+				t.Fatalf("isRefErr = %v, want %v; load error: %v", isRefErr, tt.wantRefErr, err)
+			}
+		})
+	}
+}
+
 // TestAuditRule49_BrokenLocalRef verifies a $ref to a missing local component
 // schema produces a blocking Rule 49 violation.
 func TestAuditRule49_BrokenLocalRef(t *testing.T) {
@@ -1142,6 +1403,7 @@ func TestAuditRule49_ValidLocalRef(t *testing.T) {
 
 	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
 	relPath := relativeToRoot(apiPath, root)
+	assertAuditSpecLoaded(t, result, relPath)
 	for _, v := range result.Blocking {
 		if v.File == relPath && v.RuleNumber == 49 {
 			t.Errorf("unexpected Rule 49 for valid local $ref: %+v", v)
@@ -1227,6 +1489,60 @@ components:
 	}
 	if !rule49 {
 		t.Errorf("expected blocking Rule 49 for missing external fragment, got violations: %+v", result.Blocking)
+	}
+}
+
+func TestAuditRule49_MissingExternalParameter(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "schemas", "constructs", "v1beta1", "ext-parameter")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+
+	apiPath := filepath.Join(dir, "api.yml")
+	apiContent := minAPI(`
+    MySchema:
+      $ref: "./external.yaml#/components/parameters/Missing"
+`)
+	if err := os.WriteFile(apiPath, []byte(apiContent), 0o644); err != nil {
+		t.Fatalf("write %s: %v", apiPath, err)
+	}
+
+	extPath := filepath.Join(dir, "external.yaml")
+	extContent := `openapi: "3.0.0"
+info:
+  title: External
+  version: "1.0.0"
+paths: {}
+components:
+  parameters:
+    Existing:
+      name: id
+      in: query
+      schema:
+        type: string
+`
+	if err := os.WriteFile(extPath, []byte(extContent), 0o644); err != nil {
+		t.Fatalf("write %s: %v", extPath, err)
+	}
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	relPath := relativeToRoot(apiPath, root)
+
+	var rule49 bool
+	for _, v := range result.Blocking {
+		if v.File != relPath {
+			continue
+		}
+		if v.RuleNumber == 49 && v.Severity == SeverityBlocking {
+			rule49 = true
+		}
+		if v.RuleNumber == 12 {
+			t.Errorf("unexpected Rule 12 for missing external parameter; expected Rule 49: %+v", v)
+		}
+	}
+	if !rule49 {
+		t.Errorf("expected blocking Rule 49 for missing external parameter, got violations: %+v", result.Blocking)
 	}
 }
 
@@ -1860,40 +2176,6 @@ paths:
 
 // TestRule52_DirectSelfReferenceNotFlagged verifies that direct self-reference
 // (A -> A, valid recursion) is not flagged as a Rule 52 violation.
-func TestRule52_DirectSelfReferenceNotFlagged(t *testing.T) {
-	root := t.TempDir()
-	apiPath := filepath.Join(root, "schemas", "constructs", "v1beta1", "self-ref", "api.yml")
-	if err := os.MkdirAll(filepath.Dir(apiPath), 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-	content := `openapi: "3.0.0"
-info:
-  title: Self Ref
-  version: "1.0.0"
-paths: {}
-components:
-  schemas:
-    Node:
-      type: object
-      properties:
-        children:
-          type: array
-          items:
-            $ref: "#/components/schemas/Node"
-`
-	if err := os.WriteFile(apiPath, []byte(content), 0o644); err != nil {
-		t.Fatalf("write %s: %v", apiPath, err)
-	}
-
-	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
-	relPath := relativeToRoot(apiPath, root)
-	for _, v := range result.Blocking {
-		if v.File == relPath && v.RuleNumber == 52 {
-			t.Errorf("direct self-reference (valid recursion) should not be flagged as Rule 52, got: %+v", v)
-		}
-	}
-}
-
 // TestRule52_TwoNodeCycle verifies that A -> B -> A produces a Rule 52 violation.
 func TestRule52_TwoNodeCycle(t *testing.T) {
 	root := t.TempDir()
@@ -2044,7 +2326,13 @@ components:
 
 	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
 	relPath := relativeToRoot(apiPath, root)
+	assertAuditSpecLoaded(t, result, relPath)
 	for _, v := range result.Blocking {
+		if v.File == relPath && v.RuleNumber == 52 {
+			t.Errorf("expected no Rule 52 for DAG, got: %+v", v)
+		}
+	}
+	for _, v := range result.Advisory {
 		if v.File == relPath && v.RuleNumber == 52 {
 			t.Errorf("expected no Rule 52 for DAG, got: %+v", v)
 		}
@@ -2092,6 +2380,7 @@ components:
 
 	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
 	relPath := relativeToRoot(apiPath, root)
+	assertAuditSpecLoaded(t, result, relPath)
 	for _, v := range result.Blocking {
 		if v.File == relPath && v.RuleNumber == 52 {
 			t.Errorf("external ref should not produce Rule 52 cycle violation, got: %+v", v)
@@ -2261,8 +2550,8 @@ components:
 	for _, v := range result.Advisory {
 		if v.File == relPath && v.RuleNumber == 52 && v.Severity == SeverityAdvisory {
 			rule52Advisory = true
-			if !strings.Contains(v.Message, "A/B") || !strings.Contains(v.Message, "C") {
-				t.Errorf("Rule 52 advisory message should reference A/B and C: %q", v.Message)
+			if !strings.Contains(v.Message, "A~1B") || !strings.Contains(v.Message, "C") {
+				t.Errorf("Rule 52 advisory message should preserve escaped A/B and reference C: %q", v.Message)
 			}
 		}
 	}
@@ -2337,6 +2626,7 @@ components:
 
 	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
 	relPath := relativeToRoot(apiPath, root)
+	assertAuditSpecLoaded(t, result, relPath)
 	// Direct self-reference (TreeNode -> TreeNode) is valid recursion, not flagged.
 	for _, v := range result.Advisory {
 		if v.File == relPath && v.RuleNumber == 52 {
@@ -2389,6 +2679,7 @@ components:
 
 	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
 	relPath := relativeToRoot(apiPath, root)
+	assertAuditSpecLoaded(t, result, relPath)
 	for _, v := range result.Blocking {
 		if v.File == relPath && v.RuleNumber == 52 {
 			t.Errorf("expected no Rule 52 for acyclic nested-subschema ref, got: %+v", v)
@@ -2497,11 +2788,17 @@ components:
 
 		result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
 		relPath := relativeToRoot(apiPath, root)
+		assertAuditSpecLoaded(t, result, relPath)
+		var runFindings []string
 		for _, v := range result.Advisory {
 			if v.File == relPath && v.RuleNumber == 52 {
-				findings = append(findings, v.Message)
+				runFindings = append(runFindings, v.Message)
 			}
 		}
+		if len(runFindings) != 1 {
+			t.Fatalf("expected one Rule 52 advisory per run, got %d: %v", len(runFindings), runFindings)
+		}
+		findings = append(findings, runFindings[0])
 	}
 
 	if len(findings) != 2 {
@@ -2509,5 +2806,115 @@ components:
 	}
 	if findings[0] != findings[1] {
 		t.Fatalf("cycle diagnostic not deterministic across insertion orders:\n  %q\n  %q", findings[0], findings[1])
+	}
+}
+
+func TestJSONPointerTargetExists(t *testing.T) {
+	document := map[string]any{
+		"components": map[string]any{
+			"parameters": map[string]any{
+				"Existing": map[string]any{"name": "id"},
+			},
+		},
+		"properties": map[string]any{
+			"nested": map[string]any{
+				"name": "value",
+			},
+			"a/b": map[string]any{"type": "string"},
+			"a~b": map[string]any{"type": "string"},
+		},
+		"items": []any{
+			map[string]any{"type": "string"},
+		},
+	}
+
+	tests := []struct {
+		name    string
+		pointer string
+		want    bool
+	}{
+		{"existing parameter", "/components/parameters/Existing", true},
+		{"missing parameter", "/components/parameters/Missing", false},
+		{"nested property", "/properties/nested/name", true},
+		{"missing nested property", "/properties/nested/missing", false},
+		{"valid array index", "/items/0/type", true},
+		{"out of range array index", "/items/1", false},
+		{"escaped slash", "/properties/a~1b", true},
+		{"escaped tilde", "/properties/a~0b", true},
+		{"invalid escape", "/properties/a~2b", false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := jsonPointerTargetExists(document, tt.pointer); got != tt.want {
+				t.Errorf("jsonPointerTargetExists(%q) = %v, want %v",
+					tt.pointer, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestLoadSpecWithRefCheck_ExternalReadErrorIsNotRule49(t *testing.T) {
+	dir := t.TempDir()
+
+	rootPath := filepath.Join(dir, "root.yml")
+	root := minAPI(`
+    MySchema:
+      $ref: "./external.yml#/components/schemas/Foo"
+`)
+	if err := os.WriteFile(rootPath, []byte(root), 0o644); err != nil {
+		t.Fatalf("write root spec: %v", err)
+	}
+
+	externalPath := filepath.Join(dir, "external.yml")
+	if err := os.Mkdir(externalPath, 0o755); err != nil {
+		t.Fatalf("create external directory: %v", err)
+	}
+
+	_, err, isRefErr := loadSpecWithRefCheck(rootPath)
+	if err == nil {
+		t.Fatal("expected load error for external reference pointing to a directory")
+	}
+	if isRefErr {
+		t.Fatal("expected non-missing external filesystem error to classify as Rule 12, not Rule 49")
+	}
+}
+
+func TestLoadSpecWithRefCheck_ExternalDocumentMissingLocalRef(t *testing.T) {
+	dir := t.TempDir()
+
+	rootPath := filepath.Join(dir, "root.yml")
+	root := minAPI(`
+    MySchema:
+      $ref: "./external.yml#/components/schemas/Foo"
+`)
+	if err := os.WriteFile(rootPath, []byte(root), 0o644); err != nil {
+		t.Fatalf("write root spec: %v", err)
+	}
+
+	externalPath := filepath.Join(dir, "external.yml")
+	external := `openapi: "3.0.0"
+info:
+  title: External
+  version: "1.0.0"
+paths: {}
+components:
+  schemas:
+    Foo:
+      type: object
+      properties:
+        child:
+          $ref: "#/components/schemas/Missing"
+`
+	if err := os.WriteFile(externalPath, []byte(external), 0o644); err != nil {
+		t.Fatalf("write external spec: %v", err)
+	}
+
+	_, err, isRefErr := loadSpecWithRefCheck(rootPath)
+	if err == nil {
+		t.Fatal("expected load error for missing local reference in external document")
+	}
+	if !isRefErr {
+		t.Fatal("expected missing local reference in external document to classify as Rule 49")
 	}
 }
