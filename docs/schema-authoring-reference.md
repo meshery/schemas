@@ -391,6 +391,12 @@ components:
         type: integer
 ```
 
+## Reference Integrity
+
+Rule 49 rejects broken local component references and filesystem-based external `$ref` targets as a blocking load failure. Scheme-based references (such as `https:` URLs) are not inspected by this rule. Malformed YAML and typed OpenAPI decoding errors remain Rule 12.
+
+Rule 52 reports multi-node circular `$ref` chains among local component schemas; it does not follow external schema references. Circular references are valid for recursive data structures, so the rule is advisory by default and blocks strict validation. Direct schema self-references are intentionally accepted.
+
 ## Canonical RJSF form schemas
 
 [`@rjsf/core`](https://github.com/rjsf-team/react-jsonschema-form) form

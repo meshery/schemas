@@ -1,6 +1,7 @@
 package validation
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -26,6 +27,10 @@ type constructSpec struct {
 	APIExists    bool
 	Doc          *openapi3.T
 	LoadErr      error
+	// LoadErrIsRef is true when LoadErr is a broken $ref resolution failure
+	// (Rule 49) rather than an unrelated filesystem/YAML error (Rule 12).
+	// It is populated by walkAuditConstructSpecs using loadSpecWithRefCheck.
+	LoadErrIsRef bool
 	// Deprecated marks construct specs whose api.yml declares info.x-deprecated: true.
 	// Deprecated constructs are validated with blocking rules only (see issue #730).
 	Deprecated bool
@@ -170,7 +175,7 @@ func Audit(opts AuditOptions) AuditResult {
 			malformedAPIPaths[spec.RelativePath] = struct{}{}
 			auditEntitySchemas(spec.ConstructDir, opts, baseline, &result, true)
 			auditAPISpec(spec.APIYMLPath, spec.ConstructDir, opts, baseline, &result,
-				fingerprints, enumBaselineRef, nil, false)
+				fingerprints, enumBaselineRef, nil, spec.LoadErr, spec.LoadErrIsRef, false)
 			return nil
 		}
 
@@ -184,7 +189,7 @@ func Audit(opts AuditOptions) AuditResult {
 		// auditAPISpec handles nil docs by reporting a blocking violation.
 		if spec.APIExists {
 			auditAPISpec(spec.APIYMLPath, spec.ConstructDir, opts, baseline, &result,
-				fingerprints, enumBaselineRef, spec.Doc, spec.Deprecated)
+				fingerprints, enumBaselineRef, spec.Doc, nil, false, spec.Deprecated)
 			// Collect Rule 46 cross-file parity candidates from this
 			// api.yml. The file's version prefix (e.g. "v1beta1") defines
 			// the comparison group. Skipped for deprecated constructs
@@ -382,27 +387,40 @@ func auditTemplateFiles(constructDir, constructName string, opts AuditOptions,
 // auditAPISpec validates an api.yml file using kin-openapi. The doc is
 // preloaded by the caller to avoid redundant file I/O — pass nil if the
 // file failed to load, and this function will report it as blocking.
+// When doc is nil, loadErr and loadErrIsRef (from the walker's loadSpecWithRefCheck
+// call) are used to classify the failure as Rule 49 (broken $ref) or Rule 12
+// (unrelated loading error) without reloading the document.
 func auditAPISpec(apiYmlPath, constructDir string, opts AuditOptions,
 	baseline map[string]bool, result *AuditResult,
 	fingerprints map[string][]schemaLocation, enumBaselineRef string,
-	doc *openapi3.T, deprecated bool) {
+	doc *openapi3.T, loadErr error, loadErrIsRef bool, deprecated bool) {
 
 	relPath := relativeToRoot(apiYmlPath, opts.RootDir)
 
 	if doc == nil {
-		// Structural load failure — report as blocking. Callers pass a nil
-		// doc rather than the load error, so reload to recover the underlying
-		// parse/load error and keep it in the Rule 12 diagnostic.
-		msg := "Failed to load api.yml"
-		if _, loadErr := loadAPISpec(apiYmlPath); loadErr != nil {
-			msg += ": " + loadErr.Error()
+		// Classify the load failure: broken $ref resolution ⇒ Rule 49,
+		// unrelated filesystem/YAML errors ⇒ Rule 12. The walker already
+		// classified the error via loadSpecWithRefCheck; reuse it here to
+		// avoid reloading the document.
+		if loadErrIsRef {
+			addViolation(result, Violation{
+				File:       relPath,
+				Message:    fmt.Sprintf("Failed to resolve $ref in api.yml: %v", loadErr),
+				Severity:   SeverityBlocking,
+				RuleNumber: 49,
+			}, baseline)
+		} else {
+			msg := "Failed to load api.yml"
+			if loadErr != nil {
+				msg += ": " + loadErr.Error()
+			}
+			addViolation(result, Violation{
+				File:       relPath,
+				Message:    msg,
+				Severity:   SeverityBlocking,
+				RuleNumber: 12,
+			}, baseline)
 		}
-		addViolation(result, Violation{
-			File:       relPath,
-			Message:    msg,
-			Severity:   SeverityBlocking,
-			RuleNumber: 12,
-		}, baseline)
 		return
 	}
 
@@ -414,7 +432,7 @@ func auditAPISpec(apiYmlPath, constructDir string, opts AuditOptions,
 		// Deprecated constructs: blocking-only dispatch (issue #730). Only the
 		// listed applicable API rules run, and only SeverityBlocking findings
 		// are kept; advisory/style findings are suppressed. Scope: Rules 1–2,
-		// 5, 11–17, 20, 22, 27. Rule 1 (entity) and Rule 20 (entity) are
+		// 5, 11–17, 20, 22, 27, 49. Rule 1 (entity) and Rule 20 (entity) are
 		// applied in auditEntitySchemas; Rule 22 (helper files) in
 		// auditHelperFiles. Rules 18, 21, 34, 35, 48 are not added for
 		// deprecated constructs. Rule 32 is retired under the canonical naming
@@ -466,6 +484,11 @@ func auditAPISpec(apiYmlPath, constructDir string, opts AuditOptions,
 
 	// Rules 15-16: cross-construct refs (raw YAML needed for $ref siblings).
 	for _, v := range checkRule15(relPath, rawDoc, doc, opts, false) {
+		addViolation(result, v, baseline)
+	}
+
+	// Rule 52: circular $ref detection (raw YAML needed for $ref graph).
+	for _, v := range checkRule52(relPath, rawDoc, doc, opts) {
 		addViolation(result, v, baseline)
 	}
 
@@ -611,7 +634,7 @@ func walkAuditConstructSpecs(rootDir string, fn func(constructSpec) error) error
 				continue
 			}
 
-			doc, loadErr := loadAPISpec(apiYmlPath)
+			doc, loadErr, isRefErr := loadSpecWithRefCheck(apiYmlPath)
 			deprecated := loadErr == nil && isDeprecatedDoc(doc)
 
 			spec := constructSpec{
@@ -624,6 +647,7 @@ func walkAuditConstructSpecs(rootDir string, fn func(constructSpec) error) error
 				Deprecated:   deprecated,
 				Doc:          doc,
 				LoadErr:      loadErr,
+				LoadErrIsRef: isRefErr,
 			}
 
 			allConstructs[spec.Construct] = append(allConstructs[spec.Construct], spec)
