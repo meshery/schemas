@@ -1327,6 +1327,7 @@ const injectedRtkApi = api
           url: `/api/integrations/gdrive/authorize`,
           params: {
             scope: queryArg?.scope,
+            returnTo: queryArg?.returnTo,
           },
         }),
         providesTags: ["Connection_API_gdrive"],
@@ -16165,8 +16166,10 @@ export type DeleteConnectionDefinitionApiArg = {
 };
 export type StartGDriveAuthorizationApiResponse = unknown;
 export type StartGDriveAuthorizationApiArg = {
-  /** Space-separated extra OAuth scopes to request, each of which must be allowlisted. The server always requests `drive.file`, `openid` and `email`. An unknown scope redirects to `/connect/gdrive` with `gdriveError=authorization-failed` and does not call Google. */
+  /** Space-separated extra OAuth scopes to request, each of which must be allowlisted. The server always requests `drive.file`, `openid` and `email`. An unknown scope redirects to the return path with `gdriveError=authorization-failed` and does not call Google. */
   scope?: string;
+  /** Same-site path, with any query of its own, that the browser returns to with the outcome. When it is absent, or the server refuses it as unsafe (for example another site, a sign-in page or a static image), the browser returns to `/spaces/integrations`. */
+  returnTo?: string;
 };
 export type HandleGDriveCallbackApiResponse = unknown;
 export type HandleGDriveCallbackApiArg = {
