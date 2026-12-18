@@ -336,7 +336,7 @@ type Schedule struct {
 	// DryRun Whether every run is a rehearsal: the posting client walks the action without acting on any platform and records nothing as done, then releases the claim with the rehearsal's outcome and event. A client that runs schedules and cannot rehearse the action never claims a dry-run schedule.
 	DryRun *bool `db:"dry_run" json:"dryRun,omitempty" yaml:"dryRun,omitempty"`
 
-	// CreatedByClient OAuth client ID of the AI app that created the schedule. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule a person created.
+	// CreatedByClient OAuth client ID of the access token that created the schedule. Provenance only: no approval rule, limit or permission reads it. Server-set from the access token, never client-settable, and never changed by an update. Empty or omitted on a schedule created without an OAuth client.
 	CreatedByClient *string `db:"created_by_client" json:"createdByClient,omitempty" yaml:"createdByClient,omitempty"`
 
 	// LastOutcome The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
@@ -363,8 +363,8 @@ type ScheduleLastOutcome string
 // that act on an audience the person did not queue content for: an
 // action mapped to an empty list is always ad-hoc, and an action mapped
 // to argument names is ad-hoc when `args` carries any of them. A server
-// validates a write against these maps, and an AI app's ad-hoc write
-// that is not a dry run follows the approval rule (createSchedule).
+// validates a write against these maps, and a live ad-hoc write (not a dry
+// run) follows the approval rule (createSchedule).
 type ScheduleAction string
 
 // ScheduleArgs The action's own options, in camelCase; the posting client maps
@@ -415,9 +415,12 @@ type ScheduleArgs struct {
 	// Reconcile For `connect`, reconcile the roster first.
 	Reconcile *bool `json:"reconcile,omitempty" yaml:"reconcile,omitempty"`
 
-	// RedditConsent For `watch`, permission to read Reddit when the schedule runs.
-	// Without it the posting client holds the Reddit leg and reads
-	// nothing there; the other platforms run as usual.
+	// RedditConsent Deprecated and ignored: it grants nothing and withholds nothing.
+	// Still accepted so existing clients are not refused, and slated
+	// for removal in a later API version. Whether Reddit is read is
+	// decided by the Read Reddit permission key (scope `platforms:read`)
+	// alone; see docs/schedule-contract.md.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	RedditConsent *bool `json:"redditConsent,omitempty" yaml:"redditConsent,omitempty"`
 
 	// Sample How many roster entries `connect` or `reconcile` samples.
@@ -620,7 +623,8 @@ type ScheduleArgsWatch struct {
 	// Query The words to search for; the posting client accepts Lucene syntax.
 	Query string `json:"query" yaml:"query"`
 
-	// RedditConsent Permission to read Reddit when the schedule runs; without it the Reddit leg is held.
+	// RedditConsent Deprecated and ignored; still accepted, slated for removal. The Read Reddit key (scope `platforms:read`) alone decides whether Reddit is read.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	RedditConsent *bool `json:"redditConsent,omitempty" yaml:"redditConsent,omitempty"`
 
 	// Sort The order a `watch` ranks results in. The posting client reads `top`
@@ -788,8 +792,8 @@ type SchedulePayload struct {
 	// that act on an audience the person did not queue content for: an
 	// action mapped to an empty list is always ad-hoc, and an action mapped
 	// to argument names is ad-hoc when `args` carries any of them. A server
-	// validates a write against these maps, and an AI app's ad-hoc write
-	// that is not a dry run follows the approval rule (createSchedule).
+	// validates a write against these maps, and a live ad-hoc write (not a dry
+	// run) follows the approval rule (createSchedule).
 	Action ScheduleAction `json:"action" yaml:"action"`
 
 	// DryRun `true` makes every run a rehearsal: the posting client walks the
@@ -1029,7 +1033,10 @@ type CreateConflict struct {
 // CoreIdempotencyKeyInFlight A retry whose Idempotency-Key is still in flight. Nothing was created by this request. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new.
 type CoreIdempotencyKeyInFlight = core.IdempotencyKeyInFlightError
 
-// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+// CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError401 = core.MeshkitError
+
+// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError429 = core.MeshkitError
 
 // CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).

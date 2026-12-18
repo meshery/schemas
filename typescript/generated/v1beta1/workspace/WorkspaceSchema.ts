@@ -2524,6 +2524,15 @@ const WorkspaceSchema: Record<string, unknown> = {
                               "path": "github.com/gofrs/uuid"
                             }
                           },
+                          "canEdit": {
+                            "type": "boolean",
+                            "readOnly": true,
+                            "description": "Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it.\n",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "-",
+                              "json": "canEdit,omitempty"
+                            }
+                          },
                           "location": {
                             "type": "object",
                             "additionalProperties": {
@@ -7627,6 +7636,15 @@ const WorkspaceSchema: Record<string, unknown> = {
                               "json": "organization_name,omitempty"
                             }
                           },
+                          "canEdit": {
+                            "type": "boolean",
+                            "readOnly": true,
+                            "description": "Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "-",
+                              "json": "canEdit,omitempty"
+                            }
+                          },
                           "created_at": {
                             "description": "Timestamp when the resource was created.",
                             "x-go-type": "time.Time",
@@ -9698,6 +9716,15 @@ const WorkspaceSchema: Record<string, unknown> = {
                   "x-go-type": "uuid.UUID",
                   "x-go-type-import": {
                     "path": "github.com/gofrs/uuid"
+                  }
+                },
+                "canEdit": {
+                  "type": "boolean",
+                  "readOnly": true,
+                  "description": "Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it.\n",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "-",
+                    "json": "canEdit,omitempty"
                   }
                 },
                 "location": {
@@ -14342,6 +14369,15 @@ const WorkspaceSchema: Record<string, unknown> = {
               "json": "organization_name,omitempty"
             }
           },
+          "canEdit": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "-",
+              "json": "canEdit,omitempty"
+            }
+          },
           "created_at": {
             "description": "Timestamp when the resource was created.",
             "x-go-type": "time.Time",
@@ -14532,6 +14568,15 @@ const WorkspaceSchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "organization_name",
                     "json": "organization_name,omitempty"
+                  }
+                },
+                "canEdit": {
+                  "type": "boolean",
+                  "readOnly": true,
+                  "description": "Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "-",
+                    "json": "canEdit,omitempty"
                   }
                 },
                 "created_at": {

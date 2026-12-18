@@ -214,6 +214,13 @@ func reportDuplicateSchemas(fingerprints map[string][]schemaLocation, opts Audit
 			continue
 		}
 
+		sort.Slice(entries, func(i, j int) bool {
+			if entries[i].File != entries[j].File {
+				return entries[i].File < entries[j].File
+			}
+			return entries[i].SchemaName < entries[j].SchemaName
+		})
+
 		locationParts := make([]string, 0, len(entries))
 		for _, e := range entries {
 			locationParts = append(locationParts, fmt.Sprintf("%s (%s)", e.SchemaName, e.File))

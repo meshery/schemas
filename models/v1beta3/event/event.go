@@ -10,6 +10,7 @@ import (
 
 	"github.com/gofrs/uuid"
 	"github.com/meshery/schemas/models/core"
+	additionalprops "github.com/meshery/schemas/models/internal/additionalprops"
 	errorcodev1beta3 "github.com/meshery/schemas/models/v1beta3/errorcode"
 )
 
@@ -429,7 +430,7 @@ type EventPayload struct {
 
 	// EventVisibility Who can see the event. `private` (the default, set by Layer5 Cloud) means visible only inside the event's organization. `public` means the event may appear on the unauthenticated event feed, subject to the owner's `shareActivityPublicly` preference at read time. Clients such as Blowhorn decide whether to mark their own events public.
 	EventVisibility      *EventVisibility       `json:"visibility,omitempty" yaml:"visibility,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // EventResult EventResult entity schema.
@@ -568,7 +569,7 @@ type EventVisibility string
 type EventsAggregate struct {
 	// Audit Count of audit-category events.
 	Audit                *int                   `json:"audit,omitempty" yaml:"audit,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // EventsFilter JSON shape of the `filter` query parameter on getEvents, sent as a JSON-encoded string. Every field is optional; an omitted field does not filter on it. Unknown fields are ignored. `createdAfter` and `createdBefore` bound `createdAt` so a client can page one time window instead of the whole history; the server applies the bounds once meshkit and Cloud add the fields (meshery/schemas#1397), and until then they are accepted and ignored. The other fields mirror meshkit `models/events.EventsFilter` as it exists today.
@@ -617,7 +618,7 @@ type EventsFilter struct {
 
 	// SystemID UUIDs of systems to filter events by.
 	SystemID             *[]uuid.UUID           `json:"systemId,omitempty" yaml:"systemId,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // EventsPage Paginated list of events.
@@ -728,8 +729,8 @@ type FeedAction = string
 // FeedCategory defines model for feedCategory.
 type FeedCategory = string
 
-// Pagesize defines model for pagesize.
-type Pagesize = int
+// FeedPagesize defines model for feedPagesize.
+type FeedPagesize = int
 
 // Filter defines model for filter.
 type Filter = string
@@ -746,8 +747,8 @@ type Page = int
 // PageSize defines model for pageSize.
 type PageSize = int
 
-// CorePagesize defines model for pagesize.
-type CorePagesize = int
+// Pagesize defines model for pagesize.
+type Pagesize = int
 
 // PagesizeLegacy defines model for pagesizeLegacy.
 type PagesizeLegacy = int
@@ -758,11 +759,20 @@ type Search = string
 // WorkspaceId defines model for workspaceId.
 type WorkspaceId = core.WorkspaceId
 
-// CoreMeshkitError403 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+// CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError401 = core.MeshkitError
+
+// CoreMeshkitError403 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError403 = core.MeshkitError
 
-// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+// CoreMeshkitError404 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError404 = core.MeshkitError
+
+// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError429 = core.MeshkitError
+
+// CoreMeshkitError500 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError500 = core.MeshkitError
 
 // CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
 type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError
@@ -1419,4 +1429,22 @@ func (a EventsFilter) MarshalJSON() ([]byte, error) {
 		}
 	}
 	return json.Marshal(object)
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a EventPayload) MarshalYAML() (interface{}, error) {
+	type yamlFields EventPayload
+	return additionalprops.MarshalYAML(yamlFields(a))
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a EventsAggregate) MarshalYAML() (interface{}, error) {
+	type yamlFields EventsAggregate
+	return additionalprops.MarshalYAML(yamlFields(a))
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a EventsFilter) MarshalYAML() (interface{}, error) {
+	type yamlFields EventsFilter
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

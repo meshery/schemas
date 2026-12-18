@@ -45,7 +45,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -121,7 +121,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -178,7 +178,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProfileOverview"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "500":
@@ -269,7 +269,7 @@ paths:
         "200":
           description: Mention notifications dispatched
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "500":
@@ -301,7 +301,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/AnonymousFlowResponse"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "500":
@@ -373,7 +373,7 @@ paths:
                 items:
                   $ref: "#/components/schemas/UserEmailAddress"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -440,7 +440,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -476,6 +476,8 @@ components:
         text/plain:
           schema:
             type: string
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
 
   parameters:
     currentOrgId:
@@ -545,7 +547,6 @@ components:
         - provider
         - email
         - firstName
-        - lastName
         - status
         - createdAt
         - updatedAt
@@ -600,10 +601,10 @@ components:
         lastName:
           type: string
           maxLength: 300
-          description: User's last name
+          description: User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).
           x-oapi-codegen-extra-tags:
             db: "last_name"
-            json: "lastName"
+            json: "lastName,omitempty"
         avatarUrl:
           type: string
           format: uri
@@ -884,7 +885,6 @@ components:
       required:
         - id
         - firstName
-        - lastName
       properties:
         id:
           $ref: "../core/api.yml#/components/schemas/Uuid"
@@ -895,7 +895,7 @@ components:
           description: User's first name.
         lastName:
           type: string
-          description: User's last name.
+          description: User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).
         preferences:
           $ref: "#/components/schemas/UserIdentityPreferences"
           x-go-type: UserIdentityPreferences

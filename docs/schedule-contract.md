@@ -78,7 +78,7 @@ not an ad-hoc engagement schedule and the approval rule below never holds it.
 Its arguments are `query` (required), `subreddit` (without the `r/` prefix),
 `sort` (`top` or `latest`), `window` (`hour`, `day`, `week`, `month`, `year` or
 `all`), `limit` (the most results each platform reads per run, 1 to 100),
-`redditConsent`, `headless` and `verbose`. `sort` and `window` are strings from
+`headless` and `verbose` (and the deprecated `redditConsent`). `sort` and `window` are strings from
 closed lists, `ScheduleWatchSort` and `ScheduleWatchWindow`: the posting
 client's Reddit and GitHub searches refuse any other value, so a write with one
 is refused with `400` instead of failing on every run. The posting client reads
@@ -93,12 +93,29 @@ platform, would read only Reddit and fail its other legs on every run;
 `platform` `reddit` reads the same results. Reddit reads a time window only
 with `sort` `top`, so a watch with any other order would fail on every run.
 
-`redditConsent` is the schedule's permission to read Reddit when it runs
-unattended. Without it the posting client holds the Reddit leg and reads
-nothing there, while the other platforms of a `platform` `all` watch run as
-usual. A watch the person starts by hand needs no consent, and is not a
-schedule. The schedule's `posture` sets the pace of the watch's reads; no
-action cap counts a read.
+One permission key decides whether Reddit is read: Read Reddit (Workflow
+Management / Platforms), carried by the Platform Read keychain, the OAuth scope
+`platforms:read`, and held by every member role as shipped. It makes no
+distinction between an AI app and a person, or between an attended and an
+unattended run. A write that leaves a `watch` on `platform` `reddit` or `all`
+(an omitted `platform` reads as `all`) and creates or arms it needs the
+writer's Read Reddit key at write time, and claiming one to run it needs the claimant's key at claim time; either without
+the key is refused with `403` and nothing is written or claimed. The writes are
+the approval rule's set: a create, or an update that changes `action`, `params`,
+`dryRun`, `runAt` or `nextRunAt`, or sets `status` `scheduled` or `pending`,
+`paused` false or `enabled` true, so switching an armed watch to `reddit` is
+one. A write that only cancels, pauses or disables never needs it. A dry run is
+not exempt. A token's scopes narrow the key like any other: a token without
+`platforms:read` does not hold it. Nothing else decides. The claimant's key is
+checked at every claim, so taking the key from the person whose desktop app
+runs the watch stops it at its next run; another member's app still claims it
+while that member holds the key. A watch on `bluesky` or `github`, and any
+other action, never needs it. The schedule's `posture` sets the pace of the
+watch's reads; no action cap counts a read.
+
+`redditConsent` is deprecated. It is still accepted, so a client that sends it
+is not refused, and it is ignored: it grants nothing and withholds nothing. It
+will be removed in a later API version.
 
 ## The row number is the server's
 
@@ -169,10 +186,13 @@ and its release leaves the schedule `cancelled`. Re-arm it with `status`
 An ad-hoc engagement schedule acts on an audience nobody queued content for:
 `follow`, `invite`, `connect` and `accept` always, a `post` with
 `args.amplify`, and a `comment` with `args.message` (`x-ad-hoc`). When the
-organization's plan has publish approval, a write by an AI app (an OAuth
-client) that leaves such a schedule with `dryRun` false is refused with `403`
-and nothing is stored; a person creates it in the app. A person's write, and
-any write when the plan has no publish approval, is stored.
+organization's plan has publish approval, a write that arms such a schedule
+with `dryRun` false is refused with `403` and nothing is stored, unless the
+caller holds Decide Content Item Approvals (Catalog Management / Content
+Items). A token's scopes narrow that key like any other, and no OAuth scope
+carries it, so a scoped AI app token never holds it. Any write when the plan
+has no publish approval, and any dry run, is stored. `createdByClient` is
+provenance only and decides nothing here.
 
 The rule applies only to a write that adds or re-arms engagement: a create, or
 an update that changes `action`, `params`, `dryRun`, `runAt` or `nextRunAt`, or
@@ -181,11 +201,22 @@ that only cancels (`status` cancelled), pauses (`paused` true) or disables
 (`enabled` false) is never refused for approval; it is gated only by its own
 keys (Cancel schedule for a cancel).
 
-This is the interim rule. The intended rule holds the row for a person's
-decision through a `schedule_approval` request kind, as content items do; that
-kind needs its own deciding key in the permissions sheet, which does not exist
-yet. Until it does, the refusal keeps an AI app from scheduling engagement the
-plan says a person must approve.
+This is the interim rule, and it adds no key: the key that decides content item
+approvals also arms live engagement. The intended rule holds the row for a
+person's decision through a `schedule_approval` request kind, as content items
+do; that kind needs its own deciding key in the permissions sheet, which does
+not exist yet.
+
+## The daily limit
+
+The most schedules an organization may create in one UTC day is the plan
+entitlement `SchedulesPerDay` ("Schedules created per day", a cap; see
+[feature-entitlement-contract.md](feature-entitlement-contract.md)), never a
+permission key. A create counts every schedule the organization created since
+UTC midnight, deleted ones included, whoever made it. At the plan's quantity
+the create answers `429` with `Retry-After`, for any caller, an Organization
+Admin included, and no key lifts it. An organization whose plan does not list
+`SchedulesPerDay` gets the plan-miss refusal instead.
 
 ## Hosted MCP tools
 
@@ -198,8 +229,8 @@ plan says a person must approve.
 `updateSchedule` accepts `If-Match` for HTTP clients; a tool cannot send
 headers other than `X-Current-Orgid` and `Idempotency-Key`, so it sends
 `expectedUpdatedAt` (the `updatedAt` of its latest read) instead, and a stale
-value answers `412`. A per-organization daily limit on schedules created by AI
-apps (`createdByClient`) answers `429`.
+value answers `412`. A create past the plan's `SchedulesPerDay` quantity
+answers `429`.
 
 ## Fields Cloud stores
 

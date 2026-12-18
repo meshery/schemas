@@ -66,7 +66,12 @@ how a model tells stale figures from fresh ones.
 `listRuns` filters by `profile`, `platform`, `status`, `kind`, `command` and a
 `since` and `until` time (inclusive, on `ts`), newest first. It drops a record
 whose `organization_id` differs from its event's organization, and keeps one
-of two records with the same (runId, kind, ts, profile, platform).
+of two records with the same (runId, kind, ts, profile, platform). A row's
+`note` is one plain sentence beside a run that went through cleanly but did
+less than its counts suggest (for example, a page with no invite credits
+left), stored in the metadata under `note` like every other field; it is
+information, never an error, so the status stays `ok`, and it is null when
+the run carried none.
 
 ## Cursor paging
 
@@ -126,15 +131,20 @@ It needs neither View Events nor View Content Items.
 subscription), `platforms` (the platform capabilities its plan grants, spelled
 as `data.platform`), `browserAutomation`, `scheduler`,
 `publishApprovalRequired`, `profiles` (cap and count), `devicesPerSeat`,
-`aiAppDailyItems` (cap, today's count, `resetsAt`), `mediaPendingPerPerson`
-and `mediaPendingPerClient` (null unless an OAuth client calls). A `limit` of
+`contentItemsPerDay` (the plan's `ContentItemsPerDay` quantity, today's count
+of every create whoever made it, `resetsAt`) and `mediaPendingPerMember` (the
+plan's `PendingMediaUploadsPerMember` quantity and the caller's pending uploads
+whichever caller started them). A `limit` of
 null means no cap. Features are read as `getFeaturesByOrganization` reads them:
 absent means not granted (0), the larger of two quantities wins,
 `999999999999` is no cap. `publishApprovalRequired` is the answer the content
-item writes use for an AI app's write under an inherited policy; it stays
-false until a plan grants publish approval. `EntitlementPlatform` is pinned to
-the platform values of `FeatureName`
-(`TestEntitlementPlatformsMatchThePlatformFeatures`).
+item writes use under an inherited policy for a writer without Decide Content
+Item Approvals; it stays false until a plan grants publish approval. It is a
+plan fact, not computed per caller: a caller who holds that key reads the same
+value and, under an inherited policy, is not held; an explicit
+`approvalPolicy` of `required` still holds it. The platforms are `Platform` values
+(`v1beta3/platform`), and every platform a `FeatureName` can grant is one of
+them (`TestEntitlementPlatformsCoverThePlatformFeatures`).
 
 ## What a server must do
 
@@ -151,7 +161,8 @@ page is a contract a consumer cannot call. Cloud is to:
 - Port the activity result join from the posting client and share fixtures
   with it.
 - Compute the summary from the entitling subscriptions, the profile count, the
-  daily AI app count and the pending media counts.
+  organization's daily content item count and the calling member's pending media
+  uploads.
 
 ## Tests
 

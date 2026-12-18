@@ -6,7 +6,7 @@ package permissions
 import "github.com/gofrs/uuid"
 
 // Index ID used to generate this file
-const IndexID = "8753155555f3ce23851d1c78b48cf0a7641ee3b08caa04a58a72689ee694ba81"
+const IndexID = "5359b3861816c43a85a7a50ea521074cb5f65171ef0285b489f98193a2faffcf"
 
 // PermissionKey represents a permission key identifier.
 type PermissionKey uuid.UUID
@@ -323,6 +323,9 @@ var (
 
 	// IdentityAccessManagementUpdateUserProfile - Directly create a new user account within a team.
 	IdentityAccessManagementUpdateUserProfile = PermissionKey(uuid.Must(uuid.FromString("b9a86a74-d6e9-46e4-abae-fe5235ba0e26")))
+
+	// IdentityAccessManagementAssignBadges - Award or withdraw a recognition badge on the profile of another user.
+	IdentityAccessManagementAssignBadges = PermissionKey(uuid.Must(uuid.FromString("07993f73-fac7-414c-95a3-9bbb211753fc")))
 
 	// IdentityAccessManagementInviteUserToTeam - Send a request for a user to join a team.
 	IdentityAccessManagementInviteUserToTeam = PermissionKey(uuid.Must(uuid.FromString("d3478829-9281-468e-9d49-f7aa659d0f89")))
@@ -1431,7 +1434,7 @@ var (
 	// WorkflowManagementViewRequests - See the requests of the organization, such as AI app writes waiting for approval, and who decided each
 	WorkflowManagementViewRequests = PermissionKey(uuid.Must(uuid.FromString("471f38b7-c09a-4ff8-9620-0e5f5fdc822a")))
 
-	// CatalogManagementDecideContentItemApprovals - Approve or deny a content item written by an AI app, through its content_item_approval request
+	// CatalogManagementDecideContentItemApprovals - Approve or deny held content items, and arm live engagement schedules where the plan has publish approval
 	CatalogManagementDecideContentItemApprovals = PermissionKey(uuid.Must(uuid.FromString("c7bbef80-dd16-4396-b028-152f1f85f080")))
 
 	// EventsManagementChangeEventReadStatus - Mark your own events read or unread, one at a time or all at once. Changes only the read status; never deletes an event or alters what it records.
@@ -1451,6 +1454,9 @@ var (
 
 	// WorkflowManagementViewLedgerEntries - Read the ledger entries of the organization, such as recorded analytics
 	WorkflowManagementViewLedgerEntries = PermissionKey(uuid.Must(uuid.FromString("a8eb690d-9e91-4735-85ca-79d82d276c5c")))
+
+	// WorkflowManagementReadReddit - Read Reddit through the signed-in browser of the person, for example when a keyword watch runs
+	WorkflowManagementReadReddit = PermissionKey(uuid.Must(uuid.FromString("926744e0-bbe7-4b48-bcba-b6a3dd6d4576")))
 )
 
 // OAuthScope is an OAuth scope string. A scope names exactly one keychain.
@@ -1492,6 +1498,9 @@ const (
 
 	// OAuthScopeControlsWrite - Pause or stop all scheduled work of the organization at once, and lift the pause or stop.
 	OAuthScopeControlsWrite OAuthScope = "controls:write"
+
+	// OAuthScopePlatformsRead - Read Reddit through the signed-in browser of the person.
+	OAuthScopePlatformsRead OAuthScope = "platforms:read"
 )
 
 // OAuthScopeGrant is the keychain a scope names and the permission keys that keychain carries for it.
@@ -1593,6 +1602,13 @@ var OAuthScopeGrants = map[OAuthScope]OAuthScopeGrant{
 		Keys: []PermissionKey{
 			WorkflowManagementPauseSchedules,
 			WorkflowManagementStopSchedules,
+		},
+	},
+	OAuthScopePlatformsRead: {
+		Keychain:   "Platform Read",
+		KeychainID: uuid.Must(uuid.FromString("98cd7cf3-98b1-42b0-ad15-280fec13037b")),
+		Keys: []PermissionKey{
+			WorkflowManagementReadReddit,
 		},
 	},
 }

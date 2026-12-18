@@ -323,7 +323,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Share a resource */
+        /**
+         * Share a resource
+         * @description Grants access to the actors listed in grantAccess, revokes access from the actors listed in revokeAccess, and optionally notifies the affected actors. Both lists are carried on a single request so a caller can grant and revoke in the same call.
+         *
+         *     This one operation spans multiple resource types (design, filter, view), chosen at call time by resourceType, so the generated RTK Query client cannot auto-invalidate the affected resource's list cache the way a single-resource-type operation would: RTK Query cache tags are static per operation, derived from this operation's own OpenAPI tag, not from a runtime path parameter. A caller of the generated mutation must invalidate or refetch the relevant resource list itself after a successful share.
+         */
         post: operations["handleResourceShare"];
         delete?: never;
         options?: never;
@@ -9094,6 +9099,51 @@ export interface components {
         MesheryFilter: {
             [key: string]: unknown;
         };
+        /** @description One grant or revoke target in a ResourceAccessMappingPayload. */
+        Actor: {
+            /**
+             * Format: uuid
+             * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+             */
+            actorId: string;
+            /**
+             * @description Kind of actor, user or team. This version is superseded; v1beta3 design types the value.
+             * @example user
+             */
+            actorType: string;
+        };
+        /** @description Request body for POST /api/resource/{resourceType}/share/{resourceId}. Send all three fields. This version is superseded; v1beta3 design declares this request. */
+        ResourceAccessMappingPayload: {
+            /** @description Actors to grant access to. May be empty. */
+            grantAccess: {
+                /**
+                 * Format: uuid
+                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 */
+                actorId: string;
+                /**
+                 * @description Kind of actor, user or team. This version is superseded; v1beta3 design types the value.
+                 * @example user
+                 */
+                actorType: string;
+            }[];
+            /** @description Actors to revoke access from. May be empty. */
+            revokeAccess: {
+                /**
+                 * Format: uuid
+                 * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                 */
+                actorId: string;
+                /**
+                 * @description Kind of actor, user or team. This version is superseded; v1beta3 design types the value.
+                 * @example user
+                 */
+                actorType: string;
+            }[];
+            /** @description Whether to notify the affected actors of the change. */
+            notifyUsers: boolean;
+        };
+        /** @description Response body for POST /api/resource/{resourceType}/share/{resourceId}. This version is superseded and leaves the body untyped; v1beta3 design declares the access records the server answers with. */
         ResourceAccessMapping: {
             [key: string]: unknown;
         };
@@ -9192,7 +9242,34 @@ export interface components {
         resourceSharePayload: {
             content: {
                 "application/json": {
-                    [key: string]: unknown;
+                    /** @description Actors to grant access to. May be empty. */
+                    grantAccess: {
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        actorId: string;
+                        /**
+                         * @description Kind of actor, user or team. This version is superseded; v1beta3 design types the value.
+                         * @example user
+                         */
+                        actorType: string;
+                    }[];
+                    /** @description Actors to revoke access from. May be empty. */
+                    revokeAccess: {
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        actorId: string;
+                        /**
+                         * @description Kind of actor, user or team. This version is superseded; v1beta3 design types the value.
+                         * @example user
+                         */
+                        actorType: string;
+                    }[];
+                    /** @description Whether to notify the affected actors of the change. */
+                    notifyUsers: boolean;
                 };
             };
         };
@@ -22506,7 +22583,34 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    [key: string]: unknown;
+                    /** @description Actors to grant access to. May be empty. */
+                    grantAccess: {
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        actorId: string;
+                        /**
+                         * @description Kind of actor, user or team. This version is superseded; v1beta3 design types the value.
+                         * @example user
+                         */
+                        actorType: string;
+                    }[];
+                    /** @description Actors to revoke access from. May be empty. */
+                    revokeAccess: {
+                        /**
+                         * Format: uuid
+                         * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+                         */
+                        actorId: string;
+                        /**
+                         * @description Kind of actor, user or team. This version is superseded; v1beta3 design types the value.
+                         * @example user
+                         */
+                        actorType: string;
+                    }[];
+                    /** @description Whether to notify the affected actors of the change. */
+                    notifyUsers: boolean;
                 };
             };
         };

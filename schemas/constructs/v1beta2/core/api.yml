@@ -89,6 +89,7 @@ components:
         Visibility level of a resource. Controls who can see and access it.
         - `private`: Only the owner and explicitly shared users can access.
         - `public`: Anyone in the organization (or anonymous, depending on resource) can discover and access.
+          On designs, views and filters it means anyone with the link can view, and it never lets anyone edit.
         - `published`: Promoted to the catalog for broad discovery beyond the owning organization.
       enum:
         - private
@@ -1032,7 +1033,7 @@ components:
       description: >-
         A MeshKit error answered as a JSON body. `error` is the sentence the
         caller is shown; MeshKit's long description is never serialized. Use
-        the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`,
+        the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`,
         `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and
         `MeshkitError502` responses
         for an operation whose server answers its refusals this way.
@@ -1552,6 +1553,12 @@ components:
     # unqualified MeshkitError its own package does not define.
     MeshkitError400:
       description: Invalid request body or request param
+      content:
+        application/json:
+          schema:
+            $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+    MeshkitError401:
+      description: Expired or missing session, or insufficient privilege
       content:
         application/json:
           schema:

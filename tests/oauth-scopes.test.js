@@ -37,6 +37,7 @@ test("every scope in build/oauth-scopes.json resolves to one keychain and existi
       "approvals:read",
       "analytics:read",
       "controls:write",
+      "platforms:read",
     ],
   );
   assert.equal(new Set(scopes.map((s) => s.keychain)).size, scopes.length);
@@ -51,6 +52,13 @@ test("every scope in build/oauth-scopes.json resolves to one keychain and existi
   assert.equal(keysOf("schedule:write").includes("WorkflowManagementPauseSchedules"), false);
   assert.ok(keysOf("schedule:write").includes("WorkflowManagementCancelSchedule"));
   assert.ok(keysOf("content:write").includes("CatalogManagementRetractContentItem"));
+  // One key decides whether Reddit is read, for every caller. A key added to
+  // this keychain widens every existing grant, so it needs its own decision.
+  assert.deepEqual(keysOf("platforms:read"), ["WorkflowManagementReadReddit"]);
+  const platformRead = scopes.find((s) => s.scope === "platforms:read");
+  assert.equal(platformRead.keychain, "Platform Read");
+  assert.equal(platformRead.keychainId, "98cd7cf3-98b1-42b0-ad15-280fec13037b");
+  assert.equal(platformRead.keys[0].uuid, "926744e0-bbe7-4b48-bcba-b6a3dd6d4576");
   // Listing workspaces and listing their profiles are one read scope: the
   // workspace routes check View Workspace, the profile routes View Profiles.
   assert.deepEqual(keysOf("profiles:read"), ["WorkspaceManagementViewProfiles", "WorkspaceManagementViewWorkspace"]);

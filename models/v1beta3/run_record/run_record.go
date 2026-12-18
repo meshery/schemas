@@ -126,6 +126,9 @@ type RunRecord struct {
 
 	// Host Host name of the computer that ran it; empty when unknown.
 	Host string `db:"host" json:"host" yaml:"host"`
+
+	// Note One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`.
+	Note *string `db:"note" json:"note" yaml:"note"`
 }
 
 // RunRecordKind An action run (`run`), one record per profile and platform it acted for, or a scheduler tick (`tick`).
@@ -196,6 +199,9 @@ type RunRecordPayload struct {
 	// LogPath The run's log file, on the computer that ran it; null when unknown.
 	LogPath *string `json:"logPath" yaml:"logPath"`
 
+	// Note One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`.
+	Note *string `json:"note" yaml:"note"`
+
 	// OrganizationID The organization the run belongs to.
 	OrganizationID uuid.UUID `json:"organizationId" yaml:"organizationId"`
 
@@ -263,7 +269,10 @@ type Status string
 // Until defines model for until.
 type Until = time.Time
 
-// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+// CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError401 = core.MeshkitError
+
+// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError429 = core.MeshkitError
 
 // CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).

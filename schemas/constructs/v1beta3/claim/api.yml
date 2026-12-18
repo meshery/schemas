@@ -130,7 +130,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -161,7 +161,9 @@ paths:
         state can refuse a claim: a schedule that is disabled, paused (itself
         or by the organization pause) or `cancelled` answers `409`, and
         taking a schedule's claim sets its `status` to `running`
-        (docs/schedule-contract.md).
+        (docs/schedule-contract.md). Claiming a `watch` schedule whose
+        `platform` is `reddit`, `all` or omitted needs the claimant's Read Reddit key
+        (scope `platforms:read`) and answers 403 without it.
       requestBody:
         required: true
         content:
@@ -184,7 +186,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -213,7 +215,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Claim"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -254,7 +256,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -306,7 +308,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/403"
         "404":
@@ -322,14 +324,12 @@ components:
   securitySchemes:
     jwt:
       type: http
-      scheme: Bearer [REDACTED]
+      scheme: bearer
       bearerFormat: JWT
 
   responses:
     400:
       $ref: "../../v1beta2/core/api.yml#/components/responses/400"
-    401:
-      $ref: "../../v1beta2/core/api.yml#/components/responses/401"
     403:
       $ref: "../../v1beta2/core/api.yml#/components/responses/403"
     404:
@@ -340,6 +340,8 @@ components:
         text/plain:
           schema:
             type: string
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
     MeshkitError429:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
     500:

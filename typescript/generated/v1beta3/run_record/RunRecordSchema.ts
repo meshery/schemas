@@ -45,7 +45,7 @@ const RunRecordSchema: Record<string, unknown> = {
           "expose": true,
           "title": "Read run history",
           "scope": "events:read",
-          "description": "Read-only. Returns the posting client's run records, newest first: one row per action run and profile and platform (`kind` run) or per scheduler tick (`kind` tick), with `command` (such as post, comment or analytics), `profile`, `platform`, `source` (cli, scheduler or desktop), `scheduleRow` (the schedule that started it), `dryRun`, `status` (ok, failed, error, cancelled or noop), `counts` (attempted, confirmed, skipped, failed, unconfirmed), `error`, `durationS`, `host` (the computer) and `ts` (when it ended, UTC). Filter by `profile`, `platform`, `status`, `kind`, `command`, and `since` and `until` times (RFC 3339, inclusive). Scope `user` (the default) lists the runs the signed-in person's computers recorded in the organization. Scope `organization` lists every member's runs and needs organization administration permission (Edit Organization) in the organization; no AI app scope carries that permission, so through an AI app it answers 403: read scope `user` instead. Send `nextCursor` back as `cursor`, with the same filters, until it is null. Runs appear only after the computer that ran them is online and synced. For one content item's delivery, read `getActivityResult`. An `X-Current-Orgid` that is not a UUID, a malformed time, `since` after `until` or a cursor the server did not issue answers 400."
+          "description": "Read-only. Returns the posting client's run records, newest first: one row per action run and profile and platform (`kind` run) or per scheduler tick (`kind` tick), with `command` (such as post, comment or analytics), `profile`, `platform`, `source` (cli, scheduler or desktop), `scheduleRow` (the schedule that started it), `dryRun`, `status` (ok, failed, error, cancelled or noop), `counts` (attempted, confirmed, skipped, failed, unconfirmed), `error`, `note` (one plain sentence beside a clean run that did less than its counts suggest, such as a page with no invite credits left), `durationS`, `host` (the computer) and `ts` (when it ended, UTC). Filter by `profile`, `platform`, `status`, `kind`, `command`, and `since` and `until` times (RFC 3339, inclusive). Scope `user` (the default) lists the runs the signed-in person's computers recorded in the organization. Scope `organization` lists every member's runs and needs organization administration permission (Edit Organization) in the organization; no AI app scope carries that permission, so through an AI app it answers 403: read scope `user` instead. Send `nextCursor` back as `cursor`, with the same filters, until it is null. Runs appear only after the computer that ran them is online and synced. For one content item's delivery, read `getActivityResult`. An `X-Current-Orgid` that is not a UUID, a malformed time, `since` after `until` or a cursor the server did not issue answers 400."
         },
         "description": "Returns the run records of the session organization, newest `ts`\nfirst, then by `runId`, `profile` and `platform`. Each row is the\n`metadata` of an event with category `blowhorn` and action `run`,\nmapped to camelCase. A record whose `organization_id` differs from\nits event's organization is left out, and of two records with the\nsame (runId, kind, ts, profile, platform) only the first recorded is\nanswered. The text filters match exactly; `since` and `until` bound\n`ts`, both inclusive.\n`scope` `user` (the default) answers the records of events the\ncaller owns in the session organization; `organization` answers\nevery member's, and requires organization administration permission\nin the session organization (Edit Organization), as `getEvents`\nrequires for its own `organization` scope: a caller whose effective\nkeys lack it receives a 403. An OAuth client's token never carries\nthat key, because no scope's keychain does.\nPaging is by cursor (docs/http-api-design.md, cursor paging). An\n`X-Current-Orgid` that is not a UUID, a malformed time, `since`\nafter `until`, or a cursor the server did not issue for these\nfilters answers 400.\n",
         "parameters": [
@@ -426,6 +426,16 @@ const RunRecordSchema: Record<string, unknown> = {
                               "db": "host"
                             },
                             "x-order": 18
+                          },
+                          "note": {
+                            "type": "string",
+                            "nullable": true,
+                            "maxLength": 4096,
+                            "description": "One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "note"
+                            },
+                            "x-order": 19
                           }
                         }
                       }
@@ -452,11 +462,115 @@ const RunRecordSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -563,7 +677,7 @@ const RunRecordSchema: Record<string, unknown> = {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
                   "required": [
                     "error"
                   ],
@@ -704,16 +818,6 @@ const RunRecordSchema: Record<string, unknown> = {
           }
         }
       },
-      "401": {
-        "description": "Expired JWT token used or insufficient privilege",
-        "content": {
-          "text/plain": {
-            "schema": {
-              "type": "string"
-            }
-          }
-        }
-      },
       "403": {
         "description": "Forbidden",
         "content": {
@@ -810,6 +914,120 @@ const RunRecordSchema: Record<string, unknown> = {
           }
         }
       },
+      "MeshkitError401": {
+        "description": "Expired or missing session, or insufficient privilege",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+              "required": [
+                "error"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The sentence the caller is shown."
+                },
+                "code": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                },
+                "severity": {
+                  "type": "string",
+                  "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                  "enum": [
+                    "emergency",
+                    "alert",
+                    "critical",
+                    "fatal"
+                  ]
+                },
+                "probableCause": {
+                  "type": "array",
+                  "description": "MeshKit's probable causes of the error.",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "suggestedRemediation": {
+                  "type": "array",
+                  "description": "MeshKit's suggested remediations for the error.",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "planRequirement": {
+                  "type": "object",
+                  "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                  "required": [
+                    "organizationId",
+                    "currentPlans",
+                    "eligiblePlans",
+                    "upgradeRoles"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "organizationId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
+                      "x-go-name": "OrganizationID",
+                      "description": "The organization whose plan was checked, the acting organization of the call."
+                    },
+                    "feature": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                    },
+                    "featureTitle": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                    },
+                    "currentPlans": {
+                      "type": "array",
+                      "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "eligiblePlans": {
+                      "type": "array",
+                      "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "upgradeUrl": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                    },
+                    "upgradeRoles": {
+                      "type": "array",
+                      "minItems": 1,
+                      "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "MeshkitError429": {
         "description": "Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying.",
         "headers": {
@@ -826,7 +1044,7 @@ const RunRecordSchema: Record<string, unknown> = {
           "application/json": {
             "schema": {
               "type": "object",
-              "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+              "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
               "required": [
                 "error"
               ],
@@ -1296,6 +1514,16 @@ const RunRecordSchema: Record<string, unknown> = {
               "db": "host"
             },
             "x-order": 18
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 4096,
+            "description": "One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "note"
+            },
+            "x-order": 19
           }
         }
       },
@@ -1455,6 +1683,12 @@ const RunRecordSchema: Record<string, unknown> = {
             "type": "string",
             "maxLength": 255,
             "description": "Host name of the computer that ran it; empty when unknown."
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 4096,
+            "description": "One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`."
           }
         }
       },
@@ -1730,6 +1964,16 @@ const RunRecordSchema: Record<string, unknown> = {
                     "db": "host"
                   },
                   "x-order": 18
+                },
+                "note": {
+                  "type": "string",
+                  "nullable": true,
+                  "maxLength": 4096,
+                  "description": "One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "note"
+                  },
+                  "x-order": 19
                 }
               }
             }

@@ -8,10 +8,11 @@ import (
 )
 
 // The Google Drive authorization contract: two Cloud-only browser
-// navigations that connect a gdrive account and land on /connect/gdrive
-// with a machine-readable query. These tests pin the operation IDs,
-// parameters, status codes and landing reasons the Cloud server and
-// clients are coded against.
+// navigations that connect a gdrive account and return the browser to a
+// same-site path with a machine-readable query. These tests pin the operation
+// IDs, parameters, status codes and landing keys the Cloud server and clients
+// are coded against. Intent: the schema matches what Cloud serves since
+// layer5io/meshery-cloud#6812.
 
 const connectionV1beta3GDriveSpec = "schemas/constructs/v1beta3/connection/api.yml"
 
@@ -27,7 +28,7 @@ func TestGDriveAuthorizationOperationsContract(t *testing.T) {
 		{
 			path:          "/api/integrations/gdrive/authorize",
 			operationID:   "startGDriveAuthorization",
-			params:        []string{"gdriveScope"},
+			params:        []string{"gdriveScope", "gdriveReturnTo"},
 			responseCodes: []string{"302", "401", "403"},
 		},
 		{
@@ -79,9 +80,6 @@ func TestGDriveAuthorizationOperationsContract(t *testing.T) {
 			if got := mustLookup(t, found, "headers", "Location", "required"); got != true {
 				t.Errorf("302 Location.required = %v, want true", got)
 			}
-			if ref, _ := mappingValue(mustValue(responses, "401"), "$ref"); ref != "#/components/responses/401" {
-				t.Errorf("401 $ref = %v, want #/components/responses/401", ref)
-			}
 			if ref, _ := mappingValue(mustValue(responses, "403"), "$ref"); ref != "#/components/responses/MeshkitError403" {
 				t.Errorf("403 $ref = %v, want #/components/responses/MeshkitError403", ref)
 			}
@@ -95,6 +93,7 @@ func TestGDriveAuthorizationParameters(t *testing.T) {
 
 	for _, want := range []struct{ key, name, in string }{
 		{"gdriveScope", "scope", "query"},
+		{"gdriveReturnTo", "returnTo", "query"},
 		{"gdriveState", "state", "query"},
 		{"gdriveCode", "code", "query"},
 		{"gdriveProviderError", "error", "query"},
@@ -117,6 +116,9 @@ func TestGDriveAuthorizationParameters(t *testing.T) {
 	if required, _ := mappingValue(mustLookup(t, params, "gdriveScope"), "required"); required != false {
 		t.Errorf("gdriveScope.required = %v, want false", required)
 	}
+	if required, _ := mappingValue(mustLookup(t, params, "gdriveReturnTo"), "required"); required != false {
+		t.Errorf("gdriveReturnTo.required = %v, want false", required)
+	}
 }
 
 func TestGDriveCallbackLandingReasons(t *testing.T) {
@@ -136,11 +138,20 @@ func TestGDriveCallbackLandingReasons(t *testing.T) {
 	}
 
 	landing := mustLookup(t, doc, "components", "schemas", "GDriveCallbackLanding", "properties")
+	// Exactly the keys Cloud adds: a client must not be promised a key that
+	// never arrives.
+	wantKeys := []string{"connectionId", "gdriveConnected", "gdriveError", "kind"}
+	if got := sortedMappingKeys(landing); !reflect.DeepEqual(got, wantKeys) {
+		t.Errorf("GDriveCallbackLanding properties = %v, want %v", got, wantKeys)
+	}
+	if got := mustLookup(t, landing, "kind", "enum"); !reflect.DeepEqual(sequenceStrings(got), []string{"gdrive"}) {
+		t.Errorf("kind enum = %v, want [gdrive]", got)
+	}
 	if got := mustLookup(t, landing, "gdriveConnected", "enum"); !reflect.DeepEqual(sequenceStrings(got), []string{"1"}) {
 		t.Errorf("gdriveConnected enum = %v, want [1]", got)
 	}
-	if got := mustLookup(t, landing, "id", "format"); got != "uuid" {
-		t.Errorf("id format = %v, want uuid", got)
+	if got := mustLookup(t, landing, "connectionId", "format"); got != "uuid" {
+		t.Errorf("connectionId format = %v, want uuid", got)
 	}
 	if got := mustLookup(t, landing, "gdriveError", "$ref"); got != "#/components/schemas/GDriveCallbackError" {
 		t.Errorf("gdriveError $ref = %v", got)

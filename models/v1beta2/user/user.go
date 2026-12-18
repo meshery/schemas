@@ -382,8 +382,8 @@ type User struct {
 	ID            core.Uuid `db:"id" json:"id" yaml:"id"`
 	LastLoginTime core.Time `db:"last_login_time" json:"lastLoginTime" yaml:"lastLoginTime"`
 
-	// LastName User's last name
-	LastName string `db:"last_name" json:"lastName" yaml:"lastName"`
+	// LastName User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).
+	LastName *string `db:"last_name" json:"lastName,omitempty" yaml:"lastName,omitempty"`
 
 	// Organizations Organizations the user belongs to with role information
 	Organizations *struct {
@@ -486,8 +486,8 @@ type UserIdentity struct {
 	// Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	ID core.Uuid `json:"id" yaml:"id"`
 
-	// LastName User's last name.
-	LastName string `json:"lastName" yaml:"lastName"`
+	// LastName User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).
+	LastName *string `json:"lastName,omitempty" yaml:"lastName,omitempty"`
 
 	// Organizations The organizations the user is a live member of, each with the names of the user's roles in it.
 	Organizations *UserIdentityOrganizations `json:"organizations,omitempty" yaml:"organizations,omitempty"`
@@ -541,12 +541,14 @@ type UsersPageForNonAdmin struct {
 	TotalCount *int `json:"totalCount,omitempty" yaml:"totalCount,omitempty"`
 }
 
+// CurrentOrgId defines model for currentOrgId.
+type CurrentOrgId = string
+
 // Filter defines model for filter.
 type Filter = string
 
 // Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
-// Id defines model for id.
-type Id = string
+type Id = core.Uuid
 
 // Order defines model for order.
 type Order = string
@@ -568,6 +570,9 @@ type TeamId = uuid.UUID
 
 // UserId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 type UserId = core.Uuid
+
+// CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError401 = core.MeshkitError
 
 // CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
 type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError

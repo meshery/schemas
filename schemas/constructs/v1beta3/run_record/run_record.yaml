@@ -169,3 +169,11 @@ properties:
     x-oapi-codegen-extra-tags:
       db: host
     x-order: 18
+  note:
+    type: string
+    nullable: true
+    maxLength: 4096
+    description: "One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`."
+    x-oapi-codegen-extra-tags:
+      db: note
+    x-order: 19

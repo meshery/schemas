@@ -11,7 +11,7 @@ import (
 )
 
 // httpMethods are the HTTP methods checked in path-item operations.
-var httpMethods = []string{"get", "post", "put", "patch", "delete"}
+var httpMethods = []string{"get", "post", "put", "patch", "delete", "head", "options", "trace"}
 
 // constructSpec is the per-construct scratchpad passed to construct-walker
 // callbacks (walkValidatedConstructSpecs and walkAuditConstructSpecs). It
@@ -455,6 +455,7 @@ func auditAPISpec(apiYmlPath, constructDir string, opts AuditOptions,
 		checkRule36,
 		checkRule42, checkRule43, checkRule44,
 		checkRule45ForAPI, checkRule47,
+		checkRule50, checkRule51,
 	}
 
 	for _, check := range ruleChecks {

@@ -24,7 +24,7 @@ export interface Key {
 /**
  * Permissions Index ID used for this generated file.
  */
-export const PERMISSIONS_INDEX_ID = "8753155555f3ce23851d1c78b48cf0a7641ee3b08caa04a58a72689ee694ba81" as const;
+export const PERMISSIONS_INDEX_ID = "5359b3861816c43a85a7a50ea521074cb5f65171ef0285b489f98193a2faffcf" as const;
 
 /**
  * Creates a PermissionKey from a UUID string.
@@ -1126,6 +1126,17 @@ export const Keys = {
     subcategory: "Users",
     function: "Update User Profile",
     description: "Directly create a new user account within a team."
+  },
+
+  /**
+   * Award or withdraw a recognition badge on the profile of another user.
+   */
+  IdentityAccessManagementAssignBadges: {
+    id: "07993f73-fac7-414c-95a3-9bbb211753fc" as PermissionKey,
+    category: "Identity & Access Management",
+    subcategory: "Users",
+    function: "Assign Badges",
+    description: "Award or withdraw a recognition badge on the profile of another user."
   },
 
   /**
@@ -5188,14 +5199,14 @@ export const Keys = {
   },
 
   /**
-   * Approve or deny a content item written by an AI app, through its content_item_approval request
+   * Approve or deny held content items, and arm live engagement schedules where the plan has publish approval
    */
   CatalogManagementDecideContentItemApprovals: {
     id: "c7bbef80-dd16-4396-b028-152f1f85f080" as PermissionKey,
     category: "Catalog Management",
     subcategory: "Content Items",
     function: "Decide Content Item Approvals",
-    description: "Approve or deny a content item written by an AI app, through its content_item_approval request"
+    description: "Approve or deny held content items, and arm live engagement schedules where the plan has publish approval"
   },
 
   /**
@@ -5262,6 +5273,17 @@ export const Keys = {
     subcategory: "Ledgers",
     function: "View Ledger Entries",
     description: "Read the ledger entries of the organization, such as recorded analytics"
+  },
+
+  /**
+   * Read Reddit through the signed-in browser of the person, for example when a keyword watch runs
+   */
+  WorkflowManagementReadReddit: {
+    id: "926744e0-bbe7-4b48-bcba-b6a3dd6d4576" as PermissionKey,
+    category: "Workflow Management",
+    subcategory: "Platforms",
+    function: "Read Reddit",
+    description: "Read Reddit through the signed-in browser of the person, for example when a keyword watch runs"
   }
 } as const;
 
@@ -5764,6 +5786,11 @@ export const PermissionKeys = {
    * Directly create a new user account within a team.
    */
   IdentityAccessManagementUpdateUserProfile: "b9a86a74-d6e9-46e4-abae-fe5235ba0e26" as PermissionKey,
+
+  /**
+   * Award or withdraw a recognition badge on the profile of another user.
+   */
+  IdentityAccessManagementAssignBadges: "07993f73-fac7-414c-95a3-9bbb211753fc" as PermissionKey,
 
   /**
    * Send a request for a user to join a team.
@@ -7611,7 +7638,7 @@ export const PermissionKeys = {
   WorkflowManagementViewRequests: "471f38b7-c09a-4ff8-9620-0e5f5fdc822a" as PermissionKey,
 
   /**
-   * Approve or deny a content item written by an AI app, through its content_item_approval request
+   * Approve or deny held content items, and arm live engagement schedules where the plan has publish approval
    */
   CatalogManagementDecideContentItemApprovals: "c7bbef80-dd16-4396-b028-152f1f85f080" as PermissionKey,
 
@@ -7643,7 +7670,12 @@ export const PermissionKeys = {
   /**
    * Read the ledger entries of the organization, such as recorded analytics
    */
-  WorkflowManagementViewLedgerEntries: "a8eb690d-9e91-4735-85ca-79d82d276c5c" as PermissionKey
+  WorkflowManagementViewLedgerEntries: "a8eb690d-9e91-4735-85ca-79d82d276c5c" as PermissionKey,
+
+  /**
+   * Read Reddit through the signed-in browser of the person, for example when a keyword watch runs
+   */
+  WorkflowManagementReadReddit: "926744e0-bbe7-4b48-bcba-b6a3dd6d4576" as PermissionKey
 } as const;
 
 /**
@@ -7742,6 +7774,12 @@ export const OAuthScopes = {
     keychain: "Control Edit",
     keychainId: "b026c428-9bfa-4610-9b02-6103b9044d14",
     keys: [PermissionKeys.WorkflowManagementPauseSchedules, PermissionKeys.WorkflowManagementStopSchedules],
+  },
+  "platforms:read": {
+    description: "Read Reddit through the signed-in browser of the person.",
+    keychain: "Platform Read",
+    keychainId: "98cd7cf3-98b1-42b0-ad15-280fec13037b",
+    keys: [PermissionKeys.WorkflowManagementReadReddit],
   },
 } as const;
 

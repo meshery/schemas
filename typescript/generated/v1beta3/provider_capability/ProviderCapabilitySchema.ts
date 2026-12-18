@@ -561,7 +561,10 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                                   "BlowhornPlatformSlack",
                                   "BlowhornPlatformBluesky",
                                   "BlowhornPlatformGitHub",
-                                  "BlowhornPlatformBlog"
+                                  "BlowhornPlatformBlog",
+                                  "SchedulesPerDay",
+                                  "ContentItemsPerDay",
+                                  "PendingMediaUploadsPerMember"
                                 ],
                                 "x-enumDescriptions": {
                                   "ComponentsInDesign": "Maximum number of components in a single design; 999999999999 is unlimited.",
@@ -581,7 +584,10 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                                   "BlowhornPlatformSlack": "The client may publish to Slack; granted when quantity is greater than 0.",
                                   "BlowhornPlatformBluesky": "The client may publish to Bluesky; granted when quantity is greater than 0.",
                                   "BlowhornPlatformGitHub": "The client may publish to GitHub; granted when quantity is greater than 0.",
-                                  "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0."
+                                  "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0.",
+                                  "SchedulesPerDay": "Maximum number of schedules an organization may create per UTC day, counting every create since UTC midnight (deleted schedules included) by whoever made it; 999999999999 is unlimited.",
+                                  "ContentItemsPerDay": "Maximum number of content items an organization may create per UTC day, counting every create since UTC midnight (deleted items included) by whoever made it; 999999999999 is unlimited.",
+                                  "PendingMediaUploadsPerMember": "Maximum number of pending media uploads a member may hold in an organization at once, counting those started by any caller acting for the member; 999999999999 is unlimited."
                                 },
                                 "x-enumTitles": {
                                   "ComponentsInDesign": "Components per design",
@@ -601,7 +607,10 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                                   "BlowhornPlatformSlack": "Blowhorn publishing to Slack",
                                   "BlowhornPlatformBluesky": "Blowhorn publishing to Bluesky",
                                   "BlowhornPlatformGitHub": "Blowhorn publishing to GitHub",
-                                  "BlowhornPlatformBlog": "Blowhorn publishing to a blog"
+                                  "BlowhornPlatformBlog": "Blowhorn publishing to a blog",
+                                  "SchedulesPerDay": "Schedules created per day",
+                                  "ContentItemsPerDay": "Content items created per day",
+                                  "PendingMediaUploadsPerMember": "Pending media uploads per member"
                                 }
                               },
                               "quantity": {
@@ -763,7 +772,7 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
                   "required": [
                     "error"
                   ],
@@ -920,7 +929,7 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
           "application/json": {
             "schema": {
               "type": "object",
-              "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+              "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
               "required": [
                 "error"
               ],
@@ -1600,7 +1609,10 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                         "BlowhornPlatformSlack",
                         "BlowhornPlatformBluesky",
                         "BlowhornPlatformGitHub",
-                        "BlowhornPlatformBlog"
+                        "BlowhornPlatformBlog",
+                        "SchedulesPerDay",
+                        "ContentItemsPerDay",
+                        "PendingMediaUploadsPerMember"
                       ],
                       "x-enumDescriptions": {
                         "ComponentsInDesign": "Maximum number of components in a single design; 999999999999 is unlimited.",
@@ -1620,7 +1632,10 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                         "BlowhornPlatformSlack": "The client may publish to Slack; granted when quantity is greater than 0.",
                         "BlowhornPlatformBluesky": "The client may publish to Bluesky; granted when quantity is greater than 0.",
                         "BlowhornPlatformGitHub": "The client may publish to GitHub; granted when quantity is greater than 0.",
-                        "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0."
+                        "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0.",
+                        "SchedulesPerDay": "Maximum number of schedules an organization may create per UTC day, counting every create since UTC midnight (deleted schedules included) by whoever made it; 999999999999 is unlimited.",
+                        "ContentItemsPerDay": "Maximum number of content items an organization may create per UTC day, counting every create since UTC midnight (deleted items included) by whoever made it; 999999999999 is unlimited.",
+                        "PendingMediaUploadsPerMember": "Maximum number of pending media uploads a member may hold in an organization at once, counting those started by any caller acting for the member; 999999999999 is unlimited."
                       },
                       "x-enumTitles": {
                         "ComponentsInDesign": "Components per design",
@@ -1640,7 +1655,10 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                         "BlowhornPlatformSlack": "Blowhorn publishing to Slack",
                         "BlowhornPlatformBluesky": "Blowhorn publishing to Bluesky",
                         "BlowhornPlatformGitHub": "Blowhorn publishing to GitHub",
-                        "BlowhornPlatformBlog": "Blowhorn publishing to a blog"
+                        "BlowhornPlatformBlog": "Blowhorn publishing to a blog",
+                        "SchedulesPerDay": "Schedules created per day",
+                        "ContentItemsPerDay": "Content items created per day",
+                        "PendingMediaUploadsPerMember": "Pending media uploads per member"
                       }
                     },
                     "quantity": {
@@ -2293,7 +2311,10 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                     "BlowhornPlatformSlack",
                     "BlowhornPlatformBluesky",
                     "BlowhornPlatformGitHub",
-                    "BlowhornPlatformBlog"
+                    "BlowhornPlatformBlog",
+                    "SchedulesPerDay",
+                    "ContentItemsPerDay",
+                    "PendingMediaUploadsPerMember"
                   ],
                   "x-enumDescriptions": {
                     "ComponentsInDesign": "Maximum number of components in a single design; 999999999999 is unlimited.",
@@ -2313,7 +2334,10 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                     "BlowhornPlatformSlack": "The client may publish to Slack; granted when quantity is greater than 0.",
                     "BlowhornPlatformBluesky": "The client may publish to Bluesky; granted when quantity is greater than 0.",
                     "BlowhornPlatformGitHub": "The client may publish to GitHub; granted when quantity is greater than 0.",
-                    "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0."
+                    "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0.",
+                    "SchedulesPerDay": "Maximum number of schedules an organization may create per UTC day, counting every create since UTC midnight (deleted schedules included) by whoever made it; 999999999999 is unlimited.",
+                    "ContentItemsPerDay": "Maximum number of content items an organization may create per UTC day, counting every create since UTC midnight (deleted items included) by whoever made it; 999999999999 is unlimited.",
+                    "PendingMediaUploadsPerMember": "Maximum number of pending media uploads a member may hold in an organization at once, counting those started by any caller acting for the member; 999999999999 is unlimited."
                   },
                   "x-enumTitles": {
                     "ComponentsInDesign": "Components per design",
@@ -2333,7 +2357,10 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                     "BlowhornPlatformSlack": "Blowhorn publishing to Slack",
                     "BlowhornPlatformBluesky": "Blowhorn publishing to Bluesky",
                     "BlowhornPlatformGitHub": "Blowhorn publishing to GitHub",
-                    "BlowhornPlatformBlog": "Blowhorn publishing to a blog"
+                    "BlowhornPlatformBlog": "Blowhorn publishing to a blog",
+                    "SchedulesPerDay": "Schedules created per day",
+                    "ContentItemsPerDay": "Content items created per day",
+                    "PendingMediaUploadsPerMember": "Pending media uploads per member"
                   }
                 },
                 "quantity": {
