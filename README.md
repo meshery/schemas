@@ -958,7 +958,7 @@ schemas/constructs/          (OpenAPI YAML source files)
         |
         v
 [1] validate-schemas         go run ./cmd/validate-schemas
-        |                    52 rules: casing, dual-schema, templates, references, pagination
+        |                    See Schema Validation Modes above
         v
 [2] bundle-openapi           node build/bundle-openapi.js
         |                    Per-construct: in-repo dereference to merged-openapi.json
