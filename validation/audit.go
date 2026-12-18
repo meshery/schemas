@@ -432,7 +432,7 @@ func auditAPISpec(apiYmlPath, constructDir string, opts AuditOptions,
 		// Deprecated constructs: blocking-only dispatch (issue #730). Only the
 		// listed applicable API rules run, and only SeverityBlocking findings
 		// are kept; advisory/style findings are suppressed. Scope: Rules 1–2,
-		// 5, 11–17, 20, 22, 27. Rule 1 (entity) and Rule 20 (entity) are
+		// 5, 11–17, 20, 22, 27, 49. Rule 1 (entity) and Rule 20 (entity) are
 		// applied in auditEntitySchemas; Rule 22 (helper files) in
 		// auditHelperFiles. Rules 18, 21, 34, 35, 48 are not added for
 		// deprecated constructs. Rule 32 is retired under the canonical naming
