@@ -120,12 +120,12 @@ func hasNumericBounds(p *openapi3.Schema) bool {
 		len(p.Enum) > 0 || hasConst
 }
 
-// isExternallyValidatedRef reports whether ref targets a schema already
-// validated at its own definition: local #/components/schemas/* entries
-// (walked by checkPropertyConstraints) or external-file schemas (validated in
-// their own file pass). Non-component local refs are still walked inline.
-func isExternallyValidatedRef(ref string) bool {
-	return ref != "" && (!strings.HasPrefix(ref, "#/") || strings.HasPrefix(ref, "#/components/schemas/"))
+// isComponentSchemaRef reports whether ref targets a local #/components/schemas/*
+// entry, which checkPropertyConstraints already walks at its own definition.
+// Non-component local refs and external-file refs are walked inline because
+// they do not have a guaranteed separate definition pass.
+func isComponentSchemaRef(ref string) bool {
+	return strings.HasPrefix(ref, "#/components/schemas/")
 }
 
 // onPath holds the schemas currently on the recursion stack so a cyclic $ref
@@ -158,7 +158,7 @@ func walkSchemaConstraints(filePath, scope string, schema *openapi3.Schema, opts
 
 			// Rule 38: string constraints. A `const` value is inherently
 			// constrained and does not need additional bounds.
-			if p.Type != nil && p.Type.Is("string") && propRef.Ref == "" && len(p.Enum) == 0 {
+			if p.Type != nil && p.Type.Is("string") && !isComponentSchemaRef(propRef.Ref) && len(p.Enum) == 0 {
 				_, hasConst := p.Extensions["const"]
 				hasConstraint := p.MinLength != 0 || p.MaxLength != nil ||
 					p.Pattern != "" || p.Format != "" || hasConst
@@ -170,7 +170,7 @@ func walkSchemaConstraints(filePath, scope string, schema *openapi3.Schema, opts
 			}
 
 			// Rule 39: numeric bounds. A `const` value is inherently bounded.
-			if p.Type != nil && (p.Type.Is("integer") || p.Type.Is("number")) && propRef.Ref == "" {
+			if p.Type != nil && (p.Type.Is("integer") || p.Type.Is("number")) && !isComponentSchemaRef(propRef.Ref) {
 				if !hasNumericBounds(p) {
 					*out = append(*out, Violation{File: filePath,
 						Message:  fmt.Sprintf(`Schema %q — %s property %q has no bounds (minimum/maximum).`, scope, p.Type.Slice()[0], propName),
@@ -206,8 +206,8 @@ func walkSchemaConstraints(filePath, scope string, schema *openapi3.Schema, opts
 				}
 			}
 
-			// Recurse into inline (and non-component local) nested properties.
-			if !isExternallyValidatedRef(propRef.Ref) {
+			// Recurse into inline, non-component local, and external nested properties.
+			if !isComponentSchemaRef(propRef.Ref) {
 				walkSchemaConstraints(filePath, fullScope, p, opts, out, onPath)
 			}
 		}
@@ -216,25 +216,25 @@ func walkSchemaConstraints(filePath, scope string, schema *openapi3.Schema, opts
 	// Recurse into combiners, items, and additionalProperties, skipping targets
 	// already validated at their own definition.
 	for i, sub := range schema.AllOf {
-		if sub != nil && !isExternallyValidatedRef(sub.Ref) && sub.Value != nil {
+		if sub != nil && !isComponentSchemaRef(sub.Ref) && sub.Value != nil {
 			walkSchemaConstraints(filePath, fmt.Sprintf("%s.allOf[%d]", scope, i), sub.Value, opts, out, onPath)
 		}
 	}
 	for i, sub := range schema.OneOf {
-		if sub != nil && !isExternallyValidatedRef(sub.Ref) && sub.Value != nil {
+		if sub != nil && !isComponentSchemaRef(sub.Ref) && sub.Value != nil {
 			walkSchemaConstraints(filePath, fmt.Sprintf("%s.oneOf[%d]", scope, i), sub.Value, opts, out, onPath)
 		}
 	}
 	for i, sub := range schema.AnyOf {
-		if sub != nil && !isExternallyValidatedRef(sub.Ref) && sub.Value != nil {
+		if sub != nil && !isComponentSchemaRef(sub.Ref) && sub.Value != nil {
 			walkSchemaConstraints(filePath, fmt.Sprintf("%s.anyOf[%d]", scope, i), sub.Value, opts, out, onPath)
 		}
 	}
-	if schema.Items != nil && !isExternallyValidatedRef(schema.Items.Ref) && schema.Items.Value != nil {
+	if schema.Items != nil && !isComponentSchemaRef(schema.Items.Ref) && schema.Items.Value != nil {
 		walkSchemaConstraints(filePath, scope+".items", schema.Items.Value, opts, out, onPath)
 	}
 	// Recurse into additionalProperties schema (for map/object value types).
-	if schema.AdditionalProperties.Schema != nil && !isExternallyValidatedRef(schema.AdditionalProperties.Schema.Ref) && schema.AdditionalProperties.Schema.Value != nil {
+	if schema.AdditionalProperties.Schema != nil && !isComponentSchemaRef(schema.AdditionalProperties.Schema.Ref) && schema.AdditionalProperties.Schema.Value != nil {
 		walkSchemaConstraints(filePath, scope+".additionalProperties", schema.AdditionalProperties.Schema.Value, opts, out, onPath)
 	}
 }

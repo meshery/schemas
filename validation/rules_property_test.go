@@ -368,6 +368,58 @@ func TestWalkSchemaConstraints_SkipsRefTargetsAndHandlesCycles(t *testing.T) {
 	}
 }
 
+func TestCheckPropertyConstraints_WalksNonComponentAndExternalRefs(t *testing.T) {
+	unboundedCount := &openapi3.Schema{
+		Type:        &openapi3.Types{"integer"},
+		Description: "Unbounded count",
+	}
+	externalObj := &openapi3.Schema{
+		Type:        &openapi3.Types{"object"},
+		Description: "External object",
+		Properties: openapi3.Schemas{
+			"label": {
+				Value: &openapi3.Schema{
+					Type:        &openapi3.Types{"string"},
+					Description: "Unconstrained external string",
+				},
+			},
+		},
+	}
+
+	doc := &openapi3.T{
+		Components: &openapi3.Components{
+			Schemas: openapi3.Schemas{
+				"Container": {
+					Value: &openapi3.Schema{
+						Type: &openapi3.Types{"object"},
+						Properties: openapi3.Schemas{
+							"count": {Ref: "#/components/parameters/count/schema", Value: unboundedCount},
+							"ext":   {Ref: "./defs.yml", Value: externalObj},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	vs := checkPropertyConstraints("test.yml", doc, AuditOptions{})
+	var sawCountR39, sawExtLabelR38 bool
+	for _, v := range vs {
+		if v.RuleNumber == 39 && contains(v.Message, `"count"`) {
+			sawCountR39 = true
+		}
+		if v.RuleNumber == 38 && contains(v.Message, `"label"`) {
+			sawExtLabelR38 = true
+		}
+	}
+	if !sawCountR39 {
+		t.Errorf("expected Rule 39 for non-component local $ref count, got %+v", vs)
+	}
+	if !sawExtLabelR38 {
+		t.Errorf("expected Rule 38 for external $ref nested property label, got %+v", vs)
+	}
+}
+
 // contains is a small helper to avoid importing strings.Contains at top level.
 func contains(s, substr string) bool {
 	for i := 0; i+len(substr) <= len(s); i++ {
