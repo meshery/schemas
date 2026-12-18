@@ -1153,6 +1153,49 @@ components:
 			wantRefErr: true,
 		},
 		{
+			name: "missing external parameter fragment in component wrapper",
+			root: `openapi: "3.0.0"
+info: {title: Test, version: "1.0.0"}
+paths:
+  /items:
+    get:
+      parameters:
+        - $ref: "./external.yml#/components/parameters/Missing"
+`,
+			files: map[string]string{
+				"external.yml": `components:
+  parameters:
+    Existing:
+      name: id
+      in: query
+      schema:
+        type: string
+`,
+			},
+			wantRefErr: true,
+		},
+		{
+			name: "malformed external parameter fragment in component wrapper",
+			root: `openapi: "3.0.0"
+info: {title: Test, version: "1.0.0"}
+paths:
+  /items:
+    get:
+      parameters:
+        - $ref: "./external.yml#/components/parameters/Broken"
+`,
+			files: map[string]string{
+				"external.yml": `components:
+  parameters:
+    Broken:
+      name: id
+      in: query
+      explode: invalid
+`,
+			},
+			wantRefErr: false,
+		},
+		{
 			name: "missing external response",
 			root: `openapi: "3.0.0"
 info: {title: Test, version: "1.0.0"}
