@@ -383,8 +383,10 @@ connection. This is Meshery Cloud behavior.
   Anyone can be sent a connect address, so without that page they could connect
   their own Drive to the sender's account without knowing it.
 - Google's return needs no session for such an attempt. Cloud stores the tokens
-  on the registered connection and shows its own result page, which needs no
-  session, instead of redirecting to a return path.
+  on the registered connection, or on the user's existing connection for that
+  Google account (see the last bullet), and shows its own result page, which
+  needs no session, instead of redirecting to a return path. A client must not
+  assume the registered connection ends up holding the tokens.
 - A user has at most one unfinished connection of this kind in an organization.
   A new call removes the earlier one, so its address stops working. Cloud also
   removes it when the attempt fails, or is abandoned: the address expires
