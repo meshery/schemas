@@ -101,7 +101,7 @@ test-gofmt:
 
 ## Run Go generator regression tests (parameter aliases, import mappings)
 test-generate-golang:
-	node --test tests/generate-golang-parameter-aliases.test.js tests/validate-schemas-generate-golang.test.js
+	node --test tests/generate-golang-parameter-aliases.test.js tests/generate-golang-yaml-tags.test.js tests/validate-schemas-generate-golang.test.js
 
 ## Generate RTK Query clients (requires bundle-openapi)
 generate-rtk: bundle-openapi

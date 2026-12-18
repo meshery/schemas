@@ -113,9 +113,11 @@ function addYamlTags(filePath) {
 
   // Add yaml struct tags matching the json tags
   // Pattern: json:"fieldName" -> json:"fieldName" yaml:"fieldName"
+  // omitzero is a JSON-only option: yaml.v2 and yaml.v3 panic on a struct tag
+  // flag they do not know.
   content = content.replace(
     /json:"([^"]*)"(\s+yaml:"[^"]*")?/g,
-    'json:"$1" yaml:"$1"',
+    (_, tag) => `json:"${tag}" yaml:"${tag.replace(/,omitzero\b/, ",omitempty")}"`,
   );
 
   fs.writeFileSync(filePath, content, "utf-8");

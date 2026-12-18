@@ -6,7 +6,7 @@ package permissions
 import "github.com/gofrs/uuid"
 
 // Index ID used to generate this file
-const IndexID = "519d12a1cf9f2eb4f12c23c57ec823beb724eb88bed1a4982288b2dffcb31ee0"
+const IndexID = "5359b3861816c43a85a7a50ea521074cb5f65171ef0285b489f98193a2faffcf"
 
 // PermissionKey represents a permission key identifier.
 type PermissionKey uuid.UUID
@@ -323,6 +323,9 @@ var (
 
 	// IdentityAccessManagementUpdateUserProfile - Directly create a new user account within a team.
 	IdentityAccessManagementUpdateUserProfile = PermissionKey(uuid.Must(uuid.FromString("b9a86a74-d6e9-46e4-abae-fe5235ba0e26")))
+
+	// IdentityAccessManagementAssignBadges - Award or withdraw a recognition badge on the profile of another user.
+	IdentityAccessManagementAssignBadges = PermissionKey(uuid.Must(uuid.FromString("07993f73-fac7-414c-95a3-9bbb211753fc")))
 
 	// IdentityAccessManagementInviteUserToTeam - Send a request for a user to join a team.
 	IdentityAccessManagementInviteUserToTeam = PermissionKey(uuid.Must(uuid.FromString("d3478829-9281-468e-9d49-f7aa659d0f89")))

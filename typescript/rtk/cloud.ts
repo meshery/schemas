@@ -1327,6 +1327,7 @@ const injectedRtkApi = api
           url: `/api/integrations/gdrive/authorize`,
           params: {
             scope: queryArg?.scope,
+            returnTo: queryArg?.returnTo,
           },
         }),
         providesTags: ["Connection_API_gdrive"],
@@ -1734,7 +1735,14 @@ const injectedRtkApi = api
         providesTags: ["Events_events"],
       }),
       createEvent: build.mutation<CreateEventApiResponse, CreateEventApiArg>({
-        query: (queryArg) => ({ url: `/api/events`, method: "POST", body: queryArg.body }),
+        query: (queryArg) => ({
+          url: `/api/events`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
         invalidatesTags: ["Events_events"],
       }),
       getEvents: build.query<GetEventsApiResponse, GetEventsApiArg>({
@@ -1924,6 +1932,15 @@ const injectedRtkApi = api
           },
         }),
         invalidatesTags: ["GitHub_github"],
+      }),
+      getGithubAppInstallation: build.query<GetGithubAppInstallationApiResponse, GetGithubAppInstallationApiArg>({
+        query: (queryArg) => ({
+          url: `/api/integrations/github/app`,
+          params: {
+            returnTo: queryArg?.returnTo,
+          },
+        }),
+        providesTags: ["GitHub_github"],
       }),
       startGithubAuthorization: build.query<StartGithubAuthorizationApiResponse, StartGithubAuthorizationApiArg>({
         query: (queryArg) => ({
@@ -3957,9 +3974,7 @@ export type GetAvailableBadgesApiArg = {
   /** Organization ID to scope the badge listing to. */
   orgId?: string;
 };
-export type AssignBadgesApiResponse = /** status 200 Badge assignment result */ {
-  [key: string]: any;
-};
+export type AssignBadgesApiResponse = unknown;
 export type AssignBadgesApiArg = {
   body: {
     /** Labels of the badges being assigned to the user. */
@@ -9108,8 +9123,8 @@ export type CreateViewApiResponse = /** status 201 Created view */ {
   id: string;
   /** Display name of the view. */
   name: string;
-  /** Visibility level of the view. */
-  visibility: string;
+  /** Who may view the view. public is view-only; editing is reported by canEdit. */
+  visibility: "private" | "public" | "published";
   /** Filter configuration that defines which resources this view displays. */
   filters?: {
     /** Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling. */
@@ -9138,9 +9153,11 @@ export type CreateViewApiResponse = /** status 201 Created view */ {
   updatedAt: string;
   /** Timestamp when the view was soft deleted. Null while the view remains active. */
   deletedAt?: string | null;
+  /** Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+  canEdit?: boolean;
 };
 export type CreateViewApiArg = {
-  /** Body for creating or updating a view */
+  /** Body for creating a view */
   body: {
     /** Display name of the view. */
     name: string;
@@ -9160,8 +9177,8 @@ export type CreateViewApiArg = {
       search?: string;
       [key: string]: any;
     };
-    /** Visibility level of the view. */
-    visibility?: string;
+    /** Who may view the view. public is view-only. */
+    visibility?: "private" | "public" | "published";
     /** Metadata associated with the view. */
     metadata?: {
       [key: string]: any;
@@ -9180,8 +9197,8 @@ export type GetViewsApiResponse = /** status 200 Views page */ {
     id?: string;
     /** Display name of the view. */
     name?: string;
-    /** Visibility level of the view. */
-    visibility?: string;
+    /** Who may view the view. public is view-only. */
+    visibility?: "private" | "public" | "published";
     /** Filter configuration for this view. */
     filters?: {
       /** Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling. */
@@ -9212,6 +9229,8 @@ export type GetViewsApiResponse = /** status 200 Views page */ {
     organizationId: string;
     /** Name of the organization this view belongs to. */
     organizationName?: string;
+    /** Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+    canEdit?: boolean;
     /** Timestamp when the view was created. */
     createdAt?: string;
     /** Timestamp when the view was last updated. */
@@ -9254,8 +9273,8 @@ export type ShareViewApiArg = {
     contentType: "view";
     /** Email addresses of the recipients to share this view with. */
     emails: string[];
-    /** When true, flip the view's visibility to public and send invitation
-        emails to the recipients. When false, revert visibility to private.
+    /** When true, flip the view's visibility to public (view-only) and send
+        invitation emails to the recipients. When false, revert visibility to private.
          */
     share: boolean;
   };
@@ -9265,8 +9284,8 @@ export type GetViewByIdApiResponse = /** status 200 View */ {
   id: string;
   /** Display name of the view. */
   name: string;
-  /** Visibility level of the view. */
-  visibility: string;
+  /** Who may view the view. public is view-only; editing is reported by canEdit. */
+  visibility: "private" | "public" | "published";
   /** Filter configuration that defines which resources this view displays. */
   filters?: {
     /** Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling. */
@@ -9295,6 +9314,8 @@ export type GetViewByIdApiResponse = /** status 200 View */ {
   updatedAt: string;
   /** Timestamp when the view was soft deleted. Null while the view remains active. */
   deletedAt?: string | null;
+  /** Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+  canEdit?: boolean;
 };
 export type GetViewByIdApiArg = {
   /** View ID */
@@ -9305,8 +9326,8 @@ export type UpdateViewApiResponse = /** status 200 Updated view */ {
   id: string;
   /** Display name of the view. */
   name: string;
-  /** Visibility level of the view. */
-  visibility: string;
+  /** Who may view the view. public is view-only; editing is reported by canEdit. */
+  visibility: "private" | "public" | "published";
   /** Filter configuration that defines which resources this view displays. */
   filters?: {
     /** Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling. */
@@ -9335,15 +9356,17 @@ export type UpdateViewApiResponse = /** status 200 Updated view */ {
   updatedAt: string;
   /** Timestamp when the view was soft deleted. Null while the view remains active. */
   deletedAt?: string | null;
+  /** Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+  canEdit?: boolean;
 };
 export type UpdateViewApiArg = {
   /** View ID */
   viewId: string;
-  /** Body for creating or updating a view */
+  /** The properties of a view to change */
   body: {
-    /** Display name of the view. */
-    name: string;
-    /** Filter configuration for this view. */
+    /** New display name of the view. */
+    name?: string;
+    /** New filter configuration for this view. */
     filters?: {
       /** Kubernetes cluster UUIDs included in the view. Uses the canonical Ids spelling. */
       k8sclusterIds?: string[];
@@ -9359,9 +9382,9 @@ export type UpdateViewApiArg = {
       search?: string;
       [key: string]: any;
     };
-    /** Visibility level of the view. */
-    visibility?: string;
-    /** Metadata associated with the view. */
+    /** New visibility. public is view-only. */
+    visibility?: "private" | "public" | "published";
+    /** New metadata of the view. */
     metadata?: {
       [key: string]: any;
     };
@@ -16143,8 +16166,10 @@ export type DeleteConnectionDefinitionApiArg = {
 };
 export type StartGDriveAuthorizationApiResponse = unknown;
 export type StartGDriveAuthorizationApiArg = {
-  /** Space-separated extra OAuth scopes to request, each of which must be allowlisted. The server always requests `drive.file`, `openid` and `email`. An unknown scope redirects to `/connect/gdrive` with `gdriveError=authorization-failed` and does not call Google. */
+  /** Space-separated extra OAuth scopes to request, each of which must be allowlisted. The server always requests `drive.file`, `openid` and `email`. An unknown scope redirects to the return path with `gdriveError=authorization-failed` and does not call Google. */
   scope?: string;
+  /** Same-site path, with any query of its own, that the browser returns to with the outcome. When it is absent, or the server refuses it as unsafe (for example another site, a sign-in page or a static image), the browser returns to `/spaces/integrations`. */
+  returnTo?: string;
 };
 export type HandleGDriveCallbackApiResponse = unknown;
 export type HandleGDriveCallbackApiArg = {
@@ -18038,9 +18063,15 @@ export type GetPatternsApiResponse = /** status 200 Designs response */ {
     /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
      */
     patternFile?: string;
-    /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+    /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
      */
     visibility?: "private" | "public" | "published";
+    /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+     */
+    canEdit?: boolean;
+    /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+     */
+    canShare?: boolean;
     /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
      */
     designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -18315,9 +18346,15 @@ export type UpsertPatternApiResponse = /** status 200 Design saved */ {
   /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
    */
   patternFile?: string;
-  /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+  /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
    */
   visibility?: "private" | "public" | "published";
+  /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+   */
+  canEdit?: boolean;
+  /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+   */
+  canShare?: boolean;
   /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
    */
   designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -18388,7 +18425,8 @@ export type UpsertPatternApiArg = {
       /** Raw design body to persist into the `pattern_file` column. See MesheryPattern.patternFile for the transcode boundary note that applies on both writes and reads.
        */
       patternFile?: string;
-      /** Visibility scope of the design. */
+      /** Who may view the design - private, public (anyone with the link, view-only) or published (listed in the catalog).
+       */
       visibility?: "private" | "public" | "published";
       /** Discriminator identifying the source format of the design body, stored in the `source_type` column. Optional on create (the server defaults missing values to `Design`).
        */
@@ -18635,9 +18673,15 @@ export type GetPatternApiResponse = /** status 200 Design response */ {
   /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
    */
   patternFile?: string;
-  /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+  /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
    */
   visibility?: "private" | "public" | "published";
+  /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+   */
+  canEdit?: boolean;
+  /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+   */
+  canShare?: boolean;
   /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
    */
   designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -18896,9 +18940,15 @@ export type ClonePatternApiResponse = /** status 200 Design cloned */ {
   /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
    */
   patternFile?: string;
-  /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+  /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
    */
   visibility?: "private" | "public" | "published";
+  /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+   */
+  canEdit?: boolean;
+  /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+   */
+  canShare?: boolean;
   /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
    */
   designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -18933,7 +18983,7 @@ export type ClonePatternApiArg = {
     name?: string;
   };
 };
-export type GetDesignPatternFileApiResponse = unknown;
+export type GetDesignPatternFileApiResponse = /** status 200 Design file content */ string;
 export type GetDesignPatternFileApiArg = {
   /** Design (Pattern) ID */
   designId: string;
@@ -19167,9 +19217,15 @@ export type RefreshPatternFromSourceApiResponse =
     /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
      */
     patternFile?: string;
-    /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+    /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
      */
     visibility?: "private" | "public" | "published";
+    /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+     */
+    canEdit?: boolean;
+    /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+     */
+    canShare?: boolean;
     /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
      */
     designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -19423,9 +19479,15 @@ export type UpdatePatternSourceApiResponse =
     /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
      */
     patternFile?: string;
-    /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+    /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
      */
     visibility?: "private" | "public" | "published";
+    /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+     */
+    canEdit?: boolean;
+    /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+     */
+    canShare?: boolean;
     /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
      */
     designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -19691,9 +19753,15 @@ export type ImportDesignApiResponse =
     /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
      */
     patternFile?: string;
-    /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+    /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
      */
     visibility?: "private" | "public" | "published";
+    /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+     */
+    canEdit?: boolean;
+    /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+     */
+    canShare?: boolean;
     /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
      */
     designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -19966,9 +20034,15 @@ export type GetGithubImportedDesignsApiResponse = /** status 200 Imported design
     /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
      */
     patternFile?: string;
-    /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+    /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
      */
     visibility?: "private" | "public" | "published";
+    /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+     */
+    canEdit?: boolean;
+    /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+     */
+    canShare?: boolean;
     /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
      */
     designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -20233,9 +20307,15 @@ export type ImportGithubRepositoryApiResponse =
       /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
        */
       patternFile?: string;
-      /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+      /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
        */
       visibility?: "private" | "public" | "published";
+      /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+       */
+      canEdit?: boolean;
+      /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+       */
+      canShare?: boolean;
       /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
        */
       designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -20616,9 +20696,15 @@ export type GetCatalogContentApiResponse = /** status 200 Catalog content page *
     /** Raw design body as it is persisted in the meshery_patterns table's `pattern_file` column. The wire form is the YAML/JSON string the server stores verbatim; consumers that need the structured form transcode at the boundary by parsing the string into a PatternFile (see #/components/schemas/PatternFile) and marshalling it back when they write. Keeping the wire shape as a string mirrors the column's actual representation and avoids forcing every consumer through the structured-vs- string union that the previous *PatternFile typing implied.
      */
     patternFile?: string;
-    /** Visibility scope of the design — controls whether non-owners may read or list it. `private` is owner-only, `public` is readable by anyone in the org, and `published` is visible in the catalog.
+    /** Who may view the design. `private` is limited to its owner, provider administrators and the people and teams it is shared with. `public` lets anyone with the link view it, and is view-only: it never lets anyone edit. `published` is listed in the catalog. Editing is reported by canEdit.
      */
     visibility?: "private" | "public" | "published";
+    /** Server-computed: whether the caller may change this design - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it.
+     */
+    canEdit?: boolean;
+    /** Server-computed, on single-design reads only: whether the caller may share this design and change its visibility. Takes edit access and the share permission, and, when the design's editorsCanShare setting is false, being its owner or a provider administrator. Never accepted from clients. Absent on lists and when the server does not report it.
+     */
+    canShare?: boolean;
     /** Discriminator identifying the source format of the design body, persisted in the meshery_patterns table's `source_type` column (nullable; null for legacy rows imported before the column was introduced). For catalog listings the server may also project this field from the attached catalog metadata. Use this field to branch rendering between native Meshery designs and imported Helm charts, Kubernetes manifests, and Docker Compose files.
      */
     designType?: ("Design" | "Helm Chart" | "Docker Compose" | "Kubernetes Manifest") | null;
@@ -20666,7 +20752,7 @@ export type GetCatalogContentApiResponse = /** status 200 Catalog content page *
     location?: {
       [key: string]: string;
     };
-    /** Visibility scope (private, public, published). */
+    /** Visibility scope (private, public, published). public is view-only; editing is reported by canEdit. */
     visibility?: "private" | "public" | "published";
     /** Catalog metadata attached to the filter when published. */
     catalogData?: {
@@ -20697,6 +20783,8 @@ export type GetCatalogContentApiResponse = /** status 200 Catalog content page *
     createdAt: string;
     /** Timestamp of last filter modification. */
     updatedAt: string;
+    /** Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+    canEdit?: boolean;
   }[];
   /** Model-by-count aggregates for the catalog page. */
   modelsCount?: {
@@ -21178,14 +21266,53 @@ export type DenyCatalogRequestApiArg = {
     [key: string]: any;
   };
 };
-export type HandleResourceShareApiResponse = /** status 200 Resource access mapping */ {
-  [key: string]: any;
-};
+export type HandleResourceShareApiResponse =
+  /** status 200 The access records this request granted and revoked. Null when the request changed no record. */
+    | {
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        id: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        actorId: string;
+        /** Whether actorId names a user or a team. */
+        actorType: "user" | "team";
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        resourceId: string;
+        /** Kind of the shared resource - pattern (a design), filter or view. */
+        resourceType: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        owner: string;
+        /** When the record was created. */
+        createdAt: string;
+        /** When the record was last changed. */
+        updatedAt: string;
+        /** When access was revoked. Null or absent while the grant is live. */
+        deletedAt?: string | null;
+      }[]
+    | null;
 export type HandleResourceShareApiArg = {
+  /** Kind of resource being shared - pattern (a design), filter or view. */
   resourceType: string;
+  /** ID of the resource being shared. */
   resourceId: string;
   body: {
-    [key: string]: any;
+    /** Actors to grant access to. May be empty. */
+    grantAccess: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      actorId: string;
+      /** Whether actorId names a user or a team. */
+      actorType: "user" | "team";
+    }[];
+    /** Actors to revoke access from. May be empty. */
+    revokeAccess: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      actorId: string;
+      /** Whether actorId names a user or a team. */
+      actorType: "user" | "team";
+    }[];
+    /** Whether to notify the affected actors of the change. */
+    notifyUsers: boolean;
+    /** Sets the design's editorsCanShare setting; omit to leave it as stored. Designs only, and only the owner or a provider administrator may send it. A server refuses the whole request with 400 when the resource is not a design, and with 403 when the caller is anyone else. The answer lists access records only, so read the design to confirm the stored value. */
+    editorsCanShare?: boolean;
   };
 };
 export type GetResourceAccessActorsByTypeApiResponse = /** status 200 Resource access actors */ {
@@ -21212,8 +21339,8 @@ export type ShareDesignApiArg = {
     contentType: "pattern" | "filter" | "view";
     /** Email addresses of the recipients to share this content with. */
     emails: string[];
-    /** When true, flip visibility to public and send invitation emails to
-        the recipients. When false, revert visibility to private.
+    /** When true, flip visibility to public (view-only) and send
+        invitation emails to the recipients. When false, revert visibility to private.
          */
     share: boolean;
   };
@@ -22120,7 +22247,7 @@ export type GetEventsAggregateApiArg = {
   cumulative?: boolean;
 };
 export type CreateEventApiResponse =
-  /** status 200 The event the create resolved to. When no new event was recorded, that is the one already recorded under this caller's `idempotencyKey` (`replayed`, unchanged) or, for a call that identifies a user, the open event of this `correlationKey` with the occurrence counted (`incremented`), or that event closed by the payload's `resolvedAt`, with its `severity` and `description` replaced by the payload's when the payload carries them (an omitted field keeps the stored value) and its `lastSeenAt` brought forward (`resolved`). A call that identifies no user records a new event instead, with the correlation fields stored exactly as sent. A server MAY also answer a legacy create, one carrying neither `correlationKey` nor `idempotencyKey`, with 200 and `Event-Disposition: created`, returning the event it just recorded, for compatibility with released Meshery Servers that treat any non-200 answer as failure. Clients accept any 2xx and read `Event-Disposition` rather than the status code to tell created from replayed.
+  /** status 200 The event the create resolved to. When no new event was recorded, that is the one already recorded under this caller's `idempotencyKey` (`replayed`, unchanged) or, for a call that identifies a user, the open event of this `correlationKey` with the occurrence counted (`incremented`), or that event closed by the payload's `resolvedAt`, with its `severity` and `description` replaced by the payload's when the payload carries them (an omitted field keeps the stored value) and its `lastSeenAt` brought forward (`resolved`). A call that identifies no user records a new event instead, with the correlation fields stored exactly as sent. A server MAY also answer a legacy create, one carrying neither `correlationKey` nor `idempotencyKey`, with 200 and `Event-Disposition: created`, returning the event it just recorded, for compatibility with released Meshery Servers that treat any non-200 answer as failure. Clients accept any 2xx and read `Event-Disposition` rather than the status code to tell created from replayed. A server MAY answer a public special token call with 200 and no body, whichever keys it carries; that call then cannot read back the organization its event was stored in.
      */
     | {
         /** Event ID. */
@@ -22262,6 +22389,8 @@ export type CreateEventApiResponse =
         parentId?: string;
       };
 export type CreateEventApiArg = {
+  /** Organization the created event is stored in, by ID (a UUID), for a signed-in caller who is a live member of it. A header naming an organization the caller is not in is not refused and gives no organization; an empty or malformed value counts as no header. A holder of View All Organizations may name any organization. `all` is accepted only from that holder on the canonical host, and then stores the event in the organization its own fields resolve to, even over the caller's selection. The public special token's requests ignore the header. The full order is in docs/event-organization-contract.md. This create never answers 404 or 409 over the organization, so a mistyped or stale ID is detectable only in the returned `organizationId`, which a signed-in caller's create answers. A public special token call may get no body (see the create's 200 response), so it cannot read it back. */
+  "X-Current-Orgid"?: string;
   body: {
     /** UUID of the user associated with the event. */
     owner?: string;
@@ -22529,7 +22658,7 @@ export type GetFiltersApiResponse = /** status 200 Filters response */ {
     location?: {
       [key: string]: string;
     };
-    /** Visibility scope (private, public, published). */
+    /** Visibility scope (private, public, published). public is view-only; editing is reported by canEdit. */
     visibility?: "private" | "public" | "published";
     /** Catalog metadata attached to the filter when published. */
     catalogData?: {
@@ -22560,6 +22689,8 @@ export type GetFiltersApiResponse = /** status 200 Filters response */ {
     createdAt: string;
     /** Timestamp of last filter modification. */
     updatedAt: string;
+    /** Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+    canEdit?: boolean;
   }[];
 };
 export type GetFiltersApiArg = {
@@ -22600,7 +22731,7 @@ export type UpsertFilterApiResponse = /** status 200 Filter saved */ {
   location?: {
     [key: string]: string;
   };
-  /** Visibility scope (private, public, published). */
+  /** Visibility scope (private, public, published). public is view-only; editing is reported by canEdit. */
   visibility?: "private" | "public" | "published";
   /** Catalog metadata attached to the filter when published. */
   catalogData?: {
@@ -22631,6 +22762,8 @@ export type UpsertFilterApiResponse = /** status 200 Filter saved */ {
   createdAt: string;
   /** Timestamp of last filter modification. */
   updatedAt: string;
+  /** Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+  canEdit?: boolean;
 };
 export type UpsertFilterApiArg = {
   body: {
@@ -22669,7 +22802,7 @@ export type UpsertFilterApiArg = {
       };
       /** Requested visibility scope. The server may downgrade a
             requested `published` value to `private` for callers that
-            do not own the filter.
+            do not own the filter. `public` is view-only.
              */
       visibility?: "private" | "public" | "published";
       /** Catalog metadata to attach when publishing. */
@@ -22741,7 +22874,7 @@ export type GetFilterApiResponse = /** status 200 Filter response */ {
   location?: {
     [key: string]: string;
   };
-  /** Visibility scope (private, public, published). */
+  /** Visibility scope (private, public, published). public is view-only; editing is reported by canEdit. */
   visibility?: "private" | "public" | "published";
   /** Catalog metadata attached to the filter when published. */
   catalogData?: {
@@ -22772,6 +22905,8 @@ export type GetFilterApiResponse = /** status 200 Filter response */ {
   createdAt: string;
   /** Timestamp of last filter modification. */
   updatedAt: string;
+  /** Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+  canEdit?: boolean;
 };
 export type GetFilterApiArg = {
   /** Filter ID */
@@ -22797,7 +22932,7 @@ export type UpdateFilterApiResponse = /** status 200 Filter updated */ {
   location?: {
     [key: string]: string;
   };
-  /** Visibility scope (private, public, published). */
+  /** Visibility scope (private, public, published). public is view-only; editing is reported by canEdit. */
   visibility?: "private" | "public" | "published";
   /** Catalog metadata attached to the filter when published. */
   catalogData?: {
@@ -22828,6 +22963,8 @@ export type UpdateFilterApiResponse = /** status 200 Filter updated */ {
   createdAt: string;
   /** Timestamp of last filter modification. */
   updatedAt: string;
+  /** Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+  canEdit?: boolean;
 };
 export type UpdateFilterApiArg = {
   /** Filter ID */
@@ -22857,7 +22994,7 @@ export type UpdateFilterApiArg = {
     };
     /** Requested visibility scope. The server may downgrade a
         requested `published` value to `private` for callers that
-        do not own the filter.
+        do not own the filter. `public` is view-only.
          */
     visibility?: "private" | "public" | "published";
     /** Catalog metadata to attach when publishing. */
@@ -22912,7 +23049,7 @@ export type CloneFilterApiResponse = /** status 200 Filter cloned */ {
   location?: {
     [key: string]: string;
   };
-  /** Visibility scope (private, public, published). */
+  /** Visibility scope (private, public, published). public is view-only; editing is reported by canEdit. */
   visibility?: "private" | "public" | "published";
   /** Catalog metadata attached to the filter when published. */
   catalogData?: {
@@ -22943,6 +23080,8 @@ export type CloneFilterApiResponse = /** status 200 Filter cloned */ {
   createdAt: string;
   /** Timestamp of last filter modification. */
   updatedAt: string;
+  /** Server-computed: whether the caller may change this filter - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+  canEdit?: boolean;
 };
 export type CloneFilterApiArg = {
   /** Filter ID */
@@ -22954,7 +23093,7 @@ export type CloneFilterApiArg = {
     name?: string;
   };
 };
-export type GetFilterFileApiResponse = unknown;
+export type GetFilterFileApiResponse = /** status 200 Filter file content */ Blob;
 export type GetFilterFileApiArg = {
   /** Filter ID */
   filterId: string;
@@ -23049,7 +23188,25 @@ export type GetGithubAppStatusApiResponse = unknown;
 export type GetGithubAppStatusApiArg = void;
 export type GetGithubInstallationRepositoriesApiResponse =
   /** status 200 One page of the installation's repositories. */ {
-    [key: string]: any;
+    /** Number of repositories the installation can access, across all pages. */
+    totalCount: number;
+    /** The repositories on this page. */
+    repositories: {
+      /** GitHub's repository id. */
+      id: number;
+      /** Repository name, without its owner. */
+      name: string;
+      /** Repository as `<owner>/<repo>`. */
+      fullName: string;
+      /** Whether the repository is private. */
+      private: boolean;
+      /** The repository's default branch. */
+      defaultBranch: string;
+      /** URL of the repository on GitHub. */
+      htmlUrl?: string;
+      /** Login of the account that owns the repository. */
+      ownerLogin?: string;
+    }[];
   };
 export type GetGithubInstallationRepositoriesApiArg = {
   /** GitHub App installation id; must be one of the caller's verified installations. */
@@ -23132,6 +23289,16 @@ export type InstallGithubWorkflowApiArg = {
     repositories: string[];
   };
 };
+export type GetGithubAppInstallationApiResponse = /** status 200 The installation URL and the App's slug. */ {
+  /** `https://github.com/apps/<appSlug>/installations/new`, carrying the issued single-use `state` as a query parameter. */
+  installUrl: string;
+  /** The GitHub App's slug. */
+  appSlug: string;
+};
+export type GetGithubAppInstallationApiArg = {
+  /** Relative path on the calling Meshery Server to return to after the install completes. Validated by Meshery Cloud; see `getGithubAppInstallation`. */
+  returnTo?: string;
+};
 export type StartGithubAuthorizationApiResponse = unknown;
 export type StartGithubAuthorizationApiArg = {
   /** `install` sends the browser to the GitHub App's installation page; `authorize` sends it to GitHub's user-authorization page for the App. */
@@ -23139,7 +23306,7 @@ export type StartGithubAuthorizationApiArg = {
 };
 export type GithubAppCallbackApiResponse = unknown;
 export type GithubAppCallbackApiArg = {
-  /** The single-use state `startGithubAuthorization` issued. */
+  /** The single-use state `startGithubAuthorization` or `getGithubAppInstallation` issued. */
   state: string;
   /** GitHub's one-time authorization code. */
   code?: string;
@@ -23253,8 +23420,8 @@ export type UpdateInvitationApiArg = {
     description?: string;
     /** Email addresses or patterns this invitation is valid for. Optional; omitting it or sending an empty list means any email address may accept the invitation. */
     emails?: string[];
-    /** ID of the organization to which the user is invited. */
-    orgId: string;
+    /** ID of the organization to which the user is invited. Optional; omit it. The server takes the organization from the caller's selected organization, never from this property, and refuses a value that differs from it with a 400. When the caller has all organizations selected, updateInvitation uses the invitation's own organization instead. */
+    orgId?: string;
     /** Timestamp when the invitation expires, if applicable. */
     expiresAt?: string;
     /** Quota for the invitation; limits the number of users that can accept it. */
@@ -23388,8 +23555,8 @@ export type CreateInvitationApiArg = {
     description?: string;
     /** Email addresses or patterns this invitation is valid for. Optional; omitting it or sending an empty list means any email address may accept the invitation. */
     emails?: string[];
-    /** ID of the organization to which the user is invited. */
-    orgId: string;
+    /** ID of the organization to which the user is invited. Optional; omit it. The server takes the organization from the caller's selected organization, never from this property, and refuses a value that differs from it with a 400. When the caller has all organizations selected, updateInvitation uses the invitation's own organization instead. */
+    orgId?: string;
     /** Timestamp when the invitation expires, if applicable. */
     expiresAt?: string;
     /** Quota for the invitation; limits the number of users that can accept it. */
@@ -29898,6 +30065,9 @@ export type GetDesignsOfWorkspaceApiResponse = /** status 200 Designs */ {
     /** The organization the design belongs to. The server sets it from the session organization. Never accepted from clients. Optional on this superseded shape, which workspace design lists still return. v1beta3 MesheryPattern requires it. A client value on the deprecated design write is ignored. A workspace this design is assigned to must belong to this same organization.
      */
     organizationId?: string;
+    /** Server-computed: whether the caller may change this design. Never accepted from clients. Absent when the server does not report it.
+     */
+    canEdit?: boolean;
     location?: {
       [key: string]: string;
     };
@@ -31047,6 +31217,8 @@ export type GetViewsOfWorkspaceApiResponse = /** status 200 Views */ {
     organization_id: string;
     /** Name of the organization this view belongs to. */
     organization_name?: string;
+    /** Server-computed: whether the caller may change this view - true for its owner, a provider administrator, and a person or team member named by a live access record, whatever the visibility. Never accepted from clients. Absent when the server does not report it. */
+    canEdit?: boolean;
     /** Timestamp when the resource was created. */
     created_at?: string;
     /** Timestamp when the resource was updated. */
@@ -31421,6 +31593,8 @@ export const {
   useLazyScanGithubRepositoryQuery,
   useVerifyGithubRepositoryWorkflowMutation,
   useInstallGithubWorkflowMutation,
+  useGetGithubAppInstallationQuery,
+  useLazyGetGithubAppInstallationQuery,
   useStartGithubAuthorizationQuery,
   useLazyStartGithubAuthorizationQuery,
   useGithubAppCallbackQuery,

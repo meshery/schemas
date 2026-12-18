@@ -91,6 +91,11 @@ const (
 	OrganizationUnresolved   GDriveCallbackError = "organization-unresolved"
 )
 
+// Defines values for GDriveCallbackLandingKind.
+const (
+	Gdrive GDriveCallbackLandingKind = "gdrive"
+)
+
 // Defines values for GDriveCallbackLandingGdriveConnected.
 const (
 	N1 GDriveCallbackLandingGdriveConnected = "1"
@@ -672,20 +677,26 @@ type DestinationConnectionMetadata struct {
 	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
-// GDriveCallbackError Reason on `/connect/gdrive?gdriveError=<reason>` when a Google Drive authorization attempt does not store a connection.
+// GDriveCallbackError The `gdriveError` reason on the return path when a Google Drive authorization attempt does not store a connection.
 type GDriveCallbackError string
 
-// GDriveCallbackLanding Query string of the `/connect/gdrive` landing that `startGDriveAuthorization` and `handleGDriveCallback` redirect to. Success sets `gdriveConnected=1` and `id`. Failure sets `gdriveError`.
+// GDriveCallbackLanding Query keys that `startGDriveAuthorization` and `handleGDriveCallback` add to the return path. The path keeps its own query, except that these outcome keys are replaced. Every outcome sets `kind`. Success also sets `connectionId` and `gdriveConnected=1`. Failure also sets `gdriveError`.
 type GDriveCallbackLanding struct {
+	// Kind Always `gdrive`, the connection kind the outcome belongs to.
+	Kind *GDriveCallbackLandingKind `json:"kind,omitempty" yaml:"kind,omitempty"`
+
+	// ConnectionID The stored connection id. Present only with `gdriveConnected=1`.
+	ConnectionID *uuid.UUID `json:"connectionId,omitempty" yaml:"connectionId,omitempty"`
+
 	// GdriveConnected Set to `1` when a Google Drive connection was stored.
 	GdriveConnected *GDriveCallbackLandingGdriveConnected `json:"gdriveConnected,omitempty" yaml:"gdriveConnected,omitempty"`
 
-	// Id The stored connection id. Present only with `gdriveConnected=1`.
-	ID *uuid.UUID `json:"id,omitempty" yaml:"id,omitempty"`
-
-	// GdriveError Reason on `/connect/gdrive?gdriveError=<reason>` when a Google Drive authorization attempt does not store a connection.
+	// GdriveError The `gdriveError` reason on the return path when a Google Drive authorization attempt does not store a connection.
 	GdriveError *GDriveCallbackError `json:"gdriveError,omitempty" yaml:"gdriveError,omitempty"`
 }
+
+// GDriveCallbackLandingKind Always `gdrive`, the connection kind the outcome belongs to.
+type GDriveCallbackLandingKind string
 
 // GDriveCallbackLandingGdriveConnected Set to `1` when a Google Drive connection was stored.
 type GDriveCallbackLandingGdriveConnected string
@@ -929,6 +940,9 @@ type GdriveCode = string
 // GdriveProviderError defines model for gdriveProviderError.
 type GdriveProviderError = string
 
+// GdriveReturnTo defines model for gdriveReturnTo.
+type GdriveReturnTo = string
+
 // GdriveScope defines model for gdriveScope.
 type GdriveScope = string
 
@@ -956,13 +970,16 @@ type PageSize = int
 // Search defines model for search.
 type Search = string
 
-// CoreMeshkitError403 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+// CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError401 = core.MeshkitError
+
+// CoreMeshkitError403 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError403 = core.MeshkitError
 
-// CoreMeshkitError409 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+// CoreMeshkitError409 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError409 = core.MeshkitError
 
-// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+// CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError429 = core.MeshkitError
 
 // CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).

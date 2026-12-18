@@ -69,7 +69,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/MesheryFilterPage"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "500":
           $ref: "#/components/responses/500"
     post:
@@ -95,7 +95,9 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
         "500":
           $ref: "#/components/responses/500"
 
@@ -145,7 +147,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -180,6 +182,8 @@ paths:
           $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
+        "403":
+          $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -196,7 +200,7 @@ paths:
         "204":
           description: Filter deleted
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -228,7 +232,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -257,7 +261,7 @@ paths:
                 type: string
                 format: binary
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -279,6 +283,8 @@ components:
       $ref: "../../v1beta2/core/api.yml#/components/responses/404"
     500:
       $ref: "../../v1beta2/core/api.yml#/components/responses/500"
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
 
   parameters:
     filterId:
@@ -362,7 +368,7 @@ components:
           description: |
             Requested visibility scope. The server may downgrade a
             requested `published` value to `private` for callers that
-            do not own the filter.
+            do not own the filter. `public` is view-only.
         catalogData:
           $ref: ../../v1beta2/catalog/api.yml#/components/schemas/CatalogData
           description: Catalog metadata to attach when publishing.
