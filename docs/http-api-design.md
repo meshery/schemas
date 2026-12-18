@@ -320,10 +320,15 @@ data calls, and are Cloud-only (`x-internal: [cloud]`).
   a single-use state bound to the signed-in user, the acting organization and
   the request host, then redirects to Google with PKCE. An optional `scope`
   query may add allowlisted scopes; the server always requests `drive.file`,
-  `openid` and `email`. An unknown scope, or a missing host, redirects to
-  `/connect/gdrive?gdriveError=authorization-failed` and does not call Google.
+  `openid` and `email`. An unknown scope, or a missing host, redirects to the
+  return path with `gdriveError=authorization-failed` and does not call Google.
   When the Drive OAuth client is not configured, the reason is
   `authorization-unavailable`.
+- An optional `returnTo` query names the page the browser comes back to, a
+  same-site path with any query of its own. Without one, or when Cloud refuses
+  it as unsafe (for example another site, a sign-in page or a static image),
+  the return path is `/spaces/integrations`. Cloud seals it in the state, so the
+  callback cannot be steered elsewhere.
 - The `redirect_uri` sent to Google is the request host plus
   `/api/integrations/gdrive/callback` when that host is a served Cloud host
   (the canonical host, a product Cloud host, or a registered custom domain);
@@ -337,12 +342,20 @@ data calls, and are Cloud-only (`x-internal: [cloud]`).
   redemption attempt, so a later retry with the original user also answers
   `authorization-stale`. Google's `error` query parameter (Google's name) or a
   missing `code` is `authorization-failed` after a valid state is redeemed.
-- Every completed attempt lands on `/connect/gdrive`:
-  `gdriveConnected=1&id=<connectionId>` on success, or `gdriveError=<reason>`
-  on failure. That landing query is the per-attempt result; there is no
+- Every completed attempt redirects to the return path with `kind=gdrive`, and
+  `connectionId=<connectionId>&gdriveConnected=1` on success or
+  `gdriveError=<reason>` on failure (`GDriveCallbackLanding`). The path keeps
+  its own query, except that earlier outcome keys are replaced. A callback that
+  cannot redeem its state, or cannot name an organization, returns to
+  `/spaces/integrations`. That query is the per-attempt result; there is no
   separate status poll. An attempt started from a
   [connect address](#connecting-from-a-client-with-no-browser-session) is the
-  exception: it carries the same query to a page that needs no session.
+  exception: it ends on a page that needs no session.
+- On `/spaces/integrations`, `kind=gdrive` opens the Google Drive connections
+  list, `connectionId` highlights that row, and the outcome is reported once.
+  Another return path receives the same keys and shows only what it reads.
+  `/connect/gdrive` is no longer a landing: it forwards an old address to
+  `/spaces/integrations`, renaming its `id` to `connectionId`.
 - An unauthenticated caller is `401`. A guest (anonymous) session is a MeshKit
   `403`. Completing the callback is a browser navigation and needs the same
   user and host as the start, typically via the session cookie on that host. An
@@ -364,13 +377,16 @@ connection. This is Meshery Cloud behavior.
 - Cloud returns `metadata.connectUrl` only in that answer. It never stores it on
   the connection or returns it from a read, because other people who can view
   the connection must not be able to use it.
-- Opening the address needs no session and shows a page naming the account and
-  organization that will receive the Drive, with a Continue button. Nothing goes
-  to Google before Continue. Anyone can be sent a connect address, so without
-  that page they could connect their own Drive to the sender's account without
-  knowing it.
+- The address opens Cloud's confirm page, `GET /api/integrations/gdrive/connect`.
+  It needs no session and names the account and organization that will receive
+  the Drive, with a Continue button. Nothing goes to Google before Continue.
+  Anyone can be sent a connect address, so without that page they could connect
+  their own Drive to the sender's account without knowing it.
 - Google's return needs no session for such an attempt. Cloud stores the tokens
-  on the registered connection and lands on a page that needs no session.
+  on the registered connection, or on the user's existing connection for that
+  Google account (see the last bullet), and shows its own result page, which
+  needs no session, instead of redirecting to a return path. A client must not
+  assume the registered connection ends up holding the tokens.
 - A user has at most one unfinished connection of this kind in an organization.
   A new call removes the earlier one, so its address stops working. Cloud also
   removes it when the attempt fails, or is abandoned: the address expires
