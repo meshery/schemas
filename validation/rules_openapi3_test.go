@@ -1,6 +1,8 @@
 package validation
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -798,5 +800,358 @@ func TestHasUnresolvableLocalRef(t *testing.T) {
 	}
 	if !hasUnresolvableLocalRef(rawMissing) {
 		t.Error("expected unresolvable ref when target does not exist")
+	}
+}
+
+// TestRule52_ParameterAndSchemaSameName verifies that a parameter component
+// sharing a name with a schema component does not become a node in the
+// component-schema graph and cannot create a false cycle.
+func TestRule52_ParameterAndSchemaSameName(t *testing.T) {
+	raw := map[string]any{
+		"components": map[string]any{
+			"parameters": map[string]any{
+				"Foo": map[string]any{
+					"$ref": "#/components/schemas/Bar",
+				},
+			},
+			"schemas": map[string]any{
+				"Foo": map[string]any{
+					"type": "object",
+				},
+				"Bar": map[string]any{
+					"$ref": "#/components/schemas/Foo",
+				},
+			},
+		},
+	}
+
+	refs := extractComponentSchemaRefs(raw)
+
+	if _, ok := refs["Foo"]; ok {
+		t.Errorf("expected parameter Foo to not be a graph node, got edges: %v", refs["Foo"])
+	}
+	if !hasEdge(refs, "Bar", "Foo") {
+		t.Errorf("expected edge Bar -> Foo, got %v", refs["Bar"])
+	}
+
+	violations := checkRule52("api.yml", raw, nil, AuditOptions{Strict: true})
+	if len(violations) != 0 {
+		t.Errorf("expected no Rule 52 violation (Foo is a dead-end, no cycle), got %d: %v", len(violations), violations)
+	}
+
+	// Genuine schema-to-schema cycle must still be detected: Foo <-> Bar.
+	rawCyclic := map[string]any{
+		"components": map[string]any{
+			"parameters": map[string]any{
+				"Foo": map[string]any{
+					"$ref": "#/components/schemas/Bar",
+				},
+			},
+			"schemas": map[string]any{
+				"Foo": map[string]any{
+					"$ref": "#/components/schemas/Bar",
+				},
+				"Bar": map[string]any{
+					"$ref": "#/components/schemas/Foo",
+				},
+			},
+		},
+	}
+
+	violations = checkRule52("api.yml", rawCyclic, nil, AuditOptions{Strict: true})
+	if len(violations) == 0 {
+		t.Fatalf("expected Rule 52 violation for genuine schema cycle Foo <-> Bar")
+	}
+}
+
+// TestRule52_AdditionalPropertiesCycle verifies a genuine cycle through
+// schema-valued additionalProperties is detected by Rule 52.
+func TestRule52_AdditionalPropertiesCycle(t *testing.T) {
+	raw := map[string]any{
+		"components": map[string]any{
+			"schemas": map[string]any{
+				"A": map[string]any{
+					"type": "object",
+					"additionalProperties": map[string]any{
+						"$ref": "#/components/schemas/B",
+					},
+				},
+				"B": map[string]any{
+					"type": "object",
+					"additionalProperties": map[string]any{
+						"$ref": "#/components/schemas/A",
+					},
+				},
+			},
+		},
+	}
+
+	refs := extractComponentSchemaRefs(raw)
+	if !hasEdge(refs, "A", "B") {
+		t.Errorf("expected edge A -> B via additionalProperties, got %v", refs["A"])
+	}
+	if !hasEdge(refs, "B", "A") {
+		t.Errorf("expected edge B -> A via additionalProperties, got %v", refs["B"])
+	}
+
+	violations := checkRule52("api.yml", raw, nil, AuditOptions{Strict: true})
+	if len(violations) == 0 {
+		t.Fatalf("expected Rule 52 violation for cycle through additionalProperties: A -> B -> A")
+	}
+}
+
+// TestRule52_MissingNestedPointerTarget verifies that hasUnresolvableLocalRef
+// correctly identifies a reference to a nonexistent nested path inside an
+// existing component schema.
+func TestRule52_MissingNestedPointerTarget(t *testing.T) {
+	// Component User exists with property "name"; no property "nonexistent".
+	raw := map[string]any{
+		"components": map[string]any{
+			"schemas": map[string]any{
+				"User": map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"name": map[string]any{
+							"type": "string",
+						},
+					},
+				},
+				"MySchema": map[string]any{
+					"$ref": "#/components/schemas/User/properties/nonexistent",
+				},
+			},
+		},
+	}
+
+	if !hasUnresolvableLocalRef(raw) {
+		t.Error("expected unresolvable ref for missing nested path properties/nonexistent")
+	}
+
+	// Reference to existing nested path is resolvable.
+	rawResolvable := map[string]any{
+		"components": map[string]any{
+			"schemas": map[string]any{
+				"User": map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"name": map[string]any{
+							"type": "string",
+						},
+					},
+				},
+				"MySchema": map[string]any{
+					"$ref": "#/components/schemas/User/properties/name",
+				},
+			},
+		},
+	}
+
+	if hasUnresolvableLocalRef(rawResolvable) {
+		t.Error("expected resolvable ref for existing nested path properties/name")
+	}
+}
+
+// TestLocalRefTargetExists_ValidNestedArrayIndex verifies that a reference to
+// a nested array element (e.g. allOf/0) is resolvable when the index exists.
+func TestLocalRefTargetExists_ValidNestedArrayIndex(t *testing.T) {
+	raw := map[string]any{
+		"components": map[string]any{
+			"schemas": map[string]any{
+				"User": map[string]any{
+					"type": "object",
+					"allOf": []any{
+						map[string]any{
+							"type": "object",
+						},
+					},
+				},
+				"MySchema": map[string]any{
+					"$ref": "#/components/schemas/User/allOf/0",
+				},
+			},
+		},
+	}
+
+	if hasUnresolvableLocalRef(raw) {
+		t.Error("expected resolvable ref for existing allOf/0")
+	}
+}
+
+// TestLocalRefTargetExists_MissingNestedArrayIndex verifies that a reference
+// to an out-of-range array index (e.g. allOf/5) is unresolvable.
+func TestLocalRefTargetExists_MissingNestedArrayIndex(t *testing.T) {
+	raw := map[string]any{
+		"components": map[string]any{
+			"schemas": map[string]any{
+				"User": map[string]any{
+					"type": "object",
+					"allOf": []any{
+						map[string]any{
+							"type": "object",
+						},
+					},
+				},
+				"MySchema": map[string]any{
+					"$ref": "#/components/schemas/User/allOf/5",
+				},
+			},
+		},
+	}
+
+	if !hasUnresolvableLocalRef(raw) {
+		t.Error("expected unresolvable ref for missing allOf/5")
+	}
+}
+
+// TestLocalRefTargetExists_InvalidArrayIndex verifies that non-numeric and
+// out-of-range array indices are unresolvable.
+func TestLocalRefTargetExists_InvalidArrayIndex(t *testing.T) {
+	raw := map[string]any{
+		"components": map[string]any{
+			"schemas": map[string]any{
+				"User": map[string]any{
+					"type": "object",
+					"allOf": []any{
+						map[string]any{"type": "object"},
+					},
+				},
+				"MySchema": map[string]any{
+					"$ref": "#/components/schemas/User/allOf/abc",
+				},
+			},
+		},
+	}
+
+	if !hasUnresolvableLocalRef(raw) {
+		t.Error("expected unresolvable ref for non-numeric array index allOf/abc")
+	}
+
+	raw2 := map[string]any{
+		"components": map[string]any{
+			"schemas": map[string]any{
+				"User": map[string]any{
+					"type": "object",
+					"allOf": []any{
+						map[string]any{"type": "object"},
+					},
+				},
+				"MySchema": map[string]any{
+					"$ref": "#/components/schemas/User/allOf/-1",
+				},
+			},
+		},
+	}
+
+	if !hasUnresolvableLocalRef(raw2) {
+		t.Error("expected unresolvable ref for negative array index allOf/-1")
+	}
+}
+
+// TestLocalRefTargetExists_EscapedKeys verifies JSON Pointer escape sequences
+// (~1 → /, ~0 → ~) are decoded for map key lookup.
+func TestLocalRefTargetExists_EscapedKeys(t *testing.T) {
+	// Property key containing "/" (JSON Pointer: ~1).
+	rawSlash := map[string]any{
+		"components": map[string]any{
+			"schemas": map[string]any{
+				"A": map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"a/b": map[string]any{"type": "string"},
+					},
+				},
+				"MySchema": map[string]any{
+					"$ref": "#/components/schemas/A/properties/a~1b",
+				},
+			},
+		},
+	}
+
+	if hasUnresolvableLocalRef(rawSlash) {
+		t.Error("expected resolvable ref for escaped key a~1b (key a/b)")
+	}
+
+	// Property key containing "~" (JSON Pointer: ~0).
+	rawTilde := map[string]any{
+		"components": map[string]any{
+			"schemas": map[string]any{
+				"A": map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"a~b": map[string]any{"type": "string"},
+					},
+				},
+				"MySchema": map[string]any{
+					"$ref": "#/components/schemas/A/properties/a~0b",
+				},
+			},
+		},
+	}
+
+	if hasUnresolvableLocalRef(rawTilde) {
+		t.Error("expected resolvable ref for escaped key a~0b (key a~b)")
+	}
+}
+
+// TestAuditRule49_MissingNestedPointerTargetIntegration verifies that a
+// missing nested JSON Pointer target is classified as Rule 49 (broken ref)
+// while a valid nested target is not, and an unrelated OpenAPI decoding error
+// remains Rule 12.
+func TestAuditRule49_MissingNestedPointerTargetIntegration(t *testing.T) {
+	dir := t.TempDir()
+
+	// Valid nested pointer: User/properties/name exists → no Rule 49.
+	validPath := filepath.Join(dir, "valid-nested.yml")
+	if err := os.WriteFile(validPath, []byte(minAPI(`
+    User:
+      type: object
+      properties:
+        name:
+          type: string
+    MySchema:
+      $ref: "#/components/schemas/User/properties/name"
+`)), 0o644); err != nil {
+		t.Fatalf("write %s: %v", validPath, err)
+	}
+	doc, err, isRefErr := loadSpecWithRefCheck(validPath)
+	if err != nil {
+		t.Fatalf("valid nested pointer should load: %v", err)
+	}
+	if doc == nil || isRefErr {
+		t.Errorf("valid nested pointer should not be Rule 49, got doc=%v isRefErr=%v", doc != nil, isRefErr)
+	}
+
+	// Missing nested pointer: User/properties/nonexistent does not exist → Rule 49.
+	missingPath := filepath.Join(dir, "missing-nested.yml")
+	if err := os.WriteFile(missingPath, []byte(minAPI(`
+    User:
+      type: object
+      properties:
+        name:
+          type: string
+    MySchema:
+      $ref: "#/components/schemas/User/properties/nonexistent"
+`)), 0o644); err != nil {
+		t.Fatalf("write %s: %v", missingPath, err)
+	}
+	_, err, isRefErr = loadSpecWithRefCheck(missingPath)
+	if err == nil {
+		t.Fatal("missing nested pointer should fail to load")
+	}
+	if !isRefErr {
+		t.Errorf("missing nested pointer should be Rule 49, got isRefErr=false")
+	}
+
+	// Unrelated OpenAPI decoding error (openapi version is a number) → Rule 12.
+	decodeErrorPath := filepath.Join(dir, "decode-error.yml")
+	if err := os.WriteFile(decodeErrorPath, []byte("openapi: 123\ninfo:\n  title: Test\n  version: \"1.0.0\"\npaths: {}\ncomponents:\n  schemas:\n    MySchema:\n      $ref: \"#/components/schemas/User/properties/nonexistent\"\n"), 0o644); err != nil {
+		t.Fatalf("write %s: %v", decodeErrorPath, err)
+	}
+	_, err, isRefErr = loadSpecWithRefCheck(decodeErrorPath)
+	if err == nil {
+		t.Fatal("typed decode failure should fail to load")
+	}
+	if isRefErr {
+		t.Errorf("typed decode failure should be Rule 12, got isRefErr=true")
 	}
 }

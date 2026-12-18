@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -162,10 +163,9 @@ func loadSpecWithRefCheck(filePath string) (*openapi3.T, error, bool) {
 }
 
 // hasUnresolvableLocalRef scans the raw YAML document for local $ref values
-// (#/components/schemas/...) whose target component does not exist in
-// components.schemas. Returns true if any unresolvable local ref is found,
-// which is evidence that a load failure is due to a broken $ref (Rule 49)
-// rather than another error (Rule 12).
+// (#/components/schemas/...) whose target component or nested subschema path
+// does not exist in components.schemas. Evidence of an unresolvable local ref
+// classifies a load failure as Rule 49 (broken $ref) rather than Rule 12.
 func hasUnresolvableLocalRef(rawDoc map[string]any) bool {
 	var refs []string
 	var visit func(any)
@@ -187,25 +187,66 @@ func hasUnresolvableLocalRef(rawDoc map[string]any) bool {
 	visit(rawDoc)
 
 	components, _ := rawDoc["components"].(map[string]any)
-	schemas := make(map[string]bool)
+	schemas := make(map[string]any)
 	if components != nil {
 		if s, ok := components["schemas"].(map[string]any); ok {
-			for name := range s {
-				// Escape to match refTargetFromRefString's normalized output.
-				schemas[escapeJSONPointer(name)] = true
-			}
+			schemas = s
 		}
 	}
 
 	for _, ref := range refs {
 		if target, isLocal := refTargetFromRefString(ref); isLocal {
-			parts := strings.SplitN(target, "/", 2)
-			if len(parts) > 0 && parts[0] != "" && !schemas[parts[0]] {
+			if !localRefTargetExists(schemas, target) {
 				return true
 			}
 		}
 	}
 	return false
+}
+
+// localRefTargetExists navigates components.schemas through the full JSON
+// Pointer target path and reports whether every segment exists. It supports
+// nested object keys and array indices (e.g. allOf/0). JSON Pointer escape
+// sequences (~0 → ~, ~1 → /) are decoded once per segment; raw YAML map keys
+// are looked up using the decoded key without re-escaping.
+func localRefTargetExists(schemas map[string]any, target string) bool {
+	parts := strings.Split(target, "/")
+	if len(parts) == 0 || parts[0] == "" {
+		return false
+	}
+
+	// First segment: component name. Raw YAML map keys are unescaped, so
+	// look up using the decoded key.
+	compName := unescapeJSONPointer(parts[0])
+	comp, ok := schemas[compName]
+	if !ok {
+		return false
+	}
+
+	current := comp
+	for i := 1; i < len(parts); i++ {
+		seg := unescapeJSONPointer(parts[i])
+
+		// Array index navigation (e.g. allOf/0, oneOf/1, anyOf/0).
+		if arr, ok := current.([]any); ok {
+			idx, err := strconv.Atoi(seg)
+			if err != nil || idx < 0 || idx >= len(arr) {
+				return false
+			}
+			current = arr[idx]
+			continue
+		}
+
+		subMap, ok := current.(map[string]any)
+		if !ok {
+			return false
+		}
+		current, ok = subMap[seg]
+		if !ok {
+			return false
+		}
+	}
+	return true
 }
 
 func externalOpenAPIDocHasDecodeFailure(filePath string, raw map[string]any, visited map[string]bool, allowSchemaTypeArray bool) bool {
