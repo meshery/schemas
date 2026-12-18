@@ -79,6 +79,19 @@ func TestDefaultTypeViolationsAcceptsMatchingDefaults(t *testing.T) {
 	}
 }
 
+func TestDefaultSchemaViolationsReportsPatternMismatch(t *testing.T) {
+	doc := loadDefaultsFixture(t, map[string]string{
+		"Bad": `{type: string, pattern: "^[a-z]+$", default: "Bad Value"}`,
+	})
+	got := defaultSchemaViolations(doc, "fx")
+	if len(got) == 0 {
+		t.Fatal("default violating its schema pattern was not reported")
+	}
+	if !strings.Contains(got[0], "fx Bad: default violates schema:") {
+		t.Errorf("violation = %q, want schema violation for fx Bad", got[0])
+	}
+}
+
 func TestDefaultTypeViolationsRejectsFractionalIntegerDefault(t *testing.T) {
 	doc := loadDefaultsFixture(t, map[string]string{"Count": `{type: integer, default: 1.5}`})
 	want := []string{"fx Count: default is number, schema type is integer"}
