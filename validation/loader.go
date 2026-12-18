@@ -204,7 +204,15 @@ func isValidOpenAPIParse(data []byte) bool {
 			}
 			for method, methodVal := range pathMap {
 				switch method {
-				case "parameters", "summary", "description", "$ref", "servers":
+				case "$ref", "summary", "description":
+					if _, isStr := methodVal.(string); !isStr {
+						return false
+					}
+					continue
+				case "servers", "parameters":
+					if _, isArray := methodVal.([]any); !isArray {
+						return false
+					}
 					continue
 				}
 				if strings.HasPrefix(method, "x-") {

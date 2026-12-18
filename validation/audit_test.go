@@ -1343,6 +1343,41 @@ func TestLoadSpecWithRefCheck(t *testing.T) {
 		t.Error("expected isRefErr=true for broken $ref")
 	}
 
+	pathItemCases := map[string]string{
+		"$ref":        "$ref: 123",
+		"summary":     "summary: [invalid]",
+		"description": "description: 123",
+		"servers":     "servers: invalid",
+		"parameters":  "parameters: invalid",
+	}
+	for name, metadata := range pathItemCases {
+		t.Run("path-item-"+name, func(t *testing.T) {
+			pathItemPath := filepath.Join(dir, "path-item-"+name+".yml")
+			content := fmt.Sprintf(`openapi: "3.0.0"
+info:
+  title: Test
+  version: "1.0.0"
+paths:
+  /items:
+    %s
+components:
+  schemas:
+    MySchema:
+      $ref: "#/components/schemas/Nonexistent"
+`, metadata)
+			if err := os.WriteFile(pathItemPath, []byte(content), 0o644); err != nil {
+				t.Fatalf("write %s: %v", pathItemPath, err)
+			}
+			_, err, isRefErr := loadSpecWithRefCheck(pathItemPath)
+			if err == nil {
+				t.Fatal("expected load error for invalid path-item metadata")
+			}
+			if isRefErr {
+				t.Errorf("expected isRefErr=false for invalid path-item %s; got Rule 49 classification", name)
+			}
+		})
+	}
+
 	// Malformed YAML: loads fail with isRefErr=false.
 	malformedPath := filepath.Join(dir, "malformed.yml")
 	if err := os.WriteFile(malformedPath, []byte("openapi: [invalid\n"), 0o644); err != nil {
