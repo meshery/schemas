@@ -363,6 +363,7 @@ func TestRule52_RefTargetFromRefString(t *testing.T) {
 	}{
 		{"#/components/schemas/Foo", "Foo", true},
 		{"#/components/schemas/Foo/properties/bar", "Foo/properties/bar", true},
+		{"#/components/schemas/Foo~1Bar/$defs/B~1C", "Foo~1Bar/$defs/B~1C", true},
 		{"#/components/schemas/", "", false},
 		{"#/components/responses/foo", "", false},
 		{"#/components/parameters/foo", "", false},
@@ -379,6 +380,88 @@ func TestRule52_RefTargetFromRefString(t *testing.T) {
 		if ok && got != tc.want {
 			t.Errorf("refTargetFromRefString(%q): got %q, want %q", tc.ref, got, tc.want)
 		}
+	}
+}
+
+func TestRule52_EncodedPointerSegmentsPreserveCycles(t *testing.T) {
+	tests := []struct {
+		name   string
+		schema map[string]any
+	}{
+		{
+			name: "component name",
+			schema: map[string]any{
+				"A/B":   map[string]any{"$ref": "#/components/schemas/Other"},
+				"Other": map[string]any{"$ref": "#/components/schemas/A~1B"},
+			},
+		},
+		{
+			name: "property name",
+			schema: map[string]any{
+				"A": map[string]any{
+					"properties": map[string]any{
+						"B/C": map[string]any{"$ref": "#/components/schemas/A/properties/D"},
+						"D":   map[string]any{"$ref": "#/components/schemas/A/properties/B~1C"},
+					},
+				},
+			},
+		},
+		{
+			name: "pattern property name",
+			schema: map[string]any{
+				"A": map[string]any{
+					"patternProperties": map[string]any{
+						"B/C": map[string]any{"$ref": "#/components/schemas/A/patternProperties/D"},
+						"D":   map[string]any{"$ref": "#/components/schemas/A/patternProperties/B~1C"},
+					},
+				},
+			},
+		},
+		{
+			name: "dependent schema name",
+			schema: map[string]any{
+				"A": map[string]any{
+					"dependentSchemas": map[string]any{
+						"B/C": map[string]any{"$ref": "#/components/schemas/A/dependentSchemas/D"},
+						"D":   map[string]any{"$ref": "#/components/schemas/A/dependentSchemas/B~1C"},
+					},
+				},
+			},
+		},
+		{
+			name: "definition name",
+			schema: map[string]any{
+				"A": map[string]any{
+					"$defs": map[string]any{
+						"B/C": map[string]any{"$ref": "#/components/schemas/A/$defs/D"},
+						"D":   map[string]any{"$ref": "#/components/schemas/A/$defs/B~1C"},
+					},
+				},
+			},
+		},
+		{
+			name: "array index",
+			schema: map[string]any{
+				"A": map[string]any{
+					"anyOf": []any{
+						map[string]any{"$ref": "#/components/schemas/A/anyOf/1"},
+						map[string]any{"$ref": "#/components/schemas/A/anyOf/0"},
+					},
+				},
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			raw := map[string]any{
+				"components": map[string]any{"schemas": tc.schema},
+			}
+			violations := checkRule52("api.yml", raw, nil, AuditOptions{Strict: true})
+			if len(violations) == 0 {
+				t.Fatalf("expected encoded mutual references to form a cycle")
+			}
+		})
 	}
 }
 

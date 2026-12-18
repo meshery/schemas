@@ -262,13 +262,21 @@ func checkRule52(filePath string, rawDoc map[string]any, _ *openapi3.T, opts Aud
 		}
 		violations = append(violations, Violation{
 			File:       filePath,
-			Message:    fmt.Sprintf("Circular $ref detected: %s", strings.Join(cycle, " -> ")),
+			Message:    fmt.Sprintf("Circular $ref detected: %s", formatSchemaPathCycle(cycle)),
 			Severity:   severity,
 			RuleNumber: 52,
 		})
 	}
 
 	return violations
+}
+
+func formatSchemaPathCycle(cycle []string) string {
+	paths := make([]string, len(cycle))
+	for i, path := range cycle {
+		paths[i] = unescapeJSONPointer(path)
+	}
+	return strings.Join(paths, " -> ")
 }
 
 // extractComponentSchemaRefs walks the raw YAML document and builds a graph
@@ -303,7 +311,7 @@ func extractComponentSchemaRefs(rawDoc map[string]any) map[string][]string {
 					continue
 				}
 				// Walk a child schema and collect its references.
-				_ = walkSchemaSubtree(compMap, compName, refs)
+				_ = walkSchemaSubtree(compMap, escapeJSONPointer(compName), refs)
 			}
 		}
 	}
@@ -339,8 +347,7 @@ func addEdge(refs map[string]map[string]bool, source, target string) {
 // reaches all targets nested within it.
 //
 // The returned slice lists the local ref targets found in this subtree.
-// JSON Pointer escape sequences (~0 → ~, ~1 → /) are decoded per RFC 6901 so
-// a YAML key "A/B" matches a ref "A~1B".
+// Graph paths use canonical JSON Pointer escaping so YAML keys match refs.
 func walkSchemaSubtree(schemaMap map[string]any, path string, refs map[string]map[string]bool) []string {
 	if schemaMap == nil {
 		return nil
@@ -373,7 +380,7 @@ func walkSchemaSubtree(schemaMap map[string]any, path string, refs map[string]ma
 	if props, _ := schemaMap["properties"].(map[string]any); props != nil {
 		for propName, propVal := range props {
 			if propMap, ok := propVal.(map[string]any); ok {
-				collectSubtree("properties/"+propName, propMap)
+				collectSubtree("properties/"+escapeJSONPointer(propName), propMap)
 			}
 		}
 	}
@@ -388,7 +395,7 @@ func walkSchemaSubtree(schemaMap map[string]any, path string, refs map[string]ma
 		if arr, _ := schemaMap[key].([]any); arr != nil {
 			for i, item := range arr {
 				if itemMap, ok := item.(map[string]any); ok {
-					collectSubtree(fmt.Sprintf("%s[%d]", key, i), itemMap)
+					collectSubtree(fmt.Sprintf("%s/%d", key, i), itemMap)
 				}
 			}
 		}
@@ -420,7 +427,7 @@ func walkSchemaSubtree(schemaMap map[string]any, path string, refs map[string]ma
 	if pp, _ := schemaMap["patternProperties"].(map[string]any); pp != nil {
 		for ppName, ppVal := range pp {
 			if ppMap, ok := ppVal.(map[string]any); ok {
-				collectSubtree("patternProperties/"+ppName, ppMap)
+				collectSubtree("patternProperties/"+escapeJSONPointer(ppName), ppMap)
 			}
 		}
 	}
@@ -429,7 +436,7 @@ func walkSchemaSubtree(schemaMap map[string]any, path string, refs map[string]ma
 	if ds, _ := schemaMap["dependentSchemas"].(map[string]any); ds != nil {
 		for dsName, dsVal := range ds {
 			if dsMap, ok := dsVal.(map[string]any); ok {
-				collectSubtree("dependentSchemas/"+dsName, dsMap)
+				collectSubtree("dependentSchemas/"+escapeJSONPointer(dsName), dsMap)
 			}
 		}
 	}
@@ -464,8 +471,7 @@ func walkSchemaSubtree(schemaMap map[string]any, path string, refs map[string]ma
 //   - ./external.yaml#/components/schemas/Foo -> "", false (external)
 //   - #/components/responses/foo        -> "", false (not a schema ref)
 //
-// JSON Pointer escape sequences (~0 → ~, ~1 → /) are decoded per RFC 6901 so a
-// YAML key "A/B" matches a ref "A~1B".
+// JSON Pointer segments are normalized to canonical escaping for graph paths.
 func refTargetFromRefString(ref string) (string, bool) {
 	if !strings.HasPrefix(ref, "#/components/schemas/") {
 		return "", false
@@ -478,16 +484,16 @@ func refTargetFromRefString(ref string) (string, bool) {
 	if len(parts) == 0 {
 		return "", false
 	}
-	// Decode every JSON Pointer segment; the first is the component name, the
-	// remainder is the subschema pointer path.
-	decoded := make([]string, len(parts))
+	// Normalize every JSON Pointer segment; the first is the component name,
+	// the remainder is the subschema pointer path.
+	normalized := make([]string, len(parts))
 	for i, p := range parts {
-		decoded[i] = unescapeJSONPointer(p)
+		normalized[i] = escapeJSONPointer(unescapeJSONPointer(p))
 	}
-	if decoded[0] == "" {
+	if normalized[0] == "" {
 		return "", false
 	}
-	return strings.Join(decoded, "/"), true
+	return strings.Join(normalized, "/"), true
 }
 
 // unescapeJSONPointer decodes JSON Pointer escape sequences per RFC 6901:
