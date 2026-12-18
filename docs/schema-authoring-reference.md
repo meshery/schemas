@@ -377,7 +377,7 @@ Rule 51 checks each parameter definition once per file. Inline parameters are ch
 
 Every `$ref` must resolve to an existing target. Rule 49 rejects broken local or external `$ref` targets as a blocking load failure, while malformed YAML and typed OpenAPI decoding errors remain Rule 12.
 
-Rule 52 reports multi-node circular `$ref` chains between component schemas. Circular references are valid for recursive data structures, so the rule is advisory by default and blocks strict validation. Direct schema self-references are intentionally accepted.
+Rule 52 reports multi-node circular `$ref` chains among local component schemas; it does not follow external schema references. Circular references are valid for recursive data structures, so the rule is advisory by default and blocks strict validation. Direct schema self-references are intentionally accepted.
 
 ```yaml
 paths:

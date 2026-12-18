@@ -378,9 +378,7 @@ func walkSchemaSubtree(schemaMap map[string]any, path string, refs map[string]ma
 			return
 		}
 		subPath := path + "/" + key
-		for _, t := range walkSchemaSubtree(sub, subPath, refs, refSiblings) {
-			targets = append(targets, t)
-		}
+		targets = append(targets, walkSchemaSubtree(sub, subPath, refs, refSiblings)...)
 	}
 
 	// Properties map.

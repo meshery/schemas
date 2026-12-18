@@ -938,9 +938,9 @@ The `validation/` Go package (invoked via `go run ./cmd/validate-schemas`) enfor
 | Full debt report | `make audit-schemas-debt-full` | Exit 0 | Visible | Visible | Visible |
 | Strict CI gate | `make validate-schemas-strict` | Exit 1 | Error | Error | Error |
 
-- **Blocking** (Rules 1-2, 5, 11-22, 27, 49): Always enforced for active constructs. Break code generation or violate structural contracts. Rule 49 rejects broken `$ref` targets. Deprecated constructs are audited with a narrower blocking-only rule set; see the [schema review checklist](docs/schema-review-checklist.md) for its scope.
+- **Blocking** (Rules 1-2, 5, 11-22, 27, 49): Always enforced for active constructs. Break code generation or violate structural contracts. For reference checks, see [Reference Integrity](docs/schema-authoring-reference.md#reference-integrity). Deprecated constructs are audited with a narrower blocking-only rule set; see the [schema review checklist](docs/schema-review-checklist.md) for its scope.
 - **Style** (Rules 3-4, 6-10): Naming conventions. Silent by default; visible with `--style-debt`; blocking with `--strict-consistency`.
-- **Design** (Rules 23-26, 30-31, 52): API design patterns. Visible as advisories in `--warn` mode; `--warn-fail` fails on any advisory not covered by the baseline. Rule 52 reports multi-node circular `$ref` chains; direct self-references remain valid.
+- **Design** (Rules 23-26, 30-31, 52): API design patterns. Visible as advisories in `--warn` mode; `--warn-fail` fails on any advisory not covered by the baseline. For Rule 52 details, see [Reference Integrity](docs/schema-authoring-reference.md#reference-integrity).
 - **Contract** (Rules 28-29): Published API contract checks (response codes, duplicate schemas). Visible as advisories in `--warn` mode; `--warn-fail` fails on any advisory not covered by the baseline.
 
 Run unit tests for the validation logic:
