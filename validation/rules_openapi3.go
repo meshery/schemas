@@ -354,17 +354,15 @@ func walkSchemaSubtree(schemaMap map[string]any, path string, refs map[string]ma
 		return nil
 	}
 
-	// A $ref subschema discards its siblings under kin-openapi; record the edge
-	// and do not recurse.
+	var targets []string
+
+	// Record $ref even when sibling schema keywords are present.
 	if refStr, _ := schemaMap["$ref"].(string); refStr != "" {
 		if target, isLocal := refTargetFromRefString(refStr); isLocal {
 			addEdge(refs, path, target)
-			return []string{target}
+			targets = append(targets, target)
 		}
-		return nil
 	}
-
-	var targets []string
 
 	// collectSubtree walks a named subschema and merges its targets into targets.
 	collectSubtree := func(key string, sub map[string]any) {

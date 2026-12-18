@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"os"
-	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"gopkg.in/yaml.v3"
@@ -146,22 +145,6 @@ func loadSpecWithRefCheck(filePath string) (*openapi3.T, error, bool) {
 // mirrors kin-openapi's unmarshal (marsh.go): json.Unmarshal first, then
 // a YAML decode into *openapi3.T. If both fail, the document cannot be
 // typed-decoded regardless of whether its $ref targets exist.
-//
-// yaml.v3 silently coerces some scalar types (e.g. int → string for struct
-// fields), so before the lenient typed decode we inspect the raw YAML map for
-// critical field type mismatches that kin-openapi's strict decoder would
-// reject. Without these checks a document like `info.version: 123` or
-// `get: invalid` would be coerced into a structurally valid document and then
-// misclassified as a broken $ref (Rule 49) instead of a typed OpenAPI decoding
-// failure (Rule 12).
-//
-// Critical scalar fields checked in the raw map:
-//   - openapi must be a string
-//   - info.title and info.version must be strings
-//   - every path operation value (get/post/put/...) must be a map (object),
-//     not a scalar such as `get: invalid`
-//
-// Any mismatch ⇒ typed decode failure ⇒ Rule 12, not Rule 49.
 func isValidOpenAPIParse(data []byte) bool {
 	doc := &openapi3.T{}
 	if err := json.Unmarshal(data, doc); err == nil {
@@ -173,65 +156,12 @@ func isValidOpenAPIParse(data []byte) bool {
 		return false
 	}
 
-	// openapi must be a string.
-	if openAPI, ok := raw["openapi"]; ok {
-		if _, isStr := openAPI.(string); !isStr {
-			return false
-		}
+	normalized, err := json.Marshal(raw)
+	if err != nil {
+		return false
 	}
-
-	// info must be a map with string title and version.
-	if info, ok := raw["info"].(map[string]any); ok {
-		if title, ok := info["title"]; ok {
-			if _, isStr := title.(string); !isStr {
-				return false
-			}
-		}
-		if version, ok := info["version"]; ok {
-			if _, isStr := version.(string); !isStr {
-				return false
-			}
-		}
-	}
-
-	// Every path operation must be a map (object), not a scalar. Catches
-	// malformed operations such as `get: invalid`.
-	if paths, ok := raw["paths"].(map[string]any); ok {
-		for _, pathVal := range paths {
-			pathMap, ok := pathVal.(map[string]any)
-			if !ok {
-				return false
-			}
-			for method, methodVal := range pathMap {
-				switch method {
-				case "$ref", "summary", "description":
-					if _, isStr := methodVal.(string); !isStr {
-						return false
-					}
-					continue
-				case "servers", "parameters":
-					if _, isArray := methodVal.([]any); !isArray {
-						return false
-					}
-					continue
-				}
-				if strings.HasPrefix(method, "x-") {
-					continue
-				}
-				if _, isMap := methodVal.(map[string]any); !isMap {
-					return false
-				}
-				_ = method
-			}
-		}
-	}
-
-	// Typed decode into *openapi3.T for full structural validation.
 	doc = &openapi3.T{}
-	if err := yaml.Unmarshal(data, doc); err == nil {
-		return true
-	}
-	return false
+	return json.Unmarshal(normalized, doc) == nil
 }
 
 // loadEntitySchema loads a standalone entity YAML file using yaml.v3.

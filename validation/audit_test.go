@@ -1655,6 +1655,35 @@ paths: {}
 		t.Error("expected invalid info type to fail typed decode check")
 	}
 
+	invalidOperationSummary := []byte(`openapi: "3.0.0"
+info:
+  title: Test
+  version: "1.0.0"
+paths:
+  /items:
+    get:
+      summary: 123
+`)
+	if isValidOpenAPIParse(invalidOperationSummary) {
+		t.Error("expected numeric operation summary to fail typed decode check")
+	}
+
+	invalidParameterDescription := []byte(`openapi: "3.0.0"
+info:
+  title: Test
+  version: "1.0.0"
+paths:
+  /items:
+    get:
+      parameters:
+        - name: id
+          in: query
+          description: 123
+`)
+	if isValidOpenAPIParse(invalidParameterDescription) {
+		t.Error("expected numeric parameter description to fail typed decode check")
+	}
+
 	// Malformed YAML.
 	if isValidOpenAPIParse([]byte("openapi: [invalid\n")) {
 		t.Error("expected malformed YAML to fail typed decode check")
