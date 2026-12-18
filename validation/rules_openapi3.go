@@ -288,7 +288,7 @@ func checkRule52(filePath string, rawDoc map[string]any, _ *openapi3.T, opts Aud
 //
 // Only components.schemas entries are graph nodes; other component kinds and
 // inline path/operation schemas are not cycle participants. External refs and
-// non-schema refs are ignored. $defs entries share their parent's path.
+// non-schema refs are ignored. $defs entries retain their named pointer paths.
 // Traversed nodes are visited in sorted order for deterministic diagnostics.
 func extractComponentSchemaRefs(rawDoc map[string]any) map[string][]string {
 	refs := make(map[string]map[string]bool) // dedup edges
@@ -434,12 +434,11 @@ func walkSchemaSubtree(schemaMap map[string]any, path string, refs map[string]ma
 		}
 	}
 
-	// $defs map (OpenAPI 3.1). Share the parent's path; $defs entries are not
-	// standalone nodes.
+	// $defs map (OpenAPI 3.1).
 	if defs, _ := schemaMap["$defs"].(map[string]any); defs != nil {
-		for _, defVal := range defs {
+		for defName, defVal := range defs {
 			if defMap, ok := defVal.(map[string]any); ok {
-				collectSubtree("", defMap)
+				collectSubtree("$defs/"+escapeJSONPointer(defName), defMap)
 			}
 		}
 	}
@@ -496,6 +495,12 @@ func refTargetFromRefString(ref string) (string, bool) {
 func unescapeJSONPointer(s string) string {
 	s = strings.ReplaceAll(s, "~1", "/")
 	s = strings.ReplaceAll(s, "~0", "~")
+	return s
+}
+
+func escapeJSONPointer(s string) string {
+	s = strings.ReplaceAll(s, "~", "~0")
+	s = strings.ReplaceAll(s, "/", "~1")
 	return s
 }
 

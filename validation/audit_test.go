@@ -1868,6 +1868,44 @@ components:
 	}
 }
 
+func TestRule52_CycleBetweenDefs(t *testing.T) {
+	root := t.TempDir()
+	apiPath := filepath.Join(root, "schemas", "constructs", "v1beta1", "defs-mutual-cycle", "api.yml")
+	if err := os.MkdirAll(filepath.Dir(apiPath), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	content := `openapi: "3.0.0"
+info:
+  title: Mutually Referencing Definitions
+  version: "1.0.0"
+paths: {}
+components:
+  schemas:
+    A:
+      type: object
+      $defs:
+        B:
+          $ref: "#/components/schemas/A/$defs/C"
+        C:
+          $ref: "#/components/schemas/A/$defs/B"
+`
+	if err := os.WriteFile(apiPath, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", apiPath, err)
+	}
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	relPath := relativeToRoot(apiPath, root)
+	for _, v := range result.Advisory {
+		if v.File == relPath && v.RuleNumber == 52 {
+			if !strings.Contains(v.Message, "A/$defs/B") || !strings.Contains(v.Message, "A/$defs/C") {
+				t.Errorf("cycle should identify both definitions: %q", v.Message)
+			}
+			return
+		}
+	}
+	t.Errorf("expected advisory Rule 52 for mutually referencing $defs, got: %+v", result.Advisory)
+}
+
 // TestRule52_JSONPointerEscaping verifies JSON Pointer escape sequences
 // (~0 → ~, ~1 → /) are decoded in component names.
 func TestRule52_JSONPointerEscaping(t *testing.T) {
