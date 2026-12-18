@@ -304,6 +304,7 @@ func TestRule52_ExtractComponentSchemaRefs(t *testing.T) {
 
 func TestRule52_ExtractComponentSchemaRefsIncludesRefSiblings(t *testing.T) {
 	raw := map[string]any{
+		"openapi": "3.1.0",
 		"components": map[string]any{
 			"schemas": map[string]any{
 				"A": map[string]any{
@@ -335,6 +336,43 @@ func TestRule52_ExtractComponentSchemaRefsIncludesRefSiblings(t *testing.T) {
 	}
 	if cycles := findCycles(refs); len(cycles) == 0 {
 		t.Error("expected $ref sibling cycle A -> C -> A")
+	}
+}
+
+func TestRule52_ExtractComponentSchemaRefsIgnoresRefSiblingsInOpenAPI30(t *testing.T) {
+	raw := map[string]any{
+		"openapi": "3.0.3",
+		"components": map[string]any{
+			"schemas": map[string]any{
+				"A": map[string]any{
+					"properties": map[string]any{
+						"x": map[string]any{
+							"$ref": "#/components/schemas/B",
+							"allOf": []any{
+								map[string]any{"$ref": "#/components/schemas/C"},
+							},
+						},
+					},
+				},
+				"B": map[string]any{"type": "object"},
+				"C": map[string]any{
+					"properties": map[string]any{
+						"back": map[string]any{"$ref": "#/components/schemas/A"},
+					},
+				},
+			},
+		},
+	}
+
+	refs := extractComponentSchemaRefs(raw)
+	if !hasEdge(refs, "A", "B") {
+		t.Error("expected effective $ref edge A -> B")
+	}
+	if hasEdge(refs, "A", "C") {
+		t.Error("unexpected edge through ignored OpenAPI 3.0 $ref sibling")
+	}
+	if cycles := findCycles(refs); len(cycles) != 0 {
+		t.Errorf("expected no cycle through ignored $ref sibling, got %v", cycles)
 	}
 }
 

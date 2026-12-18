@@ -306,13 +306,14 @@ func extractComponentSchemaRefs(rawDoc map[string]any) map[string][]string {
 	if components != nil {
 		schemas, _ := components["schemas"].(map[string]any)
 		if schemas != nil {
+			refSiblings := supportsOpenAPI31RefSiblings(rawDoc)
 			for compName, compVal := range schemas {
 				compMap, ok := compVal.(map[string]any)
 				if !ok || compMap == nil {
 					continue
 				}
 				// Walk a child schema and collect its references.
-				_ = walkSchemaSubtree(compMap, escapeJSONPointer(compName), refs)
+				_ = walkSchemaSubtree(compMap, escapeJSONPointer(compName), refs, refSiblings)
 			}
 		}
 	}
@@ -329,6 +330,11 @@ func extractComponentSchemaRefs(rawDoc map[string]any) map[string][]string {
 		result[src] = sorted
 	}
 	return result
+}
+
+func supportsOpenAPI31RefSiblings(rawDoc map[string]any) bool {
+	version, _ := rawDoc["openapi"].(string)
+	return strings.HasPrefix(version, "3.1.")
 }
 
 // addEdge records a ref edge from source to target, deduplicating.
@@ -349,18 +355,20 @@ func addEdge(refs map[string]map[string]bool, source, target string) {
 //
 // The returned slice lists the local ref targets found in this subtree.
 // Graph paths use canonical JSON Pointer escaping so YAML keys match refs.
-func walkSchemaSubtree(schemaMap map[string]any, path string, refs map[string]map[string]bool) []string {
+func walkSchemaSubtree(schemaMap map[string]any, path string, refs map[string]map[string]bool, refSiblings bool) []string {
 	if schemaMap == nil {
 		return nil
 	}
 
 	var targets []string
 
-	// Record $ref even when sibling schema keywords are present.
 	if refStr, _ := schemaMap["$ref"].(string); refStr != "" {
 		if target, isLocal := refTargetFromRefString(refStr); isLocal {
 			addEdge(refs, path, target)
 			targets = append(targets, target)
+		}
+		if !refSiblings {
+			return targets
 		}
 	}
 
@@ -370,7 +378,7 @@ func walkSchemaSubtree(schemaMap map[string]any, path string, refs map[string]ma
 			return
 		}
 		subPath := path + "/" + key
-		for _, t := range walkSchemaSubtree(sub, subPath, refs) {
+		for _, t := range walkSchemaSubtree(sub, subPath, refs, refSiblings) {
 			targets = append(targets, t)
 		}
 	}

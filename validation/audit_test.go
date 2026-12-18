@@ -1343,6 +1343,32 @@ func TestLoadSpecWithRefCheck(t *testing.T) {
 		t.Error("expected isRefErr=true for broken $ref")
 	}
 
+	validMetadataPath := filepath.Join(dir, "valid-path-item-metadata.yml")
+	validMetadata := `openapi: "3.0.0"
+info:
+  title: Test
+  version: "1.0.0"
+paths:
+  /items:
+    $ref: "#/components/pathItems/Items"
+    summary: Item operations
+    description: Operations for items
+    servers:
+      - url: https://example.com
+    x-custom: true
+components:
+  schemas:
+    MySchema:
+      $ref: "#/components/schemas/Nonexistent"
+`
+	if err := os.WriteFile(validMetadataPath, []byte(validMetadata), 0o644); err != nil {
+		t.Fatalf("write %s: %v", validMetadataPath, err)
+	}
+	_, err, isRefErr = loadSpecWithRefCheck(validMetadataPath)
+	if err == nil || !isRefErr {
+		t.Errorf("valid path-item metadata with a broken component ref should classify as Rule 49, got err=%v isRefErr=%v", err, isRefErr)
+	}
+
 	pathItemCases := map[string]string{
 		"$ref":        "$ref: 123",
 		"summary":     "summary: [invalid]",
@@ -1423,6 +1449,77 @@ components:
 	}
 	if isRefErr {
 		t.Error("expected isRefErr=false for typed OpenAPI decode failure; got Rule 49 classification")
+	}
+
+	for name, invalidField := range map[string]string{
+		"operation summary": `get:
+      summary: 123`,
+		"parameter description": `get:
+      parameters:
+        - name: id
+          in: query
+          description: 123`,
+	} {
+		t.Run("typed-"+name, func(t *testing.T) {
+			path := filepath.Join(dir, "typed-"+strings.ReplaceAll(name, " ", "-")+".yml")
+			content := fmt.Sprintf(`openapi: "3.0.0"
+info:
+  title: Test
+  version: "1.0.0"
+paths:
+  /items:
+    %s
+components:
+  schemas:
+    MySchema:
+      $ref: "#/components/schemas/Nonexistent"
+`, invalidField)
+			if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+				t.Fatalf("write %s: %v", path, err)
+			}
+			_, err, isRefErr := loadSpecWithRefCheck(path)
+			if err == nil || isRefErr {
+				t.Errorf("invalid %s should classify as Rule 12, got err=%v isRefErr=%v", name, err, isRefErr)
+			}
+		})
+	}
+}
+
+func TestLoadSpecWithRefCheck_ExternalTypedDecodeFailure(t *testing.T) {
+	dir := t.TempDir()
+	rootPath := filepath.Join(dir, "root.yml")
+	root := minAPI(`
+    MySchema:
+      $ref: "./external.yml#/components/schemas/Foo"
+`)
+	if err := os.WriteFile(rootPath, []byte(root), 0o644); err != nil {
+		t.Fatalf("write %s: %v", rootPath, err)
+	}
+
+	externalPath := filepath.Join(dir, "external.yml")
+	external := `openapi: "3.0.0"
+info:
+  title: External
+  version: "1.0.0"
+paths:
+  /items:
+    get:
+      summary: [invalid]
+components:
+  schemas:
+    Foo:
+      type: object
+`
+	if err := os.WriteFile(externalPath, []byte(external), 0o644); err != nil {
+		t.Fatalf("write %s: %v", externalPath, err)
+	}
+
+	_, err, isRefErr := loadSpecWithRefCheck(rootPath)
+	if err == nil {
+		t.Fatal("expected external typed decode failure")
+	}
+	if isRefErr {
+		t.Fatal("expected external typed decode failure to classify as Rule 12, not Rule 49")
 	}
 }
 

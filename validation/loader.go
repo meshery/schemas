@@ -3,7 +3,10 @@ package validation
 import (
 	"context"
 	"encoding/json"
+	"net/url"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"gopkg.in/yaml.v3"
@@ -135,9 +138,74 @@ func loadSpecWithRefCheck(filePath string) (*openapi3.T, error, bool) {
 		return nil, err, false
 	}
 
-	// The file exists, parses as valid YAML, and kin-openapi can decode its
-	// structure, so the failure must be in $ref resolution ⇒ Rule 49.
+	if externalOpenAPIDocHasDecodeFailure(filePath, raw, map[string]bool{filepath.Clean(filePath): true}) {
+		return nil, err, false
+	}
+
 	return nil, err, true
+}
+
+func externalOpenAPIDocHasDecodeFailure(filePath string, raw map[string]any, visited map[string]bool) bool {
+	for _, ref := range externalRefStrings(raw) {
+		refURL, err := url.Parse(ref)
+		if err != nil || refURL.Scheme != "" || refURL.Path == "" {
+			continue
+		}
+
+		targetPath := filepath.FromSlash(refURL.Path)
+		if !filepath.IsAbs(targetPath) {
+			targetPath = filepath.Join(filepath.Dir(filePath), targetPath)
+		}
+		targetPath = filepath.Clean(targetPath)
+		if visited[targetPath] {
+			continue
+		}
+		visited[targetPath] = true
+
+		data, err := os.ReadFile(targetPath)
+		if err != nil {
+			continue
+		}
+		var target map[string]any
+		if err := yaml.Unmarshal(data, &target); err != nil {
+			return true
+		}
+		if _, isOpenAPIDoc := target["openapi"]; isOpenAPIDoc && !isValidOpenAPIParse(data) {
+			return true
+		}
+		if externalOpenAPIDocHasDecodeFailure(targetPath, target, visited) {
+			return true
+		}
+	}
+	return false
+}
+
+func externalRefStrings(value any) []string {
+	var refs []string
+	var visit func(any)
+	visit = func(value any) {
+		switch node := value.(type) {
+		case map[string]any:
+			for key, child := range node {
+				if key == "$ref" {
+					if ref, ok := child.(string); ok {
+						refs = append(refs, ref)
+					}
+					continue
+				}
+				if strings.HasPrefix(key, "x-") {
+					continue
+				}
+				visit(child)
+			}
+		case []any:
+			for _, child := range node {
+				visit(child)
+			}
+		}
+	}
+	visit(value)
+	return refs
 }
 
 // isValidOpenAPIParse reports whether the YAML/JSON data can be decoded into
