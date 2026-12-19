@@ -26,11 +26,12 @@ one count per day, link and surface. A day with no clicks is not sent.
   time, so a count cannot say when in the day anyone clicked.
 - `linkId` is `docs:<key>` for a link the client's documentation table
   names, otherwise `host:<hostname>`. The pattern
-  `^(docs|host):[A-Za-z0-9][A-Za-z0-9._/-]*$` has no room for a query
-  string, a fragment, a port, a user name or an encoded character, because
-  those can name an account (the platform account names a person never
-  agreed to share). A client never sends the URL it opened.
-- `surface` is a patterned string (`^[a-z][a-z0-9_]*$`), not a closed enum,
+  `^(docs:[A-Za-z0-9][A-Za-z0-9._-]*|host:[A-Za-z0-9][A-Za-z0-9.-]*)$` has
+  no room for a path, a query string, a fragment, a port or a user name,
+  because those can name an account (the platform account names a person
+  never agreed to share). A client never sends the URL it opened.
+- `surface` is a patterned string (`^[a-z][a-z0-9_-]*$`; the desktop client's values are `popover-link`,
+  `console-link` and `console-tip`), not a closed enum,
   for the reason `failure.cause` is one in the diagnostics contract: a client
   names a new surface over time and a closed enum would make the server
   reject a whole batch carrying one it does not know yet. Consumers treat an
@@ -41,7 +42,8 @@ one count per day, link and surface. A day with no clicks is not sent.
 
 `LinkClickBatch` is `{installId, client, counts}`. Every object is closed
 (`additionalProperties: false`), so an unknown field is a 400, not a
-silently widened report. `counts` holds 1 to 200 counts.
+silently widened report. `counts` holds 1 to 40 counts, so a full batch stays well under the 16 KB
+body cap (a worst-case valid batch is about 13 KB).
 
 - `client` is `{kind, version, channel}`. `kind` is the closed value
   `blowhorn-desktop`; `version` and `channel` are free strings (channel
@@ -93,10 +95,8 @@ sends no counts and keeps no queue for them. The capabilities document says
 new fields arrive with a new `contractVersion`: a provider that advertises
 `usageEndpoint` advertises `1.3` or later.
 
-Production Cloud already serves `diagnosticsEndpoint` and `supportEndpoint`
-under contract 1.2 although the schema did not declare them, and the
-document is closed, so its own response did not validate. This change
-declares both beside `usageEndpoint`; it changes no wire.
+`diagnosticsEndpoint` and `supportEndpoint` are served under contract 1.2
+and are declared beside `usageEndpoint`, because the document is closed.
 
 ## Serving status
 

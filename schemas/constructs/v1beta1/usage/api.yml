@@ -187,7 +187,7 @@ components:
           type: array
           title: Counts
           minItems: 1
-          maxItems: 200
+          maxItems: 40
           description: >-
             The counts in this batch. A client sends at most one count per
             day, link and surface.
@@ -218,22 +218,23 @@ components:
         linkId:
           type: string
           title: Link ID
-          pattern: '^(docs|host):[A-Za-z0-9][A-Za-z0-9._/-]*$'
+          pattern: '^(docs:[A-Za-z0-9][A-Za-z0-9._-]*|host:[A-Za-z0-9][A-Za-z0-9.-]*)$'
           maxLength: 200
           description: >-
             Coarse id of the link: `docs:<key>` for a link the client's
             documentation table names, otherwise `host:<hostname>`. The
-            pattern has no room for a query string, a fragment, a port, a
-            user name or a platform path (none of `? # = & : @ %` after
-            the prefix), because those can name an account.
+            pattern has no room for a path, a query string, a fragment, a
+            port or a user name (after `host:` only letters, digits, `.`
+            and `-`; after `docs:` only those and `_`), because those can
+            name an account.
         surface:
           type: string
           title: Surface
-          pattern: "^[a-z][a-z0-9_]*$"
+          pattern: "^[a-z][a-z0-9_-]*$"
           maxLength: 64
           description: >-
             Where in the client the click came from, for example
-            `popover` or `console`. Deliberately a patterned string, not a
+            `popover-link`, `console-link` or `console-tip`. Deliberately a patterned string, not a
             closed enum: a client names a new surface over time, and a
             closed enum would make the server reject a whole batch that
             carries one it does not know yet. Consumers treat an unknown

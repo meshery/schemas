@@ -1,6 +1,7 @@
 package validation
 
 import (
+	"encoding/json"
 	"testing"
 )
 
@@ -23,8 +24,8 @@ func linkClickBatch() map[string]any {
 			"channel": "stable",
 		},
 		"counts": []any{
-			map[string]any{"day": "2026-12-18", "linkId": "docs:getting-started", "surface": "popover", "count": 3},
-			map[string]any{"day": "2026-12-18", "linkId": "host:github.com", "surface": "console", "count": 1},
+			map[string]any{"day": "2026-12-18", "linkId": "docs:getting-started", "surface": "popover-link", "count": 3},
+			map[string]any{"day": "2026-12-18", "linkId": "host:github.com", "surface": "console-tip", "count": 1},
 		},
 	}
 }
@@ -77,8 +78,26 @@ func TestLinkClickBatchValidation(t *testing.T) {
 		{"day with a time", mutatedBatch(func(b map[string]any) { firstCount(b)["day"] = "2026-12-18T14:03:00Z" }), true},
 		{"missing surface", mutatedBatch(func(b map[string]any) { delete(firstCount(b), "surface") }), true},
 		{"a surface no schema names yet", mutatedBatch(func(b map[string]any) { firstCount(b)["surface"] = "menu_bar" }), false},
+		{"console-link surface", mutatedBatch(func(b map[string]any) { firstCount(b)["surface"] = "console-link" }), false},
+		{"surface starting with a hyphen", mutatedBatch(func(b map[string]any) { firstCount(b)["surface"] = "-link" }), true},
 		{"surface not lowercase", mutatedBatch(func(b map[string]any) { firstCount(b)["surface"] = "Popover" }), true},
 		{"link id with a query string", mutatedBatch(func(b map[string]any) { firstCount(b)["linkId"] = "host:github.com?tab=repositories" }), true},
+		{"host link id with a platform path", mutatedBatch(func(b map[string]any) { firstCount(b)["linkId"] = "host:github.com/some-account" }), true},
+		{"docs link id with a path", mutatedBatch(func(b map[string]any) { firstCount(b)["linkId"] = "docs:guides/install" }), true},
+		{"more counts than the body cap holds", mutatedBatch(func(b map[string]any) {
+			counts := make([]any, 41)
+			for i := range counts {
+				counts[i] = map[string]any{"day": "2026-12-18", "linkId": "host:github.com", "surface": "console-link", "count": 1}
+			}
+			b["counts"] = counts
+		}), true},
+		{"forty counts", mutatedBatch(func(b map[string]any) {
+			counts := make([]any, 40)
+			for i := range counts {
+				counts[i] = map[string]any{"day": "2026-12-18", "linkId": "host:github.com", "surface": "console-link", "count": 1}
+			}
+			b["counts"] = counts
+		}), false},
 		{"link id with a fragment", mutatedBatch(func(b map[string]any) { firstCount(b)["linkId"] = "docs:getting-started#install" }), true},
 		{"link id with a user and port", mutatedBatch(func(b map[string]any) { firstCount(b)["linkId"] = "host:someone@example.com:8443" }), true},
 		{"link id that is a full URL", mutatedBatch(func(b map[string]any) { firstCount(b)["linkId"] = "https://github.com/meshery" }), true},
@@ -139,4 +158,42 @@ func TestCapabilitiesAdvertiseUsageEndpoint(t *testing.T) {
 		{"usageEndpoint not a string", map[string]any{"providerType": "remote", "usageEndpoint": true}, true},
 	}
 	checkCases(t, capability, nil, cases)
+}
+
+// A worst-case batch the schema accepts must fit the 16 KB body cap the
+// operation declares, or a valid batch would get a 413 "do not retry".
+func TestWorstCaseLinkClickBatchFitsTheBodyCap(t *testing.T) {
+	const bodyCap = 16 * 1024
+	spec := loadSpec(t, usageSpecPath)
+	batch := schemaOf(t, spec, "LinkClickBatch")
+	maxItems := batch.Properties["counts"].Value.MaxItems
+	if maxItems == nil {
+		t.Fatal("counts declares no maxItems")
+	}
+	longest := func(n int) string {
+		out := make([]byte, n)
+		for i := range out {
+			out[i] = 'a'
+		}
+		return string(out)
+	}
+	counts := make([]any, *maxItems)
+	for i := range counts {
+		counts[i] = map[string]any{"day": "2026-12-18", "linkId": "host:" + longest(195), "surface": longest(64), "count": 100000}
+	}
+	body := map[string]any{
+		"installId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+		"client":    map[string]any{"kind": "blowhorn-desktop", "version": longest(64), "channel": longest(64)},
+		"counts":    counts,
+	}
+	if err := batch.VisitJSON(body); err != nil {
+		t.Fatalf("worst-case batch is not schema-valid: %v", err)
+	}
+	raw, err := json.Marshal(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(raw) >= bodyCap {
+		t.Errorf("worst-case batch is %d bytes, want under the %d byte cap", len(raw), bodyCap)
+	}
 }
