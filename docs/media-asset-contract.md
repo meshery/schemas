@@ -76,7 +76,7 @@ Blowhorn/
   source that is not `ready` or whose Drive file is gone, `502` when Google
   cannot copy). The copy is made through the source asset's Google Drive
   connection into that person's My Drive: `404` when that connection is not
-  the caller's own live one, `409` when it is gone. It takes the Create
+  the caller's own live one, a deleted connection included. It takes the Create
   Content Item key and is not a tool.
 - `Blowhorn/activity/<item id>/diagnostics/` is reserved for proof of posting
   and debug output. No operation here writes to it, and no removal, expiry
