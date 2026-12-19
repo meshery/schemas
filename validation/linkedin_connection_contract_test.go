@@ -262,7 +262,7 @@ func TestLinkedInRegisterDeclaresConnectAddress(t *testing.T) {
 	for _, sentence := range []string{
 		"the `201` connection carries `metadata.connectUrl`",
 		"never stores or returns it from a read",
-		"is refused with a `409` MeshKit error",
+		"Any other registration naming that kind and sub-type, with another status or with a credential, is refused with a `409` MeshKit error",
 	} {
 		if !strings.Contains(desc, sentence) {
 			t.Errorf("registerConnection description lacks %q", sentence)
