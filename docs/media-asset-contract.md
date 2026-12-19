@@ -354,7 +354,7 @@ or `updateContentItem`, which answer `400` for an asset that is not `ready`
 (see "Content items reference only `ready` assets" below).
 A member who holds as many `pending` assets as the plan's positive quantity allows gets `429` on create; a plan that does not list the feature or lists it with quantity `0` gets the plan-miss `403` with `planRequirement`.
 
-Eleven operations are not tools (the three Drive import operations, `copyMediaAsset`, the two settings operations, and these four):
+Ten operations are not tools (the three Drive import operations, `copyMediaAsset`, the two settings operations, and these four):
 
 - `deleteMediaAsset`: the hosted server exposes no delete tool (Rule 48). It
   declares `409` for the organization selection.
