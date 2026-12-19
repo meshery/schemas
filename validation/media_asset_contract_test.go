@@ -570,10 +570,43 @@ func TestMediaAssetDriveImportSchemas(t *testing.T) {
 		t.Error("MediaAsset must not pin a Drive revision: the import copies the file")
 	}
 
+	// A dropped gdrive file lands in the same Blowhorn/activity/<id> folder as an import.
 	create := mustLookup(t, doc, "components", "schemas", "MediaAssetPayload", "properties", "contentItemId")
 	if got := mustValue(create, "$ref"); got != "../../v1beta2/core/api.yml#/components/schemas/Uuid" {
 		t.Errorf("MediaAssetPayload.contentItemId $ref = %v, want the core Uuid", got)
 	}
+	if desc, _ := mustValue(create, "description").(string); !strings.Contains(desc, "Blowhorn/activity/<contentItemId>/media/") || !strings.Contains(desc, "Blowhorn/drafts/") {
+		t.Error("MediaAssetPayload.contentItemId must name the Blowhorn/activity/<contentItemId>/media/ and Blowhorn/drafts/ folders")
+	}
+	// A folder is made only for a live content item, so an id that is none answers 400.
+	imp2, _ := mustLookup(t, doc, "paths", "/api/media-assets/import", "post", "description").(string)
+	imp2 = strings.Join(strings.Fields(imp2), " ")
+	createOp, _ := mustLookup(t, doc, "paths", "/api/media-assets", "post", "description").(string)
+	createOp = strings.Join(strings.Fields(createOp), " ")
+	createProp, _ := mustValue(create, "description").(string)
+	importProp, _ := mustValue(mustLookup(t, doc, "components", "schemas", "MediaAssetImportPayload", "properties", "contentItemId"), "description").(string)
+	for name, text := range map[string]string{
+		"importMediaAsset": imp2, "createMediaAsset": createOp,
+		"MediaAssetPayload.contentItemId": createProp, "MediaAssetImportPayload.contentItemId": importProp,
+	} {
+		if !strings.Contains(strings.Join(strings.Fields(text), " "), "does not name a live content item of the session organization") {
+			t.Errorf("%s must say a contentItemId that is no live content item of the session organization answers 400", name)
+		}
+	}
+	// Drive allows names longer than the 255 characters MediaAsset.name holds.
+	if !strings.Contains(imp2, "longer than 255 characters is shortened to 255, keeping its extension") {
+		t.Error("importMediaAsset must say a Drive name longer than 255 characters is shortened to 255, keeping its extension")
+	}
+	for _, want := range []string{"Blowhorn/activity/<contentItemId>/media/", "Blowhorn/drafts/", "even when the picked file is already in that Drive"} {
+		if !strings.Contains(imp2, want) {
+			t.Errorf("importMediaAsset must say it copies the file into Blowhorn/activity/<contentItemId>/ even when it is already in the person's Drive (missing %q)", want)
+		}
+	}
+}
+
+func flat(v any) string {
+	text, _ := v.(string)
+	return strings.Join(strings.Fields(text), " ")
 }
 
 // Blowhorn owns a copy of every Drive asset, filed per activity (blowhorn
@@ -595,6 +628,12 @@ func TestMediaAssetCopiesAndNamedRefusals(t *testing.T) {
 	}
 	if _, ok := mappingValue(mustLookup(t, doc, "paths", "/api/media-assets/{mediaAssetId}/copy", "post", "responses"), "502"); !ok {
 		t.Error("copyMediaAsset must document 502: Google can fail to copy")
+	}
+	copyDesc := flat(mustLookup(t, doc, "paths", "/api/media-assets/{mediaAssetId}/copy", "post", "description"))
+	for _, want := range []string{"Blowhorn/activity/<contentItemId>/media/", "The source is untouched", "through the source asset's Google Drive connection", "refused with 404 when that connection is not the caller's own"} {
+		if !strings.Contains(copyDesc, want) {
+			t.Errorf("copyMediaAsset must say %q", want)
+		}
 	}
 
 	// The three reasons the import names, in the order the contract lists them.
@@ -645,6 +684,19 @@ func TestMediaAssetRemovalSettingAndLifecycle(t *testing.T) {
 			t.Errorf("%s removeMediaAfterPosting = %v, want MediaAssetRemoval", name, got)
 		}
 	}
+	// 30 days is what an organization that never chose reads.
+	get := flat(mustLookup(t, doc, "paths", "/api/media-assets/settings", "get", "description"))
+	if !strings.Contains(get, "never set it reads `after30Days`") {
+		t.Error("getMediaAssetSettings must say an organization that never set it reads `after30Days`")
+	}
+	// Removal covers media only: proof of posting is kept.
+	if !strings.Contains(get, "diagnostics/` is never removed") {
+		t.Error("getMediaAssetSettings must say diagnostics/ is never removed")
+	}
+	put := flat(mustLookup(t, doc, "paths", "/api/media-assets/settings", "put", "description"))
+	if !strings.Contains(put, "organization admin") {
+		t.Error("updateMediaAssetSettings must require an organization admin: rightAfter deletes files")
+	}
 	if got := mustLookup(t, doc, "paths", "/api/media-assets/settings", "put", "requestBody", "content", "application/json", "schema", "$ref"); got != "#/components/schemas/MediaAssetSettingsPayload" {
 		t.Errorf("updateMediaAssetSettings requestBody = %v, want MediaAssetSettingsPayload", got)
 	}
@@ -656,5 +708,33 @@ func TestMediaAssetRemovalSettingAndLifecycle(t *testing.T) {
 	}
 	if _, ok := mappingValue(mustLookup(t, entity, "properties"), "contentItemId"); !ok {
 		t.Error("MediaAsset must carry contentItemId: the activity its copy is filed under")
+	}
+	expires := flat(mustLookup(t, entity, "properties", "expiresAt", "description"))
+	for _, want := range []string{"unposted, unretracted content item", "`rightAfter` deletes the asset", "posting time plus 30 days", "moves to Drive trash"} {
+		if !strings.Contains(expires, want) {
+			t.Errorf("MediaAsset.expiresAt must say %q", want)
+		}
+	}
+	del := flat(mustLookup(t, doc, "paths", "/api/media-assets/{mediaAssetId}", "delete", "description"))
+	for _, want := range []string{"moves to the", "Drive trash", "never touched"} {
+		if !strings.Contains(del, want) {
+			t.Errorf("deleteMediaAsset must say %q", want)
+		}
+	}
+
+	items := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta3/content_item/api.yml"))
+	for _, op := range []struct {
+		path, method string
+		wants        []string
+	}{
+		{"/api/content-items", "post", []string{"Blowhorn/activity/<item id>/media/", "filed under another item answers 400 naming the asset", "deleted at once (no versions)", "who holds Delete Content Item", "moves back to `Blowhorn/drafts/`"}},
+		{"/api/content-items/{contentItemId}", "put", []string{"Assets the sent list drops follow the rule of `insertContentItem`", "Delete Content Item", "one filed under another item is refused with 400 naming it"}},
+	} {
+		desc := flat(mustLookup(t, items, "paths", op.path, op.method, "description"))
+		for _, want := range op.wants {
+			if !strings.Contains(desc, want) {
+				t.Errorf("%s %s must say %q", op.method, op.path, want)
+			}
+		}
 	}
 }
