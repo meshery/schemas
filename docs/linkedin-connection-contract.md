@@ -62,7 +62,7 @@ single-use state bound to user, organization and host; sealed same-site
   sets `disconnected`; the connection and its profile links stay so connecting
   again restores them. It deletes the credential even when LinkedIn cannot be
   reached, and answers `404` for any connection that is not the caller's own
-  `oauth` `linkedin` connection.
+  `oauth` `linkedin` connection (`400` for a `connectionId` that is not a UUID).
 
 ## What consumers must enforce
 

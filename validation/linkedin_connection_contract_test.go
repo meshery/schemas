@@ -32,7 +32,7 @@ func TestLinkedInAuthorizationOperationsContract(t *testing.T) {
 			operationID:   "startLinkedInAuthorization",
 			tags:          []string{"linkedin"},
 			params:        []string{"linkedinReturnTo"},
-			responseCodes: []string{"302", "401", "403"},
+			responseCodes: []string{"302", "401", "403", "500"},
 		},
 		{
 			path:          "/api/integrations/linkedin/callback",
@@ -40,7 +40,7 @@ func TestLinkedInAuthorizationOperationsContract(t *testing.T) {
 			operationID:   "handleLinkedInCallback",
 			tags:          []string{"linkedin"},
 			params:        []string{"linkedinState", "linkedinCode", "linkedinProviderError"},
-			responseCodes: []string{"302", "401", "403"},
+			responseCodes: []string{"302", "401", "403", "500"},
 		},
 		{
 			path:        "/api/integrations/linkedin/{connectionId}/disconnect",
@@ -50,7 +50,7 @@ func TestLinkedInAuthorizationOperationsContract(t *testing.T) {
 			// list and reads after a disconnect.
 			tags:          []string{"Connections", "linkedin"},
 			params:        []string{"connectionId"},
-			responseCodes: []string{"200", "401", "403", "404", "500"},
+			responseCodes: []string{"200", "400", "401", "403", "404", "500"},
 		},
 	}
 

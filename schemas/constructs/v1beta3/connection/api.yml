@@ -1336,7 +1336,8 @@ paths:
 
 
         An unauthenticated caller is refused with `401`. A guest (anonymous)
-        session is refused with a MeshKit `403`.
+        session is refused with a MeshKit `403`. An unexpected server error
+        before any redirect is formed answers `500`.
       parameters:
         - $ref: "#/components/parameters/linkedinReturnTo"
       responses:
@@ -1360,6 +1361,8 @@ paths:
           $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/MeshkitError403"
+        "500":
+          $ref: "#/components/responses/500"
 
   /api/integrations/linkedin/callback:
     get:
@@ -1388,8 +1391,8 @@ paths:
         of sub-type `oauth`: the caller's existing one for that LinkedIn member
         in the organization, else a new one. It never touches a `linkedin`
         connection of any other sub-type, such as the one that holds a browser
-        session, and never replaces its credential. Always answers a `302` to
-        the return path, adding `kind=linkedin` and then
+        session, and never replaces its credential. Every outcome of the flow
+        answers a `302` to the return path, adding `kind=linkedin` and then
         `connectionId=<connectionId>&linkedinConnected=1` on success, else
         `linkedinError=<reason>`, `reason` one of `authorization-failed`,
         `authorization-stale`, `authorization-unavailable`,
@@ -1414,7 +1417,8 @@ paths:
 
 
         An unauthenticated caller is refused with `401`. A guest (anonymous)
-        session is refused with a MeshKit `403`.
+        session is refused with a MeshKit `403`. An unexpected server error
+        before any redirect is formed answers `500`.
       parameters:
         - $ref: "#/components/parameters/linkedinState"
         - $ref: "#/components/parameters/linkedinCode"
@@ -1438,6 +1442,8 @@ paths:
           $ref: "#/components/responses/MeshkitError401"
         "403":
           $ref: "#/components/responses/MeshkitError403"
+        "500":
+          $ref: "#/components/responses/500"
 
   /api/integrations/linkedin/{connectionId}/disconnect:
     post:
@@ -1462,6 +1468,7 @@ paths:
         The call reads no other connection: a `connectionId` that is not the
         caller's own `linkedin` connection of sub-type `oauth`, including a
         `linkedin` connection that holds a browser session, answers `404`.
+        A `connectionId` that is not a UUID is refused with `400`.
         An unauthenticated caller is refused with `401`. A guest (anonymous)
         session is refused with a MeshKit `403`.
       parameters:
@@ -1473,6 +1480,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Connection"
+        "400":
+          $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/MeshkitError401"
         "403":
