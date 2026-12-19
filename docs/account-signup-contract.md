@@ -1,4 +1,4 @@
-# Account sign-up contract
+# Account signup contract
 
 `schemas/constructs/v1beta3/account_signup` lets a program create a Layer5
 Cloud account over REST, with no browser, and receive an API token once the
@@ -7,7 +7,7 @@ constructs. Every component name is prefixed `AccountSignup` so none collides
 with the `Signup*` names of `v1beta3/invitation`.
 
 The server drives an identity-provider native registration flow, so the same
-spam, validation and user-creation hooks run as for a web sign-up.
+spam, validation and user-creation hooks run as for a web signup.
 
 ## The four operations
 
@@ -16,7 +16,7 @@ All four are unauthenticated: each sets `security: []` over the file-level
 because the caller is anonymous and creating an account is consequential for a
 human. Each can answer `429` (the shared `MeshkitError429` alias) with a
 required `Retry-After`, because they are rate limited per client network and
-globally. There is no GET: every read of a sign-up needs the verifier, and the
+globally. There is no GET: every read of a signup needs the verifier, and the
 202 bodies already report state.
 
 | Operation | Path | Success | Refusals |
@@ -49,7 +49,7 @@ the 201 of `verifyAccountSignup` carries a credential. Request bodies are
 server stores nowhere until it is spent. Normative rule:
 
 - The digest is `SHA-256( challenge + "|" + lowercase(trim(email)) + "|" + solution )`
-  over UTF-8 bytes. `email` is the address sent in the sign-up body.
+  over UTF-8 bytes. `email` is the address sent in the signup body.
 - It must start with at least `difficulty` zero bits, most significant bit
   first. `difficulty` is 8 to 32.
 - `solution` is 1 to 64 characters of `[A-Za-z0-9_-]`; a decimal counter is the
@@ -62,7 +62,7 @@ that) and stops being accepted at `expiresAt` (`proof_of_work_expired`).
 
 `AccountSignup.status` is one of `pending_verification`, `provisioning`,
 `completed`, `locked`, `expired`. `locked` follows too many wrong codes and is
-cleared by `resendAccountSignupCode`. `expired` is evaluated when the sign-up is
+cleared by `resendAccountSignupCode`. `expired` is evaluated when the signup is
 read. `verification` reports `attemptsRemaining`, `resendsRemaining` and
 `resendAvailableAt`.
 
@@ -101,16 +101,16 @@ row leaves its window.
 ## Idempotency and replay
 
 - **Create replay.** The same email and the same `codeChallenge` as a live
-  sign-up returns that sign-up's 202 again, sends no mail and spends no
+  signup returns that signup's 202 again, sends no mail and spends no
   challenge. Only the original caller knows the challenge, so this discloses
   nothing.
 - **Create with a new challenge** for an email that already has an identity
   answers `email_in_use`, including an unverified identity from an abandoned
-  sign-up, matching the web.
-- **Verify replay.** A `verified` sign-up completes without calling the
+  signup, matching the web.
+- **Verify replay.** A `verified` signup completes without calling the
   identity provider. A `completed` one within 15 minutes of completion, with a
   matching verifier, revokes the previously minted token and mints a new one, so
-  a lost 201 is recoverable and at most one live token per sign-up exists. After
+  a lost 201 is recoverable and at most one live token per signup exists. After
   the window the answer is `signup_completed`.
 - **Resend** is allowed in `pending_verification` and `locked` and invalidates
   the previous code.
