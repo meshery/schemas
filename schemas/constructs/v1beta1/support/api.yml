@@ -163,7 +163,10 @@ paths:
               $ref: "#/components/schemas/SupportCaseRequest"
       responses:
         "200":
-          description: A case with this `caseId` already exists; its current state, without a management token.
+          description: >-
+            A case with this `caseId` already exists; its current state. It
+            carries the `managementToken` when the request's creation proof is
+            the case's, and omits it otherwise.
           content:
             application/json:
               schema:
