@@ -22,7 +22,7 @@ description: |
   unretracted content item names it, the asset does not expire
   (`expiresAt` is null). Once the item is written back as posted, the
   organization's `removeMediaAfterPosting` setting applies. An asset that
-  no item names lapses `defaultRetentionDays` after it was made, and an
+  no unposted, unretracted item names lapses `defaultRetentionDays` after it stopped being named (after `completedAt` when none ever did), and an
   asset dropped from an item's `mediaAssetIds` is deleted: no versions are
   kept. A drop, or a post under `rightAfter`, removes an asset only when no
   other unposted, unretracted item still names it. Deleting or expiring a `gdrive` asset moves Blowhorn's copy to Drive
