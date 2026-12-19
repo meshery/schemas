@@ -227,7 +227,9 @@ paths:
         the asset. `contentType`, `bytes`, `sha256` and `name` are
         server-derived, `locationStripped` is `false` (the bytes are
         copied as they are), `kind` follows `contentType`, and
-        `completedAt` is set at once. Files in shared drives import the
+        `completedAt` is set at once. A Drive file name longer than 255
+        characters is shortened to 255, keeping its extension, so every
+        pickable file imports. Files in shared drives import the
         same way as files in My Drive. A different version of the same
         media is a new import, which makes a new copy: no versions are kept.
         Refused with 400 when `driveFileId` is not among the files the
@@ -1061,7 +1063,7 @@ components:
             json: "driveFileId"
         name:
           type: string
-          description: File name in Drive.
+          description: File name in Drive, shortened to 255 characters (keeping its extension) when Drive's is longer.
           minLength: 1
           maxLength: 255
         contentType:

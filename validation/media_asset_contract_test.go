@@ -573,6 +573,10 @@ func TestMediaAssetDriveImportSchemas(t *testing.T) {
 			t.Errorf("%s must say a contentItemId that is no live content item of the session organization answers 400", name)
 		}
 	}
+	// Drive allows names longer than the 255 characters MediaAsset.name holds.
+	if !strings.Contains(imp2, "longer than 255 characters is shortened to 255, keeping its extension") {
+		t.Error("importMediaAsset must say a Drive name longer than 255 characters is shortened to 255, keeping its extension")
+	}
 	for _, want := range []string{"Blowhorn/activity/<contentItemId>/", "even when the picked file is already in that Drive"} {
 		if !strings.Contains(imp2, want) {
 			t.Errorf("importMediaAsset must say it copies the file into Blowhorn/activity/<contentItemId>/ even when it is already in the person's Drive (missing %q)", want)

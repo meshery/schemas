@@ -76,7 +76,8 @@ the flow, all under the Create Content Item key:
    `Blowhorn/activity/<contentItemId>/` (the provider's Blowhorn folder outside
    any activity folder when `contentItemId` is omitted), even when the picked
    file is already in that Drive. `contentType`, `bytes`, `sha256` and `name` are
-   server-derived, `externalId` is the Drive file id of the copy and
+   server-derived (a Drive name longer than 255 characters is shortened to 255,
+   keeping its extension, so every pickable file imports), `externalId` is the Drive file id of the copy and
    `locationStripped` is `false`, because the bytes are copied as they are.
 
 Rules the import enforces:
