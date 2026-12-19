@@ -199,13 +199,13 @@ construct.
 
 `locationStripped` records whether the client removed location metadata
 (EXIF and XMP GPS, maker notes, device serial numbers) before hashing and
-uploading. Stripping happens on the client, so raw location never reaches
-storage. The server records the value as sent and does not inspect the
-bytes. `false` means the bytes may still show where they were captured, for
-example a video whose location the client could not remove. An imported
-Drive file is copied as it is, so its asset always has `locationStripped`
-`false`. Whether a file carries location is the person's choice: no reader is
-required to remove it.
+uploading. For an upload, stripping happens on the client, so a stripped
+upload never carries raw location into storage. The server records the
+value as sent and does not inspect the bytes. `false` means the bytes may
+still show where they were captured, for example a video whose location
+the client could not remove. An imported Drive file is copied as it is,
+so its asset always has `locationStripped` `false`. Whether a file carries
+location is the person's choice: no reader is required to remove it.
 
 ## Organization scope and authorization
 
