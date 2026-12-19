@@ -115,11 +115,19 @@ paths:
         reserved GitHub App connection identity.
 
 
-        A `linkedin` connection of sub-type `oauth` is created only by
-        `handleLinkedInCallback`, which stores its credential from LinkedIn:
-        a registration naming that kind and sub-type is refused with a `409`
-        MeshKit error. Registering a `linkedin` connection of any other
-        sub-type is unchanged.
+        A `linkedin` connection of sub-type `oauth` gets its credential only
+        from `handleLinkedInCallback`. A client with no browser session at
+        Cloud, such as a desktop app that signs in with an API token, registers
+        one with status `registered`, no credential and no `credentialId`, and
+        the `201` connection carries `metadata.connectUrl`: a single-use Cloud
+        address, valid for about 60 seconds and bound to the user and the
+        organization, that it opens in the browser where the person is signed
+        in to LinkedIn. Cloud returns it only in that answer and never stores or
+        returns it from a read. Any other registration naming that kind and
+        sub-type, with another status or with a credential, is refused with a
+        `409` MeshKit error. See "Connecting LinkedIn from a client with no
+        browser session" in `docs/http-api-design.md`. Registering a `linkedin`
+        connection of any other sub-type is unchanged.
 
 
         Every connection belongs to exactly one organization. The server assigns
@@ -1397,6 +1405,12 @@ paths:
         state, else `/spaces/integrations`. A callback that cannot redeem its
         state, or cannot name an organization, has no sealed path and returns
         to `/spaces/integrations`.
+
+
+        An attempt started from a connect address is the exception to this
+        return path and to the `401` below: it needs no session and ends on
+        Cloud's own result page. See "Connecting LinkedIn from a client with no
+        browser session" in `docs/http-api-design.md`.
 
 
         An unauthenticated caller is refused with `401`. A guest (anonymous)

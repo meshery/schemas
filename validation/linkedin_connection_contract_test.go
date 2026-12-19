@@ -254,3 +254,24 @@ func TestLinkedInMemberURN(t *testing.T) {
 		t.Errorf("userId pattern = %v, want the member URN form", pattern)
 	}
 }
+
+func TestLinkedInRegisterDeclaresConnectAddress(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
+	register := mustLookup(t, doc, "paths", "/api/integrations/connections", "post")
+	desc, _ := mustValue(register, "description").(string)
+	for _, sentence := range []string{
+		"the `201` connection carries `metadata.connectUrl`",
+		"never stores or returns it from a read",
+		"is refused with a `409` MeshKit error",
+	} {
+		if !strings.Contains(desc, sentence) {
+			t.Errorf("registerConnection description lacks %q", sentence)
+		}
+	}
+	for _, path := range []string{"/api/integrations/linkedin/callback"} {
+		d, _ := mustLookup(t, doc, "paths", path, "get", "description").(string)
+		if !strings.Contains(d, "An attempt started from a connect address") {
+			t.Errorf("%s must describe the connect-address exception", path)
+		}
+	}
+}

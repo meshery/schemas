@@ -47,11 +47,15 @@ single-use state bound to user, organization and host; sealed same-site
 - Failure reasons are those of `LinkedInCallbackError`. `posting-access-not-granted`
   replaces Drive's `drive-access-not-granted`: LinkedIn did not grant
   `w_member_social`, and nothing is stored.
-- There is no connect address for a client with no browser session.
+- A client with no browser session at Cloud reaches the flow through a connect
+  address: it registers an `oauth` connection with status `registered` and no
+  credential, and the `201` carries `metadata.connectUrl` (single-use, about
+  60 seconds, never stored or returned by a read). See
+  [`http-api-design.md`](http-api-design.md#connecting-linkedin-from-a-client-with-no-browser-session).
 - The callback stores the credential on the caller's existing `oauth` connection
   for that LinkedIn member in the organization, else creates one.
   `registerConnection` refuses (`409`) a registration naming `linkedin` with
-  sub-type `oauth`, and `updateConnection` refuses (`409`) an edit that would
+  sub-type `oauth` unless it is the `registered` placeholder above, and `updateConnection` refuses (`409`) an edit that would
   give a connection that kind and sub-type or change the kind, sub-type or
   `credentialId` of one that has them, so only this flow makes or changes one.
 - `disconnectLinkedIn` revokes the token at LinkedIn, deletes the credential and
