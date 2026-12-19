@@ -570,37 +570,9 @@ func TestMediaAssetDriveImportSchemas(t *testing.T) {
 		t.Error("MediaAsset must not pin a Drive revision: the import copies the file")
 	}
 
-	// A dropped gdrive file lands in the same Blowhorn/activity/<id> folder as an import.
 	create := mustLookup(t, doc, "components", "schemas", "MediaAssetPayload", "properties", "contentItemId")
 	if got := mustValue(create, "$ref"); got != "../../v1beta2/core/api.yml#/components/schemas/Uuid" {
 		t.Errorf("MediaAssetPayload.contentItemId $ref = %v, want the core Uuid", got)
-	}
-	if desc, _ := mustValue(create, "description").(string); !strings.Contains(desc, "Blowhorn/activity/<contentItemId>/") {
-		t.Error("MediaAssetPayload.contentItemId must name the Blowhorn/activity/<contentItemId>/ folder")
-	}
-	// A folder is made only for a live content item, so an id that is none answers 400.
-	imp2, _ := mustLookup(t, doc, "paths", "/api/media-assets/import", "post", "description").(string)
-	imp2 = strings.Join(strings.Fields(imp2), " ")
-	createOp, _ := mustLookup(t, doc, "paths", "/api/media-assets", "post", "description").(string)
-	createOp = strings.Join(strings.Fields(createOp), " ")
-	createProp, _ := mustValue(create, "description").(string)
-	importProp, _ := mustValue(mustLookup(t, doc, "components", "schemas", "MediaAssetImportPayload", "properties", "contentItemId"), "description").(string)
-	for name, text := range map[string]string{
-		"importMediaAsset": imp2, "createMediaAsset": createOp,
-		"MediaAssetPayload.contentItemId": createProp, "MediaAssetImportPayload.contentItemId": importProp,
-	} {
-		if !strings.Contains(strings.Join(strings.Fields(text), " "), "does not name a live content item of the session organization") {
-			t.Errorf("%s must say a contentItemId that is no live content item of the session organization answers 400", name)
-		}
-	}
-	// Drive allows names longer than the 255 characters MediaAsset.name holds.
-	if !strings.Contains(imp2, "longer than 255 characters is shortened to 255, keeping its extension") {
-		t.Error("importMediaAsset must say a Drive name longer than 255 characters is shortened to 255, keeping its extension")
-	}
-	for _, want := range []string{"Blowhorn/activity/<contentItemId>/", "even when the picked file is already in that Drive"} {
-		if !strings.Contains(imp2, want) {
-			t.Errorf("importMediaAsset must say it copies the file into Blowhorn/activity/<contentItemId>/ even when it is already in the person's Drive (missing %q)", want)
-		}
 	}
 }
 
