@@ -84,6 +84,7 @@ func TestSupportCaseRequestBodies(t *testing.T) {
 	accepted := map[string]string{
 		"package-less case with the app version": `{"caseId":"` + caseUUID + `","reason":"feedback","message":"The sidebar is too narrow.","contactPreference":"reply","email":"person@example.com","appVersion":"1.4.2"}`,
 		"case with a package":                    `{"caseId":"` + caseUUID + `","reason":"issue","message":"Sync fails on launch.","contactPreference":"fix-update","email":"person@example.com","packageSha256":"` + caseSHA + `","consentChecksum":"abc","consentTime":"2026-12-18T09:30:00Z"}`,
+		"appVersion of exactly 64":               `{"caseId":"` + caseUUID + `","reason":"issue","message":"x","contactPreference":"anonymous","appVersion":"` + strings.Repeat("1", 64) + `"}`,
 		"anonymous case":                         `{"caseId":"` + caseUUID + `","reason":"pricing","message":"Is there a team plan?","contactPreference":"anonymous"}`,
 	}
 	for name, body := range accepted {
@@ -98,6 +99,8 @@ func TestSupportCaseRequestBodies(t *testing.T) {
 		"uppercase package hash": `{"caseId":"` + caseUUID + `","reason":"issue","message":"x","contactPreference":"anonymous","packageSha256":"` + strings.ToUpper(caseSHA) + `"}`,
 		"appVersion is a number": `{"caseId":"` + caseUUID + `","reason":"issue","message":"x","contactPreference":"anonymous","appVersion":1.4}`,
 		"unknown key":            `{"caseId":"` + caseUUID + `","reason":"issue","message":"x","contactPreference":"anonymous","version":"1.4.2"}`,
+		"empty appVersion":       `{"caseId":"` + caseUUID + `","reason":"issue","message":"x","contactPreference":"anonymous","appVersion":""}`,
+		"appVersion over 64":     `{"caseId":"` + caseUUID + `","reason":"issue","message":"x","contactPreference":"anonymous","appVersion":"` + strings.Repeat("1", 65) + `"}`,
 		"unknown contact choice": `{"caseId":"` + caseUUID + `","reason":"issue","message":"x","contactPreference":"phone"}`,
 	}
 	for name, body := range refused {
