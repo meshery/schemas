@@ -346,7 +346,8 @@ properties:
       ID of the item this item answers directly: the thread root or another
       item of the same thread. A split thread's part names the part before
       it; a reply in a conversation between profiles names the transmission
-      above it. Omitted when the item answers nothing. Never set without
+      above it. Omitted when the item answers the root directly, and the
+      reader then takes `threadId` as its parent. Never set without
       `threadId`. Set on insert only.
     x-go-name: ReplyToID
     x-oapi-codegen-extra-tags:
@@ -359,7 +360,7 @@ properties:
       Position of the item in its thread, counting the root as 0. Present
       exactly when `threadId` is, unique among the live items of the
       thread, and greater than the position of the item named by
-      `replyToId`. At most 2147483647, the largest value a 32-bit integer
+      `replyToId`, or of the root (0) when `replyToId` is omitted. At most 2147483647, the largest value a 32-bit integer
       column holds. Set on insert only.
     minimum: 1
     maximum: 2147483647

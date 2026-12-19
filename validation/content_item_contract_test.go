@@ -169,6 +169,9 @@ func TestContentItemThreadFields(t *testing.T) {
 		if got := mustLookup(t, entity, "properties", name, "format"); got != "uuid" {
 			t.Errorf("ContentItem.%s format = %v, want uuid", name, got)
 		}
+		if got := mustLookup(t, doc, "components", "schemas", "ContentItemPayload", "properties", name, "format"); got != "uuid" {
+			t.Errorf("ContentItemPayload.%s format = %v, want uuid", name, got)
+		}
 	}
 	if got := mustLookup(t, entity, "properties", "threadIndex", "minimum"); got != 1 {
 		t.Errorf("ContentItem.threadIndex minimum = %v, want 1 (the root counts as 0 and is never an item of its own thread)", got)

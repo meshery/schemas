@@ -194,14 +194,23 @@ parent has posted, so it needs them.
   edit.
 - **Checked on insert** against the organization's live items, in the same
   transaction as the insert. `threadId` must name a live item that has no
-  `threadId` of its own. `replyToId` requires `threadId` and must name the
-  root or a live item of the same thread. `threadIndex` is required exactly
-  when `threadId` is given and must exceed the position of the item
-  `replyToId` names. An item of another organization, a deleted item and a
+  `threadId` of its own. `replyToId` is optional when `threadId` is
+  given and never allowed without it. When given, it must name the root or a
+  live item of the same thread. When omitted, the item answers the root, so
+  the reader takes `threadId` as its parent. `threadIndex` is required exactly
+  when `threadId` is given and must exceed the position of the item it
+  answers: the one `replyToId` names, or the root (position 0) when
+  `replyToId` is omitted. An item of another organization, a deleted item and a
   missing one all get the same `400`. A `threadIndex` another live item of the
   thread already holds answers `409` with `code` `thread_index_taken`.
 - **`threadIndex` range.** 1 to 2147483647, so the value fits the 32-bit
   integer column Cloud stores it in.
+- **Deleting a thread root freezes the thread.** Insert needs `threadId` to
+  name a live item, so once the root is deleted no new item can join the
+  thread. The replies already inserted stay live and keep naming the root.
+  This is intended: a deleted root has no link to reply under, and letting an
+  insert name a deleted item would drop the check that makes `threadId` refer
+  to something real. Meshery Cloud adds no exception for a deleted root.
 - **Deleting a parent** leaves the references of the items that name it as
   they are. A reply whose parent was deleted before the posting run read the
   parent's link cannot post: its readiness check needs that link, and no write

@@ -183,11 +183,13 @@ paths:
         Thread fields are checked against the organization's live content
         items in the same transaction as the insert, and a violation is
         refused with a 400: `threadId` must name a live item of the
-        organization that has no `threadId` of its own; `replyToId`
-        requires `threadId` and must name that root or a live item of the
-        same thread; `threadIndex` is required exactly when `threadId` is
-        given and must exceed the position of the item `replyToId` names
-        (the root counts as 0). An item of another organization, a deleted
+        organization that has no `threadId` of its own; `replyToId` is
+        optional when `threadId` is given, never allowed without it, and
+        must name that root or a live item of the same thread (omitted, the
+        item answers the root); `threadIndex` is required exactly when
+        `threadId` is given and must exceed the position of the item it
+        answers, the one `replyToId` names or the root when `replyToId` is
+        omitted (the root counts as 0). An item of another organization, a deleted
         item and a missing one receive the same 400. A `threadIndex` that
         another live item of the same thread already holds refuses the
         insert with a 409 (`code` `thread_index_taken`).
@@ -449,6 +451,9 @@ paths:
         still matches and is refused with a 409 otherwise; without it the
         delete is unconditional. Deleting an item that other items name in
         `threadId` or `replyToId` leaves their references as they are.
+        Deleting a thread root freezes the thread: an insert must name a
+        live item in `threadId`, so no new item can join it, while the
+        replies already inserted stay live.
         Deleting is not a tool; to take a queued
         item out of the queue and keep it, use `retractContentItem`.
         Deleting an item that has an open `content_item_approval` request
@@ -828,8 +833,9 @@ components:
             name: core
           description: |
             ID of the item this item answers directly: the root named by
-            `threadId` or an item of the same thread. Requires `threadId`.
-            Read on insert; on update it must be omitted or equal the stored
+            `threadId` or an item of the same thread. Optional with
+            `threadId`, and omitted the item answers the root; not allowed
+            without `threadId`. Read on insert; on update it must be omitted or equal the stored
             value.
           x-go-name: ReplyToID
           x-oapi-codegen-extra-tags:
@@ -838,7 +844,9 @@ components:
           type: integer
           description: |
             Position of the item in its thread, the root counting as 0.
-            Required exactly when `threadId` is given. Read on insert; on
+            Required exactly when `threadId` is given, and greater than the
+            position of the item `replyToId` names, or of the root (0) when
+            `replyToId` is omitted. Read on insert; on
             update it must be omitted or equal the stored value. At most
             2147483647, the largest value a 32-bit integer column holds.
           minimum: 1
