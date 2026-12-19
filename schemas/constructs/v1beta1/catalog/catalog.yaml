@@ -5,7 +5,7 @@ properties:
     description: Tracks the specific content version that has been made available in the Catalog.
     type: string
   contentClass:
-    description: Published content is classifed by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content.
+    description: Published content is classified by its support level. Content classes help you understand the origin and expected support level for each piece of content. It is important to note that the level of support may vary within each class, and you should exercise discretion when using community-contributed content.
     type: string
     oneOf:
       - const: official
