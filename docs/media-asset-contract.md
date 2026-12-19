@@ -74,13 +74,19 @@ Blowhorn/
   into that item's media folder, answering `201` with the new `ready` asset
   (`400` for an `r2` source or an item that is not live, `404`, `409` for a
   source that is not `ready` or whose Drive file is gone, `502` when Google
-  cannot copy). It takes the Create Content Item key and is not a tool.
+  cannot copy). The copy is made through the source asset's Google Drive
+  connection into that person's My Drive: `404` when that connection is not
+  the caller's own live one, `409` when it is gone. It takes the Create
+  Content Item key and is not a tool.
 - `Blowhorn/activity/<item id>/diagnostics/` is reserved for proof of posting
   and debug output. No operation here writes to it, and no removal, expiry
   or delete ever touches it.
 - A different version of the same media is a new asset (a new import, upload
   or copy) that replaces the old one in `mediaAssetIds`; the dropped asset
-  is deleted. No versions are kept.
+  is deleted. No versions are kept. An asset is removed by a drop or by a
+  post under `rightAfter` only when no other unposted, unretracted item of the
+  organization still names it: an `r2` asset (never filed) can be named by
+  every item of an order, and none loses media another still has to post.
 
 ## Importing a Drive file
 
@@ -256,11 +262,11 @@ construct.
 | State | `expiresAt` |
 | --- | --- |
 | Named by an unposted, unretracted content item | `null`: it does not expire before the post, however long the draft takes (`retainUntil` is recorded but moves nothing) |
-| The item is written back as posted, setting `rightAfter` | The asset is deleted |
+| The item is written back as posted, setting `rightAfter` | The asset is deleted, unless another unposted, unretracted item still names it (then it keeps the state of that item) |
 | The item is written back as posted, setting `after30Days` | Posting time plus 30 days |
 | The item is written back as posted, setting `never` | `null` |
 | In `Blowhorn/drafts/`, or its item retracted, and no unposted item names it | `retainUntil`, or the time it stopped being named (or `completedAt`) plus `defaultRetentionDays` |
-| Dropped from an item's `mediaAssetIds` | Deleted at once: no versions |
+| Dropped from an item's `mediaAssetIds` | Deleted at once: no versions, unless another unposted, unretracted item still names it |
 
 An item is written back as posted when the posting client records
 `date_promoted` and `promotion_link` on it. A change to the setting applies to
