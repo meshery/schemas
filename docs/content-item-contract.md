@@ -41,13 +41,21 @@ would change the stored shape of every YouTube item. Keys
 outside the typed set are kept as given and the posting client reads them as
 part of `extra`; new writers put such values under `extra`.
 
-**Platforms.** `ContentItemPlatform` lists every spelling the posting client
-reads (`SUPPORTED_POST_PLATFORMS` in the Blowhorn engine): `linkedin`, `x`,
-`twitter`, `reddit`, `hn`, `slack`, `bluesky`, `bsky`, `github`, `youtube`,
-`layer5` and `meshery`. `twitter` reads as `x` and `bsky` as `bluesky`; new
-writers use `x` and `bluesky`. `layer5` and `meshery` are blog platforms the
-posting run refuses at posting time. Lower case only: the engine lowercases
-what it reads, but a writer that relies on that hides a typo from validation.
+**Platforms.** `ContentItemPlatform` lists the platforms the posting client
+publishes to (`SUPPORTED_POST_PLATFORMS` in the Blowhorn engine): `linkedin`,
+`x`, `twitter`, `reddit`, `hn`, `slack`, `bluesky`, `github`, `youtube`,
+`layer5` and `meshery`. Bluesky has one value, `bluesky`; the alias `bsky` is
+not in the enum. `twitter` reads as `x`; new writers use `x`. `layer5` and
+`meshery` are blog platforms the posting run refuses at posting time.
+
+The enum lists only the canonical lower-case values, which generated clients
+and the hosted MCP server send. Matching is case-insensitive: on create,
+replace and merge the server accepts a listed platform in any case, and
+`bsky`, and stores the canonical value (`Bluesky` and `bsky` are stored as
+`bluesky`). A value stored in another form is answered in canonical form, as
+[Stored items match on read](#the-data-blob) says, so a read item's platform
+always validates. An unknown platform is refused with `400`. The posting
+client reads a platform the same way.
 `validation/content_item_contract_test.go` pins the list.
 
 **Why `approved` is a boolean only.** An older posting client reads any
@@ -67,7 +75,8 @@ key without resending the others.
 `ContentItemData`, so items stored before `data` was typed are normalized once
 by the server, the way the posting client already reads them: `promote_on` to
 an RFC 3339 instant in UTC, `approved` to a boolean (a value the posting
-client reads as true becomes `true`), `platform` lowercased, and a value that
+client reads as true becomes `true`), `platform` lowercased with `bsky` read
+as `bluesky`, and a value that
 fits no typed key moved under `extra`. After that, a write-back of a read item
 always validates, through the hosted server too.
 
