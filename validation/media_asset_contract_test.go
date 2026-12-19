@@ -105,6 +105,9 @@ func TestMediaAssetOperations(t *testing.T) {
 		{"/api/media-assets", "get", "listMediaAssets", "200", "#/components/schemas/MediaAssetPage"},
 		{"/api/media-assets", "post", "createMediaAsset", "201", "#/components/schemas/MediaAssetUpload"},
 		{"/api/media-assets/quota", "get", "getMediaAssetQuota", "200", "#/components/schemas/MediaAssetQuota"},
+		{"/api/media-assets/settings", "get", "getMediaAssetSettings", "200", "#/components/schemas/MediaAssetSettings"},
+		{"/api/media-assets/settings", "put", "updateMediaAssetSettings", "200", "#/components/schemas/MediaAssetSettings"},
+		{"/api/media-assets/{mediaAssetId}/copy", "post", "copyMediaAsset", "201", "#/components/schemas/MediaAsset"},
 		{"/api/media-assets/{mediaAssetId}", "get", "getMediaAsset", "200", "#/components/schemas/MediaAsset"},
 		{"/api/media-assets/{mediaAssetId}", "put", "updateMediaAsset", "200", "#/components/schemas/MediaAsset"},
 		{"/api/media-assets/{mediaAssetId}", "delete", "deleteMediaAsset", "204", ""},
@@ -181,6 +184,9 @@ func TestMediaAssetHostedMcpTools(t *testing.T) {
 		{"/api/media-assets", "get", "listMediaAssets", "content:read", true},
 		{"/api/media-assets", "post", "createMediaAsset", "content:write", true},
 		{"/api/media-assets/quota", "get", "getMediaAssetQuota", "content:read", true},
+		{"/api/media-assets/settings", "get", "getMediaAssetSettings", "", true},
+		{"/api/media-assets/settings", "put", "updateMediaAssetSettings", "", true},
+		{"/api/media-assets/{mediaAssetId}/copy", "post", "copyMediaAsset", "", true},
 		{"/api/media-assets/{mediaAssetId}", "get", "getMediaAsset", "content:read", true},
 		{"/api/media-assets/{mediaAssetId}", "put", "updateMediaAsset", "", true},
 		{"/api/media-assets/{mediaAssetId}", "delete", "deleteMediaAsset", "", true},
@@ -509,15 +515,21 @@ func TestMediaAssetDriveImportSchemas(t *testing.T) {
 	props, _ := mustValue(imp, "properties").(map[string]any)
 	// The server reads the type, size, hash and name from Drive; a client that could send them could misdeclare the file.
 	for _, derived := range []string{
-		"contentType", "bytes", "sha256", "name", "backend", "connectionId", "locationStripped",
+		"contentType", "bytes", "sha256", "name", "backend", "locationStripped",
 		"externalId", "status", "organizationId",
 	} {
 		if _, ok := props[derived]; ok {
 			t.Errorf("MediaAssetImportPayload must not accept server-derived %q", derived)
 		}
 	}
-	if got := sequenceStrings(mustLookup(t, imp, "required")); len(got) != 2 || got[0] != "pickerSessionId" || got[1] != "driveFileId" {
-		t.Errorf("MediaAssetImportPayload required = %v, want [pickerSessionId driveFileId]", got)
+	// A file the connection can already read imports with no Picker session.
+	if got := sequenceStrings(mustLookup(t, imp, "required")); len(got) != 1 || got[0] != "driveFileId" {
+		t.Errorf("MediaAssetImportPayload required = %v, want [driveFileId]", got)
+	}
+	for _, optional := range []string{"pickerSessionId", "connectionId", "contentItemId", "retainUntil"} {
+		if _, ok := props[optional]; !ok {
+			t.Errorf("MediaAssetImportPayload must accept optional %q", optional)
+		}
 	}
 
 	session := mustLookup(t, doc, "components", "schemas", "MediaAssetPickerSession")
@@ -555,8 +567,8 @@ func TestMediaAssetDriveImportSchemas(t *testing.T) {
 	if got := mustValue(create, "$ref"); got != "../../v1beta2/core/api.yml#/components/schemas/Uuid" {
 		t.Errorf("MediaAssetPayload.contentItemId $ref = %v, want the core Uuid", got)
 	}
-	if desc, _ := mustValue(create, "description").(string); !strings.Contains(desc, "Blowhorn/activity/<contentItemId>/") {
-		t.Error("MediaAssetPayload.contentItemId must name the Blowhorn/activity/<contentItemId>/ folder")
+	if desc, _ := mustValue(create, "description").(string); !strings.Contains(desc, "Blowhorn/activity/<contentItemId>/media/") || !strings.Contains(desc, "Blowhorn/drafts/") {
+		t.Error("MediaAssetPayload.contentItemId must name the Blowhorn/activity/<contentItemId>/media/ and Blowhorn/drafts/ folders")
 	}
 	// A folder is made only for a live content item, so an id that is none answers 400.
 	imp2, _ := mustLookup(t, doc, "paths", "/api/media-assets/import", "post", "description").(string)
@@ -577,9 +589,144 @@ func TestMediaAssetDriveImportSchemas(t *testing.T) {
 	if !strings.Contains(imp2, "longer than 255 characters is shortened to 255, keeping its extension") {
 		t.Error("importMediaAsset must say a Drive name longer than 255 characters is shortened to 255, keeping its extension")
 	}
-	for _, want := range []string{"Blowhorn/activity/<contentItemId>/", "even when the picked file is already in that Drive"} {
+	for _, want := range []string{"Blowhorn/activity/<contentItemId>/media/", "Blowhorn/drafts/", "even when the picked file is already in that Drive"} {
 		if !strings.Contains(imp2, want) {
 			t.Errorf("importMediaAsset must say it copies the file into Blowhorn/activity/<contentItemId>/ even when it is already in the person's Drive (missing %q)", want)
+		}
+	}
+}
+
+func flat(v any) string {
+	text, _ := v.(string)
+	return strings.Join(strings.Fields(text), " ")
+}
+
+// Blowhorn owns a copy of every Drive asset, filed per activity (blowhorn
+// #2422): a copy operation for each further activity of an order, a named
+// refusal for a file the connection cannot copy, and Picker `fileIds` to open
+// on the file.
+func TestMediaAssetCopiesAndNamedRefusals(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), mediaAssetDir, "api.yml"))
+
+	copyPayload := mustLookup(t, doc, "components", "schemas", "MediaAssetCopyPayload")
+	if got := mustValue(copyPayload, "additionalProperties"); got != false {
+		t.Errorf("MediaAssetCopyPayload additionalProperties = %v, want false", got)
+	}
+	if got := sequenceStrings(mustLookup(t, copyPayload, "required")); len(got) != 1 || got[0] != "contentItemId" {
+		t.Errorf("MediaAssetCopyPayload required = %v, want [contentItemId]", got)
+	}
+	if got := mustLookup(t, doc, "paths", "/api/media-assets/{mediaAssetId}/copy", "post", "requestBody", "content", "application/json", "schema", "$ref"); got != "#/components/schemas/MediaAssetCopyPayload" {
+		t.Errorf("copyMediaAsset requestBody = %v, want MediaAssetCopyPayload", got)
+	}
+	if _, ok := mappingValue(mustLookup(t, doc, "paths", "/api/media-assets/{mediaAssetId}/copy", "post", "responses"), "502"); !ok {
+		t.Error("copyMediaAsset must document 502: Google can fail to copy")
+	}
+	copyDesc := flat(mustLookup(t, doc, "paths", "/api/media-assets/{mediaAssetId}/copy", "post", "description"))
+	for _, want := range []string{"Blowhorn/activity/<contentItemId>/media/", "The source is untouched"} {
+		if !strings.Contains(copyDesc, want) {
+			t.Errorf("copyMediaAsset must say %q", want)
+		}
+	}
+
+	// The three reasons the import names, in the order the contract lists them.
+	codes := sequenceStrings(mustLookup(t, doc, "components", "schemas", "MediaAssetImportRefusalCode", "enum"))
+	if strings.Join(codes, ",") != "notShared,copyDisabled,notMedia" {
+		t.Errorf("MediaAssetImportRefusalCode = %v, want [notShared copyDisabled notMedia]", codes)
+	}
+	if got := mustLookup(t, doc, "paths", "/api/media-assets/import", "post", "responses", "422", "$ref"); got != "#/components/responses/MediaAssetImportRefused" {
+		t.Errorf("importMediaAsset 422 $ref = %v, want MediaAssetImportRefused", got)
+	}
+	refusal := mustLookup(t, doc, "components", "schemas", "MediaAssetImportRefusal")
+	if got := sequenceStrings(mustLookup(t, refusal, "required")); strings.Join(got, ",") != "code,message" {
+		t.Errorf("MediaAssetImportRefusal required = %v, want [code message]", got)
+	}
+
+	// The picker opens on the files a link names; Google allows at most 100 picked files per session.
+	fileIds := mustLookup(t, doc, "components", "schemas", "MediaAssetPickerSessionPayload", "properties", "fileIds")
+	if got := mustValue(fileIds, "type"); got != "array" {
+		t.Errorf("fileIds type = %v, want array", got)
+	}
+	if got := mustValue(fileIds, "maxItems"); got != 100 {
+		t.Errorf("fileIds maxItems = %v, want 100", got)
+	}
+	if got := mustLookup(t, fileIds, "items", "$ref"); got != "#/components/schemas/MediaAssetDriveFileId" {
+		t.Errorf("fileIds items = %v, want MediaAssetDriveFileId", got)
+	}
+}
+
+// The organization's removal setting and the lifecycle it drives (blowhorn
+// #2422, with the plan's removal_default and retention answers).
+func TestMediaAssetRemovalSettingAndLifecycle(t *testing.T) {
+	root := repoRootDir(t)
+	doc := loadOpenAPIDocument(t, filepath.Join(root, mediaAssetDir, "api.yml"))
+
+	removal := sequenceStrings(mustLookup(t, doc, "components", "schemas", "MediaAssetRemoval", "enum"))
+	if strings.Join(removal, ",") != "rightAfter,after30Days,never" {
+		t.Errorf("MediaAssetRemoval = %v, want [rightAfter after30Days never]", removal)
+	}
+	for _, name := range []string{"MediaAssetSettings", "MediaAssetSettingsPayload"} {
+		schema := mustLookup(t, doc, "components", "schemas", name)
+		if got := mustValue(schema, "additionalProperties"); got != false {
+			t.Errorf("%s additionalProperties = %v, want false", name, got)
+		}
+		if got := sequenceStrings(mustLookup(t, schema, "required")); len(got) != 1 || got[0] != "removeMediaAfterPosting" {
+			t.Errorf("%s required = %v, want [removeMediaAfterPosting]", name, got)
+		}
+		if got := mustLookup(t, schema, "properties", "removeMediaAfterPosting", "$ref"); got != "#/components/schemas/MediaAssetRemoval" {
+			t.Errorf("%s removeMediaAfterPosting = %v, want MediaAssetRemoval", name, got)
+		}
+	}
+	// 30 days is what an organization that never chose reads.
+	get := flat(mustLookup(t, doc, "paths", "/api/media-assets/settings", "get", "description"))
+	if !strings.Contains(get, "never set it reads `after30Days`") {
+		t.Error("getMediaAssetSettings must say an organization that never set it reads `after30Days`")
+	}
+	// Removal covers media only: proof of posting is kept.
+	if !strings.Contains(get, "diagnostics/` is never removed") {
+		t.Error("getMediaAssetSettings must say diagnostics/ is never removed")
+	}
+	put := flat(mustLookup(t, doc, "paths", "/api/media-assets/settings", "put", "description"))
+	if !strings.Contains(put, "organization admin") {
+		t.Error("updateMediaAssetSettings must require an organization admin: rightAfter deletes files")
+	}
+	if got := mustLookup(t, doc, "paths", "/api/media-assets/settings", "put", "requestBody", "content", "application/json", "schema", "$ref"); got != "#/components/schemas/MediaAssetSettingsPayload" {
+		t.Errorf("updateMediaAssetSettings requestBody = %v, want MediaAssetSettingsPayload", got)
+	}
+
+	entity := loadOpenAPIDocument(t, filepath.Join(root, mediaAssetDir, "media_asset.yaml"))
+	// An asset an unposted item names, and one kept forever, have no expiry.
+	if got := mustLookup(t, entity, "properties", "expiresAt", "nullable"); got != true {
+		t.Errorf("MediaAsset.expiresAt nullable = %v, want true", got)
+	}
+	if _, ok := mappingValue(mustLookup(t, entity, "properties"), "contentItemId"); !ok {
+		t.Error("MediaAsset must carry contentItemId: the activity its copy is filed under")
+	}
+	expires := flat(mustLookup(t, entity, "properties", "expiresAt", "description"))
+	for _, want := range []string{"unposted, unretracted content item", "`rightAfter` deletes the asset", "posting time plus 30 days", "moves to Drive trash"} {
+		if !strings.Contains(expires, want) {
+			t.Errorf("MediaAsset.expiresAt must say %q", want)
+		}
+	}
+	del := flat(mustLookup(t, doc, "paths", "/api/media-assets/{mediaAssetId}", "delete", "description"))
+	for _, want := range []string{"moves to the", "Drive trash", "never touched"} {
+		if !strings.Contains(del, want) {
+			t.Errorf("deleteMediaAsset must say %q", want)
+		}
+	}
+
+	items := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta3/content_item/api.yml"))
+	for _, op := range []struct {
+		path, method string
+		wants        []string
+	}{
+		{"/api/content-items", "post", []string{"Blowhorn/activity/<item id>/media/", "filed under another item answers 400 naming the asset", "is deleted (no versions)"}},
+		{"/api/content-items/{contentItemId}", "put", []string{"Assets the sent list drops are deleted", "one filed under another item is refused with 400 naming it"}},
+	} {
+		desc := flat(mustLookup(t, items, "paths", op.path, op.method, "description"))
+		for _, want := range op.wants {
+			if !strings.Contains(desc, want) {
+				t.Errorf("%s %s must say %q", op.method, op.path, want)
+			}
 		}
 	}
 }
