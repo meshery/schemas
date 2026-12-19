@@ -1,7 +1,8 @@
 # Media asset contract
 
 `schemas/constructs/v1beta3/media_asset` holds image and video files that an
-organization uploads so a content item can post a file with no link. A
+organization uploads, or picks from Google Drive, so a content item can post
+a file with no link. A
 content item refers to an asset by its `id` and never by a URL: content
 items list their assets in `mediaAssetIds`. A download
 URL is minted only when the file is about to be used, and it is never stored.
@@ -101,12 +102,13 @@ person's Drive on a pick an AI app cannot make, so they carry no `x-mcp`.
 | `backend` | Bytes live in | Upload URL | Download URL |
 | --- | --- | --- | --- |
 | `r2` | The provider's private object storage | A signed `PUT` for that one object | A signed `GET` for that one object |
-| `gdrive` | The uploading person's Google Drive, through their Google Drive connection (`connectionId`) | A Drive resumable-upload session for that one file | A signed `getMediaAssetContent` URL on the provider, which relays the bytes from Drive |
+| `gdrive` | The uploading or picking person's Google Drive, or a shared drive they picked from, through their Google Drive connection (`connectionId`) | A Drive resumable-upload session for that one file | A signed `getMediaAssetContent` URL on the provider, which relays the bytes from Drive |
 
 - No request or response carries a storage credential, an access token, a
   bucket name or an object key. The `r2` object location is derived by the
   server and is never on the wire. `externalId` (the Drive file ID) is set
-  only for `gdrive`, where the file is the person's own.
+  only for `gdrive`, where the file is in the person's own Drive or in a shared
+  drive they picked it from.
 - A transfer URL is the only grant. It covers one transfer of one file and
   lapses at its `expiresAt`. Treat it as a secret: never store it, log it or
   put it in a content item. `MediaAssetTransfer.headers` never contains an
@@ -162,7 +164,7 @@ construct.
 | Status | Meaning | `expiresAt` |
 | --- | --- | --- |
 | `pending` | Created, waiting for its upload and completion | End of the upload window |
-| `ready` | Stored bytes matched the declaration | `retainUntil`, or `completedAt` plus `defaultRetentionDays` |
+| `ready` | Stored bytes matched the declaration, or the asset was imported from a picked Drive file | `retainUntil`, or `completedAt` plus `defaultRetentionDays` |
 | `rejected` | Stored bytes did not match (`rejectionReason`) | Unchanged |
 | `expired` | `expiresAt` passed | - |
 
@@ -188,7 +190,9 @@ construct.
 uploading. Stripping happens on the client, so raw location never reaches
 storage. The server records the value as sent and does not inspect the
 bytes. `false` means the bytes may still show where they were captured, for
-example a video whose location the client could not remove.
+example a video whose location the client could not remove. An imported
+Drive file is never rewritten, so its asset always has `locationStripped`
+`false`.
 
 ## Organization scope and authorization
 
@@ -197,7 +201,7 @@ example a video whose location the client could not remove.
   asset, and a caller who is not a member, both get the same `404`.
 - Media assets are the files of content items, so they reuse the Content
   Items keys. View Content Items covers list, get, the quota and downloads.
-  Create Content Item covers create and complete. Edit Content Item covers
+  Create Content Item covers create, complete, import and the Picker session. Edit Content Item covers
   update, and Delete Content Item covers delete.
 - A `connectionId` that is not the caller's own live Google Drive connection
   in the session organization answers `404`, as does a `gdrive` create with no

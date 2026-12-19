@@ -535,7 +535,7 @@ func TestMediaAssetDriveImportSchemas(t *testing.T) {
 		t.Errorf("MediaAssetPickerSessionStatus = %v, want %v", statuses, want)
 	}
 
-	// Shared drives are in by default (the captain's plan answer); My Drive only is a choice.
+	// Shared drives are offered by default; false limits the Picker to My Drive.
 	start := mustLookup(t, doc, "components", "schemas", "MediaAssetPickerSessionPayload", "properties", "includeSharedDrives")
 	if got := mustValue(start, "default"); got != true {
 		t.Errorf("includeSharedDrives default = %v, want true", got)
