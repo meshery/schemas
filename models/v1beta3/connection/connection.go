@@ -82,13 +82,13 @@ const (
 
 // Defines values for GDriveCallbackError.
 const (
-	GDriveCallbackErrorAccountIdentity          GDriveCallbackError = "account-identity"
-	GDriveCallbackErrorAuthorizationFailed      GDriveCallbackError = "authorization-failed"
-	GDriveCallbackErrorAuthorizationStale       GDriveCallbackError = "authorization-stale"
-	GDriveCallbackErrorAuthorizationUnavailable GDriveCallbackError = "authorization-unavailable"
-	GDriveCallbackErrorConnectionFailed         GDriveCallbackError = "connection-failed"
-	GDriveCallbackErrorDriveAccessNotGranted    GDriveCallbackError = "drive-access-not-granted"
-	GDriveCallbackErrorOrganizationUnresolved   GDriveCallbackError = "organization-unresolved"
+	AccountIdentity          GDriveCallbackError = "account-identity"
+	AuthorizationFailed      GDriveCallbackError = "authorization-failed"
+	AuthorizationStale       GDriveCallbackError = "authorization-stale"
+	AuthorizationUnavailable GDriveCallbackError = "authorization-unavailable"
+	ConnectionFailed         GDriveCallbackError = "connection-failed"
+	DriveAccessNotGranted    GDriveCallbackError = "drive-access-not-granted"
+	OrganizationUnresolved   GDriveCallbackError = "organization-unresolved"
 )
 
 // Defines values for GDriveCallbackLandingKind.
@@ -98,7 +98,7 @@ const (
 
 // Defines values for GDriveCallbackLandingGdriveConnected.
 const (
-	GDriveCallbackLandingGdriveConnectedN1 GDriveCallbackLandingGdriveConnected = "1"
+	N1 GDriveCallbackLandingGdriveConnected = "1"
 )
 
 // Defines values for LinkedInCallbackError.
@@ -119,7 +119,7 @@ const (
 
 // Defines values for LinkedInCallbackLandingLinkedinConnected.
 const (
-	LinkedInCallbackLandingLinkedinConnectedN1 LinkedInCallbackLandingLinkedinConnected = "1"
+	LinkedInCallbackLandingConnectedTrue LinkedInCallbackLandingLinkedinConnected = "1"
 )
 
 // Defines values for PlatformSessionIdentity.
@@ -809,7 +809,7 @@ type LinkedInCallbackLandingKind string
 // LinkedInCallbackLandingLinkedinConnected Set to `1` when a LinkedIn connection was stored.
 type LinkedInCallbackLandingLinkedinConnected string
 
-// LinkedInConnectionMetadata The known keys of `metadata` on a `linkedin` connection of sub-type `oauth`, as Meshery Cloud writes them: the part of the credential a client may read without the token, so it can name the account and warn before the token lapses. `userId`, `memberName`, `expiresAt` and `scopes` are server-written and equal the credential's `memberId`, `memberName`, `expiresAt` and `scopes`; a connection edit can neither set nor erase them (see `updateConnection`). `disconnectLinkedIn` removes `expiresAt` and `scopes`. Never carries the access token.
+// LinkedInConnectionMetadata The known keys of `metadata` on a `linkedin` connection of sub-type `oauth`, as Meshery Cloud writes them: the part of the credential a client may read without the token, so it can name the account and warn before the token lapses. `userId`, `memberName`, `expiresAt` and `scopes` are server-written: `userId` is the URN of the credential's `memberId`, the others equal the credential's; a connection edit can neither set nor erase them (see `updateConnection`). `disconnectLinkedIn` removes `expiresAt` and `scopes`. Never carries the access token.
 type LinkedInConnectionMetadata struct {
 	// ExpiresAt When the stored access token stops working.
 	ExpiresAt *time.Time `json:"expiresAt,omitempty" yaml:"expiresAt,omitempty"`
@@ -820,7 +820,7 @@ type LinkedInConnectionMetadata struct {
 	// Scopes The scopes LinkedIn granted.
 	Scopes *[]string `json:"scopes,omitempty" yaml:"scopes,omitempty"`
 
-	// UserId The LinkedIn member id, the same value as `DestinationConnectionMetadata.userId`.
+	// UserId The member URN, `urn:li:person:` followed by the credential's `memberId`, the form `DestinationConnectionMetadata.userId` takes for LinkedIn. The browser-session `linkedin` connection records its own form of the account id, so a consumer must not match the two connections by `userId`.
 	UserId               *string                `json:"userId,omitempty" yaml:"userId,omitempty"`
 	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
