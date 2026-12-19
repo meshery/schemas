@@ -10,8 +10,7 @@ description: |
   permission keys. New fields arrive only with a new `contractVersion`
   (1.1 added `compatibility` and `session`; 1.2 added `permissionKeys` to
   `session`; 1.3 adds `usageEndpoint`). `diagnosticsEndpoint` and
-  `supportEndpoint` are served by production Cloud under 1.2 and are
-  declared here so its document validates.
+  `supportEndpoint` are served under 1.2.
 type: object
 additionalProperties: false
 required:
