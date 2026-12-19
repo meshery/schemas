@@ -158,6 +158,8 @@ func TestCapabilitiesAdvertiseUsageEndpoint(t *testing.T) {
 		{"usageEndpoint an absolute URL", map[string]any{"providerType": "remote", "usageEndpoint": "https://collector.example.com/api/usage/link-clicks"}, true},
 		{"usageEndpoint a protocol-relative URL", map[string]any{"providerType": "remote", "usageEndpoint": "//collector.example.com/api/usage/link-clicks"}, true},
 		{"diagnosticsEndpoint an absolute URL", map[string]any{"providerType": "remote", "diagnosticsEndpoint": "https://collector.example.com/x"}, true},
+		{"usageEndpoint a backslash host a URL parser resolves off-origin", map[string]any{"providerType": "remote", "usageEndpoint": "/\\collector.example.com/x"}, true},
+		{"usageEndpoint a backslash later in the path", map[string]any{"providerType": "remote", "usageEndpoint": "/api/usage\\link-clicks"}, true},
 		{"supportEndpoint with a space", map[string]any{"providerType": "remote", "supportEndpoint": "/api/support /anonymous"}, true},
 		{"usageEndpoint not a string", map[string]any{"providerType": "remote", "usageEndpoint": true}, true},
 	}

@@ -90,8 +90,13 @@ The contract test pins the exact code set and the `Retry-After` header.
 The capabilities document (`GET /{version}/capabilities`,
 `v1beta3/provider_capability`) gains an optional `usageEndpoint` string,
 for example `/api/usage/link-clicks`. A client reads the path from there,
-like `diagnosticsEndpoint` and `supportEndpoint`, and when it is absent
-sends no counts and keeps no queue for them. The capabilities document says
+like `diagnosticsEndpoint` and `supportEndpoint`. All three are a path
+relative to the base URL the document was fetched from: they start with one
+`/` and contain no whitespace and no backslash (a second leading `/` or a
+`\` makes a URL parser resolve the value to another host). A client resolves
+the value against that base URL and sends the `X-Client-Key` nowhere else.
+When the field is absent the client sends no counts and keeps no queue for
+them. The capabilities document says
 new fields arrive with a new `contractVersion`: a provider that advertises
 `usageEndpoint` advertises `1.3` or later.
 

@@ -68,7 +68,7 @@ properties:
       `/api/diagnostics/failures` (`v1beta1/diagnostics`). Absent when the
       provider does not serve it.
     maxLength: 1024
-    pattern: '^/([^/\s][^\s]*)?$'
+    pattern: '^/([^/\\\s][^\\\s]*)?$'
   supportEndpoint:
     type: string
     description: >
@@ -76,7 +76,7 @@ properties:
       `/api/support/anonymous` (`v1beta1/support`). Absent when the
       provider does not serve it.
     maxLength: 1024
-    pattern: '^/([^/\s][^\s]*)?$'
+    pattern: '^/([^/\\\s][^\\\s]*)?$'
   usageEndpoint:
     type: string
     description: >
@@ -89,7 +89,7 @@ properties:
       the `X-Client-Key` to it, so a client resolves it against the base
       URL it fetched the document from and sends the key nowhere else.
     maxLength: 1024
-    pattern: '^/([^/\s][^\s]*)?$'
+    pattern: '^/([^/\\\s][^\\\s]*)?$'
   extensions:
     type: object
     description: Extension points; shape owned by the provider.
