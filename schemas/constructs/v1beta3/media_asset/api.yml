@@ -191,6 +191,179 @@ paths:
         "502":
           $ref: "#/components/responses/MeshkitError502"
 
+  /api/media-assets/import:
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - mediaAssets
+      summary: Make a ready media asset from a Google Drive file the person picked
+      operationId: importMediaAsset
+      description: |
+        Records a `ready` `gdrive` asset for a file the person picked with
+        Google Picker in the Picker session `pickerSessionId`, so a content
+        item can post it without a link. No bytes are uploaded: the file
+        stays where it is in the person's Google Drive, and the asset
+        names it by `externalId`. The server reads the file through the
+        session's Google Drive connection (scope `drive.file`, which
+        reaches a file the person picked and no other), checks its type
+        against `MediaAssetQuota.contentTypes` and its size against
+        `maxImageBytes` or `maxVideoBytes`, computes its SHA-256 over the
+        bytes of the revision it read, and pins that revision in
+        `externalRevision`. `contentType`, `bytes`, `sha256` and `name` are
+        server-derived, `locationStripped` is `false` (the file is never
+        rewritten), `kind` follows `contentType`, and `completedAt` is set
+        at once. Files in shared drives import the same way as files in My
+        Drive.
+        The asset is pinned to that revision: `getMediaAssetDownload` keeps
+        answering the bytes the hash describes, even when the person edits
+        the file in Drive afterwards. A Drive file that is later deleted,
+        trashed or moved out of reach makes the download answer 502.
+        Refused with 400 when `driveFileId` is not among the files the
+        session picked, when the file's type is not accepted, when it is
+        larger than the limit of its kind, when it is not a regular file
+        (a folder, a Google Docs file), and when `retainUntil` is not in
+        the future or lies beyond `maxRetentionDays` from now. Refused with
+        404 when the session is not the caller's own in the session
+        organization or its connection is gone. Refused with 409 when the
+        session is not `picked` (it is still `pending`, canceled or
+        expired) or when the asset would take the organization past
+        `bytesLimit`. Answered 502 when Google Drive could not be read.
+        Every import is a new asset: nothing is deduplicated by `sha256`
+        or `externalId`. An import never holds a `pending` asset, so it
+        counts against no pending limit. It takes the Create Content Item
+        key. It is not a hosted MCP tool: the pick happens in a browser
+        page only the person can use, and the call reads a file out of the
+        person's Drive on a pick an AI app cannot make.
+      parameters:
+        - $ref: "#/components/parameters/currentOrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MediaAssetImportPayload"
+      responses:
+        "201":
+          description: Media asset imported
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaAsset"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/409"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+        "502":
+          $ref: "#/components/responses/MeshkitError502"
+
+  /api/media-assets/picker-sessions:
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - mediaAssets
+      summary: Start a Google Picker session
+      operationId: createMediaAssetPickerSession
+      description: |
+        Starts a Picker session: one pick of Google Drive files by the
+        caller, through one of their Google Drive connections. The answer
+        carries `pickerUrl`, the address of the provider's Picker page,
+        which the desktop app opens in the system browser. The person
+        picks files there, the page records the picked ids on the session,
+        and the app reads them back with `getMediaAssetPickerSession`
+        before it calls `importMediaAsset` for each. `includeSharedDrives`
+        (default `true`) lets the person pick from shared drives as well
+        as My Drive. The session is the caller's own, lapses at
+        `expiresAt` and is `pending` until the person confirms or cancels
+        the pick.
+        With no `connectionId` the server uses the caller's single live
+        Google Drive connection in the session organization, and refuses
+        with 400 asking for `connectionId` when there is more than one. A
+        `connectionId` that is not the caller's own live Google Drive
+        connection receives 404, as does a caller with none. Takes the
+        Create Content Item key. Not a hosted MCP tool: the Picker is a
+        page for a person.
+      parameters:
+        - $ref: "#/components/parameters/currentOrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MediaAssetPickerSessionPayload"
+      responses:
+        "201":
+          description: Picker session started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaAssetPickerSession"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/409"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+        "502":
+          $ref: "#/components/responses/MeshkitError502"
+
+  /api/media-assets/picker-sessions/{pickerSessionId}:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - mediaAssets
+      summary: Read a Google Picker session
+      operationId: getMediaAssetPickerSession
+      description: |
+        Returns the caller's own Picker session: its `status` and, once
+        the person confirmed the pick, the files they picked in
+        `pickedFiles`. The app polls it while the Picker page is open in
+        the browser. A session that is not the caller's own in the session
+        organization, and one that does not exist, receive the same 404.
+        Takes the Create Content Item key, the key of the import it feeds.
+        Not a hosted MCP tool.
+      parameters:
+        - $ref: "#/components/parameters/pickerSessionId"
+        - $ref: "#/components/parameters/currentOrgId"
+      responses:
+        "200":
+          description: Picker session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaAssetPickerSession"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "409":
+          $ref: "#/components/responses/OrganizationSelectionRequired"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
   /api/media-assets/quota:
     get:
       x-internal: ["cloud"]
@@ -567,6 +740,13 @@ components:
       required: true
       schema:
         $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+    pickerSessionId:
+      name: pickerSessionId
+      in: path
+      description: Picker session ID
+      required: true
+      schema:
+        $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
     page:
       $ref: "../../v1beta2/core/api.yml#/components/parameters/page"
     pageSize:
@@ -745,6 +925,158 @@ components:
             Time the asset must stay downloadable until, for example a
             little after the post that uses it is scheduled. Omitted, the
             organization's default retention applies from completion.
+
+    MediaAssetImportPayload:
+      type: object
+      description: |
+        Payload for making a `ready` asset from a Google Drive file the
+        person picked. Contains only client-settable fields: the type,
+        size, hash, name and pinned revision are read from the file by the
+        server, and the connection is the Picker session's.
+      additionalProperties: false
+      required:
+        - pickerSessionId
+        - driveFileId
+      properties:
+        pickerSessionId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: The Picker session in which the person picked the file. Its status must be `picked`.
+          x-go-name: PickerSessionID
+          x-oapi-codegen-extra-tags:
+            json: "pickerSessionId"
+        driveFileId:
+          $ref: "#/components/schemas/MediaAssetDriveFileId"
+          description: Google Drive file ID of one of the session's `pickedFiles`.
+          x-go-name: DriveFileID
+          x-oapi-codegen-extra-tags:
+            json: "driveFileId"
+        retainUntil:
+          type: string
+          format: date-time
+          description: >
+            Time the asset must stay usable until, for example a little
+            after the post that uses it is scheduled. Omitted, the
+            organization's default retention applies from the import.
+
+    MediaAssetDriveFileId:
+      type: string
+      description: Identifier of a file in Google Drive, as Google Picker returns it.
+      x-id-format: external
+      minLength: 1
+      maxLength: 255
+      pattern: '^[A-Za-z0-9_-]+$'
+
+    MediaAssetPickerSessionStatus:
+      type: string
+      description: >
+        Lifecycle of a Picker session. `pending` until the person confirms
+        or cancels the pick; `picked` once they confirmed and `pickedFiles`
+        holds their files; `canceled` when they closed the Picker; `expired`
+        once `expiresAt` passed. Evaluated when the session is read.
+      enum:
+        - pending
+        - picked
+        - canceled
+        - expired
+      x-enum-varnames:
+        - MediaAssetPickerSessionStatusPending
+        - MediaAssetPickerSessionStatusPicked
+        - MediaAssetPickerSessionStatusCanceled
+        - MediaAssetPickerSessionStatusExpired
+
+    MediaAssetPickerSessionPayload:
+      type: object
+      description: Payload for starting a Picker session. Contains only client-settable fields.
+      additionalProperties: false
+      properties:
+        connectionId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: >
+            The caller's own live Google Drive connection in the session
+            organization. Omitted, the server uses the caller's single live
+            Google Drive connection (404 when there is none, 400 asking for
+            `connectionId` when there is more than one).
+          x-go-name: ConnectionID
+          x-oapi-codegen-extra-tags:
+            json: "connectionId,omitempty"
+        includeSharedDrives:
+          type: boolean
+          default: true
+          description: Whether the person may also pick files from shared drives. `false` limits the Picker to My Drive.
+
+    MediaAssetPickedFile:
+      type: object
+      description: One file the person picked in a Picker session, as Google Picker described it.
+      additionalProperties: false
+      required:
+        - driveFileId
+        - name
+        - contentType
+      properties:
+        driveFileId:
+          $ref: "#/components/schemas/MediaAssetDriveFileId"
+          x-go-name: DriveFileID
+          x-oapi-codegen-extra-tags:
+            json: "driveFileId"
+        name:
+          type: string
+          description: File name in Drive.
+          minLength: 1
+          maxLength: 255
+        contentType:
+          type: string
+          description: Media type Google Drive reports. The import checks it against `MediaAssetQuota.contentTypes`; it can be one the provider refuses.
+          minLength: 1
+          maxLength: 255
+
+    MediaAssetPickerSession:
+      type: object
+      description: >
+        One pick of Google Drive files by a person. The session belongs to
+        the caller who started it. It carries no Google token: `pickerUrl`
+        is the provider's own page, and the Google Drive connection stays
+        on the server.
+      additionalProperties: false
+      required:
+        - id
+        - status
+        - pickerUrl
+        - includeSharedDrives
+        - pickedFiles
+        - expiresAt
+      properties:
+        id:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: Server-generated Picker session ID.
+        status:
+          $ref: "#/components/schemas/MediaAssetPickerSessionStatus"
+        pickerUrl:
+          type: string
+          format: uri
+          description: >
+            Absolute HTTPS URL of the provider's Picker page for this
+            session. The desktop app opens it in the system browser. It
+            works for the signed-in person only until `expiresAt`; never
+            log it or put it in a content item.
+          maxLength: 4096
+        connectionId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: The Google Drive connection the session picks through. Omitted when that connection was later deleted.
+          x-go-name: ConnectionID
+          x-oapi-codegen-extra-tags:
+            json: "connectionId,omitempty"
+        includeSharedDrives:
+          type: boolean
+          description: Whether the Picker offers shared drives as well as My Drive.
+        pickedFiles:
+          type: array
+          description: The files the person picked. Empty until `status` is `picked`.
+          items:
+            $ref: "#/components/schemas/MediaAssetPickedFile"
+          maxItems: 100
+        expiresAt:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Time"
+          description: Time the session stops working. After it the status reads `expired`.
 
     MediaAssetUpdatePayload:
       type: object

@@ -443,3 +443,112 @@ func TestMediaAssetContractRules(t *testing.T) {
 		t.Error("driveConnections items must set additionalProperties false")
 	}
 }
+
+// Drive import (docs/media-asset-contract.md, "Importing a picked Drive
+// file"): a person picks files with Google Picker in a session the desktop
+// opens in the system browser, reads the picked ids back, and imports each as
+// a ready asset with no upload. None of the three operations is a hosted tool,
+// and the Picker session carries no Google token.
+func TestMediaAssetDriveImportOperations(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), mediaAssetDir, "api.yml"))
+
+	cases := []struct {
+		path, method, id, success, schemaRef, body string
+	}{
+		{"/api/media-assets/import", "post", "importMediaAsset", "201", "#/components/schemas/MediaAsset", "#/components/schemas/MediaAssetImportPayload"},
+		{"/api/media-assets/picker-sessions", "post", "createMediaAssetPickerSession", "201", "#/components/schemas/MediaAssetPickerSession", "#/components/schemas/MediaAssetPickerSessionPayload"},
+		{"/api/media-assets/picker-sessions/{pickerSessionId}", "get", "getMediaAssetPickerSession", "200", "#/components/schemas/MediaAssetPickerSession", ""},
+	}
+	for _, c := range cases {
+		op := mustLookup(t, doc, "paths", c.path, c.method)
+		if got := mustValue(op, "operationId"); got != c.id {
+			t.Errorf("%s %s operationId = %v, want %s", c.method, c.path, got, c.id)
+		}
+		if got := sequenceStrings(mustLookup(t, op, "x-internal")); len(got) != 1 || got[0] != "cloud" {
+			t.Errorf("%s x-internal = %v, want [cloud]", c.id, got)
+		}
+		if _, ok := mappingValue(op, "x-mcp"); ok {
+			t.Errorf("%s must not be a hosted MCP tool: the pick is a browser page only a person can use", c.id)
+		}
+		if _, ok := mappingValue(op, "security"); ok {
+			t.Errorf("%s must keep the session (jwt) security", c.id)
+		}
+		if got := mustLookup(t, op, "responses", c.success, "content", "application/json", "schema", "$ref"); got != c.schemaRef {
+			t.Errorf("%s %s schema = %v, want %s", c.id, c.success, got, c.schemaRef)
+		}
+		if c.body != "" {
+			if got := mustLookup(t, op, "requestBody", "content", "application/json", "schema", "$ref"); got != c.body {
+				t.Errorf("%s requestBody = %v, want %s", c.id, got, c.body)
+			}
+		}
+		for _, code := range []string{"401", "404", "409", "429"} {
+			if _, ok := mappingValue(mustLookup(t, op, "responses"), code); !ok {
+				t.Errorf("%s must document %s", c.id, code)
+			}
+		}
+	}
+	// A Drive read can fail at Google, so the operations that make it answer 502.
+	for _, c := range cases[:2] {
+		if _, ok := mappingValue(mustLookup(t, doc, "paths", c.path, c.method, "responses"), "502"); !ok {
+			t.Errorf("%s must document 502", c.id)
+		}
+	}
+}
+
+func TestMediaAssetDriveImportSchemas(t *testing.T) {
+	root := repoRootDir(t)
+	doc := loadOpenAPIDocument(t, filepath.Join(root, mediaAssetDir, "api.yml"))
+
+	imp := mustLookup(t, doc, "components", "schemas", "MediaAssetImportPayload")
+	if got := mustValue(imp, "additionalProperties"); got != false {
+		t.Errorf("MediaAssetImportPayload additionalProperties = %v, want false", got)
+	}
+	props, _ := mustValue(imp, "properties").(map[string]any)
+	// The server reads the type, size, hash and name from Drive and pins the
+	// revision; a client that could send them could misdeclare the file.
+	for _, derived := range []string{
+		"contentType", "bytes", "sha256", "name", "backend", "connectionId", "locationStripped",
+		"externalId", "externalRevision", "status", "organizationId",
+	} {
+		if _, ok := props[derived]; ok {
+			t.Errorf("MediaAssetImportPayload must not accept server-derived %q", derived)
+		}
+	}
+	if got := sequenceStrings(mustLookup(t, imp, "required")); len(got) != 2 || got[0] != "pickerSessionId" || got[1] != "driveFileId" {
+		t.Errorf("MediaAssetImportPayload required = %v, want [pickerSessionId driveFileId]", got)
+	}
+
+	session := mustLookup(t, doc, "components", "schemas", "MediaAssetPickerSession")
+	if got := mustValue(session, "additionalProperties"); got != false {
+		t.Errorf("MediaAssetPickerSession additionalProperties = %v, want false", got)
+	}
+	sessionProps, _ := mustValue(session, "properties").(map[string]any)
+	for _, want := range []string{"id", "status", "pickerUrl", "includeSharedDrives", "pickedFiles", "expiresAt"} {
+		if _, ok := sessionProps[want]; !ok {
+			t.Errorf("MediaAssetPickerSession must carry %q", want)
+		}
+	}
+
+	statuses := sequenceStrings(mustLookup(t, doc, "components", "schemas", "MediaAssetPickerSessionStatus", "enum"))
+	want := []string{"pending", "picked", "canceled", "expired"}
+	if strings.Join(statuses, ",") != strings.Join(want, ",") {
+		t.Errorf("MediaAssetPickerSessionStatus = %v, want %v", statuses, want)
+	}
+
+	// Shared drives are in by default (the captain's plan answer); My Drive only is a choice.
+	start := mustLookup(t, doc, "components", "schemas", "MediaAssetPickerSessionPayload", "properties", "includeSharedDrives")
+	if got := mustValue(start, "default"); got != true {
+		t.Errorf("includeSharedDrives default = %v, want true", got)
+	}
+
+	entity := loadOpenAPIDocument(t, filepath.Join(root, mediaAssetDir, "media_asset.yaml"))
+	rev := mustLookup(t, entity, "properties", "externalRevision")
+	if got := mustValue(rev, "type"); got != "string" {
+		t.Errorf("MediaAsset.externalRevision type = %v, want string", got)
+	}
+	for _, name := range sequenceStrings(mustLookup(t, entity, "required")) {
+		if name == "externalRevision" {
+			t.Error("MediaAsset.externalRevision is set only for an imported Drive file, so it cannot be required")
+		}
+	}
+}

@@ -655,6 +655,11 @@ item stores the asset ID, never a URL. No schema carries a storage
 credential. The Drive-backed relay `getMediaAssetContent` is the one route
 here without a session: its signed `expires` and `signature` are the grant.
 Limits are read from `getMediaAssetQuota` (`GET /api/media-assets/quota`).
+A file the person picked in Google Drive becomes a `ready` asset with no
+upload: `createMediaAssetPickerSession` and `getMediaAssetPickerSession`
+(`POST` and `GET .../picker-sessions`) run the Picker, and `importMediaAsset`
+(`POST /api/media-assets/import`) pins the picked file's revision. None of the
+three is a hosted tool.
 Full contract: [`media-asset-contract.md`](media-asset-contract.md).
 
 ## Mention aliases

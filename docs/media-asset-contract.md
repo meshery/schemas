@@ -41,6 +41,61 @@ URL is minted only when the file is about to be used, and it is never stored.
 The server derives `kind` (`image` or `video`) from `contentType`. Nothing is
 deduplicated by `sha256`: every create is a new asset.
 
+## Importing a picked Drive file
+
+A person can make a ready asset from a file already in their Google Drive,
+so the post needs no link and nothing is uploaded again. The backend stays
+`gdrive` and the Drive connection keeps its `drive.file` scope, which reaches
+only files the person picked (or the provider created). Three operations make
+the flow, all under the Create Content Item key:
+
+1. `createMediaAssetPickerSession` (`POST /api/media-assets/picker-sessions`,
+   `MediaAssetPickerSessionPayload`) starts a session through the caller's
+   Google Drive connection (`connectionId` as for a create) and answers a
+   `MediaAssetPickerSession`. Its `pickerUrl` is the provider's own Picker
+   page; the desktop app opens it in the system browser. `includeSharedDrives`
+   defaults to `true`, so the person can pick from shared drives as well as My
+   Drive; `false` limits the Picker to My Drive.
+2. The person picks files on that page. The app reads the session with
+   `getMediaAssetPickerSession` (`GET
+   /api/media-assets/picker-sessions/{pickerSessionId}`) until its `status`
+   leaves `pending`: `picked` carries the files in `pickedFiles` (`driveFileId`,
+   `name`, `contentType`), `canceled` means the person closed the page, and
+   `expired` means `expiresAt` passed. A session is the caller's own; anyone
+   else, and an unknown id, receives `404`.
+3. `importMediaAsset` (`POST /api/media-assets/import`,
+   `MediaAssetImportPayload`: `pickerSessionId`, `driveFileId`, optional
+   `retainUntil`) answers `201` with a `ready` `MediaAsset`. The server reads
+   the file through the session's connection, checks the type against
+   `MediaAssetQuota.contentTypes` and the size against the per-kind limit,
+   hashes the bytes of the revision it read, and pins that revision in
+   `externalRevision`. `contentType`, `bytes`, `sha256` and `name` are
+   server-derived, `externalId` is the Drive file id and `locationStripped` is
+   `false`, because the file is never rewritten.
+
+Rules the import enforces:
+
+- `driveFileId` must be one of the session's `pickedFiles` and the session
+  `picked`; otherwise `400` (not picked) or `409` (session not `picked`).
+- A type the provider does not accept, a file over its kind's limit and a
+  non-file (a folder, a Google Docs file) answer `400`. A storage limit answers
+  `409`, as a create does. A Drive read that fails answers `502`.
+- Every import is a new asset; nothing is deduplicated. An import never holds
+  a `pending` asset, so the member's pending limit does not apply.
+- **The pinned version is what posts.** An edit in Drive after the import never
+  changes the asset: `getMediaAssetDownload` keeps answering the revision whose
+  `sha256` was recorded, and the reader's check of the downloaded bytes against
+  `sha256` still holds. A file deleted, trashed or moved out of reach later makes
+  the download answer `502`. A client that wants the edited file imports it
+  again.
+- `externalRevision` is set only for an imported asset and is omitted otherwise.
+- The session carries no Google token. `pickerUrl` is a secret for its
+  lifetime: never log it or put it in a content item.
+
+None of these three operations is a hosted MCP tool. The pick happens on a
+browser page only a person can use, and the import reads a file out of that
+person's Drive on a pick an AI app cannot make, so they carry no `x-mcp`.
+
 ## Backends and credentials
 
 | `backend` | Bytes live in | Upload URL | Download URL |
@@ -187,7 +242,7 @@ or `updateContentItem`, which answer `400` for an asset that is not `ready`
 (see "Content items reference only `ready` assets" below).
 A member who holds as many `pending` assets as the plan's positive quantity allows gets `429` on create; a plan that does not list the feature or lists it with quantity `0` gets the plan-miss `403` with `planRequirement`.
 
-Four operations are not tools:
+Seven operations are not tools (the three Drive import operations above, and these four):
 
 - `deleteMediaAsset`: the hosted server exposes no delete tool (Rule 48). It
   declares `409` for the organization selection.
@@ -216,7 +271,9 @@ of the session organization answers `400`. A `ready` asset's bytes never
 change, so an approver always reviews media whose bytes are final. See
 [content-item-contract.md](content-item-contract.md).
 
-`validation/media_asset_contract_test.go` pins the absence of credential
+`validation/media_asset_contract_test.go` also pins the Drive import
+operations (no `x-mcp`, the payload's server-derived exclusions, the session
+statuses, the shared-drive default and `externalRevision`), and pins the absence of credential
 and URL fields, the payload's server-owned exclusions (including
 `createdByClient`), each operation's success schema and security, the nullable
 `bytesUsed`, `driveConnections`, the `409` of every operation that takes the

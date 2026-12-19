@@ -78,7 +78,8 @@ properties:
     description: >
       Identifier of the file in the person's own storage: the Google Drive
       file ID when `backend` is `gdrive`. Server-written once the upload is
-      completed; omitted for `r2`, whose storage location is never on the
+      completed, or at import (`importMediaAsset`), where it names the
+      picked file; omitted for `r2`, whose storage location is never on the
       wire, and while a `gdrive` asset is `pending`.
     x-id-format: external
     minLength: 1
@@ -147,6 +148,20 @@ properties:
     x-oapi-codegen-extra-tags:
       db: location_stripped
     x-order: 12
+  externalRevision:
+    type: string
+    description: >
+      Revision of the Google Drive file whose bytes `sha256` and `bytes`
+      describe, pinned when `importMediaAsset` read it. Downloads keep
+      answering that revision, so a later edit in Drive never changes
+      what a scheduled post sends. Omitted for `r2` and for an upload,
+      whose bytes are the person's own copy.
+    minLength: 1
+    maxLength: 255
+    x-oapi-codegen-extra-tags:
+      db: external_revision
+      json: "externalRevision,omitempty"
+    x-order: 22
   status:
     description: Lifecycle of the asset, evaluated when it is read.
     $ref: ./api.yml#/components/schemas/MediaAssetStatus
