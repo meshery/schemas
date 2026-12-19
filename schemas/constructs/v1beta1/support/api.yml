@@ -463,6 +463,6 @@ components:
           description: >-
             Address of the private issue, once one exists. Cloud sends it on
             every answer, replay included, whatever proof the request
-            carried: a caller needs the client-minted `caseId` and a client
-            key to reach it, and the issue itself is readable only by the
-            support team.
+            carried: a caller needs the client-minted `caseId` and either a
+            client key or a signed-in session to reach it, and the issue
+            itself is readable only by the support team.
