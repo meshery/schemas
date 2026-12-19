@@ -1134,3 +1134,456 @@ func TestRule52_ExtractComponentSchemaRefsIncludesDefinitions(t *testing.T) {
 		t.Fatalf("expected one cycle through definitions, got %d: %v", len(cycles), cycles)
 	}
 }
+
+// writeTestAPIYMLWithOps creates a minimal construct api.yml containing the
+// supplied path, HTTP method, and operationId declarations. Each generated
+// operation includes the metadata required by the non-strict API validator.
+func writeTestAPIYMLWithOps(
+	t *testing.T,
+	root, version, construct string,
+	ops map[string]map[string]string,
+) string {
+	t.Helper()
+
+	dir := filepath.Join(root, "schemas", "constructs", version, construct)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatalf("create construct directory %s: %v", dir, err)
+	}
+
+	var sb strings.Builder
+	sb.WriteString(`openapi: "3.0.0"
+info:
+  title: Test Construct
+  version: "1.0.0"
+paths:
+`)
+
+	for path, methods := range ops {
+		sb.WriteString("  " + path + ":\n")
+
+		for method, operationID := range methods {
+			sb.WriteString("    " + method + ":\n")
+			sb.WriteString("      operationId: " + operationID + "\n")
+			sb.WriteString("      x-internal:\n")
+			sb.WriteString("        - meshery\n")
+			sb.WriteString("      responses:\n")
+			sb.WriteString("        '200':\n")
+			sb.WriteString("          description: OK\n")
+		}
+	}
+
+	sb.WriteString("components:\n  schemas: {}\n")
+
+	apiPath := filepath.Join(dir, "api.yml")
+	if err := os.WriteFile(apiPath, []byte(sb.String()), 0o644); err != nil {
+		t.Fatalf("write API specification %s: %v", apiPath, err)
+	}
+
+	return apiPath
+}
+
+// rule53Violations returns only Rule 53 findings, excluding violations
+// produced by unrelated validation rules during the same audit.
+func rule53Violations(result AuditResult) []Violation {
+	var violations []Violation
+
+	for _, violation := range result.Blocking {
+		if violation.RuleNumber == 53 {
+			violations = append(violations, violation)
+		}
+	}
+
+	for _, violation := range result.Advisory {
+		if violation.RuleNumber == 53 {
+			violations = append(violations, violation)
+		}
+	}
+
+	return violations
+}
+
+// TestRule53_UniqueAcrossFiles verifies that distinct operationIds in
+// different construct API specifications do not produce Rule 53 findings.
+func TestRule53_UniqueAcrossFiles(t *testing.T) {
+	root := t.TempDir()
+
+	writeTestAPIYMLWithOps(t, root, "v1beta1", "alpha", map[string]map[string]string{
+		"/api/alpha": {"get": "getAlpha"},
+	})
+	writeTestAPIYMLWithOps(t, root, "v1beta1", "beta", map[string]map[string]string{
+		"/api/beta": {"post": "createBeta"},
+	})
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+
+	if violations := rule53Violations(result); len(violations) != 0 {
+		t.Errorf("expected no Rule 53 findings for unique operationIds; got %+v", violations)
+	}
+}
+
+// TestRule53_DuplicateAcrossConstructs verifies that an operationId declared
+// in two different constructs produces one blocking Rule 53 violation that
+// identifies both source locations.
+func TestRule53_DuplicateAcrossConstructs(t *testing.T) {
+	root := t.TempDir()
+
+	writeTestAPIYMLWithOps(t, root, "v1beta1", "alpha", map[string]map[string]string{
+		"/api/foo": {"get": "getFoo"},
+	})
+	writeTestAPIYMLWithOps(t, root, "v1beta1", "beta", map[string]map[string]string{
+		"/api/foo": {"get": "getFoo"},
+	})
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	violations := rule53Violations(result)
+
+	if len(violations) != 1 {
+		t.Fatalf("expected one Rule 53 finding; got %d: %+v", len(violations), violations)
+	}
+
+	v := violations[0]
+	if v.Severity != SeverityBlocking {
+		t.Errorf("expected blocking severity; got %s", v.Severity)
+	}
+
+	for _, location := range []string{
+		"schemas/constructs/v1beta1/alpha/api.yml",
+		"schemas/constructs/v1beta1/beta/api.yml",
+		"GET /api/foo",
+	} {
+		if !strings.Contains(v.Message, location) {
+			t.Errorf("Rule 53 message missing %q: %s", location, v.Message)
+		}
+	}
+}
+
+// TestRule53_DuplicateThreeOrMore verifies that a duplicate operationId
+// declared in three constructs reports every occurrence in one finding.
+func TestRule53_DuplicateThreeOrMore(t *testing.T) {
+	root := t.TempDir()
+
+	writeTestAPIYMLWithOps(t, root, "v1beta1", "alpha", map[string]map[string]string{
+		"/api/foo": {"get": "getFoo"},
+	})
+	writeTestAPIYMLWithOps(t, root, "v1beta1", "beta", map[string]map[string]string{
+		"/api/foo": {"get": "getFoo"},
+	})
+	writeTestAPIYMLWithOps(t, root, "v1beta1", "gamma", map[string]map[string]string{
+		"/api/bar": {"post": "getFoo"},
+	})
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	violations := rule53Violations(result)
+
+	if len(violations) != 1 {
+		t.Fatalf("expected one Rule 53 finding for the three-way duplicate; got %d: %+v", len(violations), violations)
+	}
+
+	for _, location := range []string{
+		"alpha/api.yml",
+		"beta/api.yml",
+		"gamma/api.yml",
+		"GET /api/foo",
+		"POST /api/bar",
+	} {
+		if !strings.Contains(violations[0].Message, location) {
+			t.Errorf("Rule 53 message missing %q: %s", location, violations[0].Message)
+		}
+	}
+}
+
+// TestRule53_DuplicateWithinSameFile verifies that duplicate operationIds
+// within a single API specification are also reported.
+func TestRule53_DuplicateWithinSameFile(t *testing.T) {
+	root := t.TempDir()
+
+	writeTestAPIYMLWithOps(t, root, "v1beta1", "alpha", map[string]map[string]string{
+		"/api/foo": {"get": "getFoo", "delete": "getFoo"},
+	})
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	violations := rule53Violations(result)
+
+	if len(violations) != 1 {
+		t.Fatalf("expected one Rule 53 finding for the within-file duplicate; got %d: %+v", len(violations), violations)
+	}
+
+	for _, location := range []string{
+		"alpha/api.yml",
+		"GET /api/foo",
+		"DELETE /api/foo",
+	} {
+		if !strings.Contains(violations[0].Message, location) {
+			t.Errorf("Rule 53 message missing %q: %s", location, violations[0].Message)
+		}
+	}
+}
+
+// TestRule53_DifferentMethodsAndPaths verifies that duplicate operationIds
+// are detected even when their HTTP methods and endpoint paths differ.
+func TestRule53_DifferentMethodsAndPaths(t *testing.T) {
+	root := t.TempDir()
+
+	writeTestAPIYMLWithOps(t, root, "v1beta1", "alpha", map[string]map[string]string{
+		"/api/foo": {"get": "getFoo"},
+	})
+	writeTestAPIYMLWithOps(t, root, "v1beta1", "beta", map[string]map[string]string{
+		"/api/foo": {"post": "getFoo"},
+		"/api/bar": {"delete": "getFoo"},
+	})
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+	violations := rule53Violations(result)
+
+	if len(violations) != 1 {
+		t.Fatalf("expected one Rule 53 finding; got %d: %+v", len(violations), violations)
+	}
+
+	for _, location := range []string{
+		"GET /api/foo",
+		"POST /api/foo",
+		"DELETE /api/bar",
+	} {
+		if !strings.Contains(violations[0].Message, location) {
+			t.Errorf("Rule 53 message missing %q: %s", location, violations[0].Message)
+		}
+	}
+}
+
+// TestRule53_MissingOrEmptyID verifies that operations without an operationId
+// or with an empty operationId are ignored by the uniqueness check.
+func TestRule53_MissingOrEmptyID(t *testing.T) {
+	root := t.TempDir()
+
+	dir := filepath.Join(root, "schemas", "constructs", "v1beta1", "alpha")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatalf("create construct directory: %v", err)
+	}
+
+	content := `openapi: "3.0.0"
+info:
+  title: Test Construct
+  version: "1.0.0"
+paths:
+  /api/no-id:
+    get:
+      x-internal:
+        - meshery
+      responses:
+        '200':
+          description: OK
+  /api/empty-id:
+    post:
+      operationId: ""
+      x-internal:
+        - meshery
+      responses:
+        '200':
+          description: OK
+components:
+  schemas: {}
+`
+
+	apiPath := filepath.Join(dir, "api.yml")
+	if err := os.WriteFile(apiPath, []byte(content), 0o644); err != nil {
+		t.Fatalf("write API specification: %v", err)
+	}
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+
+	if violations := rule53Violations(result); len(violations) != 0 {
+		t.Errorf("expected no Rule 53 findings for missing or empty operationIds; got %+v", violations)
+	}
+}
+
+// TestRule53_DeterministicOutput verifies that duplicate locations are
+// reported in a stable order regardless of their insertion order.
+func TestRule53_DeterministicOutput(t *testing.T) {
+	makeOccurrences := func(locations []operationIDLocation) map[string][]operationIDLocation {
+		occurrences := make(map[string][]operationIDLocation)
+		occurrences["getFoo"] = append(occurrences["getFoo"], locations...)
+		return occurrences
+	}
+
+	alpha := operationIDLocation{
+		File:        "schemas/constructs/v1beta1/alpha/api.yml",
+		Method:      "GET",
+		Path:        "/api/a",
+		OperationID: "getFoo",
+	}
+	beta := operationIDLocation{
+		File:        "schemas/constructs/v1beta1/beta/api.yml",
+		Method:      "POST",
+		Path:        "/api/m",
+		OperationID: "getFoo",
+	}
+	gamma := operationIDLocation{
+		File:        "schemas/constructs/v1beta1/gamma/api.yml",
+		Method:      "DELETE",
+		Path:        "/api/z",
+		OperationID: "getFoo",
+	}
+
+	first := reportDuplicateOperationIDs(makeOccurrences([]operationIDLocation{
+		gamma, alpha, beta,
+	}))
+	second := reportDuplicateOperationIDs(makeOccurrences([]operationIDLocation{
+		beta, gamma, alpha,
+	}))
+
+	if len(first) != 1 || len(second) != 1 {
+		t.Fatalf("expected one violation from each input; got %d and %d", len(first), len(second))
+	}
+
+	if first[0].Message != second[0].Message {
+		t.Errorf("expected deterministic messages, got:\n%s\n%s", first[0].Message, second[0].Message)
+	}
+
+	want := "GET /api/a (schemas/constructs/v1beta1/alpha/api.yml), " +
+		"POST /api/m (schemas/constructs/v1beta1/beta/api.yml), " +
+		"DELETE /api/z (schemas/constructs/v1beta1/gamma/api.yml)"
+
+	if !strings.Contains(first[0].Message, want) {
+		t.Errorf("expected sorted locations %q in message: %s", want, first[0].Message)
+	}
+}
+
+// TestRule53_BlockingSeverityAndRuleNumber verifies that duplicate
+// operationIds always produce a blocking Rule 53 finding in normal and
+// strict audit modes.
+func TestRule53_BlockingSeverityAndRuleNumber(t *testing.T) {
+	root := t.TempDir()
+
+	writeTestAPIYMLWithOps(t, root, "v1beta1", "alpha", map[string]map[string]string{
+		"/api/foo": {"get": "getFoo"},
+	})
+	writeTestAPIYMLWithOps(t, root, "v1beta1", "beta", map[string]map[string]string{
+		"/api/foo": {"get": "getFoo"},
+	})
+
+	for _, opts := range []AuditOptions{
+		{RootDir: root, NoBaseline: true},
+		{RootDir: root, NoBaseline: true, Strict: true},
+	} {
+		result := Audit(opts)
+		violations := rule53Violations(result)
+
+		if len(violations) != 1 {
+			t.Errorf("expected one Rule 53 finding in mode %+v; got %d: %+v", opts, len(violations), violations)
+			continue
+		}
+
+		if violations[0].Severity != SeverityBlocking {
+			t.Errorf("expected SeverityBlocking, got %s", violations[0].Severity)
+		}
+
+		if violations[0].RuleNumber != 53 {
+			t.Errorf("expected RuleNumber 53, got %d", violations[0].RuleNumber)
+		}
+	}
+}
+
+// TestRule53_DeprecatedConstructExcluded verifies the chosen scope policy:
+// deprecated API specifications do not contribute operationIds to the
+// global uniqueness check.
+func TestRule53_DeprecatedConstructExcluded(t *testing.T) {
+	root := t.TempDir()
+
+	writeTestAPIYMLWithOps(t, root, "v1beta3", "alpha", map[string]map[string]string{
+		"/api/foo": {"get": "getFoo"},
+	})
+
+	dir := filepath.Join(root, "schemas", "constructs", "v1beta1", "alpha")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatalf("create deprecated construct directory: %v", err)
+	}
+
+	content := `openapi: "3.0.0"
+info:
+  title: Test Construct
+  version: "1.0.0"
+  x-deprecated: true
+paths:
+  /api/foo:
+    get:
+      operationId: getFoo
+      responses:
+        '200':
+          description: OK
+components:
+  schemas: {}
+`
+
+	apiPath := filepath.Join(dir, "api.yml")
+	if err := os.WriteFile(apiPath, []byte(content), 0o644); err != nil {
+		t.Fatalf("write deprecated API specification: %v", err)
+	}
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+
+	if violations := rule53Violations(result); len(violations) != 0 {
+		t.Errorf("expected deprecated API specification to be excluded from Rule 53; got %+v", violations)
+	}
+}
+
+// TestRule53_MalformedSpecExcluded verifies that an API specification that
+// cannot be loaded does not contribute operationIds to the uniqueness check.
+// Its load failure remains independently reportable by the existing validator.
+func TestRule53_MalformedSpecExcluded(t *testing.T) {
+	root := t.TempDir()
+
+	writeTestAPIYMLWithOps(t, root, "v1beta1", "alpha", map[string]map[string]string{
+		"/api/foo": {"get": "getFoo"},
+	})
+
+	dir := filepath.Join(root, "schemas", "constructs", "v1beta1", "beta")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatalf("create construct directory: %v", err)
+	}
+
+	apiPath := filepath.Join(dir, "api.yml")
+	if err := os.WriteFile(apiPath, []byte("not: valid: yaml: [["), 0o644); err != nil {
+		t.Fatalf("write malformed API specification: %v", err)
+	}
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+
+	var hasRule12 bool
+	for _, violation := range result.Blocking {
+		if violation.RuleNumber == 12 {
+			hasRule12 = true
+			break
+		}
+	}
+
+	if !hasRule12 {
+		t.Error("expected the malformed API specification to produce its existing Rule 12 load failure")
+	}
+
+	if violations := rule53Violations(result); len(violations) != 0 {
+		t.Errorf("malformed API specification must not contribute to Rule 53; got %+v", violations)
+	}
+}
+
+// TestRule53_SameConstructAcrossActiveVersions verifies that only the
+// latest active API version of a construct contributes operationIds
+// to the Rule 53 uniqueness check.
+func TestRule53_SameConstructAcrossActiveVersions(t *testing.T) {
+	root := t.TempDir()
+
+	writeTestAPIYMLWithOps(t, root, "v1beta1", "alpha", map[string]map[string]string{
+		"/api/foo": {"get": "getFoo"},
+	})
+	writeTestAPIYMLWithOps(t, root, "v1beta2", "alpha", map[string]map[string]string{
+		"/api/foo": {"get": "getFoo"},
+	})
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+
+	if violations := rule53Violations(result); len(violations) != 0 {
+		t.Errorf(
+			"expected no Rule 53 findings when the same operationId is reused across active versions of one construct; got %+v",
+			violations,
+		)
+	}
+}
