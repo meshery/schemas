@@ -1564,3 +1564,26 @@ func TestRule53_MalformedSpecExcluded(t *testing.T) {
 		t.Errorf("malformed API specification must not contribute to Rule 53; got %+v", violations)
 	}
 }
+
+// TestRule53_SameConstructAcrossActiveVersions verifies that only the
+// latest active API version of a construct contributes operationIds
+// to the Rule 53 uniqueness check.
+func TestRule53_SameConstructAcrossActiveVersions(t *testing.T) {
+	root := t.TempDir()
+
+	writeTestAPIYMLWithOps(t, root, "v1beta1", "alpha", map[string]map[string]string{
+		"/api/foo": {"get": "getFoo"},
+	})
+	writeTestAPIYMLWithOps(t, root, "v1beta2", "alpha", map[string]map[string]string{
+		"/api/foo": {"get": "getFoo"},
+	})
+
+	result := Audit(AuditOptions{RootDir: root, NoBaseline: true})
+
+	if violations := rule53Violations(result); len(violations) != 0 {
+		t.Errorf(
+			"expected no Rule 53 findings when the same operationId is reused across active versions of one construct; got %+v",
+			violations,
+		)
+	}
+}
