@@ -59,6 +59,8 @@ required, so `build/generate-rtk.js` (`markOptionalRequestBodies`) rewrites the 
 | 202 | Accepted | Request received; operation will complete asynchronously |
 | 204 | No Content | Request succeeded; no response body (e.g., a single-resource `DELETE`) |
 
+A list or collection read answers an empty result as **200** with the operation's existing response shape and an empty collection, never **204**. For `getOrgs`, `RemoteProvider.GetOrganizations` returns the body only on **200** and treats any other status as a fetch error.
+
 Use **201** (not 200) for `POST` endpoints that exclusively create a new resource. Use **200** for upsert operations where the resource may already exist. A create `POST` that accepts an `idempotencyKey` answers **201** on first creation and **200** with the originally recorded resource when the same caller repeats the key. `createEvent` also answers **200** when it counts an occurrence or resolves a condition, and a server may answer a legacy create with **200**; see [Event correlation](event-correlation-contract.md).
 
 Declare a success body only when the server sends one. Where it answers with the status alone, the response declares a `description` that says `No body` and no `content`, as the `200` of `assignBadges` and `getGithubAppStatus` do: a placeholder `type: object` makes every generated client type a value that never arrives. `make audit-schemas-gate` reports this shape (Rule 47), so the same pull request records the finding in the [advisory baseline](schema-tooling.md#advisory-baseline).
