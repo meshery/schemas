@@ -49,7 +49,7 @@ info:
     admin. A content item write that drops an asset from `mediaAssetIds`
     deletes it at once only for a caller who holds Delete Content Item (so
     never through a hosted tool); for any other caller the asset is
-    unfiled and lapses. A caller without the key receives a 403 before any row is
+    unfiled, its copy returning to `Blowhorn/drafts/`, and lapses. A caller without the key receives a 403 before any row is
     read.
   version: v1beta3
   contact:
