@@ -11,7 +11,10 @@ URL is minted only when the file is about to be used, and it is never stored.
 
 1. `createMediaAsset` (`POST /api/media-assets`) takes `MediaAssetPayload`:
    `contentType`, `bytes`, `sha256`, `locationStripped` and `backend`, plus
-   optional `name`, `connectionId` and `retainUntil`. `connectionId` is
+   plus optional `name`, `connectionId`, `retainUntil` and `contentItemId` (with
+   `gdrive`, the file is stored in `Blowhorn/activity/<contentItemId>/` in the
+   person's My Drive; omitted, in the provider's Blowhorn folder outside any
+   activity folder; `400` with `r2`). `connectionId` is
    optional for `gdrive`: omitted, the server uses the caller's single live
    Google Drive connection in the session organization (`404` when there is
    none, `400` asking for `connectionId` when there is more than one). With
@@ -66,13 +69,15 @@ the flow, all under the Create Content Item key:
    else, and an unknown id, receives `404`.
 3. `importMediaAsset` (`POST /api/media-assets/import`,
    `MediaAssetImportPayload`: `pickerSessionId`, `driveFileId`, optional
-   `retainUntil`) answers `201` with a `ready` `MediaAsset`. The server reads
-   the file through the session's connection, checks the type against
-   `MediaAssetQuota.contentTypes` and the size against the per-kind limit,
-   hashes the bytes of the revision it read, and pins that revision in
-   `externalRevision`. `contentType`, `bytes`, `sha256` and `name` are
-   server-derived, `externalId` is the Drive file id and `locationStripped` is
-   `false`, because the file is never rewritten.
+   `contentItemId` and `retainUntil`) answers `201` with a `ready`
+   `MediaAsset`. The server reads the file through the session's connection,
+   checks the type against `MediaAssetQuota.contentTypes` and the size against
+   the per-kind limit, and copies it into the person's My Drive under
+   `Blowhorn/activity/<contentItemId>/` (the provider's Blowhorn folder outside
+   any activity folder when `contentItemId` is omitted), even when the picked
+   file is already in that Drive. `contentType`, `bytes`, `sha256` and `name` are
+   server-derived, `externalId` is the Drive file id of the copy and
+   `locationStripped` is `false`, because the bytes are copied as they are.
 
 Rules the import enforces:
 
@@ -83,13 +88,16 @@ Rules the import enforces:
   `409`, as a create does. A Drive read that fails answers `502`.
 - Every import is a new asset; nothing is deduplicated. An import never holds
   a `pending` asset, so the member's pending limit does not apply.
-- **The pinned version is what posts.** An edit in Drive after the import never
-  changes the asset: `getMediaAssetDownload` keeps answering the revision whose
-  `sha256` was recorded, and the reader's check of the downloaded bytes against
-  `sha256` still holds. A file deleted, trashed or moved out of reach later makes
-  the download answer `502`. A client that wants the edited file imports it
-  again.
-- `externalRevision` is set only for an imported asset and is omitted otherwise.
+- **The copy is what posts.** The asset names the provider's own copy in
+  `Blowhorn/activity/<contentItemId>/`, kept like an uploaded `gdrive` file,
+  so an edit, move or removal of the picked file never changes it. That
+  guarantees the media stays retrievable while a post is drafted and
+  previewed. A different version supplied later is a new import: a new copy and
+  a new asset, and no versions are kept.
+- `createMediaAsset` takes the same optional `contentItemId` (`400` with
+  `r2`), so a dropped file lands in the same folder as an imported one.
+- The contract never asks a reader to remove location metadata: the bytes
+  are posted as the person supplied them.
 - The session carries no Google token. `pickerUrl` is a secret for its
   lifetime: never log it or put it in a content item.
 
@@ -191,8 +199,9 @@ uploading. Stripping happens on the client, so raw location never reaches
 storage. The server records the value as sent and does not inspect the
 bytes. `false` means the bytes may still show where they were captured, for
 example a video whose location the client could not remove. An imported
-Drive file is never rewritten, so its asset always has `locationStripped`
-`false`.
+Drive file is copied as it is, so its asset always has `locationStripped`
+`false`. Whether a file carries location is the person's choice: no reader is
+required to remove it.
 
 ## Organization scope and authorization
 
@@ -277,7 +286,7 @@ change, so an approver always reviews media whose bytes are final. See
 
 `validation/media_asset_contract_test.go` also pins the Drive import
 operations (no `x-mcp`, the payload's server-derived exclusions, the session
-statuses, the shared-drive default and `externalRevision`), and pins the absence of credential
+statuses, the shared-drive default and `contentItemId`), and pins the absence of credential
 and URL fields, the payload's server-owned exclusions (including
 `createdByClient`), each operation's success schema and security, the nullable
 `bytesUsed`, `driveConnections`, the `409` of every operation that takes the

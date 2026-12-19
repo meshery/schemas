@@ -658,7 +658,8 @@ Limits are read from `getMediaAssetQuota` (`GET /api/media-assets/quota`).
 A file the person picked in Google Drive becomes a `ready` asset with no
 upload: `createMediaAssetPickerSession` and `getMediaAssetPickerSession`
 (`POST` and `GET .../picker-sessions`) run the Picker, and `importMediaAsset`
-(`POST /api/media-assets/import`) pins the picked file's revision. None of the
+(`POST /api/media-assets/import`) copies the picked file into the provider's
+own folder for the content item. None of the
 three is a hosted tool.
 Full contract: [`media-asset-contract.md`](media-asset-contract.md).
 

@@ -504,11 +504,10 @@ func TestMediaAssetDriveImportSchemas(t *testing.T) {
 		t.Errorf("MediaAssetImportPayload additionalProperties = %v, want false", got)
 	}
 	props, _ := mustValue(imp, "properties").(map[string]any)
-	// The server reads the type, size, hash and name from Drive and pins the
-	// revision; a client that could send them could misdeclare the file.
+	// The server reads the type, size, hash and name from Drive; a client that could send them could misdeclare the file.
 	for _, derived := range []string{
 		"contentType", "bytes", "sha256", "name", "backend", "connectionId", "locationStripped",
-		"externalId", "externalRevision", "status", "organizationId",
+		"externalId", "status", "organizationId",
 	} {
 		if _, ok := props[derived]; ok {
 			t.Errorf("MediaAssetImportPayload must not accept server-derived %q", derived)
@@ -541,14 +540,23 @@ func TestMediaAssetDriveImportSchemas(t *testing.T) {
 		t.Errorf("includeSharedDrives default = %v, want true", got)
 	}
 
+	// The copy is the provider's own, so an asset records no Drive revision.
 	entity := loadOpenAPIDocument(t, filepath.Join(root, mediaAssetDir, "media_asset.yaml"))
-	rev := mustLookup(t, entity, "properties", "externalRevision")
-	if got := mustValue(rev, "type"); got != "string" {
-		t.Errorf("MediaAsset.externalRevision type = %v, want string", got)
+	entityProps, _ := mustValue(entity, "properties").(map[string]any)
+	if _, ok := entityProps["externalRevision"]; ok {
+		t.Error("MediaAsset must not pin a Drive revision: the import copies the file")
 	}
-	for _, name := range sequenceStrings(mustLookup(t, entity, "required")) {
-		if name == "externalRevision" {
-			t.Error("MediaAsset.externalRevision is set only for an imported Drive file, so it cannot be required")
-		}
+
+	// A dropped gdrive file lands in the same Blowhorn/activity/<id> folder as an import.
+	create := mustLookup(t, doc, "components", "schemas", "MediaAssetPayload", "properties", "contentItemId")
+	if got := mustValue(create, "$ref"); got != "../../v1beta2/core/api.yml#/components/schemas/Uuid" {
+		t.Errorf("MediaAssetPayload.contentItemId $ref = %v, want the core Uuid", got)
+	}
+	if desc, _ := mustValue(create, "description").(string); !strings.Contains(desc, "Blowhorn/activity/<contentItemId>/") {
+		t.Error("MediaAssetPayload.contentItemId must name the Blowhorn/activity/<contentItemId>/ folder")
+	}
+	imp2 := mustLookup(t, doc, "paths", "/api/media-assets/import", "post", "description")
+	if d, _ := imp2.(string); !strings.Contains(d, "Blowhorn/activity/<contentItemId>/") || !strings.Contains(d, "even\n        when the picked file is already in that Drive") && !strings.Contains(strings.Join(strings.Fields(d), " "), "even when the picked file is already in that Drive") {
+		t.Error("importMediaAsset must say it copies the file into Blowhorn/activity/<contentItemId>/ even when it is already in the person's Drive")
 	}
 }

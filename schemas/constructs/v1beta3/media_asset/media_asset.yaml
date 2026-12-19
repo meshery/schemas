@@ -122,7 +122,7 @@ properties:
     description: >
       Lowercase hex SHA-256 of the file's bytes as uploaded (after any
       metadata stripping), as declared at create or, for an import,
-      computed over the revision the server read. `completeMediaAsset`
+      computed over the bytes the server copied. `completeMediaAsset`
       refuses an upload whose stored bytes hash differently, and a reader
       compares the bytes it downloads against it before posting them.
     minLength: 64
@@ -149,26 +149,12 @@ properties:
       GPS, plus maker notes and device serial numbers) from the file before
       uploading it. Declared by the client and recorded as sent; the server
       does not inspect the bytes for metadata. Always `false` on an
-      imported asset, whose file is never rewritten. `false` records that the
+      imported asset, whose file is copied as it is. `false` records that the
       bytes may still carry where they were captured, for example a video
       whose location the client could not remove.
     x-oapi-codegen-extra-tags:
       db: location_stripped
     x-order: 12
-  externalRevision:
-    type: string
-    description: >
-      Revision of the Google Drive file whose bytes `sha256` and `bytes`
-      describe, pinned when `importMediaAsset` read it. Downloads keep
-      answering that revision, so a later edit in Drive never changes
-      what a scheduled post sends. Omitted for `r2` and for an upload,
-      whose bytes are the person's own copy.
-    minLength: 1
-    maxLength: 255
-    x-oapi-codegen-extra-tags:
-      db: external_revision
-      json: "externalRevision,omitempty"
-    x-order: 22
   status:
     description: Lifecycle of the asset, evaluated when it is read.
     $ref: ./api.yml#/components/schemas/MediaAssetStatus

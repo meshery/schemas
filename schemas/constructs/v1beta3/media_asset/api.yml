@@ -112,7 +112,7 @@ paths:
         title: Create a media asset and get its one-file upload URL
         scope: content:write
         description: >-
-          Starts the upload of an image or video file so a content item can post it. Read `getMediaAssetQuota` first and pick a backend from its `backends`; send `backend`, `contentType`, `bytes` and the file's `sha256`, and send `locationStripped` `false` unless you removed location metadata before hashing. For `gdrive`, omit `connectionId` to use the caller's single live Google Drive connection, or pass one id from the quota's `driveConnections` when there are several; never pass `connectionId` with `r2`. The answer carries an `upload` object. Send the file's bytes in one request, using `upload.method` to `upload.url` with exactly `upload.headers`, before `upload.expiresAt`. `upload.url` is a secret that grants one file transfer: never store, log, show or post it. Then call `completeMediaAsset` with the asset id. When the asset is `ready`, reference its id in the `mediaAssetIds` of `insertContentItem` or `updateContentItem`, which answer 400 for an asset that is not `ready`. A create that is never completed lapses when the upload window ends, and a member may hold only as many `pending` assets in the organization as their plan allows (the Pending media uploads per member quantity), whoever started them. A 400 means the type, size, backend, `connectionId` or `retainUntil` is not accepted, or `gdrive` was named with no `connectionId` while several Google Drive connections exist; a 404 means no live Google Drive connection, or a `connectionId` that is not the caller's own; a 409 means the organization is past its storage limit or no organization was named and several qualify (repeat with one of `choices[].id` as the `organizationId` argument); a 429 means the member already holds as many `pending` assets as their plan's positive quantity allows, or the call is rate limited, and a 403 with a plan requirement means the plan does not list the feature or lists it with quantity 0; a 502 means the storage provider could not start the upload.
+          Starts the upload of an image or video file so a content item can post it. Read `getMediaAssetQuota` first and pick a backend from its `backends`; send `backend`, `contentType`, `bytes` and the file's `sha256`, and send `locationStripped` `false` unless you removed location metadata before hashing. For `gdrive`, omit `connectionId` to use the caller's single live Google Drive connection, or pass one id from the quota's `driveConnections` when there are several, and send `contentItemId` for the item it is for; pass neither with `r2`. The answer carries an `upload` object. Send the file's bytes in one request, using `upload.method` to `upload.url` with exactly `upload.headers`, before `upload.expiresAt`. `upload.url` is a secret that grants one file transfer: never store, log, show or post it. Then call `completeMediaAsset` with the asset id. When the asset is `ready`, reference its id in the `mediaAssetIds` of `insertContentItem` or `updateContentItem`, which answer 400 for an asset that is not `ready`. A create that is never completed lapses when the upload window ends, and a member may hold only as many `pending` assets in the organization as their plan allows (the Pending media uploads per member quantity), whoever started them. A 400 means the type, size, backend, `connectionId` or `retainUntil` is not accepted, or `gdrive` was named with no `connectionId` while several Google Drive connections exist; a 404 means no live Google Drive connection, or a `connectionId` that is not the caller's own; a 409 means the organization is past its storage limit or no organization was named and several qualify (repeat with one of `choices[].id` as the `organizationId` argument); a 429 means the member already holds as many `pending` assets as their plan's positive quantity allows, or the call is rate limited, and a 403 with a plan requirement means the plan does not list the feature or lists it with quantity 0; a 502 means the storage provider could not start the upload.
       description: |
         Records a new `pending` asset from the declared `contentType`,
         `bytes` and `sha256`, and answers it with a short-lived upload URL.
@@ -130,6 +130,11 @@ paths:
         session organization, and when `retainUntil` is not in the future or
         lies beyond `maxRetentionDays` from now. Refused with 409 when the
         asset would take the organization past `bytesLimit`.
+        With `gdrive`, `contentItemId` names the content item the file is
+        for and so the folder `Blowhorn/activity/<contentItemId>/` in the
+        person's My Drive that stores it; omitted, the file goes in the
+        provider's Blowhorn folder outside any activity folder. With `r2`
+        it is refused with 400.
         With `gdrive` and no `connectionId`, the server uses the caller's
         single live Google Drive connection in the session organization,
         and answers 404 when the caller has none. A `connectionId` that is
@@ -201,23 +206,23 @@ paths:
       description: |
         Records a `ready` `gdrive` asset for a file the person picked with
         Google Picker in the Picker session `pickerSessionId`, so a content
-        item can post it without a link. No bytes are uploaded: the file
-        stays where it is in the person's Google Drive, and the asset
-        names it by `externalId`. The server reads the file through the
-        session's Google Drive connection (scope `drive.file`, which
-        reaches a file the person picked and no other), checks its type
-        against `MediaAssetQuota.contentTypes` and its size against
-        `maxImageBytes` or `maxVideoBytes`, computes its SHA-256 over the
-        bytes of the revision it read, and pins that revision in
-        `externalRevision`. `contentType`, `bytes`, `sha256` and `name` are
-        server-derived, `locationStripped` is `false` (the file is never
-        rewritten), `kind` follows `contentType`, and `completedAt` is set
-        at once. Files in shared drives import the same way as files in My
-        Drive.
-        The asset is pinned to that revision: `getMediaAssetDownload` keeps
-        answering the bytes the hash describes, even when the person edits
-        the file in Drive afterwards. A Drive file that is later deleted,
-        trashed or moved out of reach makes the download answer 502.
+        item can post it without a link. The client uploads no bytes: the
+        server reads the file through the session's Google Drive
+        connection (scope `drive.file`, which reaches a file the person
+        picked and no other), checks its type against
+        `MediaAssetQuota.contentTypes` and its size against
+        `maxImageBytes` or `maxVideoBytes`, and copies it into the
+        person's My Drive under `Blowhorn/activity/<contentItemId>/`, even
+        when the picked file is already in that Drive. The asset names the
+        copy by `externalId`, and `sha256` is the hash of the copied bytes.
+        The copy is the provider's own, kept like an uploaded `gdrive`
+        file, so a later edit or removal of the picked file never changes
+        the asset. `contentType`, `bytes`, `sha256` and `name` are
+        server-derived, `locationStripped` is `false` (the bytes are
+        copied as they are), `kind` follows `contentType`, and
+        `completedAt` is set at once. Files in shared drives import the
+        same way as files in My Drive. A different version of the same
+        media is a new import, which makes a new copy: no versions are kept.
         Refused with 400 when `driveFileId` is not among the files the
         session picked, when the file's type is not accepted, when it is
         larger than the limit of its kind, when it is not a regular file
@@ -918,6 +923,18 @@ components:
           x-go-name: ConnectionID
           x-oapi-codegen-extra-tags:
             json: "connectionId,omitempty"
+        contentItemId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: >
+            The content item (the post, comment or repost) the file is for.
+            With `backend` `gdrive` the file is stored in
+            `Blowhorn/activity/<contentItemId>/` in the person's My Drive,
+            beside the files imported for the same item; omitted, it goes in
+            the provider's Blowhorn folder outside any activity folder.
+            Refused with 400 when `backend` is `r2`.
+          x-go-name: ContentItemID
+          x-oapi-codegen-extra-tags:
+            json: "contentItemId,omitempty"
         retainUntil:
           type: string
           format: date-time
@@ -931,8 +948,8 @@ components:
       description: |
         Payload for making a `ready` asset from a Google Drive file the
         person picked. Contains only client-settable fields: the type,
-        size, hash, name and pinned revision are read from the file by the
-        server, and the connection is the Picker session's.
+        size, hash and name are read from the file by the server, and the
+        connection is the Picker session's.
       additionalProperties: false
       required:
         - pickerSessionId
@@ -950,6 +967,17 @@ components:
           x-go-name: DriveFileID
           x-oapi-codegen-extra-tags:
             json: "driveFileId"
+        contentItemId:
+          $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+          description: >
+            The content item (the post, comment or repost) the media is
+            for. The server copies the file into
+            `Blowhorn/activity/<contentItemId>/` in the person's My Drive;
+            omitted, the copy goes in the provider's Blowhorn folder outside
+            any activity folder.
+          x-go-name: ContentItemID
+          x-oapi-codegen-extra-tags:
+            json: "contentItemId,omitempty"
         retainUntil:
           type: string
           format: date-time
