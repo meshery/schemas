@@ -30,11 +30,20 @@ write never applies twice.
 The provider still honors one exchange per token, so a computer that loses
 the race at step 2 sees the provider refuse the old token. The conditional
 write guarantees the other half: a late or stale write cannot replace the
-credential the winner stored. A client that wants to avoid the wasted
-exchange re-reads the credential immediately before step 2.
+credential the winner stored. Re-reading the credential immediately before
+step 2 only narrows the window for a wasted exchange; it does not remove it.
 
 ## Consumers
 
-The Cloud server implements the compare-and-swap (the comparison and the
-write in one statement or transaction) and the Blowhorn client sends
-`expectedFingerprint`. Neither lives in this repository.
+None of the consumers lives in this repository.
+
+- **Cloud server** implements the compare-and-swap: the comparison and the
+  write in one statement or transaction, with a `fingerprint` column.
+- **Blowhorn client** sends `expectedFingerprint` on a refresh-token write.
+- **Meshery server** serves `updateUserCredential` too (`x-internal` is
+  `cloud` and `meshery`). It must decode the `PUT` body as
+  `CredentialPayload` so `expectedFingerprint` is not dropped, forward it to
+  Cloud, relay Cloud's `409` instead of mapping it to a `500`, make its local
+  provider honor or refuse the field, and add the `fingerprint` column to each
+  store when it takes the schemas version that carries this change. Until it
+  does, a write through Meshery server is silently unconditional.

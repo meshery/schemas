@@ -7,7 +7,7 @@ import (
 
 // The conditional credential write (docs/credential-contract.md): a client
 // that spends a one-use refresh token writes the replacement with the
-// fingerprint it read, so two computers never spend the same token. The
+// fingerprint it read, so a stale write never replaces the winner's. The
 // fingerprint is read-only server output, the precondition is optional on the
 // payload, and a stale one is a 409.
 func TestUpdateUserCredentialIsConditionalOnFingerprint(t *testing.T) {
