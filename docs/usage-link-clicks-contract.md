@@ -76,7 +76,7 @@ enforceable from this repo.
 
 | Code | Meaning |
 | --- | --- |
-| 202 | `{accepted}`: how many counts were added. A resent batch is added again, so a client discards a batch once it is accepted |
+| 202 | `{accepted}`: the number of counts in the batch. A batch is added whole or not at all, so a 202 is never a partial result and a client discards the batch on it. A resent batch is added again |
 | 400 | MeshKit error: invalid or unknown field |
 | 401 | `{message}`: no valid client key. Rotate the key |
 | 413 | MeshKit error: body over 16 KB. Do not retry the same body |
