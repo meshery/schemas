@@ -118,7 +118,8 @@ the picker flow, all under the Create Content Item key:
 3. `importMediaAsset` (`POST /api/media-assets/import`,
    `MediaAssetImportPayload`: `driveFileId`, optional `pickerSessionId`,
    `connectionId`, `contentItemId` and `retainUntil`) answers `201` with a
-   `ready` `MediaAsset`. The server reads the file through the session's connection,
+   `ready` `MediaAsset`. The server reads the file through the session's connection
+   (with no session, the caller's: see below),
    checks the type against `MediaAssetQuota.contentTypes` and the size against
    the per-kind limit, and copies it into the person's My Drive under
    `Blowhorn/activity/<contentItemId>/media/` (`Blowhorn/drafts/` when
@@ -305,9 +306,11 @@ location is the person's choice: no reader is required to remove it.
   organization, and only for a live member of it. Another organization's
   asset, and a caller who is not a member, both get the same `404`.
 - Media assets are the files of content items, so they reuse the Content
-  Items keys. View Content Items covers list, get, the quota and downloads.
-  Create Content Item covers create, complete, import and the Picker session. Edit Content Item covers
-  update, and Delete Content Item covers delete.
+  Items keys. View Content Items covers list, get, the quota, downloads and
+  reading the settings. Create Content Item covers create, complete, import,
+  copy and the Picker session. Edit Content Item covers update and, for an
+  organization admin, the settings update, and Delete Content Item covers
+  delete.
 - A `connectionId` that is not the caller's own live Google Drive connection
   in the session organization answers `404`, as does a `gdrive` create with no
   `connectionId` when the caller has none. A storage provider that cannot
