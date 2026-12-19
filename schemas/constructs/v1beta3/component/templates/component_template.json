@@ -131,7 +131,7 @@
       "kind": "action",
       "type": "operator",
       "subType": "perf-test",
-      "key": "",
+      "key": "perf-test",
       "entityState": [
         "instance"
       ],
@@ -146,7 +146,7 @@
       "kind": "mutate",
       "type": "configuration",
       "subType": "config",
-      "key": "",
+      "key": "workload-configuration",
       "entityState": [
         "declaration"
       ],
@@ -161,7 +161,7 @@
       "kind": "mutate",
       "type": "configuration",
       "subType": "labels-and-annotations",
-      "key": "",
+      "key": "labels-and-annotations-configuration",
       "entityState": [
         "declaration"
       ],
@@ -176,7 +176,7 @@
       "kind": "view",
       "type": "configuration",
       "subType": "relationship",
-      "key": "",
+      "key": "relationships",
       "entityState": [
         "declaration",
         "instance"
@@ -192,7 +192,7 @@
       "kind": "view",
       "type": "configuration",
       "subType": "definition",
-      "key": "",
+      "key": "json-schema",
       "entityState": [
         "declaration",
         "instance"
@@ -207,8 +207,8 @@
       "description": "Configure the visual styles for the component",
       "kind": "mutate",
       "type": "style",
-      "subType": "",
-      "key": "",
+      "subType": "style",
+      "key": "styling",
       "entityState": [
         "declaration"
       ],
@@ -223,7 +223,7 @@
       "kind": "mutate",
       "type": "style",
       "subType": "shape",
-      "key": "",
+      "key": "change-shape",
       "entityState": [
         "declaration"
       ],
@@ -238,7 +238,7 @@
       "kind": "interaction",
       "type": "graph",
       "subType": "compoundDnd",
-      "key": "",
+      "key": "compound-drag-and-drop",
       "entityState": [
         "declaration"
       ],
