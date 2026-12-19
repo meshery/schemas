@@ -27,6 +27,14 @@ const (
 	SupportCaseCreatedStateSubmitted       SupportCaseCreatedState = "submitted"
 )
 
+// Defines values for SupportCasePackageReceiptState.
+const (
+	SupportCasePackageReceiptStateAwaitingPackage SupportCasePackageReceiptState = "awaiting-package"
+	SupportCasePackageReceiptStateIssueCreated    SupportCasePackageReceiptState = "issue-created"
+	SupportCasePackageReceiptStatePending         SupportCasePackageReceiptState = "pending"
+	SupportCasePackageReceiptStateSubmitted       SupportCasePackageReceiptState = "submitted"
+)
+
 // Defines values for SupportCaseRequestContactPreference.
 const (
 	Anonymous SupportCaseRequestContactPreference = "anonymous"
@@ -36,11 +44,11 @@ const (
 
 // Defines values for SupportCaseRequestReason.
 const (
-	Connect  SupportCaseRequestReason = "connect"
-	Feedback SupportCaseRequestReason = "feedback"
-	Issue    SupportCaseRequestReason = "issue"
-	Pricing  SupportCaseRequestReason = "pricing"
-	Product  SupportCaseRequestReason = "product"
+	SupportCaseRequestReasonConnect  SupportCaseRequestReason = "connect"
+	SupportCaseRequestReasonFeedback SupportCaseRequestReason = "feedback"
+	SupportCaseRequestReasonIssue    SupportCaseRequestReason = "issue"
+	SupportCaseRequestReasonPricing  SupportCaseRequestReason = "pricing"
+	SupportCaseRequestReasonProduct  SupportCaseRequestReason = "product"
 )
 
 // Defines values for SupportCaseStateState.
@@ -49,6 +57,23 @@ const (
 	SupportCaseStateStateIssueCreated    SupportCaseStateState = "issue-created"
 	SupportCaseStateStatePending         SupportCaseStateState = "pending"
 	SupportCaseStateStateSubmitted       SupportCaseStateState = "submitted"
+)
+
+// Defines values for SupportCaseStatusReason.
+const (
+	SupportCaseStatusReasonConnect  SupportCaseStatusReason = "connect"
+	SupportCaseStatusReasonFeedback SupportCaseStatusReason = "feedback"
+	SupportCaseStatusReasonIssue    SupportCaseStatusReason = "issue"
+	SupportCaseStatusReasonPricing  SupportCaseStatusReason = "pricing"
+	SupportCaseStatusReasonProduct  SupportCaseStatusReason = "product"
+)
+
+// Defines values for SupportCaseStatusState.
+const (
+	SupportCaseStatusStateAwaitingPackage SupportCaseStatusState = "awaiting-package"
+	SupportCaseStatusStateIssueCreated    SupportCaseStatusState = "issue-created"
+	SupportCaseStatusStatePending         SupportCaseStatusState = "pending"
+	SupportCaseStatusStateSubmitted       SupportCaseStatusState = "submitted"
 )
 
 // Defines values for SupportRequestScope.
@@ -91,7 +116,7 @@ type SupportCaseCreated struct {
 	// IssueUrl Address of the private issue, once one exists. Cloud sends it on every answer, replay included, whatever proof the request carried: a caller needs the client-minted `caseId` and either a client key or a signed-in session to reach it, and the issue itself is readable only by the support team.
 	IssueUrl *string `json:"issueUrl,omitempty" yaml:"issueUrl,omitempty"`
 
-	// ManagementToken Credential for the package upload and status read of this case. Present when the request's `X-Support-Creation-Proof` is the case's: on the 201 that created it and on a replay with the same proof. Omitted otherwise.
+	// ManagementToken Credential for the package upload (uploadSupportCasePackage) and status read (getSupportCaseStatus) of this case, sent as their `X-Support-Case-Token` header. It lasts 7 days from the case's creation. Present when the request's `X-Support-Creation-Proof` is the case's: on the 201 that created it and on a replay with the same proof. Omitted otherwise.
 	ManagementToken string `json:"managementToken" yaml:"managementToken"`
 
 	// State Where the case is in filing. A new case is `pending`, then `issue-created` or straight to `awaiting-package` or `submitted` once its issue exists. A case that named a package waits in `awaiting-package` until it arrives.
@@ -100,6 +125,33 @@ type SupportCaseCreated struct {
 
 // SupportCaseCreatedState Where the case is in filing. A new case is `pending`, then `issue-created` or straight to `awaiting-package` or `submitted` once its issue exists. A case that named a package waits in `awaiting-package` until it arrives.
 type SupportCaseCreatedState string
+
+// SupportCasePackageFormPayload A `multipart/form-data` upload. Cloud reads the one part that carries a file name, whatever its field name, and ignores parts without one; `package` is the name generated clients send. The file part's own Content-Type follows the same rules as a raw upload's.
+type SupportCasePackageFormPayload struct {
+	// Package The diagnostics archive's bytes, a gzip-compressed tar or a zip, at most 2 MiB (2097152 bytes).
+	Package SupportCasePackagePayload `json:"package" yaml:"package"`
+}
+
+// SupportCasePackagePayload The diagnostics archive's bytes, a gzip-compressed tar or a zip, at most 2 MiB (2097152 bytes).
+type SupportCasePackagePayload = openapi_types.File
+
+// SupportCasePackageReceipt The answer of uploadSupportCasePackage once the package is stored.
+type SupportCasePackageReceipt struct {
+	// CaseId The case's id, echoed.
+	CaseId uuid.UUID `json:"caseId" yaml:"caseId"`
+
+	// PackageReference Where the stored archive is kept, as Cloud's storage names it. Opaque to clients; the support team uses it.
+	PackageReference string `json:"packageReference" yaml:"packageReference"`
+
+	// Sha256 Lowercase hex SHA-256 of the stored archive. On a replay it is the stored digest, not the request's header.
+	Sha256 string `json:"sha256" yaml:"sha256"`
+
+	// State The case's state after the upload: `pending` while its private issue is not filed yet, which is usual for a new case, and `submitted` once it is. Both mean the package is stored.
+	State SupportCasePackageReceiptState `json:"state" yaml:"state"`
+}
+
+// SupportCasePackageReceiptState The case's state after the upload: `pending` while its private issue is not filed yet, which is usual for a new case, and `submitted` once it is. Both mean the package is stored.
+type SupportCasePackageReceiptState string
 
 // SupportCaseRequest Body of createSupportCase. `caseId` is minted by the client so a retry after a lost response replays the same case. The object is closed. `email` is required unless `contactPreference` is `anonymous`; for an anonymous case Cloud discards any `email` and `name` it was sent.
 type SupportCaseRequest struct {
@@ -151,7 +203,7 @@ type SupportCaseState struct {
 	// IssueUrl Address of the private issue, once one exists. Cloud sends it on every answer, replay included, whatever proof the request carried: a caller needs the client-minted `caseId` and either a client key or a signed-in session to reach it, and the issue itself is readable only by the support team.
 	IssueUrl *string `json:"issueUrl,omitempty" yaml:"issueUrl,omitempty"`
 
-	// ManagementToken Credential for the package upload and status read of this case. Present when the request's `X-Support-Creation-Proof` is the case's: on the 201 that created it and on a replay with the same proof. Omitted otherwise.
+	// ManagementToken Credential for the package upload (uploadSupportCasePackage) and status read (getSupportCaseStatus) of this case, sent as their `X-Support-Case-Token` header. It lasts 7 days from the case's creation. Present when the request's `X-Support-Creation-Proof` is the case's: on the 201 that created it and on a replay with the same proof. Omitted otherwise.
 	ManagementToken *string `json:"managementToken,omitempty" yaml:"managementToken,omitempty"`
 
 	// State Where the case is in filing. A new case is `pending`, then `issue-created` or straight to `awaiting-package` or `submitted` once its issue exists. A case that named a package waits in `awaiting-package` until it arrives.
@@ -160,6 +212,36 @@ type SupportCaseState struct {
 
 // SupportCaseStateState Where the case is in filing. A new case is `pending`, then `issue-created` or straight to `awaiting-package` or `submitted` once its issue exists. A case that named a package waits in `awaiting-package` until it arrives.
 type SupportCaseStateState string
+
+// SupportCaseStatus The owner's view of a case from getSupportCaseStatus. It carries no message text and no contact details.
+type SupportCaseStatus struct {
+	// CaseId The case's id.
+	CaseId uuid.UUID `json:"caseId" yaml:"caseId"`
+
+	// CreatedAt When Cloud stored the case, RFC 3339 in UTC, whole seconds.
+	CreatedAt time.Time `json:"createdAt" yaml:"createdAt"`
+
+	// HasContact Whether Cloud holds a reply address for the case. Always false for an anonymous case.
+	HasContact bool `json:"hasContact" yaml:"hasContact"`
+
+	// IssueUrl Address of the case's private issue, readable only by the support team; null until the issue is filed.
+	IssueUrl *string `json:"issueUrl" yaml:"issueUrl"`
+
+	// PackageReference Where the stored archive is kept, as in SupportCasePackageReceipt; null until a package is stored, for a case sent without one, and once Cloud's retention period has removed the package.
+	PackageReference *string `json:"packageReference" yaml:"packageReference"`
+
+	// Reason The reason the case was sent with.
+	Reason SupportCaseStatusReason `json:"reason" yaml:"reason"`
+
+	// State Where the case is in filing, as in SupportCaseState.
+	State SupportCaseStatusState `json:"state" yaml:"state"`
+}
+
+// SupportCaseStatusReason The reason the case was sent with.
+type SupportCaseStatusReason string
+
+// SupportCaseStatusState Where the case is in filing, as in SupportCaseState.
+type SupportCaseStatusState string
 
 // SupportRequest Payload for submitting a help-and-support request.
 type SupportRequest struct {
@@ -175,6 +257,12 @@ type SupportRequest struct {
 
 // SupportRequestScope Category that best represents the nature of the inquiry.
 type SupportRequestScope string
+
+// SupportCaseId defines model for supportCaseId.
+type SupportCaseId = uuid.UUID
+
+// SupportCaseToken defines model for supportCaseToken.
+type SupportCaseToken = string
 
 // ClientKeyUnauthorized defines model for ClientKeyUnauthorized.
 type ClientKeyUnauthorized struct {
@@ -202,3 +290,6 @@ type PayloadTooLargeCase = core.MeshkitError
 
 // RateLimited A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type RateLimited = core.MeshkitError
+
+// SupportCaseTokenRefused A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type SupportCaseTokenRefused = core.MeshkitError
