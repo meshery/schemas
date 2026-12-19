@@ -15,6 +15,7 @@ var cloudUnauthorizedExceptions = map[string]string{
 	// A refused X-Client-Key is answered {"message"}.
 	"submitAnonymousSupportRequest": "client key",
 	"submitFailureDiagnostic":       "client key",
+	"submitLinkClickCounts":         "client key",
 
 	// Protocol endpoints with their own bodies.
 	"exchangeNativeAuthorizationCode": "{code, message}",

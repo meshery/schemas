@@ -1,0 +1,105 @@
+# Anonymous link click counts contract
+
+Schema-side contract for the desktop client's anonymous link click counts
+(downstream Blowhorn issue 2228). The Cloud and desktop workers build
+against this document plus the spec; where they disagree, the spec wins and
+this document is updated. It is modeled on the diagnostics contract
+([`diagnostics-support-contract.md`](diagnostics-support-contract.md)) and
+reuses its client-key authentication.
+
+## Constructs
+
+- `schemas/constructs/v1beta1/usage/api.yml` - `LinkClickBatch`,
+  `LinkClickCount`, `POST /api/usage/link-clicks` (`submitLinkClickCounts`).
+- `schemas/constructs/v1beta3/provider_capability/provider_capability.yaml` -
+  `usageEndpoint` on the capabilities document.
+
+The pins live in `validation/usage_link_clicks_contract_test.go`.
+
+## What a count says
+
+A `LinkClickCount` is `{day, linkId, surface, count}`: how many times one
+link was opened from one surface on one day on one install. The client sends
+one count per day, link and surface. A day with no clicks is not sent.
+
+- `day` is `format: date` (`YYYY-MM-DD`, the client's local day), never a
+  time, so a count cannot say when in the day anyone clicked.
+- `linkId` is `docs:<key>` for a link the client's documentation table
+  names, otherwise `host:<hostname>`. The pattern
+  `^(docs|host):[A-Za-z0-9][A-Za-z0-9._/-]*$` has no room for a query
+  string, a fragment, a port, a user name or an encoded character, because
+  those can name an account (the platform account names a person never
+  agreed to share). A client never sends the URL it opened.
+- `surface` is a patterned string (`^[a-z][a-z0-9_]*$`), not a closed enum,
+  for the reason `failure.cause` is one in the diagnostics contract: a client
+  names a new surface over time and a closed enum would make the server
+  reject a whole batch carrying one it does not know yet. Consumers treat an
+  unknown surface as opaque.
+- `count` is an integer from 1 to 100000. A zero count is a 400.
+
+## What a batch says
+
+`LinkClickBatch` is `{installId, client, counts}`. Every object is closed
+(`additionalProperties: false`), so an unknown field is a 400, not a
+silently widened report. `counts` holds 1 to 200 counts.
+
+- `client` is `{kind, version, channel}`. `kind` is the closed value
+  `blowhorn-desktop`; `version` and `channel` are free strings (channel
+  names are release-process values and a new channel must not make an older
+  client's batch undecodable).
+- `installId` is required and `format: uuid`: a random uuid4 minted once per
+  install and reused. It is a stable pseudonymous id, chosen so the count of
+  computers that clicked a link can be told from the count of clicks. It is
+  never derived from hardware, an account or a name, and Cloud never joins
+  it to an account. It may be the same id the failure diagnostics use.
+  There is no opt-out variant of the batch: a client with the anonymous
+  usage statistics setting off sends no batch at all.
+
+## Authentication on POST /api/usage/link-clicks
+
+`security` lists one alternative: the `X-Client-Key` pre-shared key (per
+client kind, per release channel, `<key id>.<secret>`, at least two valid at
+any time so rotation never breaks old builds). **There is deliberately no
+bearer alternative**, unlike the diagnostics and support routes. A signed-in
+request would let Cloud attach the caller's organization to a count, and a
+count must never be tied to an account or organization. A request with no
+valid key is a 401, including one that carries only a bearer token. The key
+is a speed bump plus a revocation handle, not a strong secret: it ships in
+the app and can be extracted. Body cap, strict decode, rate limits, a
+bounded retention and storing no client IP address are server-side
+behavior owned by the Cloud step, described in the operation text but not
+enforceable from this repo.
+
+## Responses
+
+| Code | Meaning |
+| --- | --- |
+| 202 | `{accepted}`: how many counts were added. A resent batch is added again, so a client discards a batch once it is accepted |
+| 400 | MeshKit error: invalid or unknown field |
+| 401 | `{message}`: no valid client key. Rotate the key |
+| 413 | MeshKit error: body over 16 KB. Do not retry the same body |
+| 429 | MeshKit error plus `Retry-After` (whole seconds, at least 1) |
+| 500 | MeshKit error |
+
+The contract test pins the exact code set and the `Retry-After` header.
+
+## Discovery: usageEndpoint
+
+The capabilities document (`GET /{version}/capabilities`,
+`v1beta3/provider_capability`) gains an optional `usageEndpoint` string,
+for example `/api/usage/link-clicks`. A client reads the path from there,
+like `diagnosticsEndpoint` and `supportEndpoint`, and when it is absent
+sends no counts and keeps no queue for them. The capabilities document says
+new fields arrive with a new `contractVersion`: a provider that advertises
+`usageEndpoint` advertises `1.3` or later.
+
+Production Cloud already serves `diagnosticsEndpoint` and `supportEndpoint`
+under contract 1.2 although the schema did not declare them, and the
+document is closed, so its own response did not validate. This change
+declares both beside `usageEndpoint`; it changes no wire.
+
+## Serving status
+
+The schema is declared first. Cloud serves the route in a later step, and
+the desktop client sends counts after that; both build against this
+contract.
