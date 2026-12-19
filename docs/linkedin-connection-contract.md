@@ -1,0 +1,65 @@
+# LinkedIn connection contract
+
+`v1beta3/connection` declares a LinkedIn connection that signs in with LinkedIn
+OAuth. It is an additional way to act as a LinkedIn member. The existing
+`linkedin` connection, which holds a browser session, is unchanged: nothing here
+reads, replaces or deletes it.
+
+## The connection
+
+| Field | Value |
+| --- | --- |
+| `kind` | `linkedin` (a `Platform` value, as for any publishing destination) |
+| `subType` | `oauth`, the only thing that tells it from a browser-session `linkedin` connection |
+| `credentialId` | the credential holding a `LinkedInCredential` |
+| `metadata` | `LinkedInConnectionMetadata`: `userId`, `memberName`, `expiresAt`, `scopes` |
+| `status` | `connected` while the token is stored, `disconnected` after `disconnectLinkedIn` |
+
+A consumer that reads destinations by platform kind gets both connections for one
+LinkedIn account and must pick by `subType`.
+
+## The credential
+
+`LinkedInCredential` is the secret of the credential: `accessToken`, `expiresAt`,
+`scopes` (what LinkedIn granted), `memberId` (the OpenID `sub`, the part of the
+member URN after `urn:li:person:`) and `memberName`. A signed-in client reads it
+with `getCredentialById` under that route's own rules. The token appears nowhere
+else: `LinkedInConnectionMetadata` carries the same `memberId` (as `userId`),
+name, expiry and scopes so a client can name the account and warn before the
+token lapses without holding the token.
+
+LinkedIn offers no refresh token and no PKCE to this application. The token lasts
+about 60 days; after `expiresAt` the person connects again. A client that needs a
+token past `expiresAt` must not fall back to another route on its own: it asks
+the person to reconnect.
+
+## The operations
+
+All three are Cloud-only. Authorize and callback follow the Google Drive flow
+(see [`http-api-design.md`](http-api-design.md#google-drive-account-connections)):
+single-use state bound to user, organization and host; sealed same-site
+`returnTo` (default `/spaces/integrations`); a `302` carrying
+`LinkedInCallbackLanding`. Differences:
+
+- Cloud requests `openid profile w_member_social` and holds the client secret.
+- Failure reasons are those of `LinkedInCallbackError`. `posting-access-not-granted`
+  replaces Drive's `drive-access-not-granted`: LinkedIn did not grant
+  `w_member_social`, and nothing is stored.
+- There is no connect address for a client with no browser session.
+- The callback stores the credential on the caller's existing `oauth` connection
+  for that LinkedIn member in the organization, else creates one.
+  `registerConnection` refuses (`409`) a registration naming `linkedin` with
+  sub-type `oauth`, so only this flow creates one.
+- `disconnectLinkedIn` revokes the token at LinkedIn, deletes the credential and
+  sets `disconnected`; the connection and its profile links stay so connecting
+  again restores them. It deletes the credential even when LinkedIn cannot be
+  reached, and answers `404` for any connection that is not the caller's own
+  `oauth` `linkedin` connection.
+
+## What consumers must enforce
+
+- Never log or store the access token outside the credential.
+- Treat `metadata.expiresAt` in the past as disconnected for posting.
+- Never replace or delete a `linkedin` connection whose sub-type is not `oauth`.
+
+Pinned by `validation/linkedin_connection_contract_test.go`.
