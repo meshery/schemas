@@ -65,6 +65,11 @@ security wins, including an explicit empty list. Since merging can discard
 a construct's document-level default, the generator consults the bundled
 construct for the same route, method and `x-supersedes` owner before falling
 back to the filtered document default. This does not change published specs.
+
+For example, both `getAcademyCurricula` and `getMyAcademyCurricula` inherit
+the Academy contract's JWT requirement. To allow anonymous access to just
+one operation, declare `security: []` on that operation.
+
 Run `make test-rtk` to exercise the generated export and ownership handling.
 
 ## Environment connection response types
