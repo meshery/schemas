@@ -264,8 +264,10 @@ paths:
           in: header
           required: true
           description: >-
-            Lowercase hex SHA-256 of the archive bytes as sent. A missing or
-            malformed value, or one that does not match the bytes, is 422.
+            Lowercase hex SHA-256 of the archive bytes as sent. A missing
+            value, or one that is not 64 hex characters or does not match the
+            bytes, is 422. Cloud lowercases the value before comparing, but
+            this schema takes only the lowercase form, so send it lowercase.
           schema:
             type: string
             pattern: "^[0-9a-f]{64}$"

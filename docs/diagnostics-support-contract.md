@@ -191,10 +191,12 @@ are what those handlers write.
   not declared, so generated clients offer one name per format.
 - `X-Content-SHA256` is required, 64 lowercase hex: the digest of the bytes
   sent, which must match the case's `packageSha256` when it declared one.
-  A missing, malformed or mismatched digest is 422, as is an archive whose
-  members fail Cloud's re-validation. 409 is a digest that disagrees with
-  the declared one, or a different archive after one is stored. 413 is over
-  2 MiB, 415 a body that is not one of the two formats.
+  Cloud lowercases it before comparing; the schema is stricter and takes
+  only lowercase, so generated clients send that form. A missing value, one
+  that is not 64 hex characters, or a mismatched digest is 422, as is an
+  archive whose members fail Cloud's re-validation. 409 is a digest that
+  disagrees with the declared one, or a different archive after one is
+  stored. 413 is over 2 MiB, 415 a body that is not one of the two formats.
 - Sending the same archive again answers 200 with the stored
   `SupportCasePackageReceipt` (`caseId`, `sha256`, `state`,
   `packageReference`). Its `state` is `pending` until the case's issue is

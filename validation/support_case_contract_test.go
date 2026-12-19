@@ -214,7 +214,6 @@ func TestSupportCasePackageUpload(t *testing.T) {
 	refusedRequests := map[string]func(*http.Request){
 		"no token":          func(r *http.Request) { r.Header.Del("X-Support-Case-Token") },
 		"no digest":         func(r *http.Request) { r.Header.Del("X-Content-SHA256") },
-		"uppercase digest":  func(r *http.Request) { r.Header.Set("X-Content-SHA256", strings.ToUpper(caseSHA)) },
 		"text/plain body":   func(r *http.Request) { r.Header.Set("Content-Type", "text/plain") },
 		"no archive at all": func(r *http.Request) { r.Body = io.NopCloser(bytes.NewReader(nil)); r.ContentLength = 0 },
 	}
@@ -224,6 +223,13 @@ func TestSupportCasePackageUpload(t *testing.T) {
 		if err := caseRequestErr(t, route, req); err == nil {
 			t.Errorf("%s: the contract accepted an upload Cloud refuses", name)
 		}
+	}
+	// Cloud lowercases X-Content-SHA256 before comparing it, but the schema
+	// takes only the lowercase form so generated clients never send another.
+	upper := engineUpload(archive, caseSHA)
+	upper.Header.Set("X-Content-SHA256", strings.ToUpper(caseSHA))
+	if err := caseRequestErr(t, route, upper); err == nil {
+		t.Error("uppercase digest: the contract accepted a digest it requires in lowercase")
 	}
 
 	receipt := func(state, reference string) string {
