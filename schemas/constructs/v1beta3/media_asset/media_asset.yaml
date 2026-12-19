@@ -25,7 +25,7 @@ description: |
   no unposted, unretracted item names lapses `defaultRetentionDays` after it stopped being named (after `completedAt` when none ever did), and an
   asset dropped from an item's `mediaAssetIds` by a caller who holds Delete
   Content Item is deleted at once: no versions are kept; for any other
-  caller it is unfiled and lapses on the clock above. A drop, or a post under `rightAfter`, removes an asset only when no
+  caller it is unfiled, its copy moving back to `Blowhorn/drafts/`, and lapses on the clock above. A drop, or a post under `rightAfter`, removes an asset only when no
   other unposted, unretracted item still names it. Deleting or expiring a `gdrive` asset moves Blowhorn's copy to Drive
   trash; the person's original is never touched.
   No field carries a storage credential, a bucket name, an object key or a
@@ -283,7 +283,8 @@ properties:
       Server-set when the asset is created or imported with a
       `contentItemId`, when `copyMediaAsset` makes it, or when a content
       item write that names a drafts asset files it. Omitted while the asset
-      is in `Blowhorn/drafts/`, and for `r2`. An asset filed under one item
+      is in `Blowhorn/drafts/` (where an asset dropped by a caller without
+      Delete Content Item returns), and for `r2`. An asset filed under one item
       is refused by name when another item names it: `copyMediaAsset` makes
       the copy that item needs.
     x-go-name: ContentItemID
