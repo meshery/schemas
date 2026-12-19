@@ -47,8 +47,9 @@ info:
     delete it. `getMediaAssetSettings` takes View Content Items and
     `updateMediaAssetSettings` takes Edit Content Item and an organization
     admin. A content item write that drops an asset from `mediaAssetIds`
-    also deletes it, as a content item write the caller's Edit Content Item
-    key allows. A caller without the key receives a 403 before any row is
+    deletes it at once only for a caller who holds Delete Content Item (so
+    never through a hosted tool); for any other caller the asset is
+    unfiled and lapses. A caller without the key receives a 403 before any row is
     read.
   version: v1beta3
   contact:

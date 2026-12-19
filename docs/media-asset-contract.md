@@ -83,7 +83,10 @@ Blowhorn/
   or delete ever touches it.
 - A different version of the same media is a new asset (a new import, upload
   or copy) that replaces the old one in `mediaAssetIds`; the dropped asset
-  is deleted. No versions are kept. An asset is removed by a drop or by a
+  is deleted at once when the caller holds Delete Content Item, and otherwise
+  (an Edit-only member, or a hosted tool: no scope carries Delete) it is
+  unfiled and lapses `defaultRetentionDays` after it stopped being named. No
+  versions are kept. An asset is removed by a drop or by a
   post under `rightAfter` only when no other unposted, unretracted item of the
   organization still names it: an `r2` asset (never filed) can be named by
   every item of an order, and none loses media another still has to post.
@@ -266,7 +269,8 @@ construct.
 | The item is written back as posted, setting `after30Days` | Posting time plus 30 days |
 | The item is written back as posted, setting `never` | `null` |
 | In `Blowhorn/drafts/`, or its item retracted, and no unposted item names it | `retainUntil`, or the time it stopped being named (or `completedAt`) plus `defaultRetentionDays` |
-| Dropped from an item's `mediaAssetIds` | Deleted at once: no versions, unless another unposted, unretracted item still names it |
+| Dropped from an item's `mediaAssetIds` by a caller who holds Delete Content Item | Deleted at once: no versions, unless another unposted, unretracted item still names it |
+| Dropped by any other caller | Unfiled (`contentItemId` cleared), then `defaultRetentionDays` after it stopped being named |
 
 An item is written back as posted when the posting client records
 `date_promoted` and `promotion_link` on it. A change to the setting applies to
