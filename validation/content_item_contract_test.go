@@ -94,31 +94,24 @@ func TestContentItemContract(t *testing.T) {
 	}
 }
 
-// Per-item rules of engagement and thread links are not in the contract: the
-// posting client accepted and stored neither and Cloud dropped both silently,
-// and the posting run cannot post a reply under its parent item, so a stored
-// replyToId would have gone out as a standalone post. They are gone from the
-// payload, the entity, the list filter and the insert conflict codes, and the
-// payload is closed so a write that sends one answers 400. See
-// docs/content-item-contract.md, "Not in the contract".
-func TestContentItemThreadAndRulesFieldsAreGone(t *testing.T) {
+// Per-item rules of engagement are not in the contract: the posting client
+// accepted and stored none and Cloud dropped them silently. They are gone from
+// the payload and the entity, and the payloads are closed so a write that
+// sends one answers 400. See docs/content-item-contract.md, "Not in the
+// contract". The thread fields are in the contract (TestContentItemThreadFields).
+func TestContentItemRulesFieldsAreGone(t *testing.T) {
 	root := repoRootDir(t)
 	dir := filepath.Join(root, contentItemDir)
 	doc := loadOpenAPIDocument(t, filepath.Join(dir, "api.yml"))
 	entity := loadOpenAPIDocument(t, filepath.Join(dir, "content_item.yaml"))
 
-	gone := []string{"rulesOfEngagement", "threadId", "replyToId", "threadIndex"}
-	for _, name := range gone {
-		if _, has := mappingValue(mustLookup(t, entity, "properties"), name); has {
-			t.Errorf("ContentItem.%s must not be in the entity: no server stores it", name)
-		}
-		for _, payload := range []string{"ContentItemPayload", "ContentItemFieldsPayload", "ContentItemRetractPayload"} {
-			if _, has := mappingValue(mustLookup(t, doc, "components", "schemas", payload, "properties"), name); has {
-				t.Errorf("%s.%s must not be accepted: the posting client cannot run it", payload, name)
-			}
-		}
+	if _, has := mappingValue(mustLookup(t, entity, "properties"), "rulesOfEngagement"); has {
+		t.Error("ContentItem.rulesOfEngagement must not be in the entity: no server stores it")
 	}
 	for _, payload := range []string{"ContentItemPayload", "ContentItemFieldsPayload", "ContentItemRetractPayload"} {
+		if _, has := mappingValue(mustLookup(t, doc, "components", "schemas", payload, "properties"), "rulesOfEngagement"); has {
+			t.Errorf("%s.rulesOfEngagement must not be accepted: the posting client cannot run it", payload)
+		}
 		if got := mustLookup(t, doc, "components", "schemas", payload, "additionalProperties"); got != false {
 			t.Errorf("%s additionalProperties = %v, want false so an unknown field answers 400", payload, got)
 		}
@@ -129,24 +122,84 @@ func TestContentItemThreadAndRulesFieldsAreGone(t *testing.T) {
 			t.Errorf("components.schemas.%s must be gone with rulesOfEngagement", name)
 		}
 	}
-	if _, has := mappingValue(mustLookup(t, doc, "components", "parameters"), "threadId"); has {
-		t.Error("the threadId list filter must be gone with the thread fields")
-	}
-	for _, p := range mustLookup(t, doc, "paths", "/api/content-items", "get", "parameters").([]any) {
-		if ref, _ := mappingValue(p, "$ref"); ref == "#/components/parameters/threadId" {
-			t.Error("listContentItems must not take threadId")
-		}
-	}
-	codes := anyStrings(mustLookup(t, schemas, "ContentItemInsertConflict", "properties", "code", "enum"))
-	if !reflect.DeepEqual(codes, []string{"row_number_taken"}) {
-		t.Errorf("ContentItemInsertConflict codes = %v, want [row_number_taken]", codes)
-	}
 
 	if got := mustLookup(t, entity, "properties", "rowNumber", "minimum"); got != 1 {
 		t.Errorf("ContentItem.rowNumber minimum = %v, want 1 (row numbers start at 1)", got)
 	}
 	if got := mustLookup(t, doc, "components", "schemas", "ContentItemPayload", "properties", "rowNumber", "minimum"); got != 1 {
 		t.Errorf("ContentItemPayload.rowNumber minimum = %v, want 1 (row numbers start at 1)", got)
+	}
+}
+
+// A reply or a split thread is posted with threadId, replyToId and
+// threadIndex. They are optional and set on insert: the insert payload and the
+// entity carry them, the merge and retract bodies do not, the insert conflict
+// can name thread_index_taken, and there is no threadId list filter. See
+// docs/content-item-contract.md, "Threads".
+func TestContentItemThreadFields(t *testing.T) {
+	root := repoRootDir(t)
+	dir := filepath.Join(root, contentItemDir)
+	doc := loadOpenAPIDocument(t, filepath.Join(dir, "api.yml"))
+	entity := loadOpenAPIDocument(t, filepath.Join(dir, "content_item.yaml"))
+
+	for _, name := range []string{"threadId", "replyToId", "threadIndex"} {
+		for _, r := range mustLookup(t, entity, "required").([]any) {
+			if r == name {
+				t.Errorf("ContentItem.%s must stay optional: a standalone item has none", name)
+			}
+		}
+		if _, has := mappingValue(mustLookup(t, entity, "properties"), name); !has {
+			t.Errorf("ContentItem.%s must be in the entity", name)
+		}
+		if _, has := mappingValue(mustLookup(t, doc, "components", "schemas", "ContentItemPayload", "properties"), name); !has {
+			t.Errorf("ContentItemPayload.%s must be accepted on insert", name)
+		}
+		for _, payload := range []string{"ContentItemFieldsPayload", "ContentItemRetractPayload"} {
+			if _, has := mappingValue(mustLookup(t, doc, "components", "schemas", payload, "properties"), name); has {
+				t.Errorf("%s.%s must not be accepted: thread fields are fixed at insert", payload, name)
+			}
+		}
+	}
+	for name, column := range map[string]string{"threadId": "thread_id", "replyToId": "reply_to_id", "threadIndex": "thread_index"} {
+		if got := mustLookup(t, entity, "properties", name, "x-oapi-codegen-extra-tags", "db"); got != column {
+			t.Errorf("ContentItem.%s db tag = %v, want %s", name, got, column)
+		}
+	}
+	for _, name := range []string{"threadId", "replyToId"} {
+		if got := mustLookup(t, entity, "properties", name, "format"); got != "uuid" {
+			t.Errorf("ContentItem.%s format = %v, want uuid", name, got)
+		}
+		if got := mustLookup(t, doc, "components", "schemas", "ContentItemPayload", "properties", name, "format"); got != "uuid" {
+			t.Errorf("ContentItemPayload.%s format = %v, want uuid", name, got)
+		}
+	}
+	if got := mustLookup(t, entity, "properties", "threadIndex", "minimum"); got != 1 {
+		t.Errorf("ContentItem.threadIndex minimum = %v, want 1 (the root counts as 0 and is never an item of its own thread)", got)
+	}
+	if got := mustLookup(t, doc, "components", "schemas", "ContentItemPayload", "properties", "threadIndex", "minimum"); got != 1 {
+		t.Errorf("ContentItemPayload.threadIndex minimum = %v, want 1", got)
+	}
+	// Cloud stores it in a 32-bit integer column, so both schemas stop there.
+	if got := mustLookup(t, entity, "properties", "threadIndex", "maximum"); got != 2147483647 {
+		t.Errorf("ContentItem.threadIndex maximum = %v, want 2147483647", got)
+	}
+	if got := mustLookup(t, doc, "components", "schemas", "ContentItemPayload", "properties", "threadIndex", "maximum"); got != 2147483647 {
+		t.Errorf("ContentItemPayload.threadIndex maximum = %v, want 2147483647", got)
+	}
+
+	schemas := mustLookup(t, doc, "components", "schemas")
+	codes := anyStrings(mustLookup(t, schemas, "ContentItemInsertConflict", "properties", "code", "enum"))
+	if !reflect.DeepEqual(codes, []string{"row_number_taken", "thread_index_taken"}) {
+		t.Errorf("ContentItemInsertConflict codes = %v, want [row_number_taken thread_index_taken]", codes)
+	}
+
+	if _, has := mappingValue(mustLookup(t, doc, "components", "parameters"), "threadId"); has {
+		t.Error("there is no threadId list filter: a client groups a listed thread by the three fields")
+	}
+	for _, p := range mustLookup(t, doc, "paths", "/api/content-items", "get", "parameters").([]any) {
+		if ref, _ := mappingValue(p, "$ref"); ref == "#/components/parameters/threadId" {
+			t.Error("listContentItems must not take threadId")
+		}
 	}
 }
 
@@ -306,6 +359,12 @@ func TestContentItemPayloadExamples(t *testing.T) {
 			"date_promoted": "", "promotion_link": "", "gdrive_link": "", "image_url": "", "video_url": "",
 			"amplify": "", "comment_on": "", "approved": false, "promote_on": nil, "extra": map[string]any{"Notes": "kept"},
 		}), false},
+		{"a thread reply", func() map[string]any {
+			b := with("threadId", "0b4e7c2a-5d0e-4b8e-9f3e-1c2d3e4f5a6b")
+			b["replyToId"] = "1c5f8d3b-6e1f-4c9f-8a4f-2d3e4f5a6b7c"
+			b["threadIndex"] = 2
+			return b
+		}(), false},
 		{"a result write-back", item(map[string]any{"platform": "slack", "message_text": "M", "approved": true, "date_promoted": "2026-12-06 09:00:00", "promotion_link": "https://slack.com/archives/C1/p1", "extra": map[string]any{"Approved by": "ada at 2026-12-05 18:00:00"}}), false},
 		{"a key outside the typed set is kept", item(map[string]any{"platform": "hn", "Visibility": "public", "foo": 1}), false},
 		{"every platform alias", item(map[string]any{"platform": "twitter"}), false},
@@ -328,9 +387,9 @@ func TestContentItemPayloadExamples(t *testing.T) {
 		{"a YouTube visibility YouTube does not offer", item(map[string]any{"platform": "youtube", "extra": map[string]any{"Visibility": "friends"}}), true},
 		{"a YouTube Short as a boolean", item(map[string]any{"platform": "youtube", "extra": map[string]any{"Short": true}}), true},
 		{"data that is not an object", map[string]any{"profile": profile, "data": "post this"}, true},
-		{"a thread root", with("threadId", "0b4e7c2a-5d0e-4b8e-9f3e-1c2d3e4f5a6b"), true},
-		{"a reply target", with("replyToId", "0b4e7c2a-5d0e-4b8e-9f3e-1c2d3e4f5a6b"), true},
-		{"a thread position", with("threadIndex", 1), true},
+		{"a thread position of 0", with("threadIndex", 0), true},
+		{"a thread position as text", with("threadIndex", "1"), true},
+		{"a thread position past a 32-bit integer", with("threadIndex", 2147483648), true},
 		{"rules of engagement", with("rulesOfEngagement", map[string]any{"preset": "cautious"}), true},
 		{"approved at the top level", with("approved", true), true},
 		{"an unknown field", with("foo", "bar"), true},
@@ -390,10 +449,12 @@ func TestContentItemResponseExamples(t *testing.T) {
 	retracted["retractionReason"] = "Wrong date."
 	threaded := base()
 	threaded["threadId"] = "0b4e7c2a-5d0e-4b8e-9f3e-1c2d3e4f5a6b"
+	threaded["replyToId"] = "1c5f8d3b-6e1f-4c9f-8a4f-2d3e4f5a6b7c"
+	threaded["threadIndex"] = 2
 	cases := []contentItemExample{
 		{"a stored item with the mirror", base(), false},
 		{"a retracted item", retracted, false},
-		{"an item that carries thread fields", threaded, true},
+		{"an item that carries thread fields", threaded, false},
 	}
 	runContentItemExamples(t, schema, cases, openapi3.VisitAsResponse())
 }

@@ -630,9 +630,10 @@ in-flight case by that `code`.
   permanent code; the shared `IdempotencyKeyInFlightError` from
   `v1beta2/core`, whose `code` is `idempotency_key_in_flight`; or the shared
   `OrganizationSelectionRequiredError`, whose `code` is
-  `organization_selection_required`. The permanent code is the insert's
-  other `409`: `row_number_taken` for a `rowNumber` a live item holds. The
-  in-flight code is distinct from it.
+  `organization_selection_required`. The permanent codes are the insert's
+  other `409`s: `row_number_taken` for a `rowNumber` a live item holds and
+  `thread_index_taken` for a `threadIndex` a live item of the same thread
+  holds. The in-flight code is distinct from them.
 
 Both operations declare the `422` and the `409` responses. A test pins that
 only those two operations declare the header, that both declare the `409`, and

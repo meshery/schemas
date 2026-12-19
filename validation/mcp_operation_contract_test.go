@@ -397,7 +397,7 @@ func TestIdempotencyKeyInFlightIsDeclared(t *testing.T) {
 		t.Errorf("InsertConflict oneOf refs = %v, want %v", refs, wantRefs)
 	}
 	codes := anyStrings(mustLookup(t, content, "components", "schemas", "ContentItemInsertConflict", "properties", "code", "enum"))
-	want := []string{"row_number_taken"}
+	want := []string{"row_number_taken", "thread_index_taken"}
 	if !reflect.DeepEqual(codes, want) {
 		t.Errorf("ContentItemInsertConflict codes = %v, want %v (the in-flight code lives in IdempotencyKeyInFlightError)", codes, want)
 	}
