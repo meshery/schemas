@@ -153,9 +153,13 @@ hand-written payload structs.
   unknown keys today, so a client that sends `appVersion` before Cloud reads
   it is not refused; Cloud adopting the field is a follow-up in that repo.
 - The creation proof is the `X-Support-Creation-Proof` header (64 lowercase
-  hex), never a body field, so body-capturing request logs never hold it.
-- 201 carries a one-time `managementToken`; a replay answers 200 without it;
-  the same `caseId` with different content is 409.
+  hex), never a body field, so body-capturing request logs never hold it. It
+  is a random secret the client generates once per case and keeps, never a
+  hash of the case's content, which would make the case's token reproducible.
+- 201 carries the `managementToken`; a replay with the same proof answers
+  200 with it again, so a client that lost the 201 recovers; a replay with
+  another proof or none answers 200 without it. The same `caseId` with
+  different content is 409.
 - The package upload and status read are not declared yet; they stay a
   follow-up so this change stays one operation.
 

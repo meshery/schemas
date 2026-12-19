@@ -2,30 +2,20 @@ package validation
 
 import (
 	"encoding/json"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
 )
 
-// Intent: the captain asked for a support-case API construct, POST
-// /api/support/cases with caseId, reason, message, a reply address, an
-// optional packageSha256 and an optional appVersion string, so Cloud and the
-// Blowhorn engine use the generated type. The bodies below are what the
-// Blowhorn engine sends and what Cloud's PostSupportCase accepts or refuses
-// (server/support/types.go normalize).
-
-func loadSupportSpec(t *testing.T) *openapi3.T {
-	t.Helper()
-	loader := openapi3.NewLoader()
-	loader.IsExternalRefsAllowed = true
-	doc, err := loader.LoadFromFile(filepath.Join(repoRootDir(t), supportSpecPath))
-	if err != nil {
-		t.Fatalf("load %s: %v", supportSpecPath, err)
-	}
-	return doc
-}
+// The support case contract: POST /api/support/cases takes caseId, reason,
+// message, contactPreference and an optional reply address, packageSha256 and
+// appVersion, so Cloud and the Blowhorn engine share one generated type. The
+// accepted bodies are what the engine sends and Cloud's PostSupportCase takes
+// (server/support/types.go normalize). The schema is deliberately stricter
+// than Cloud's decoder today: Cloud lowercases packageSha256 and ignores
+// unknown keys and a non-string appVersion, while the schema refuses them so
+// generated clients cannot produce them.
 
 func caseBodyErr(t *testing.T, doc *openapi3.T, body string) error {
 	t.Helper()
@@ -33,11 +23,7 @@ func caseBodyErr(t *testing.T, doc *openapi3.T, body string) error {
 	if err := json.Unmarshal([]byte(body), &v); err != nil {
 		t.Fatalf("test body is not JSON: %v", err)
 	}
-	schema := doc.Components.Schemas["SupportCaseRequest"]
-	if schema == nil {
-		t.Fatal("SupportCaseRequest is not declared")
-	}
-	return schema.Value.VisitJSON(v, openapi3.MultiErrors())
+	return schemaOf(t, doc, "SupportCaseRequest").VisitJSON(v, openapi3.MultiErrors())
 }
 
 const (
@@ -72,7 +58,7 @@ func TestSupportCaseOperation(t *testing.T) {
 }
 
 func TestSupportCaseRequestBodies(t *testing.T) {
-	doc := loadSupportSpec(t)
+	doc := loadSpec(t, supportSpecPath)
 	accepted := map[string]string{
 		"package-less case with the app version": `{"caseId":"` + caseUUID + `","reason":"feedback","message":"The sidebar is too narrow.","contactPreference":"reply","email":"person@example.com","appVersion":"1.4.2"}`,
 		"case with a package":                    `{"caseId":"` + caseUUID + `","reason":"issue","message":"Sync fails on launch.","contactPreference":"fix-update","email":"person@example.com","packageSha256":"` + caseSHA + `","consentChecksum":"abc","consentTime":"2026-12-18T09:30:00Z"}`,
@@ -80,7 +66,7 @@ func TestSupportCaseRequestBodies(t *testing.T) {
 	}
 	for name, body := range accepted {
 		if err := caseBodyErr(t, doc, body); err != nil {
-			t.Errorf("%s: schema refused a body Cloud accepts: %v", name, err)
+			t.Errorf("%s: schema refused a body the contract accepts: %v", name, err)
 		}
 	}
 	refused := map[string]string{
@@ -94,7 +80,7 @@ func TestSupportCaseRequestBodies(t *testing.T) {
 	}
 	for name, body := range refused {
 		if err := caseBodyErr(t, doc, body); err == nil {
-			t.Errorf("%s: schema accepted a body Cloud refuses", name)
+			t.Errorf("%s: schema accepted a body the contract refuses", name)
 		}
 	}
 }

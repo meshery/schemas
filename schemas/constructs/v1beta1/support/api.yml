@@ -124,12 +124,15 @@ paths:
         `packageSha256` ends in `submitted` as sent, and one that names a
         package ends in `awaiting-package` until the package is uploaded.
         `appVersion` lets the support team see which build sent a case that
-        carries no package. Ownership of the case is the creation proof, the
-        lowercase SHA-256 hex in the `X-Support-Creation-Proof` header, never
-        the body, so request logs that capture bodies do not hold it. The
-        first create answers 201 with a `managementToken`, which authorizes
-        the later package upload and status read and is shown once; a replay
-        answers 200 without it. Limits: 10 cases per hour per network
+        carries no package. Ownership of the case is the creation proof, a
+        random 256-bit secret the client generates once per case and keeps
+        (64 lowercase hex), sent in the `X-Support-Creation-Proof` header,
+        never the body, so request logs that capture bodies do not hold it.
+        The answer carries a `managementToken`, which authorizes the later
+        package upload and status read, whenever the request's creation proof
+        is the case's: the 201 that creates it, and a replay with the same
+        proof, which is how a client recovers after losing the 201. A replay
+        with another proof, or none, answers 200 without it. Limits: 10 cases per hour per network
         address, a 128 KiB body. The package upload (PUT
         /api/support/cases/{caseId}/package) and status read (GET
         /api/support/cases/{caseId}) are served by Layer5 Cloud and are not
@@ -143,9 +146,12 @@ paths:
           in: header
           required: true
           description: >-
-            Lowercase hex SHA-256 the client derives for this case. It is
+            Random 256-bit secret, as 64 lowercase hex characters, that the
+            client generates once per case and keeps for retries. It is
             folded into the management token, so only the creating client can
-            later upload a package or read the status.
+            later upload a package or read the status. Never derive it from
+            the case's content: anyone who sees that content could then
+            reproduce the token.
           schema:
             type: string
             pattern: "^[0-9a-f]{64}$"
@@ -429,7 +435,9 @@ components:
           type: string
           description: >-
             Credential for the package upload and status read of this case.
-            Present only on the 201 that created it.
+            Present when the request's `X-Support-Creation-Proof` is the
+            case's: on the 201 that created it and on a replay with the same
+            proof. Omitted otherwise.
         issueUrl:
           type: string
           format: uri
