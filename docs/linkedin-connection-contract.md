@@ -57,7 +57,8 @@ single-use state bound to user, organization and host; sealed same-site
   `registerConnection` refuses (`409`) a registration naming `linkedin` with
   sub-type `oauth` unless it is the `registered` placeholder above, and `updateConnection` refuses (`409`) an edit that would
   give a connection that kind and sub-type or change the kind, sub-type or
-  `credentialId` of one that has them, so only this flow makes or changes one.
+  `credentialId` of one that has them, so only this flow gives one a credential
+  or changes it, apart from that placeholder.
 - `disconnectLinkedIn` revokes the token at LinkedIn, deletes the credential and
   sets `disconnected`; the connection and its profile links stay so connecting
   again restores them. It deletes the credential even when LinkedIn cannot be
