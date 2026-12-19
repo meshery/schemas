@@ -17291,7 +17291,7 @@ const ConnectionSchema: Record<string, unknown> = {
         ],
         "summary": "Start a LinkedIn connection (browser navigation)",
         "operationId": "startLinkedInAuthorization",
-        "description": "Browser navigation, not a data call. Issues a single-use state bound to the signed-in user, the acting organization and the request host, then redirects to LinkedIn's authorization page. The UI never links to LinkedIn directly. Meshery Cloud holds the LinkedIn application's client secret and exchanges the code itself: LinkedIn offers no PKCE or refresh token to this application, so the client gets neither.\n\nThe server always requests `openid`, `profile` and `w_member_social` (Share on LinkedIn). The `redirect_uri` sent to LinkedIn is the request host plus `/api/integrations/linkedin/callback` when that host is a served Cloud host; otherwise it is the configured fallback redirect URL. The later code exchange uses the same URI. Failures redirect to the return path with `kind=linkedin&linkedinError=<reason>`, as the callback does.\n\n`returnTo` names the page the browser comes back to. The server seals it in the state, so the callback cannot be steered elsewhere.\n\nAn unauthenticated caller is refused with `401`. A guest (anonymous) session is refused with a MeshKit `403`.\n",
+        "description": "Browser navigation, not a data call. Issues a single-use state bound to the signed-in user, the acting organization and the request host, then redirects to LinkedIn's authorization page. The UI never links to LinkedIn directly. Meshery Cloud holds the LinkedIn application's client secret and exchanges the code itself: LinkedIn offers no PKCE or refresh token to this application, so the client gets neither.\n\nThe server always requests `openid`, `profile` and `w_member_social` (Share on LinkedIn). The `redirect_uri` sent to LinkedIn is the request host plus `/api/integrations/linkedin/callback` when that host is a served Cloud host; otherwise it is the configured fallback redirect URL. The later code exchange uses the same URI. Failures redirect to the return path with `kind=linkedin&linkedinError=<reason>`, as the callback does.\n\n`returnTo` names the page the browser comes back to. The server seals it in the state, so the callback cannot be steered elsewhere.\n\nAn unauthenticated caller is refused with `401`. A guest (anonymous) session is refused with a MeshKit `403`. An unexpected server error before any redirect is formed answers `500`.\n",
         "parameters": [
           {
             "name": "returnTo",
@@ -17543,6 +17543,16 @@ const ConnectionSchema: Record<string, unknown> = {
                 }
               }
             }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }
@@ -17557,7 +17567,7 @@ const ConnectionSchema: Record<string, unknown> = {
         ],
         "summary": "LinkedIn's authorization callback (browser navigation)",
         "operationId": "handleLinkedInCallback",
-        "description": "Browser navigation, not a data call. LinkedIn returns the browser here with the `state` issued by `startLinkedInAuthorization` and either a one-time `code` or LinkedIn's `error` query parameter (`error` keeps LinkedIn's name). Nothing is stored until that state is redeemed for this user, organization and host. A missing, expired, reused or foreign `state`, a `state` issued to another user or organization, or a `state` issued for another host, is refused (`linkedinError=authorization-stale`). The state is consumed on the first redemption attempt, including when the session belongs to a different user, so a later retry with the original user also answers `authorization-stale` and the flow must be started again.\n\nThe server then exchanges the code, using the same `redirect_uri` rule as `startLinkedInAuthorization`, reads the member's id and name from LinkedIn, and stores a `LinkedInCredential` on a `linkedin` connection of sub-type `oauth`: the caller's existing one for that LinkedIn member in the organization, else a new one. It never touches a `linkedin` connection of any other sub-type, such as the one that holds a browser session, and never replaces its credential. Always answers a `302` to the return path, adding `kind=linkedin` and then `connectionId=<connectionId>&linkedinConnected=1` on success, else `linkedinError=<reason>`, `reason` one of `authorization-failed`, `authorization-stale`, `authorization-unavailable`, `account-identity`, `connection-failed`, `organization-unresolved`, `posting-access-not-granted`. LinkedIn's `error` (a declined authorization included) or a missing `code` is reported as `authorization-failed` after a valid state is redeemed. `posting-access-not-granted` means LinkedIn did not grant `w_member_social`; nothing is stored then.\n\nThe return path is the one `startLinkedInAuthorization` sealed in the state, else `/spaces/integrations`. A callback that cannot redeem its state, or cannot name an organization, has no sealed path and returns to `/spaces/integrations`.\n\nAn attempt started from a connect address is the exception to this return path and to the `401` below: it needs no session and ends on Cloud's own result page. See \"Connecting LinkedIn from a client with no browser session\" in `docs/http-api-design.md`.\n\nAn unauthenticated caller is refused with `401`. A guest (anonymous) session is refused with a MeshKit `403`.\n",
+        "description": "Browser navigation, not a data call. LinkedIn returns the browser here with the `state` issued by `startLinkedInAuthorization` and either a one-time `code` or LinkedIn's `error` query parameter (`error` keeps LinkedIn's name). Nothing is stored until that state is redeemed for this user, organization and host. A missing, expired, reused or foreign `state`, a `state` issued to another user or organization, or a `state` issued for another host, is refused (`linkedinError=authorization-stale`). The state is consumed on the first redemption attempt, including when the session belongs to a different user, so a later retry with the original user also answers `authorization-stale` and the flow must be started again.\n\nThe server then exchanges the code, using the same `redirect_uri` rule as `startLinkedInAuthorization`, reads the member's id and name from LinkedIn, and stores a `LinkedInCredential` on a `linkedin` connection of sub-type `oauth`: the caller's existing one for that LinkedIn member in the organization, else a new one. It never touches a `linkedin` connection of any other sub-type, such as the one that holds a browser session, and never replaces its credential. Every outcome of the flow answers a `302` to the return path, adding `kind=linkedin` and then `connectionId=<connectionId>&linkedinConnected=1` on success, else `linkedinError=<reason>`, `reason` one of `authorization-failed`, `authorization-stale`, `authorization-unavailable`, `account-identity`, `connection-failed`, `organization-unresolved`, `posting-access-not-granted`. LinkedIn's `error` (a declined authorization included) or a missing `code` is reported as `authorization-failed` after a valid state is redeemed. `posting-access-not-granted` means LinkedIn did not grant `w_member_social`; nothing is stored then.\n\nThe return path is the one `startLinkedInAuthorization` sealed in the state, else `/spaces/integrations`. A callback that cannot redeem its state, or cannot name an organization, has no sealed path and returns to `/spaces/integrations`.\n\nAn attempt started from a connect address is the exception to this return path and to the `401` below: it needs no session and ends on Cloud's own result page. See \"Connecting LinkedIn from a client with no browser session\" in `docs/http-api-design.md`.\n\nAn unauthenticated caller is refused with `401`. A guest (anonymous) session is refused with a MeshKit `403`. An unexpected server error before any redirect is formed answers `500`.\n",
         "parameters": [
           {
             "name": "state",
@@ -17827,6 +17837,16 @@ const ConnectionSchema: Record<string, unknown> = {
                 }
               }
             }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }
@@ -17842,7 +17862,7 @@ const ConnectionSchema: Record<string, unknown> = {
         ],
         "summary": "Disconnect a LinkedIn connection",
         "operationId": "disconnectLinkedIn",
-        "description": "Ends the caller's own `linkedin` connection of sub-type `oauth`: the server asks LinkedIn to revoke the access token, deletes the stored `LinkedInCredential` and sets the connection's status to `disconnected`. The connection and its links to profiles stay, so connecting again restores them. Removing the stored token does not wait on LinkedIn: when LinkedIn cannot be reached or refuses the revocation the credential is deleted anyway and the call still answers `200`. Disconnecting a connection that is already `disconnected` answers `200` and changes nothing.\n\nThe call reads no other connection: a `connectionId` that is not the caller's own `linkedin` connection of sub-type `oauth`, including a `linkedin` connection that holds a browser session, answers `404`. An unauthenticated caller is refused with `401`. A guest (anonymous) session is refused with a MeshKit `403`.\n",
+        "description": "Ends the caller's own `linkedin` connection of sub-type `oauth`: the server asks LinkedIn to revoke the access token, deletes the stored `LinkedInCredential` and sets the connection's status to `disconnected`. The connection and its links to profiles stay, so connecting again restores them. Removing the stored token does not wait on LinkedIn: when LinkedIn cannot be reached or refuses the revocation the credential is deleted anyway and the call still answers `200`. Disconnecting a connection that is already `disconnected` answers `200` and changes nothing.\n\nThe call reads no other connection: a `connectionId` that is not the caller's own `linkedin` connection of sub-type `oauth`, including a `linkedin` connection that holds a browser session, answers `404`. A `connectionId` that is not a UUID is refused with `400`. An unauthenticated caller is refused with `401`. A guest (anonymous) session is refused with a MeshKit `403`.\n",
         "parameters": [
           {
             "name": "connectionId",
@@ -18922,6 +18942,16 @@ const ConnectionSchema: Record<string, unknown> = {
                       ]
                     }
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request body or request param",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
                 }
               }
             }
