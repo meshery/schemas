@@ -601,6 +601,7 @@ func findCycles(refs map[string][]string) [][]string {
 
 	return cycles
 }
+
 type operationIDLocation struct {
 	File        string
 	Method      string

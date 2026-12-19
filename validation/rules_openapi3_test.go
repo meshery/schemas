@@ -1134,6 +1134,7 @@ func TestRule52_ExtractComponentSchemaRefsIncludesDefinitions(t *testing.T) {
 		t.Fatalf("expected one cycle through definitions, got %d: %v", len(cycles), cycles)
 	}
 }
+
 // writeTestAPIYMLWithOps creates a minimal construct api.yml containing the
 // supplied path, HTTP method, and operationId declarations. Each generated
 // operation includes the metadata required by the non-strict API validator.
@@ -1400,9 +1401,7 @@ components:
 func TestRule53_DeterministicOutput(t *testing.T) {
 	makeOccurrences := func(locations []operationIDLocation) map[string][]operationIDLocation {
 		occurrences := make(map[string][]operationIDLocation)
-		for _, location := range locations {
-			occurrences["getFoo"] = append(occurrences["getFoo"], location)
-		}
+		occurrences["getFoo"] = append(occurrences["getFoo"], locations...)
 		return occurrences
 	}
 
