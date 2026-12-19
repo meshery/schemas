@@ -3,7 +3,8 @@ info:
   title: MediaAsset
   description: |
     OpenAPI schema for media assets - image and video files an organization
-    uploads so content items can post them without a link. A content item
+    uploads, or picks from Google Drive, so content items can post them
+    without a link. A content item
     refers to an asset by its ID; a download URL is minted only when the
     file is about to be used and is never stored.
     Upload flow: `createMediaAsset` records the declared size, type and
@@ -12,6 +13,10 @@ info:
     against the declaration and makes the asset `ready` (or `rejected`).
     `getMediaAssetDownload` then answers a short-lived download URL each
     time the file is needed.
+    Drive import: `createMediaAssetPickerSession` and
+    `getMediaAssetPickerSession` run Google Picker, and `importMediaAsset`
+    copies a picked file into the person's My Drive and answers a `ready`
+    asset with no upload.
     Storage: `backend` `r2` stores the bytes in the provider's own private
     object storage; `gdrive` stores them in the uploading person's Google
     Drive, through their Google Drive connection. The quota names the
@@ -28,8 +33,8 @@ info:
     the existence of another organization's assets is never disclosed.
     Authorization: media assets are the files of content items, so they take
     the Content Items keys in the session organization: View Content Items
-    for the reads, the quota and downloads, Create Content Item to create
-    and complete an asset, Edit Content Item to change its retention, and
+    for the reads, the quota and downloads, Create Content Item to create,
+    complete and import an asset and to run a Picker session, Edit Content Item to change its retention, and
     Delete Content Item to delete it. A caller without the key receives a
     403 before any row is read.
   version: v1beta3
