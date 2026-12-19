@@ -645,7 +645,7 @@ designs through meshkit's decode in JSON and YAML, with `encoding.Marshal`,
 
 ## x-not-found-status annotation
 
-An operation on a path with a parameter declares a `404`, and Rule 23 reports one that does not. When the server answers an unknown resource with another status on purpose, such as a uniform `403` that does not reveal whether the resource exists, set `x-not-found-status` on the operation to that status as a string (`x-not-found-status: "403"`) and declare that response. Rule 23 then asks for the named response instead of a `404`. See [HTTP response codes](http-api-design.md#http-response-codes).
+An operation on a path with a parameter declares a `404`, and Rule 23 reports one that does not. When the server answers an unknown resource with another status on purpose, such as a uniform `403` that does not reveal whether the resource exists, set `x-not-found-status` on the operation to that 4xx status as a string (`x-not-found-status: "403"`) and declare that response. Rule 23 then asks for the named response instead of a `404`, and asks for it even when a `404` is also declared. Any other value, a success code included, is ignored and the `404` is still required. See [HTTP response codes](http-api-design.md#http-response-codes).
 
 ## x-ts-const annotation (runtime constants for string enums)
 

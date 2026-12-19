@@ -177,7 +177,9 @@ are what those handlers write.
   declare `security: []`: Cloud serves them outside the client-key and
   session middleware, so a signed-out client can upload, and a client key
   that ships in an app never proves who owns a case. The token lasts 7 days
-  from the case's creation and cannot be issued again.
+  from the case's creation. A client that lost it gets the same token back
+  by replaying createSupportCase with the case's `X-Support-Creation-Proof`;
+  no replay issues a new token or extends the 7 days.
 - A wrong, expired or missing token and an unknown `caseId` answer the same
   403, so neither operation reveals whether a case exists. They declare
   `x-not-found-status: "403"` instead of a 404 they never send (see

@@ -264,17 +264,19 @@ func checkRule23(filePath string, doc *openapi3.T, opts AuditOptions) []Violatio
 			if (method == "post" || method == "put" || method == "patch") && !codes["400"] {
 				out = append(out, Violation{File: filePath, Message: fmt.Sprintf("%s — missing `400` (Bad Request) response.", label), Severity: classifyDesignIssue(opts), RuleNumber: 23})
 			}
-			if strings.Contains(path, "{") && !codes["404"] {
+			if strings.Contains(path, "{") {
 				// An operation that answers an unknown resource with another
 				// status, such as a uniform 403 that does not reveal whether
 				// the resource exists, names that status in x-not-found-status
 				// and must declare it instead; a 404 it never sends would put a
-				// branch in every generated client that cannot be reached.
+				// branch in every generated client that cannot be reached. The
+				// named status is checked even beside a declared 404, so the
+				// extension never names a response the spec lacks.
 				if status, ok := notFoundStatus(op); ok {
 					if !codes[status] {
 						out = append(out, Violation{File: filePath, Message: fmt.Sprintf("%s — x-not-found-status names `%s`, which is not a declared response.", label, status), Severity: classifyDesignIssue(opts), RuleNumber: 23})
 					}
-				} else {
+				} else if !codes["404"] {
 					out = append(out, Violation{File: filePath, Message: fmt.Sprintf("%s — missing `404` (Not Found) response.", label), Severity: classifyDesignIssue(opts), RuleNumber: 23})
 				}
 			}
@@ -284,11 +286,12 @@ func checkRule23(filePath string, doc *openapi3.T, opts AuditOptions) []Violatio
 }
 
 // notFoundStatus reads an operation's x-not-found-status, the status code it
-// answers in place of 404, as a string such as "403". A value that is not a
-// three-digit string reads as absent, so Rule 23 still asks for the 404.
+// answers in place of 404, as a string such as "403". Only a 4xx client
+// error stands in for a missing resource; any other value, a success code
+// included, reads as absent, so Rule 23 still asks for the 404.
 func notFoundStatus(op *openapi3.Operation) (string, bool) {
 	status, ok := op.Extensions["x-not-found-status"].(string)
-	if !ok || len(status) != 3 || strings.Trim(status, "0123456789") != "" {
+	if !ok || len(status) != 3 || status[0] != '4' || strings.Trim(status, "0123456789") != "" {
 		return "", false
 	}
 	return status, true

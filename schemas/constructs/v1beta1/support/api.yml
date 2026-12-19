@@ -387,9 +387,11 @@ components:
     SupportCaseTokenRefused:
       description: >-
         The `X-Support-Case-Token` is missing, wrong or expired, or no case
-        has this `caseId`; all answer alike. A new token cannot be issued
-        for the case: a client that lost or outlived its token cannot
-        upload to or read that case.
+        has this `caseId`; all answer alike. A client that lost its token
+        gets the same token back by replaying createSupportCase with the
+        case's `X-Support-Creation-Proof`. Its 7 days run from the case's
+        creation and no replay extends them, so once they pass, or without
+        the proof, the client cannot upload to or read that case.
       content:
         application/json:
           schema:

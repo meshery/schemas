@@ -1757,4 +1757,19 @@ func TestCheckRule23_NotFoundStatus(t *testing.T) {
 	if got := findings(doc, statusPath); len(got) != 1 || got[0] != want {
 		t.Errorf("with a value that is not a status code, got %v, want [%s]", got, want)
 	}
+
+	// The status read declares a 200; naming it must not stand in for the 404.
+	op.Extensions["x-not-found-status"] = "200"
+	if got := findings(doc, statusPath); len(got) != 1 || got[0] != want {
+		t.Errorf("with a success code named, got %v, want [%s]", got, want)
+	}
+
+	doc = loadSpec(t, supportSpecPath)
+	op = doc.Paths.Value(statusPath).Get
+	op.Responses.Delete("403")
+	op.Responses.Set("404", op.Responses.Value("500"))
+	want = "GET /api/support/cases/{caseId} — x-not-found-status names `403`, which is not a declared response."
+	if got := findings(doc, statusPath); len(got) != 1 || got[0] != want {
+		t.Errorf("with a 404 declared and the named 403 removed, got %v, want [%s]", got, want)
+	}
 }
