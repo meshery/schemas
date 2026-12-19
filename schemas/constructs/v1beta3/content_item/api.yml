@@ -1140,10 +1140,12 @@ components:
         `bluesky` only. `twitter` is read as `x`; new writers use `x`.
         `layer5` and `meshery` name blog platforms the posting run does not
         publish to: such an item stays queued and is refused at posting time.
-        Writers send the canonical lower-case value; any other case or
-        spelling, such as `Bluesky` or `bsky`, is outside the enum and is
-        refused. A value stored before this rule is read case-insensitively
-        and answered in canonical form: lowercased, with `bsky` as `bluesky`.
+        The enum lists only these canonical values, which generated clients
+        and the hosted MCP server send. Matching is case-insensitive: on
+        create, replace and merge the server accepts a listed platform in
+        any case, and `bsky`, and stores the canonical value (lowercased,
+        `bsky` as `bluesky`); a stored value is answered in that form. An
+        unknown platform is refused with 400.
       enum:
         - linkedin
         - x

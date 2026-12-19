@@ -48,12 +48,14 @@ publishes to (`SUPPORTED_POST_PLATFORMS` in the Blowhorn engine): `linkedin`,
 not in the enum. `twitter` reads as `x`; new writers use `x`. `layer5` and
 `meshery` are blog platforms the posting run refuses at posting time.
 
-Writers send the canonical lower-case value. Any other case or spelling, such
-as `Bluesky` or `bsky`, is outside the enum and a write that sets it is refused.
-A value stored before this rule (`Bluesky`, `bsky`) is read case-insensitively
-and answered in canonical form, `bluesky`, as
+The enum lists only the canonical lower-case values, which generated clients
+and the hosted MCP server send. Matching is case-insensitive: on create,
+replace and merge the server accepts a listed platform in any case, and
+`bsky`, and stores the canonical value (`Bluesky` and `bsky` are stored as
+`bluesky`). A value stored in another form is answered in canonical form, as
 [Stored items match on read](#the-data-blob) says, so a read item's platform
-always validates. The posting client reads a platform the same way.
+always validates. An unknown platform is refused with `400`. The posting
+client reads a platform the same way.
 `validation/content_item_contract_test.go` pins the list.
 
 **Why `approved` is a boolean only.** An older posting client reads any
