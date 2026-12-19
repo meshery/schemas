@@ -32,6 +32,7 @@
 
 const fs = require("fs");
 const yaml = require("js-yaml");
+const { getOperationName } = require("oazapfts/generate");
 const logger = require("./lib/logger");
 const config = require("./lib/config");
 const paths = require("./lib/paths");
@@ -376,12 +377,50 @@ function addInjectedRtkApiExport(filePath, exportName) {
   logger.success(`Post-processed: added injectedRtkApi named export to ${filePath}`);
 }
 
+// A merged document cannot have a single security default for all its constructs.
+// Read the same inputs as mergeSchemas without changing the published OpenAPI.
+function* bundledConstructs() {
+  for (const pkg of config.getMergePackages()) {
+    yield JSON.parse(fs.readFileSync(paths.fromRoot(config.getBundledOutputPath(pkg)), "utf8"));
+  }
+}
+
+function endpointAuthRequirements(spec, constructs) {
+  const defaults = new Map();
+  for (const doc of constructs) {
+    if (!doc.security) continue;
+    for (const [route, item] of Object.entries(doc.paths || {})) {
+      for (const [verb, source] of Object.entries(item)) {
+        const operation = spec.paths?.[route]?.[verb];
+        // A superseded declaration shares the route and operationId with its owner.
+        if (operation && source?.["x-supersedes"] === operation["x-supersedes"]) {
+          defaults.set(operation, doc.security);
+        }
+      }
+    }
+  }
+
+  const entries = [];
+  for (const [route, item] of Object.entries(spec.paths || {})) {
+    for (const [verb, operation] of Object.entries(item)) {
+      if (!/^(get|put|post|delete|patch|head|options|trace)$/.test(verb)) continue;
+      // Match RTK codegen even for operations without an operationId.
+      const name = getOperationName(verb, route, operation.operationId);
+      const security = operation.security ?? defaults.get(operation) ?? spec.security ?? [];
+      // OpenAPI alternatives are ORed. An empty requirement allows anonymous access.
+      entries.push([name, security.length > 0 && security.every((req) => Object.keys(req).length > 0)]);
+    }
+  }
+  return Object.fromEntries(entries);
+}
+
 /**
  * Generate RTK Query client for a single configuration
  * @param {Object} rtk - RTK configuration object
+ * @param {Iterable<Object>} constructs - Bundled documents supplying per-construct defaults
  * @returns {Promise<void>}
  */
-async function generateRtkClient(rtk) {
+async function generateRtkClient(rtk, constructs = bundledConstructs()) {
   const configPath = paths.fromRoot(rtk.configFile);
 
   logger.step(`Generating ${rtk.name} API client...`);
@@ -398,7 +437,9 @@ async function generateRtkClient(rtk) {
           encodePathParams(source),
           findOptionalRequestBodyOperations(spec)
         );
-        fs.writeFileSync(outputPath, content, "utf8");
+        const auth = endpointAuthRequirements(spec, constructs);
+        const metadata = `export const endpointAuthRequirements = ${JSON.stringify(auth, null, 2)} as const satisfies Record<keyof typeof injectedRtkApi.endpoints, boolean>;\n`;
+        fs.writeFileSync(outputPath, `${content}\n${metadata}`, "utf8");
         if (rewrites > 0) {
           logger.success(`Post-processed: marked ${rewrites} optional request body(ies) in ${outputPath}`);
         }
@@ -450,6 +491,7 @@ module.exports = {
   addInjectedRtkApiExport,
   checkPrerequisites,
   encodePathParams,
+  endpointAuthRequirements,
   findOptionalRequestBodyOperations,
   findUnguardedQueryParamAccesses,
   generateRtkClient,

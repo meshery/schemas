@@ -51,6 +51,16 @@ Do not add new entries to the baseline by hand - every entry must correspond to 
 
 The exception is a `2xx` that the server answers [with no body](http-api-design.md#http-response-codes). Rule 47 reports it for as long as the contract is right, so copy that one finding into the baseline exactly as the audit prints it, in sorted position.
 
+## RTK endpoint authentication
+
+`build/generate-rtk.js` emits `endpointAuthRequirements` for each filtered
+client using the same endpoint naming helper as RTK codegen. Operation
+security wins, including an explicit empty list. Since merging can discard
+a construct's document-level default, the generator consults the bundled
+construct for the same route, method and `x-supersedes` owner before falling
+back to the filtered document default. This does not change published specs.
+Run `make test-rtk` to exercise the generated export and ownership handling.
+
 ## Environment connection response types
 
 `getEnvironmentConnections` (`GET /api/environments/{environmentId}/connections`)
