@@ -622,7 +622,7 @@ func TestMediaAssetCopiesAndNamedRefusals(t *testing.T) {
 		t.Error("copyMediaAsset must document 502: Google can fail to copy")
 	}
 	copyDesc := flat(mustLookup(t, doc, "paths", "/api/media-assets/{mediaAssetId}/copy", "post", "description"))
-	for _, want := range []string{"Blowhorn/activity/<contentItemId>/media/", "The source is untouched"} {
+	for _, want := range []string{"Blowhorn/activity/<contentItemId>/media/", "The source is untouched", "through the source asset's Google Drive connection", "refused with 404 when that connection is not the caller's own"} {
 		if !strings.Contains(copyDesc, want) {
 			t.Errorf("copyMediaAsset must say %q", want)
 		}

@@ -24,7 +24,8 @@ description: |
   organization's `removeMediaAfterPosting` setting applies. An asset that
   no item names lapses `defaultRetentionDays` after it was made, and an
   asset dropped from an item's `mediaAssetIds` is deleted: no versions are
-  kept. Deleting or expiring a `gdrive` asset moves Blowhorn's copy to Drive
+  kept. A drop, or a post under `rightAfter`, removes an asset only when no
+  other unposted, unretracted item still names it. Deleting or expiring a `gdrive` asset moves Blowhorn's copy to Drive
   trash; the person's original is never touched.
   No field carries a storage credential, a bucket name, an object key or a
   signed URL. The bytes live in the backend `backend` names, under a
@@ -219,13 +220,17 @@ properties:
       Time the asset stops being usable, set by the server; null when it
       never expires. While `pending` it is the end of the upload window
       (`uploadWindowSeconds` of the quota after creation). Once `ready` and
-      no content item names it, it is `retainUntil` when the client set one,
-      otherwise `completedAt` plus the organization's `defaultRetentionDays`.
+      no unposted, unretracted content item names it, it is `retainUntil`
+      when the client set one, otherwise the time it stopped being named (or
+      `completedAt` for one never named) plus the organization's
+      `defaultRetentionDays`.
       While an unposted, unretracted content item names it, it is null: the
       asset does not expire before the post. Once that item is written back
       as posted, the organization's `removeMediaAfterPosting` decides:
       `rightAfter` deletes the asset, `after30Days` sets it to the posting
-      time plus 30 days, and `never` leaves it null. Past it the asset
+      time plus 30 days, and `never` leaves it null; an asset another
+      unposted, unretracted item still names is not removed or given an
+      expiry by this one. Past it the asset
       reads `expired`, no download is minted, the stored bytes of an `r2`
       asset are removed and a `gdrive` copy moves to Drive trash.
     x-oapi-codegen-extra-tags:
