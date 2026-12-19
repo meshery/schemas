@@ -433,9 +433,11 @@ components:
             `awaiting-package` until it arrives.
         caseUrl:
           type: string
+          pattern: "^/api/support/cases/[0-9a-fA-F-]{36}$"
           description: Path of the case on the API, `/api/support/cases/{caseId}`.
         managementToken:
           type: string
+          minLength: 1
           description: >-
             Credential for the package upload and status read of this case.
             Present when the request's `X-Support-Creation-Proof` is the
