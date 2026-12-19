@@ -360,8 +360,9 @@ properties:
       Position of the item in its thread, counting the root as 0. Present
       exactly when `threadId` is, unique among the live items of the
       thread, and greater than the position of the item named by
-      `replyToId`, or of the root (0) when `replyToId` is omitted. At most 2147483647, the largest value a 32-bit integer
-      column holds. Set on insert only.
+      `replyToId`, or of the root (0) when `replyToId` is omitted. At most
+      2147483647, the largest value a 32-bit integer column holds. Set on
+      insert only.
     minimum: 1
     maximum: 2147483647
     x-oapi-codegen-extra-tags:
