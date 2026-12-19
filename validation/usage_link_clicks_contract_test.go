@@ -6,7 +6,7 @@ import (
 )
 
 // These tests pin the schema step of Blowhorn issue 2228 (anonymous link
-// click counts), as decided in the approved plan: a closed LinkClickBatch
+// click counts), as decided in the approved plan: a closed LinkClickBatchPayload
 // with a random installId, POST /api/usage/link-clicks secured by the
 // X-Client-Key pre-shared key alone (no bearer, so Cloud never attaches an
 // organization), a 429 with Retry-After, and usageEndpoint on the
@@ -43,12 +43,12 @@ func firstCount(batch map[string]any) map[string]any {
 func TestLinkClickBatchIsClosedAndAnonymous(t *testing.T) {
 	doc := loadYAMLMap(t, usageSpecPath)
 	schemas := specMap(t, specMap(t, doc, "components"), "schemas")
-	assertAdditionalPropertiesFalse(t, "LinkClickBatch", specMap(t, schemas, "LinkClickBatch"))
+	assertAdditionalPropertiesFalse(t, "LinkClickBatchPayload", specMap(t, schemas, "LinkClickBatchPayload"))
 	assertAdditionalPropertiesFalse(t, "LinkClickCount", specMap(t, schemas, "LinkClickCount"))
-	props, required := schemaProps(t, doc, "LinkClickBatch")
-	assertKeysEqual(t, "LinkClickBatch", props, "installId", "client", "counts")
-	assertStringSliceEqual(t, "LinkClickBatch.required", required, "installId", "client", "counts")
-	assertAdditionalPropertiesFalse(t, "LinkClickBatch.client", prop(t, props, "client"))
+	props, required := schemaProps(t, doc, "LinkClickBatchPayload")
+	assertKeysEqual(t, "LinkClickBatchPayload", props, "installId", "client", "counts")
+	assertStringSliceEqual(t, "LinkClickBatchPayload.required", required, "installId", "client", "counts")
+	assertAdditionalPropertiesFalse(t, "LinkClickBatchPayload.client", prop(t, props, "client"))
 	countProps, countRequired := schemaProps(t, doc, "LinkClickCount")
 	assertKeysEqual(t, "LinkClickCount", countProps, "day", "linkId", "surface", "count")
 	assertStringSliceEqual(t, "LinkClickCount.required", countRequired, "day", "linkId", "surface", "count")
@@ -56,7 +56,7 @@ func TestLinkClickBatchIsClosedAndAnonymous(t *testing.T) {
 
 func TestLinkClickBatchValidation(t *testing.T) {
 	spec := loadSpec(t, usageSpecPath)
-	batch := schemaOf(t, spec, "LinkClickBatch")
+	batch := schemaOf(t, spec, "LinkClickBatchPayload")
 	checkCases(t, batch, nil, []struct {
 		name    string
 		body    map[string]any
@@ -130,8 +130,8 @@ func TestSubmitLinkClickCountsOperation(t *testing.T) {
 	assertKeysEqual(t, "202 body", specMap(t, accepted, "properties"), "accepted")
 
 	body := specMap(t, specMap(t, specMap(t, specMap(t, op, "requestBody"), "content"), "application/json"), "schema")
-	if body["$ref"] != "#/components/schemas/LinkClickBatch" {
-		t.Errorf("requestBody schema = %v, want LinkClickBatch", body["$ref"])
+	if body["$ref"] != "#/components/schemas/LinkClickBatchPayload" {
+		t.Errorf("requestBody schema = %v, want LinkClickBatchPayload", body["$ref"])
 	}
 	scheme := specMap(t, specMap(t, specMap(t, doc, "components"), "securitySchemes"), "clientKey")
 	if scheme["type"] != "apiKey" || scheme["in"] != "header" || scheme["name"] != "X-Client-Key" {
@@ -165,7 +165,7 @@ func TestCapabilitiesAdvertiseUsageEndpoint(t *testing.T) {
 func TestWorstCaseLinkClickBatchFitsTheBodyCap(t *testing.T) {
 	const bodyCap = 16 * 1024
 	spec := loadSpec(t, usageSpecPath)
-	batch := schemaOf(t, spec, "LinkClickBatch")
+	batch := schemaOf(t, spec, "LinkClickBatchPayload")
 	maxItems := batch.Properties["counts"].Value.MaxItems
 	if maxItems == nil {
 		t.Fatal("counts declares no maxItems")

@@ -45,7 +45,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/LinkClickBatch"
+              $ref: "#/components/schemas/LinkClickBatchPayload"
       responses:
         "202":
           description: Link click counts accepted
@@ -130,7 +130,7 @@ components:
         is a speed bump plus a revocation handle, not a strong secret.
 
   schemas:
-    LinkClickBatch:
+    LinkClickBatchPayload:
       type: object
       description: >-
         One batch of link click counts from one install. Every object in
@@ -156,6 +156,7 @@ components:
         client:
           type: object
           title: Client
+          description: "The client build that produced this batch."
           additionalProperties: false
           required:
             - kind
@@ -218,6 +219,7 @@ components:
         linkId:
           type: string
           title: Link ID
+          x-id-format: external
           pattern: '^(docs:[A-Za-z0-9][A-Za-z0-9._-]*|host:[A-Za-z0-9][A-Za-z0-9.-]*)$'
           maxLength: 200
           description: >-
