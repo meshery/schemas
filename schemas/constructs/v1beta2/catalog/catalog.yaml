@@ -34,8 +34,12 @@ properties:
   patternInfo:
     type: string
     title: Description
-    minLength: 1
-    description: Purpose of the design along with its intended and unintended uses.
+    minLength: 20
+    pattern: '\S'
+    description: >-
+      Purpose of the design along with its intended and unintended uses. Must
+      be at least 20 characters and contain at least one non-whitespace
+      character.
   type:
     type: string
     title: Type
