@@ -25,7 +25,7 @@ security:
 
 tags:
   - name: teams
-    description: A Team is a group of one or more users. Teams are used for assigning permissions in organizations and workspaces. Learn more at https://docs.meshery.io/concepts/logical/teams
+    description: A Team is a group of one or more users. Teams are used for assigning permissions in organizations and workspaces. Learn more at https://docs.layer5.io/cloud/concepts/identity-and-security/teams/
 
 components:
   responses:
