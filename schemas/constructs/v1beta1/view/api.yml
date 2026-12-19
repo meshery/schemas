@@ -1,5 +1,6 @@
 openapi: 3.0.0
 info:
+  x-internal: ["cloud"]
   title: View
   x-deprecated: true
   x-superseded-by: v1beta2

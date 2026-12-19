@@ -196,6 +196,38 @@ test("resolveConstructClassification leaves schema-only constructs unclassified"
   });
 });
 
+test("resolveConstructClassification classifies schema-only constructs from info.x-internal", () => {
+  const infoBoth = ["info:", "  x-internal: [\"cloud\", \"meshery\"]", "paths: {}", ""].join("\n");
+  const infoCloudOnly = ["info:", "  x-internal: [\"cloud\"]", "paths: {}", ""].join("\n");
+
+  withTempRepo({
+    "schemas/constructs/v1/both/api.yml": infoBoth,
+    "schemas/constructs/v1/cloudonly/api.yml": infoCloudOnly,
+  }, (tempRepoRoot) => {
+    assert.deepEqual(resolveConstructClassification(tempRepoRoot, "v1", "both"), {
+      core: true,
+      extension: true,
+    });
+    assert.deepEqual(resolveConstructClassification(tempRepoRoot, "v1", "cloudonly"), {
+      core: false,
+      extension: true,
+    });
+  });
+});
+
+test("collectXInternalTags combines info.x-internal with operation tags", () => {
+  const infoMesheryWithCloudOperation = ["info:", "  x-internal: [\"meshery\"]", API_CLOUD_ONLY].join("\n");
+
+  withTempRepo({
+    "schemas/constructs/v1/thing/api.yml": infoMesheryWithCloudOperation,
+  }, (tempRepoRoot) => {
+    assert.deepEqual(
+      [...collectXInternalTags(tempRepoRoot, "v1", "thing")].sort(),
+      ["cloud", "meshery"],
+    );
+  });
+});
+
 test("buildSiteData returns Jekyll-friendly schema rows", () => {
   withTempRepo({
     "schemas/constructs/v1/academy/academy.yaml": "",

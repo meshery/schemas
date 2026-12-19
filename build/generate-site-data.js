@@ -111,6 +111,22 @@ function collectXInternalTags(repoRoot, version, construct) {
 
   const tags = new Set();
   const pathItems = (doc && doc.paths) || {};
+
+  // Check info.x-internal
+  const addTags = (val) => {
+    if (Array.isArray(val)) {
+      for (const tag of val) {
+        tags.add(tag);
+      }
+    }
+  };
+
+  if (doc) {
+    if (doc.info) {
+      addTags(doc.info["x-internal"]);
+    }
+  }
+
   const resolvePathItem = (pathItem) => {
     const ref = pathItem && typeof pathItem === "object" ? pathItem.$ref : undefined;
     if (typeof ref !== "string") {
@@ -164,10 +180,10 @@ function collectXInternalTags(repoRoot, version, construct) {
   return tags;
 }
 
-// A construct is classified by the union of `x-internal` tags across all of its
-// operations: any "meshery" operation makes it Core, any "cloud" operation makes
-// it an Extension. A construct can be both (shared APIs) or neither (schema-only
-// definitions with no operations).
+// A construct is classified by the union of `x-internal` tags across its
+// `info` block and all of its operations: any "meshery" tag makes it Core, any
+// "cloud" tag makes it an Extension. A construct can be both (shared APIs) or
+// neither (schema-only definitions with no `info.x-internal`).
 function resolveConstructClassification(repoRoot, version, construct) {
   const tags = collectXInternalTags(repoRoot, version, construct);
   return {
