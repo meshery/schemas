@@ -156,7 +156,8 @@ hand-written payload structs.
   hex), never a body field, so body-capturing request logs never hold it. It
   is a random secret the client generates once per case and keeps, never a
   hash of the case's content, which would make the case's token reproducible.
-- 201 carries the `managementToken`; a replay with the same proof answers
+- The proof header is required to create a case and optional on a replay.
+- 201 (`SupportCaseCreated`) always carries the `managementToken`; a replay with the same proof answers
   200 with it again, so a client that lost the 201 recovers; a replay with
   another proof or none answers 200 without it. The same `caseId` with
   different content is 409.

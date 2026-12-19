@@ -43,6 +43,28 @@ func TestSupportCaseOperation(t *testing.T) {
 	assertResponseCodes(t, "createSupportCase", op, "200", "201", "400", "401", "409", "413", "429", "500")
 	assertRetryAfterOn429(t, doc, "createSupportCase", op)
 
+	// A replay without the proof is documented to answer 200, so the header
+	// cannot be required at the operation level.
+	params, _ := op["parameters"].([]any)
+	if len(params) != 1 || params[0].(map[string]any)["name"] != "X-Support-Creation-Proof" || params[0].(map[string]any)["required"] != false {
+		t.Errorf("parameters = %v, want only an optional X-Support-Creation-Proof", params)
+	}
+	// Cloud issues the management token on every 201, and clients rely on it.
+	created := responseSchema(t, doc, op, "201")
+	if created["$ref"] != "#/components/schemas/SupportCaseCreated" {
+		t.Errorf("201 schema = %v, want SupportCaseCreated", created)
+	}
+	createdSchema := specMap(t, specMap(t, specMap(t, doc, "components"), "schemas"), "SupportCaseCreated")
+	var requiresToken bool
+	for _, part := range createdSchema["allOf"].([]any) {
+		if req, ok := part.(map[string]any)["required"].([]any); ok && len(req) == 1 && req[0] == "managementToken" {
+			requiresToken = true
+		}
+	}
+	if !requiresToken {
+		t.Errorf("SupportCaseCreated does not require managementToken: %v", createdSchema)
+	}
+
 	props, required := schemaProps(t, doc, "SupportCaseRequest")
 	assertKeysEqual(t, "SupportCaseRequest", props,
 		"caseId", "reason", "message", "contactPreference", "email", "name",

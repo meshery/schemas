@@ -144,9 +144,11 @@ paths:
       parameters:
         - name: X-Support-Creation-Proof
           in: header
-          required: true
+          required: false
           description: >-
-            Random 256-bit secret, as 64 lowercase hex characters, that the
+            Required to create a new case, which Cloud refuses with a 400
+            without it; optional on a replay, which answers 200 without a
+            `managementToken` when it is absent or not the case's. Random 256-bit secret, as 64 lowercase hex characters, that the
             client generates once per case and keeps for retries. It is
             folded into the management token, so only the creating client can
             later upload a package or read the status. Never derive it from
@@ -172,11 +174,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/SupportCaseState"
         "201":
-          description: Case created.
+          description: Case created; always carries the `managementToken`.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SupportCaseState"
+                $ref: "#/components/schemas/SupportCaseCreated"
         "400":
           $ref: "#/components/responses/MeshkitError400"
         "401":
@@ -361,7 +363,10 @@ components:
           title: Message
           minLength: 1
           maxLength: 20000
-          description: What the person wrote, at most 20000 characters after trimming.
+          description: >-
+            What the person wrote, at most 20000 characters. Cloud trims
+            surrounding whitespace before it counts, but this schema counts
+            the string as sent, so send the trimmed text.
         contactPreference:
           type: string
           title: Contact preference
@@ -410,6 +415,15 @@ components:
           title: Consent time
           format: date-time
           description: When the person agreed to share it, RFC 3339.
+    SupportCaseCreated:
+      description: >-
+        The 201 answer of createSupportCase, the case state plus the
+        management token that creating the case issues.
+      allOf:
+        - $ref: "#/components/schemas/SupportCaseState"
+        - type: object
+          required:
+            - managementToken
     SupportCaseState:
       type: object
       description: The state of a support case after createSupportCase.
