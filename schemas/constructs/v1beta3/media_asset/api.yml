@@ -1184,11 +1184,12 @@ components:
           $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
           description: >
             The caller's own live Google Drive connection in the session
-            organization, read only when `pickerSessionId` is omitted:
-            omitted, the server uses the caller's single live Google Drive
-            connection (404 when there is none, 400 asking for
-            `connectionId` when there is more than one). With a session it
-            must be the session's connection, else 400.
+            organization. With no `pickerSessionId` it selects the
+            connection the server reads through: omitted, the server uses
+            the caller's single live Google Drive connection (404 when there
+            is none, 400 asking for `connectionId` when there is more than
+            one). With a session it must be the session's connection, else
+            400.
           x-go-name: ConnectionID
           x-oapi-codegen-extra-tags:
             json: "connectionId,omitempty"
