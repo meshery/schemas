@@ -197,12 +197,12 @@ func TestScheduleRecurrenceGrammar(t *testing.T) {
 	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), scheduleV1beta3Spec))
 	pattern, _ := mustLookup(t, doc, "components", "schemas", "ScheduleRecurrence", "pattern").(string)
 	re := regexp.MustCompile(pattern)
-	for _, ok := range []string{"", "once", "none", "hourly", "daily", "weekly", "monthly", "every:1", "every:1440"} {
+	for _, ok := range []string{"", "once", "none", "hourly", "daily", "weekdays", "weekly", "monthly", "every:1", "every:1440"} {
 		if !re.MatchString(ok) {
 			t.Errorf("recurrence %q must be accepted", ok)
 		}
 	}
-	for _, bad := range []string{"every:0", "every:", "every:5m", "Daily", "0 * * * *", "yearly", "every:-1"} {
+	for _, bad := range []string{"every:0", "every:", "every:5m", "Daily", "weekday", "0 * * * *", "yearly", "every:-1"} {
 		if re.MatchString(bad) {
 			t.Errorf("recurrence %q must be refused", bad)
 		}
