@@ -281,3 +281,40 @@ func TestLinkedInRegisterDeclaresConnectAddress(t *testing.T) {
 		t.Error("LinkedInConnectionMetadata must not declare connectUrl: the connect address is never stored or read back")
 	}
 }
+
+// The refusal and the connect address are prose contracts: the response codes
+// they ride on were already declared before the LinkedIn connection, so only
+// the sentences show that this change added them. docs/schema-review-checklist.md
+// item 33 pins description contracts with strings.Contains.
+func TestLinkedInUpdateRefusalSentences(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
+	update := mustLookup(t, doc, "paths", "/api/integrations/connections/{connectionId}", "put")
+	desc, _ := mustValue(update, "description").(string)
+	for _, sentence := range []string{
+		"An edit that would give a connection kind `linkedin` with sub-type `oauth`",
+		"is refused with a `409` MeshKit error",
+	} {
+		if !strings.Contains(desc, sentence) {
+			t.Errorf("updateConnection description lacks the refusal sentence %q", sentence)
+		}
+	}
+}
+
+func TestLinkedInConnectAddressSentences(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
+	register := mustLookup(t, doc, "paths", "/api/integrations/connections", "post")
+	desc, _ := mustValue(register, "description").(string)
+	for _, sentence := range []string{
+		"the `201` connection carries `metadata.connectUrl`",
+		"never stores or returns it from a read",
+		"Any other registration naming that kind and sub-type, with another status or with a credential, is refused with a `409` MeshKit error",
+	} {
+		if !strings.Contains(desc, sentence) {
+			t.Errorf("registerConnection description lacks %q", sentence)
+		}
+	}
+	callback, _ := mustLookup(t, doc, "paths", "/api/integrations/linkedin/callback", "get", "description").(string)
+	if !strings.Contains(callback, "An attempt started from a connect address") {
+		t.Error("handleLinkedInCallback must describe the connect-address exception")
+	}
+}
