@@ -57,7 +57,7 @@ func (nt *NullTime) Scan(value any) error {
 var scanLayouts = []string{
 	"2006-01-02 15:04:05.999999999-07:00", // SQLite, with offset
 	"2006-01-02 15:04:05.999999999",       // SQLite, fractional seconds
-	"2006-01-02 15:04:05",                  // SQLite DATETIME()
+	"2006-01-02 15:04:05",                 // SQLite DATETIME()
 	time.RFC3339Nano,
 	time.RFC3339,
 }
@@ -107,6 +107,7 @@ func (nt NullTime) MarshalJSON() ([]byte, error) {
 // which is marshaled to json as such object
 // and is returned from api
 func (nt *NullTime) UnmarshalJSON(text []byte) error {
+	nt.Time = time.Time{}
 	nt.Valid = false
 
 	if string(text) == "null" || len(text) == 0 {
@@ -143,7 +144,12 @@ func (nt NullTime) MarshalYAML() (any, error) {
 }
 
 func (nt *NullTime) UnmarshalYAML(value *yaml.Node) error {
+	nt.Time = time.Time{}
 	nt.Valid = false
+
+	if value == nil {
+		return nil
+	}
 
 	if value.Kind != yaml.ScalarNode {
 		return fmt.Errorf("expected scalar node for time string, got: %v", value.Kind)
