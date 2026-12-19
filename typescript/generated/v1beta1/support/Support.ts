@@ -41,6 +41,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/support/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a support case
+         * @description Creates a durable support case, or replays one already created with the same `caseId`. A signed-out client authenticates with the per-client-kind `X-Client-Key`, the same key as submitAnonymousSupportRequest; a signed-in caller may use its bearer token instead and is then attributed. The answer is `pending`; Cloud then files the case as a private issue for the support team in the background. The diagnostics package is optional: a case with no `packageSha256` ends in `submitted` as sent, and one that names a package ends in `awaiting-package` until the package is uploaded. `appVersion` lets the support team see which build sent a case that carries no package. Ownership of the case is the creation proof, a random 256-bit secret the client generates once per case and keeps (64 lowercase hex), sent in the `X-Support-Creation-Proof` header, never the body, so request logs that capture bodies do not hold it. The answer carries a `managementToken`, which authorizes the later package upload and status read, whenever the request's creation proof is the case's: the 201 that creates it, and a replay with the same proof, which is how a client recovers after losing the 201. A replay with another proof, or none, answers 200 without it. Limits: 10 cases per hour per network address, a 128 KiB body. The package upload (PUT /api/support/cases/{caseId}/package) and status read (GET /api/support/cases/{caseId}) are served by Layer5 Cloud and are not declared here yet.
+         */
+        post: operations["createSupportCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -94,6 +114,108 @@ export interface components {
              * @description Optional id of the FailureDiagnostic submitted for the same incident (schemas/constructs/v1beta1/diagnostics/api.yml), linking the human report to the automatic diagnostic.
              */
             diagnosticId?: string;
+        };
+        /** @description Body of createSupportCase. `caseId` is minted by the client so a retry after a lost response replays the same case. The object is closed. `email` is required unless `contactPreference` is `anonymous`; for an anonymous case Cloud discards any `email` and `name` it was sent. */
+        SupportCaseRequest: {
+            /**
+             * Case ID
+             * Format: uuid
+             * @description Client-generated id of the case.
+             */
+            caseId: string;
+            /**
+             * Reason
+             * @description Why the person is writing.
+             * @enum {string}
+             */
+            reason: "issue" | "feedback" | "product" | "pricing" | "connect";
+            /**
+             * Message
+             * @description What the person wrote, at most 20000 characters. Cloud trims surrounding whitespace before it counts, but this schema counts the string as sent, so send the trimmed text.
+             */
+            message: string;
+            /**
+             * Contact preference
+             * @description `anonymous` stores no address. `reply` asks for an answer to this case. `fix-update` asks the support team to send an update once a fix ships; it is one request, not a subscription.
+             * @enum {string}
+             */
+            contactPreference: "anonymous" | "reply" | "fix-update";
+            /**
+             * Reply address
+             * Format: email
+             * @description Bare address, no display name. Required when `contactPreference` is `reply` or `fix-update`.
+             */
+            email?: string;
+            /**
+             * Name
+             * @description Optional name, without control characters.
+             */
+            name?: string;
+            /**
+             * Package SHA-256
+             * @description Lowercase hex SHA-256 of the diagnostics package the client will upload. Omit it for a case sent without a package.
+             */
+            packageSha256?: string;
+            /**
+             * App version
+             * @description Version of the app that sent the case, as the app reports it, for example `1.4.2`. It is an opaque label for the support team, not parsed or compared. Optional so a client that cannot read its own version still sends the case.
+             */
+            appVersion?: string;
+            /**
+             * Consent checksum
+             * @description Checksum of the exact text the person agreed to share.
+             */
+            consentChecksum?: string;
+            /**
+             * Consent time
+             * Format: date-time
+             * @description When the person agreed to share it, RFC 3339.
+             */
+            consentTime?: string;
+        };
+        /** @description The 201 answer of createSupportCase, the case state plus the management token that creating the case issues. */
+        SupportCaseCreated: {
+            /**
+             * Format: uuid
+             * @description The case's id, echoed.
+             */
+            caseId: string;
+            /**
+             * @description Where the case is in filing. A new case is `pending`, then `issue-created` or straight to `awaiting-package` or `submitted` once its issue exists. A case that named a package waits in `awaiting-package` until it arrives.
+             * @enum {string}
+             */
+            state: "pending" | "issue-created" | "awaiting-package" | "submitted";
+            /** @description Path of the case on the API, `/api/support/cases/{caseId}`. */
+            caseUrl: string;
+            /** @description Credential for the package upload and status read of this case. Present when the request's `X-Support-Creation-Proof` is the case's: on the 201 that created it and on a replay with the same proof. Omitted otherwise. */
+            managementToken?: string;
+            /**
+             * Format: uri
+             * @description Address of the private issue, once one exists. Cloud sends it on every answer, replay included, whatever proof the request carried: a caller needs the client-minted `caseId` and either a client key or a signed-in session to reach it, and the issue itself is readable only by the support team.
+             */
+            issueUrl?: string;
+        } & Record<string, never>;
+        /** @description The state of a support case after createSupportCase. */
+        SupportCaseState: {
+            /**
+             * Format: uuid
+             * @description The case's id, echoed.
+             */
+            caseId: string;
+            /**
+             * @description Where the case is in filing. A new case is `pending`, then `issue-created` or straight to `awaiting-package` or `submitted` once its issue exists. A case that named a package waits in `awaiting-package` until it arrives.
+             * @enum {string}
+             */
+            state: "pending" | "issue-created" | "awaiting-package" | "submitted";
+            /** @description Path of the case on the API, `/api/support/cases/{caseId}`. */
+            caseUrl: string;
+            /** @description Credential for the package upload and status read of this case. Present when the request's `X-Support-Creation-Proof` is the case's: on the 201 that created it and on a replay with the same proof. Omitted otherwise. */
+            managementToken?: string;
+            /**
+             * Format: uri
+             * @description Address of the private issue, once one exists. Cloud sends it on every answer, replay included, whatever proof the request carried: a caller needs the client-minted `caseId` and either a client key or a signed-in session to reach it, and the issue itself is readable only by the support team.
+             */
+            issueUrl?: string;
         };
     };
     responses: {
@@ -152,8 +274,100 @@ export interface components {
                 };
             };
         };
+        /** @description Conflict */
+        MeshkitError409: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @description The sentence the caller is shown. */
+                    error: string;
+                    /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                    code?: string;
+                    /**
+                     * @description MeshKit severity name. Omitted when MeshKit reports none.
+                     * @enum {string}
+                     */
+                    severity?: "emergency" | "alert" | "critical" | "fatal";
+                    /** @description MeshKit's probable causes of the error. */
+                    probableCause?: string[];
+                    /** @description MeshKit's suggested remediations for the error. */
+                    suggestedRemediation?: string[];
+                    /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                    planRequirement?: {
+                        /**
+                         * Format: uuid
+                         * @description The organization whose plan was checked, the acting organization of the call.
+                         */
+                        organizationId: string;
+                        /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                        feature?: string;
+                        /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                        featureTitle?: string;
+                        /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                        currentPlans: string[];
+                        /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                        eligiblePlans: string[];
+                        /**
+                         * Format: uri
+                         * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                         */
+                        upgradeUrl?: string;
+                        /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                        upgradeRoles: string[];
+                    };
+                };
+            };
+        };
         /** @description Internal server error */
         MeshkitError500: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @description The sentence the caller is shown. */
+                    error: string;
+                    /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                    code?: string;
+                    /**
+                     * @description MeshKit severity name. Omitted when MeshKit reports none.
+                     * @enum {string}
+                     */
+                    severity?: "emergency" | "alert" | "critical" | "fatal";
+                    /** @description MeshKit's probable causes of the error. */
+                    probableCause?: string[];
+                    /** @description MeshKit's suggested remediations for the error. */
+                    suggestedRemediation?: string[];
+                    /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                    planRequirement?: {
+                        /**
+                         * Format: uuid
+                         * @description The organization whose plan was checked, the acting organization of the call.
+                         */
+                        organizationId: string;
+                        /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                        feature?: string;
+                        /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                        featureTitle?: string;
+                        /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                        currentPlans: string[];
+                        /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                        eligiblePlans: string[];
+                        /**
+                         * Format: uri
+                         * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                         */
+                        upgradeUrl?: string;
+                        /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                        upgradeRoles: string[];
+                    };
+                };
+            };
+        };
+        /** @description The request body exceeds the 128 KiB cap. Do not retry the same body. */
+        PayloadTooLargeCase: {
             headers: {
                 [name: string]: unknown;
             };
@@ -686,6 +900,382 @@ export interface operations {
             };
             /** @description Bad gateway - an upstream service the operation depends on could not be reached or rejected the request */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    createSupportCase: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required to create a new case, which Cloud refuses with a 400 without it; optional on a replay, which answers 200 without a `managementToken` when it is absent or not the case's. Random 256-bit secret, as 64 lowercase hex characters, that the client generates once per case and keeps for retries. It is folded into the management token, so only the creating client can later upload a package or read the status. Never derive it from the case's content: anyone who sees that content could then reproduce the token. */
+                "X-Support-Creation-Proof"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Case ID
+                     * Format: uuid
+                     * @description Client-generated id of the case.
+                     */
+                    caseId: string;
+                    /**
+                     * Reason
+                     * @description Why the person is writing.
+                     * @enum {string}
+                     */
+                    reason: "issue" | "feedback" | "product" | "pricing" | "connect";
+                    /**
+                     * Message
+                     * @description What the person wrote, at most 20000 characters. Cloud trims surrounding whitespace before it counts, but this schema counts the string as sent, so send the trimmed text.
+                     */
+                    message: string;
+                    /**
+                     * Contact preference
+                     * @description `anonymous` stores no address. `reply` asks for an answer to this case. `fix-update` asks the support team to send an update once a fix ships; it is one request, not a subscription.
+                     * @enum {string}
+                     */
+                    contactPreference: "anonymous" | "reply" | "fix-update";
+                    /**
+                     * Reply address
+                     * Format: email
+                     * @description Bare address, no display name. Required when `contactPreference` is `reply` or `fix-update`.
+                     */
+                    email?: string;
+                    /**
+                     * Name
+                     * @description Optional name, without control characters.
+                     */
+                    name?: string;
+                    /**
+                     * Package SHA-256
+                     * @description Lowercase hex SHA-256 of the diagnostics package the client will upload. Omit it for a case sent without a package.
+                     */
+                    packageSha256?: string;
+                    /**
+                     * App version
+                     * @description Version of the app that sent the case, as the app reports it, for example `1.4.2`. It is an opaque label for the support team, not parsed or compared. Optional so a client that cannot read its own version still sends the case.
+                     */
+                    appVersion?: string;
+                    /**
+                     * Consent checksum
+                     * @description Checksum of the exact text the person agreed to share.
+                     */
+                    consentChecksum?: string;
+                    /**
+                     * Consent time
+                     * Format: date-time
+                     * @description When the person agreed to share it, RFC 3339.
+                     */
+                    consentTime?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description A case with this `caseId` already exists; its current state. It carries the `managementToken` when the request's creation proof is the case's, and omits it otherwise. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description The case's id, echoed.
+                         */
+                        caseId: string;
+                        /**
+                         * @description Where the case is in filing. A new case is `pending`, then `issue-created` or straight to `awaiting-package` or `submitted` once its issue exists. A case that named a package waits in `awaiting-package` until it arrives.
+                         * @enum {string}
+                         */
+                        state: "pending" | "issue-created" | "awaiting-package" | "submitted";
+                        /** @description Path of the case on the API, `/api/support/cases/{caseId}`. */
+                        caseUrl: string;
+                        /** @description Credential for the package upload and status read of this case. Present when the request's `X-Support-Creation-Proof` is the case's: on the 201 that created it and on a replay with the same proof. Omitted otherwise. */
+                        managementToken?: string;
+                        /**
+                         * Format: uri
+                         * @description Address of the private issue, once one exists. Cloud sends it on every answer, replay included, whatever proof the request carried: a caller needs the client-minted `caseId` and either a client key or a signed-in session to reach it, and the issue itself is readable only by the support team.
+                         */
+                        issueUrl?: string;
+                    };
+                };
+            };
+            /** @description Case created; always carries the `managementToken`. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description The case's id, echoed.
+                         */
+                        caseId: string;
+                        /**
+                         * @description Where the case is in filing. A new case is `pending`, then `issue-created` or straight to `awaiting-package` or `submitted` once its issue exists. A case that named a package waits in `awaiting-package` until it arrives.
+                         * @enum {string}
+                         */
+                        state: "pending" | "issue-created" | "awaiting-package" | "submitted";
+                        /** @description Path of the case on the API, `/api/support/cases/{caseId}`. */
+                        caseUrl: string;
+                        /** @description Credential for the package upload and status read of this case. Present when the request's `X-Support-Creation-Proof` is the case's: on the 201 that created it and on a replay with the same proof. Omitted otherwise. */
+                        managementToken?: string;
+                        /**
+                         * Format: uri
+                         * @description Address of the private issue, once one exists. Cloud sends it on every answer, replay included, whatever proof the request carried: a caller needs the client-minted `caseId` and either a client key or a signed-in session to reach it, and the issue itself is readable only by the support team.
+                         */
+                        issueUrl?: string;
+                    } & Record<string, never>;
+                };
+            };
+            /** @description Invalid request body or request param */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Neither a signed-in session nor a valid X-Client-Key. A missing, revoked, expired, not-yet-valid or unknown key all answer alike, so key existence is not an oracle. Rotate the client key; this is not an expired session. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The refusal, for example "Client key required for operation is invalid or missing". */
+                        message: string;
+                    };
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description The request body exceeds the 128 KiB cap. Do not retry the same body. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Rate limit exceeded; retry after the Retry-After interval. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying; always a whole number of at least 1. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Internal server error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

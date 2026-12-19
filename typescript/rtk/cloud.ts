@@ -197,6 +197,17 @@ const injectedRtkApi = api
         query: (queryArg) => ({ url: `/api/support/anonymous`, method: "POST", body: queryArg.body }),
         invalidatesTags: ["Support_Support"],
       }),
+      createSupportCase: build.mutation<CreateSupportCaseApiResponse, CreateSupportCaseApiArg>({
+        query: (queryArg) => ({
+          url: `/api/support/cases`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Support-Creation-Proof": queryArg["X-Support-Creation-Proof"],
+          },
+        }),
+        invalidatesTags: ["Support_Support"],
+      }),
       getSystemVersion: build.query<GetSystemVersionApiResponse, GetSystemVersionApiArg>({
         query: () => ({ url: `/api/system/version` }),
         providesTags: ["System_API_System"],
@@ -3878,6 +3889,58 @@ export type SubmitAnonymousSupportRequestApiArg = {
     email?: string;
     /** Optional id of the FailureDiagnostic submitted for the same incident (schemas/constructs/v1beta1/diagnostics/api.yml), linking the human report to the automatic diagnostic. */
     diagnosticId?: string;
+  };
+};
+export type CreateSupportCaseApiResponse =
+  /** status 200 A case with this `caseId` already exists; its current state. It carries the `managementToken` when the request's creation proof is the case's, and omits it otherwise. */
+    | {
+        /** The case's id, echoed. */
+        caseId: string;
+        /** Where the case is in filing. A new case is `pending`, then `issue-created` or straight to `awaiting-package` or `submitted` once its issue exists. A case that named a package waits in `awaiting-package` until it arrives. */
+        state: "pending" | "issue-created" | "awaiting-package" | "submitted";
+        /** Path of the case on the API, `/api/support/cases/{caseId}`. */
+        caseUrl: string;
+        /** Credential for the package upload and status read of this case. Present when the request's `X-Support-Creation-Proof` is the case's: on the 201 that created it and on a replay with the same proof. Omitted otherwise. */
+        managementToken?: string;
+        /** Address of the private issue, once one exists. Cloud sends it on every answer, replay included, whatever proof the request carried: a caller needs the client-minted `caseId` and either a client key or a signed-in session to reach it, and the issue itself is readable only by the support team. */
+        issueUrl?: string;
+      }
+    | /** status 201 Case created; always carries the `managementToken`. */ ({
+        /** The case's id, echoed. */
+        caseId: string;
+        /** Where the case is in filing. A new case is `pending`, then `issue-created` or straight to `awaiting-package` or `submitted` once its issue exists. A case that named a package waits in `awaiting-package` until it arrives. */
+        state: "pending" | "issue-created" | "awaiting-package" | "submitted";
+        /** Path of the case on the API, `/api/support/cases/{caseId}`. */
+        caseUrl: string;
+        /** Credential for the package upload and status read of this case. Present when the request's `X-Support-Creation-Proof` is the case's: on the 201 that created it and on a replay with the same proof. Omitted otherwise. */
+        managementToken?: string;
+        /** Address of the private issue, once one exists. Cloud sends it on every answer, replay included, whatever proof the request carried: a caller needs the client-minted `caseId` and either a client key or a signed-in session to reach it, and the issue itself is readable only by the support team. */
+        issueUrl?: string;
+      } & object);
+export type CreateSupportCaseApiArg = {
+  /** Required to create a new case, which Cloud refuses with a 400 without it; optional on a replay, which answers 200 without a `managementToken` when it is absent or not the case's. Random 256-bit secret, as 64 lowercase hex characters, that the client generates once per case and keeps for retries. It is folded into the management token, so only the creating client can later upload a package or read the status. Never derive it from the case's content: anyone who sees that content could then reproduce the token. */
+  "X-Support-Creation-Proof"?: string;
+  body: {
+    /** Client-generated id of the case. */
+    caseId: string;
+    /** Why the person is writing. */
+    reason: "issue" | "feedback" | "product" | "pricing" | "connect";
+    /** What the person wrote, at most 20000 characters. Cloud trims surrounding whitespace before it counts, but this schema counts the string as sent, so send the trimmed text. */
+    message: string;
+    /** `anonymous` stores no address. `reply` asks for an answer to this case. `fix-update` asks the support team to send an update once a fix ships; it is one request, not a subscription. */
+    contactPreference: "anonymous" | "reply" | "fix-update";
+    /** Bare address, no display name. Required when `contactPreference` is `reply` or `fix-update`. */
+    email?: string;
+    /** Optional name, without control characters. */
+    name?: string;
+    /** Lowercase hex SHA-256 of the diagnostics package the client will upload. Omit it for a case sent without a package. */
+    packageSha256?: string;
+    /** Version of the app that sent the case, as the app reports it, for example `1.4.2`. It is an opaque label for the support team, not parsed or compared. Optional so a client that cannot read its own version still sends the case. */
+    appVersion?: string;
+    /** Checksum of the exact text the person agreed to share. */
+    consentChecksum?: string;
+    /** When the person agreed to share it, RFC 3339. */
+    consentTime?: string;
   };
 };
 export type GetSystemVersionApiResponse = /** status 200 Server version metadata */ {
@@ -31549,6 +31612,7 @@ export const {
   useVerifyOrganizationSmtpDomainMutation,
   useSubmitSupportRequestMutation,
   useSubmitAnonymousSupportRequestMutation,
+  useCreateSupportCaseMutation,
   useGetSystemVersionQuery,
   useLazyGetSystemVersionQuery,
   useSendTestEmailMutation,

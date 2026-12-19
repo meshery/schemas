@@ -4,6 +4,8 @@
 package support
 
 import (
+	"time"
+
 	"github.com/gofrs/uuid"
 	core "github.com/meshery/schemas/models/core"
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -15,6 +17,38 @@ const (
 	AnonymousSupportRequestScopeCommercial AnonymousSupportRequestScope = "Commercial"
 	AnonymousSupportRequestScopeCommunity  AnonymousSupportRequestScope = "Community"
 	AnonymousSupportRequestScopeSupport    AnonymousSupportRequestScope = "Support"
+)
+
+// Defines values for SupportCaseCreatedState.
+const (
+	SupportCaseCreatedStateAwaitingPackage SupportCaseCreatedState = "awaiting-package"
+	SupportCaseCreatedStateIssueCreated    SupportCaseCreatedState = "issue-created"
+	SupportCaseCreatedStatePending         SupportCaseCreatedState = "pending"
+	SupportCaseCreatedStateSubmitted       SupportCaseCreatedState = "submitted"
+)
+
+// Defines values for SupportCaseRequestContactPreference.
+const (
+	Anonymous SupportCaseRequestContactPreference = "anonymous"
+	FixUpdate SupportCaseRequestContactPreference = "fix-update"
+	Reply     SupportCaseRequestContactPreference = "reply"
+)
+
+// Defines values for SupportCaseRequestReason.
+const (
+	Connect  SupportCaseRequestReason = "connect"
+	Feedback SupportCaseRequestReason = "feedback"
+	Issue    SupportCaseRequestReason = "issue"
+	Pricing  SupportCaseRequestReason = "pricing"
+	Product  SupportCaseRequestReason = "product"
+)
+
+// Defines values for SupportCaseStateState.
+const (
+	SupportCaseStateStateAwaitingPackage SupportCaseStateState = "awaiting-package"
+	SupportCaseStateStateIssueCreated    SupportCaseStateState = "issue-created"
+	SupportCaseStateStatePending         SupportCaseStateState = "pending"
+	SupportCaseStateStateSubmitted       SupportCaseStateState = "submitted"
 )
 
 // Defines values for SupportRequestScope.
@@ -46,6 +80,87 @@ type AnonymousSupportRequest struct {
 // AnonymousSupportRequestScope Category that best represents the nature of the inquiry.
 type AnonymousSupportRequestScope string
 
+// SupportCaseCreated defines model for SupportCaseCreated.
+type SupportCaseCreated struct {
+	// CaseId The case's id, echoed.
+	CaseId uuid.UUID `json:"caseId" yaml:"caseId"`
+
+	// CaseUrl Path of the case on the API, `/api/support/cases/{caseId}`.
+	CaseUrl string `json:"caseUrl" yaml:"caseUrl"`
+
+	// IssueUrl Address of the private issue, once one exists. Cloud sends it on every answer, replay included, whatever proof the request carried: a caller needs the client-minted `caseId` and either a client key or a signed-in session to reach it, and the issue itself is readable only by the support team.
+	IssueUrl *string `json:"issueUrl,omitempty" yaml:"issueUrl,omitempty"`
+
+	// ManagementToken Credential for the package upload and status read of this case. Present when the request's `X-Support-Creation-Proof` is the case's: on the 201 that created it and on a replay with the same proof. Omitted otherwise.
+	ManagementToken string `json:"managementToken" yaml:"managementToken"`
+
+	// State Where the case is in filing. A new case is `pending`, then `issue-created` or straight to `awaiting-package` or `submitted` once its issue exists. A case that named a package waits in `awaiting-package` until it arrives.
+	State SupportCaseCreatedState `json:"state" yaml:"state"`
+}
+
+// SupportCaseCreatedState Where the case is in filing. A new case is `pending`, then `issue-created` or straight to `awaiting-package` or `submitted` once its issue exists. A case that named a package waits in `awaiting-package` until it arrives.
+type SupportCaseCreatedState string
+
+// SupportCaseRequest Body of createSupportCase. `caseId` is minted by the client so a retry after a lost response replays the same case. The object is closed. `email` is required unless `contactPreference` is `anonymous`; for an anonymous case Cloud discards any `email` and `name` it was sent.
+type SupportCaseRequest struct {
+	// AppVersion Version of the app that sent the case, as the app reports it, for example `1.4.2`. It is an opaque label for the support team, not parsed or compared. Optional so a client that cannot read its own version still sends the case.
+	AppVersion *string `json:"appVersion,omitempty" yaml:"appVersion,omitempty"`
+
+	// CaseId Client-generated id of the case.
+	CaseId uuid.UUID `json:"caseId" yaml:"caseId"`
+
+	// ConsentChecksum Checksum of the exact text the person agreed to share.
+	ConsentChecksum *string `json:"consentChecksum,omitempty" yaml:"consentChecksum,omitempty"`
+
+	// ConsentTime When the person agreed to share it, RFC 3339.
+	ConsentTime *time.Time `json:"consentTime,omitempty" yaml:"consentTime,omitempty"`
+
+	// ContactPreference `anonymous` stores no address. `reply` asks for an answer to this case. `fix-update` asks the support team to send an update once a fix ships; it is one request, not a subscription.
+	ContactPreference SupportCaseRequestContactPreference `json:"contactPreference" yaml:"contactPreference"`
+
+	// Email Bare address, no display name. Required when `contactPreference` is `reply` or `fix-update`.
+	Email *openapi_types.Email `json:"email,omitempty" yaml:"email,omitempty"`
+
+	// Message What the person wrote, at most 20000 characters. Cloud trims surrounding whitespace before it counts, but this schema counts the string as sent, so send the trimmed text.
+	Message string `json:"message" yaml:"message"`
+
+	// Name Optional name, without control characters.
+	Name *string `json:"name,omitempty" yaml:"name,omitempty"`
+
+	// PackageSha256 Lowercase hex SHA-256 of the diagnostics package the client will upload. Omit it for a case sent without a package.
+	PackageSha256 *string `json:"packageSha256,omitempty" yaml:"packageSha256,omitempty"`
+
+	// Reason Why the person is writing.
+	Reason SupportCaseRequestReason `json:"reason" yaml:"reason"`
+}
+
+// SupportCaseRequestContactPreference `anonymous` stores no address. `reply` asks for an answer to this case. `fix-update` asks the support team to send an update once a fix ships; it is one request, not a subscription.
+type SupportCaseRequestContactPreference string
+
+// SupportCaseRequestReason Why the person is writing.
+type SupportCaseRequestReason string
+
+// SupportCaseState The state of a support case after createSupportCase.
+type SupportCaseState struct {
+	// CaseId The case's id, echoed.
+	CaseId uuid.UUID `json:"caseId" yaml:"caseId"`
+
+	// CaseUrl Path of the case on the API, `/api/support/cases/{caseId}`.
+	CaseUrl string `json:"caseUrl" yaml:"caseUrl"`
+
+	// IssueUrl Address of the private issue, once one exists. Cloud sends it on every answer, replay included, whatever proof the request carried: a caller needs the client-minted `caseId` and either a client key or a signed-in session to reach it, and the issue itself is readable only by the support team.
+	IssueUrl *string `json:"issueUrl,omitempty" yaml:"issueUrl,omitempty"`
+
+	// ManagementToken Credential for the package upload and status read of this case. Present when the request's `X-Support-Creation-Proof` is the case's: on the 201 that created it and on a replay with the same proof. Omitted otherwise.
+	ManagementToken *string `json:"managementToken,omitempty" yaml:"managementToken,omitempty"`
+
+	// State Where the case is in filing. A new case is `pending`, then `issue-created` or straight to `awaiting-package` or `submitted` once its issue exists. A case that named a package waits in `awaiting-package` until it arrives.
+	State SupportCaseStateState `json:"state" yaml:"state"`
+}
+
+// SupportCaseStateState Where the case is in filing. A new case is `pending`, then `issue-created` or straight to `awaiting-package` or `submitted` once its issue exists. A case that named a package waits in `awaiting-package` until it arrives.
+type SupportCaseStateState string
+
 // SupportRequest Payload for submitting a help-and-support request.
 type SupportRequest struct {
 	// Message Detailed description of the issue or question.
@@ -70,6 +185,9 @@ type ClientKeyUnauthorized struct {
 // CoreMeshkitError400 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError400 = core.MeshkitError
 
+// CoreMeshkitError409 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type CoreMeshkitError409 = core.MeshkitError
+
 // CoreMeshkitError500 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError500 = core.MeshkitError
 
@@ -78,6 +196,9 @@ type CoreMeshkitError502 = core.MeshkitError
 
 // PayloadTooLarge A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type PayloadTooLarge = core.MeshkitError
+
+// PayloadTooLargeCase A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
+type PayloadTooLargeCase = core.MeshkitError
 
 // RateLimited A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type RateLimited = core.MeshkitError
