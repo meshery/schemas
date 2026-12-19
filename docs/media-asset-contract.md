@@ -59,8 +59,9 @@ Blowhorn/
     diagnostics/                    proof and debug output (reserved)
 ```
 
-- `Blowhorn/drafts/` holds a copy made while the post is a draft: a create,
-  an import or a copy with no `contentItemId`. A content item write
+- `Blowhorn/drafts/` holds a copy made while the post is a draft: a create
+  or an import with no `contentItemId` (a copy always names its
+  destination item). A content item write
   (`insertContentItem`, `updateContentItem`, `updateContentItemFields`) that
   names the asset in `mediaAssetIds` files it under
   `Blowhorn/activity/<item id>/media/`, and the asset's `contentItemId` then

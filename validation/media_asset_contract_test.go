@@ -729,6 +729,7 @@ func TestMediaAssetRemovalSettingAndLifecycle(t *testing.T) {
 	}{
 		{"/api/content-items", "post", []string{"Blowhorn/activity/<item id>/media/", "filed under another item answers 400 naming the asset", "deleted at once (no versions)", "who holds Delete Content Item", "moves back to `Blowhorn/drafts/`"}},
 		{"/api/content-items/{contentItemId}", "put", []string{"Assets the sent list drops follow the rule of `insertContentItem`", "Delete Content Item", "one filed under another item is refused with 400 naming it"}},
+		{"/api/content-items/{contentItemId}/fields", "put", []string{"`mediaAssetIds` sent replaces", "Delete Content Item", "unfiled into `Blowhorn/drafts/`", "refused with 400 naming it"}},
 	} {
 		desc := flat(mustLookup(t, items, "paths", op.path, op.method, "description"))
 		for _, want := range op.wants {
