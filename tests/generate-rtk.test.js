@@ -157,8 +157,8 @@ test("markOptionalRequestBodies fails loudly when the expected ApiArg type is mi
   );
 });
 
-test("generated RTK clients expose effective OpenAPI security by endpoint name", async (t) => {
-  const dir = fs.mkdtempSync(path.join(__dirname, "rtk-auth-"));
+test("RTK codegen with spaces in the config path exposes OpenAPI security by endpoint name", async (t) => {
+  const dir = fs.mkdtempSync(path.join(__dirname, "rtk auth-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const operation = (operationId, security) => ({
     operationId, security, responses: { 200: { description: "OK" } },
@@ -169,7 +169,7 @@ test("generated RTK clients expose effective OpenAPI security by endpoint name",
     security: [{ jwt: [] }],
     components: { securitySchemes: { jwt: { type: "http", scheme: "bearer" } } },
     paths: {
-      "/profile": { get: operation("getProfile"), post: operation("saveProfile", []) },
+      "/profile": { parameters: [], get: operation("getProfile"), post: operation("saveProfile", []) },
       "/guest": { get: operation("getGuest", [{ jwt: [] }, {}]) },
       "/events": { get: operation(undefined, [{ jwt: [] }]) },
     },

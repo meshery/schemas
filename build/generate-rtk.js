@@ -33,6 +33,7 @@
 const fs = require("fs");
 const yaml = require("js-yaml");
 const { getOperationName } = require("oazapfts/generate");
+const { httpMethods } = require("./filterOpenapiByTag");
 const logger = require("./lib/logger");
 const config = require("./lib/config");
 const paths = require("./lib/paths");
@@ -403,7 +404,7 @@ function endpointAuthRequirements(spec, constructs) {
   const entries = [];
   for (const [route, item] of Object.entries(spec.paths || {})) {
     for (const [verb, operation] of Object.entries(item)) {
-      if (!/^(get|put|post|delete|patch|head|options|trace)$/.test(verb)) continue;
+      if (!httpMethods.includes(verb)) continue;
       // Match RTK codegen even for operations without an operationId.
       const name = getOperationName(verb, route, operation.operationId);
       const security = operation.security ?? defaults.get(operation) ?? spec.security ?? [];
@@ -426,7 +427,7 @@ async function generateRtkClient(rtk, constructs = bundledConstructs()) {
   logger.step(`Generating ${rtk.name} API client...`);
 
   try {
-    await npx("@rtk-query/codegen-openapi", [configPath]);
+    await npx("@rtk-query/codegen-openapi", [`"${configPath}"`]);
     logger.success(`Generated: ${rtk.outputDescription}`);
     if (rtk.outputFile) {
       const outputPath = paths.fromRoot(rtk.outputFile);

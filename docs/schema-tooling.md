@@ -53,6 +53,12 @@ The exception is a `2xx` that the server answers [with no body](http-api-design.
 
 ## RTK endpoint authentication
 
+Import `endpointAuthRequirements` from `@meshery/schemas/cloudApi` or
+`@meshery/schemas/mesheryApi` alongside the client. For anonymous visitors,
+skip a query when `endpointAuthRequirements[endpointName]` is `true`.
+The [README example](../README.md#checking-authentication-before-an-rtk-request)
+shows how to pass this check to an RTK Query hook.
+
 `build/generate-rtk.js` emits `endpointAuthRequirements` for each filtered
 client using the same endpoint naming helper as RTK codegen. Operation
 security wins, including an explicit empty list. Since merging can discard
