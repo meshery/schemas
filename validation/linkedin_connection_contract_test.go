@@ -193,6 +193,19 @@ func TestLinkedInCredentialShape(t *testing.T) {
 	if got := sortedMappingKeys(metadata); !reflect.DeepEqual(got, wantMeta) {
 		t.Errorf("LinkedInConnectionMetadata properties = %v, want %v", got, wantMeta)
 	}
+
+	// The projection mirrors the credential: a stored credential always holds
+	// the posting scope, so neither side may represent an empty name or scope list.
+	for name, spec := range map[string]struct{ path []string }{
+		"credential scopes minItems":      {[]string{"LinkedInCredential", "properties", "scopes", "minItems"}},
+		"metadata scopes minItems":        {[]string{"LinkedInConnectionMetadata", "properties", "scopes", "minItems"}},
+		"metadata memberName minLength":   {[]string{"LinkedInConnectionMetadata", "properties", "memberName", "minLength"}},
+		"metadata scopes items minLength": {[]string{"LinkedInConnectionMetadata", "properties", "scopes", "items", "minLength"}},
+	} {
+		if got := mustLookup(t, schemas, spec.path...); got != 1 {
+			t.Errorf("%s = %v, want 1", name, got)
+		}
+	}
 }
 
 // The connection kind is a Platform value, so the LinkedIn connection is a

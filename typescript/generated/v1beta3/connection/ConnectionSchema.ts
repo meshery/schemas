@@ -27217,6 +27217,7 @@ const ConnectionSchema: Record<string, unknown> = {
           },
           "scopes": {
             "type": "array",
+            "minItems": 1,
             "description": "The scopes LinkedIn granted, which may be fewer than were requested. Posting needs `w_member_social`.",
             "items": {
               "type": "string",
@@ -27257,6 +27258,7 @@ const ConnectionSchema: Record<string, unknown> = {
           },
           "memberName": {
             "type": "string",
+            "minLength": 1,
             "maxLength": 255,
             "description": "The member's name as LinkedIn gave it."
           },
@@ -27267,9 +27269,11 @@ const ConnectionSchema: Record<string, unknown> = {
           },
           "scopes": {
             "type": "array",
+            "minItems": 1,
             "description": "The scopes LinkedIn granted.",
             "items": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           }
         }
