@@ -719,8 +719,8 @@ func TestMediaAssetRemovalSettingAndLifecycle(t *testing.T) {
 		path, method string
 		wants        []string
 	}{
-		{"/api/content-items", "post", []string{"Blowhorn/activity/<item id>/media/", "filed under another item answers 400 naming the asset", "is deleted (no versions)"}},
-		{"/api/content-items/{contentItemId}", "put", []string{"Assets the sent list drops are deleted", "one filed under another item is refused with 400 naming it"}},
+		{"/api/content-items", "post", []string{"Blowhorn/activity/<item id>/media/", "filed under another item answers 400 naming the asset", "deleted at once (no versions)", "who holds Delete Content Item"}},
+		{"/api/content-items/{contentItemId}", "put", []string{"Assets the sent list drops follow the rule of `insertContentItem`", "Delete Content Item", "one filed under another item is refused with 400 naming it"}},
 	} {
 		desc := flat(mustLookup(t, items, "paths", op.path, op.method, "description"))
 		for _, want := range op.wants {
