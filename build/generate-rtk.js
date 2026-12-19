@@ -439,7 +439,9 @@ async function generateRtkClient(rtk, constructs = bundledConstructs()) {
           findOptionalRequestBodyOperations(spec)
         );
         const auth = endpointAuthRequirements(spec, constructs);
-        const metadata = `export const endpointAuthRequirements = ${JSON.stringify(auth, null, 2)} as const satisfies Record<keyof typeof injectedRtkApi.endpoints, boolean>;\n`;
+        const metadata =
+          `export const endpointAuthRequirements = ${JSON.stringify(auth, null, 2)} as const ` +
+          "satisfies Record<keyof typeof injectedRtkApi.endpoints, boolean>;\n";
         fs.writeFileSync(outputPath, `${content}\n${metadata}`, "utf8");
         if (rewrites > 0) {
           logger.success(`Post-processed: marked ${rewrites} optional request body(ies) in ${outputPath}`);

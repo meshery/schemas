@@ -769,8 +769,8 @@ To avoid cyclical imports that can break your application, import API slices fro
 
 ```javascript
 // ✅ Correct: Import from specific API exports
-import { cloudApi as cloudBaseApi } from "@meshery/schemas/dist/cloudApi";
-import { mesheryApi } from "@meshery/schemas/dist/mesheryApi";
+import { cloudApi as cloudBaseApi } from "@meshery/schemas/cloudApi";
+import { mesheryApi } from "@meshery/schemas/mesheryApi";
 
 // ❌ Incorrect: Do not import directly from generic API file
 // import { api } from "@meshery/schemas/dist/api"; // Can cause cyclical imports
@@ -782,7 +782,7 @@ Add the API reducers and middleware to your Redux store configuration:
 
 ```javascript
 import { combineReducers, configureStore } from "@reduxjs/toolkit";
-import { cloudApi as cloudBaseApi } from "@meshery/schemas/dist/cloudApi";
+import { cloudApi as cloudBaseApi } from "@meshery/schemas/cloudApi";
 import catalogReducer from "./slices/catalog";
 import connectionReducer from "./slices/connection";
 import organizationReducer from "./slices/organization";
@@ -838,16 +838,12 @@ After configuring your store, you can import and use the generated hooks:
 ### Cloud API Hooks
 
 ```javascript
-import {
-  useGetPlansQuery,
-  useCreateDesignMutation,
-  useGetDesignsQuery,
-  // Other cloud API hooks...
-} from "@meshery/schemas/dist/cloudApi";
+import { endpointAuthRequirements, useGetPlansQuery } from "@meshery/schemas/cloudApi";
 
-function MyComponent() {
-  // Use hooks directly in your components
-  const { data: plans, isLoading, error } = useGetPlansQuery();
+function MyComponent({ signedIn }) {
+  const { data: plans = [], isLoading, error } = useGetPlansQuery({}, {
+    skip: !signedIn && endpointAuthRequirements.getPlans,
+  });
 
   // Handle loading states
   if (isLoading) return <div>Loading plans...</div>;
@@ -869,14 +865,12 @@ function MyComponent() {
 ### Meshery API Hooks
 
 ```javascript
-import {
-  useGetMeshModelsQuery,
-  useSubmitMeshConfigMutation,
-  // Other Meshery API hooks...
-} from "@meshery/schemas/dist/mesheryApi";
+import { endpointAuthRequirements, useGetRegistryModelsQuery } from "@meshery/schemas/mesheryApi";
 
-function MesheryComponent() {
-  const { data: meshModels } = useGetMeshModelsQuery();
+function MesheryComponent({ signedIn }) {
+  const { data: meshModels } = useGetRegistryModelsQuery({}, {
+    skip: !signedIn && endpointAuthRequirements.getRegistryModels,
+  });
   // ...
 }
 ```
