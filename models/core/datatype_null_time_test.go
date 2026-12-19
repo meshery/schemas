@@ -254,6 +254,19 @@ func TestNullTime(t *testing.T) {
 				assert.False(t, nt.Valid)
 				assert.True(t, nt.Time.IsZero())
 			})
+
+			t.Run("pointer field cleared on YAML null and tilde", func(t *testing.T) {
+				type doc struct {
+					DeletedAt *NullTime `yaml:"deletedAt"`
+				}
+				for _, input := range []string{"deletedAt: null\n", "deletedAt: ~\n"} {
+					nt := NewTime(time.Date(2023, 1, 1, 10, 0, 0, 0, time.UTC))
+					d := doc{DeletedAt: &nt}
+					err := yaml.Unmarshal([]byte(input), &d)
+					assert.NoError(t, err)
+					assert.Nil(t, d.DeletedAt)
+				}
+			})
 		})
 	})
 

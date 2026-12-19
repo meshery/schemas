@@ -143,6 +143,11 @@ func (nt NullTime) MarshalYAML() (any, error) {
 	return nt.Time.Format(time.RFC3339), nil
 }
 
+// UnmarshalYAML decodes a YAML scalar node into NullTime, resetting any prior
+// state first and safely handling nil nodes. Note: gopkg.in/yaml.v3 skips
+// invoking UnmarshalYAML for `null`/`~` on non-pointer struct receivers, so
+// callers reusing structs across yaml.Unmarshal calls should use *NullTime
+// (which yaml.v3 resets to nil on null) or decode into a fresh struct.
 func (nt *NullTime) UnmarshalYAML(value *yaml.Node) error {
 	nt.Time = time.Time{}
 	nt.Valid = false
