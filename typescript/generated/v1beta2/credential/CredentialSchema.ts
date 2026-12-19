@@ -217,6 +217,16 @@ const CredentialSchema: Record<string, unknown> = {
                               "db": "secret"
                             }
                           },
+                          "fingerprint": {
+                            "type": "string",
+                            "description": "Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it.",
+                            "minLength": 1,
+                            "maxLength": 255,
+                            "x-order": 10,
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "fingerprint"
+                            }
+                          },
                           "createdAt": {
                             "type": "string",
                             "format": "date-time",
@@ -578,6 +588,13 @@ const CredentialSchema: Record<string, unknown> = {
                       "path": "github.com/meshery/schemas/models/core"
                     },
                     "x-go-type-skip-optional-pointer": true
+                  },
+                  "expectedFingerprint": {
+                    "type": "string",
+                    "description": "The `fingerprint` of the credential as last read. Honored on update only: when supplied, the update applies only while the stored fingerprint still matches, and is refused with a 409 otherwise. Omit it for an unconditional write. Ignored on create.",
+                    "minLength": 1,
+                    "maxLength": 255,
+                    "x-order": 7
                   }
                 }
               }
@@ -672,6 +689,16 @@ const CredentialSchema: Record<string, unknown> = {
                       "x-go-type-skip-optional-pointer": true,
                       "x-oapi-codegen-extra-tags": {
                         "db": "secret"
+                      }
+                    },
+                    "fingerprint": {
+                      "type": "string",
+                      "description": "Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it.",
+                      "minLength": 1,
+                      "maxLength": 255,
+                      "x-order": 10,
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "fingerprint"
                       }
                     },
                     "createdAt": {
@@ -861,7 +888,7 @@ const CredentialSchema: Record<string, unknown> = {
         ],
         "summary": "Update credential",
         "operationId": "updateUserCredential",
-        "description": "Updates an existing credential for the authenticated user.",
+        "description": "Updates an existing credential for the authenticated user. When `expectedFingerprint` is supplied, the update applies only while the stored `fingerprint` still matches it, and is refused with a 409 otherwise, with nothing changed. Without it the update is unconditional. A client that spends a one-use secret, such as a GitHub refresh token, reads the credential, spends the token, then writes the replacement with the fingerprint it read: a second computer that spent the same token gets the 409 and reads again instead of overwriting the first computer's replacement. A retry of an update that succeeded also gets the 409, because the fingerprint changed, so it never applies twice.",
         "requestBody": {
           "required": true,
           "content": {
@@ -936,6 +963,13 @@ const CredentialSchema: Record<string, unknown> = {
                       "path": "github.com/meshery/schemas/models/core"
                     },
                     "x-go-type-skip-optional-pointer": true
+                  },
+                  "expectedFingerprint": {
+                    "type": "string",
+                    "description": "The `fingerprint` of the credential as last read. Honored on update only: when supplied, the update applies only while the stored fingerprint still matches, and is refused with a 409 otherwise. Omit it for an unconditional write. Ignored on create.",
+                    "minLength": 1,
+                    "maxLength": 255,
+                    "x-order": 7
                   }
                 }
               }
@@ -1030,6 +1064,16 @@ const CredentialSchema: Record<string, unknown> = {
                       "x-go-type-skip-optional-pointer": true,
                       "x-oapi-codegen-extra-tags": {
                         "db": "secret"
+                      }
+                    },
+                    "fingerprint": {
+                      "type": "string",
+                      "description": "Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it.",
+                      "minLength": 1,
+                      "maxLength": 255,
+                      "x-order": 10,
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "fingerprint"
                       }
                     },
                     "createdAt": {
@@ -1199,6 +1243,16 @@ const CredentialSchema: Record<string, unknown> = {
           },
           "404": {
             "description": "Result not found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The stored credential's fingerprint no longer matches `expectedFingerprint`: another write changed the credential after the caller read it. Nothing was changed. Read the credential again and decide whether to write.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -1515,6 +1569,16 @@ const CredentialSchema: Record<string, unknown> = {
                       "x-go-type-skip-optional-pointer": true,
                       "x-oapi-codegen-extra-tags": {
                         "db": "secret"
+                      }
+                    },
+                    "fingerprint": {
+                      "type": "string",
+                      "description": "Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it.",
+                      "minLength": 1,
+                      "maxLength": 255,
+                      "x-order": 10,
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "fingerprint"
                       }
                     },
                     "createdAt": {
@@ -1837,6 +1901,16 @@ const CredentialSchema: Record<string, unknown> = {
                       "x-go-type-skip-optional-pointer": true,
                       "x-oapi-codegen-extra-tags": {
                         "db": "secret"
+                      }
+                    },
+                    "fingerprint": {
+                      "type": "string",
+                      "description": "Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it.",
+                      "minLength": 1,
+                      "maxLength": 255,
+                      "x-order": 10,
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "fingerprint"
                       }
                     },
                     "createdAt": {
@@ -2172,6 +2246,16 @@ const CredentialSchema: Record<string, unknown> = {
             }
           }
         }
+      },
+      "FingerprintConflict": {
+        "description": "The stored credential's fingerprint no longer matches `expectedFingerprint`: another write changed the credential after the caller read it. Nothing was changed. Read the credential again and decide whether to write.",
+        "content": {
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
       }
     },
     "parameters": {
@@ -2347,6 +2431,16 @@ const CredentialSchema: Record<string, unknown> = {
               "db": "secret"
             }
           },
+          "fingerprint": {
+            "type": "string",
+            "description": "Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it.",
+            "minLength": 1,
+            "maxLength": 255,
+            "x-order": 10,
+            "x-oapi-codegen-extra-tags": {
+              "db": "fingerprint"
+            }
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -2455,6 +2549,13 @@ const CredentialSchema: Record<string, unknown> = {
               "path": "github.com/meshery/schemas/models/core"
             },
             "x-go-type-skip-optional-pointer": true
+          },
+          "expectedFingerprint": {
+            "type": "string",
+            "description": "The `fingerprint` of the credential as last read. Honored on update only: when supplied, the update applies only while the stored fingerprint still matches, and is refused with a 409 otherwise. Omit it for an unconditional write. Ignored on create.",
+            "minLength": 1,
+            "maxLength": 255,
+            "x-order": 7
           }
         }
       },
@@ -2554,6 +2655,16 @@ const CredentialSchema: Record<string, unknown> = {
                   "x-go-type-skip-optional-pointer": true,
                   "x-oapi-codegen-extra-tags": {
                     "db": "secret"
+                  }
+                },
+                "fingerprint": {
+                  "type": "string",
+                  "description": "Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it.",
+                  "minLength": 1,
+                  "maxLength": 255,
+                  "x-order": 10,
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "fingerprint"
                   }
                 },
                 "createdAt": {
