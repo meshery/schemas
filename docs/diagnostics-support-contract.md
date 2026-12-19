@@ -10,8 +10,10 @@ document is updated.
 - `schemas/constructs/v1beta1/support/api.yml` - `SupportRequest`
   (unchanged), `AnonymousSupportRequest`, `POST /api/support/anonymous`.
 - `schemas/constructs/v1beta1/support/api.yml` also declares
-  `SupportCaseRequest`, `SupportCaseState` and `POST /api/support/cases`
-  (see Support cases below).
+  `SupportCaseRequest`, `SupportCaseState` and `POST /api/support/cases`,
+  and the case's package upload and status read,
+  `PUT /api/support/cases/{caseId}/package` and
+  `GET /api/support/cases/{caseId}` (see Support cases below).
 - `schemas/constructs/v1beta1/diagnostics/api.yml` - `FailureDiagnostic`,
   `POST /api/diagnostics/failures`.
 
@@ -161,7 +163,58 @@ hand-written payload structs.
   200 with it again, so a client that lost the 201 recovers; a replay with
   another proof or none answers 200 without it. The same `caseId` with
   different content is 409.
-- The package upload and status read are not declared yet; they stay a
-  follow-up so this change stays one operation.
 
-Pinned by `validation/support_case_contract_test.go`.
+### Package upload and status read
+
+After creating a case, the client uploads its diagnostics package with
+`uploadSupportCasePackage` (`PUT /api/support/cases/{caseId}/package`) and
+follows it with `getSupportCaseStatus` (`GET /api/support/cases/{caseId}`).
+Cloud serves both from `server/handlers/support_cases.go`; the shapes here
+are what those handlers write.
+
+- The `managementToken` from the create answer, sent as the
+  `X-Support-Case-Token` header, is the only credential. Both operations
+  declare `security: []`: Cloud serves them outside the client-key and
+  session middleware, so a signed-out client can upload, and a client key
+  that ships in an app never proves who owns a case. The token lasts 7 days
+  from the case's creation. A client that lost it gets the same token back
+  by replaying createSupportCase with the case's `X-Support-Creation-Proof`;
+  no replay issues a new token or extends the 7 days.
+- A wrong, expired or missing token and an unknown `caseId` answer the same
+  403, so neither operation reveals whether a case exists. They declare
+  `x-not-found-status: "403"` instead of a 404 they never send (see
+  [Response codes](http-api-design.md#http-response-codes)).
+- The upload body is the archive itself, a gzip-compressed tar or a zip of
+  at most 2 MiB, declared as `application/gzip`, `application/zip` and
+  `application/octet-stream`, or a `multipart/form-data` body with exactly
+  one file part (`SupportCasePackageFormPayload`). Cloud also takes
+  `application/x-gzip` and `application/x-tar+gzip` as gzip and sniffs a
+  body with no Content-Type; those aliases are named in the operation text,
+  not declared, so generated clients offer one name per format.
+- `X-Content-SHA256` is required, 64 lowercase hex: the digest of the bytes
+  sent, which must match the case's `packageSha256` when it declared one.
+  Cloud lowercases it before comparing; the schema is stricter and takes
+  only lowercase, so generated clients send that form. A missing value, one
+  that is not 64 hex characters, or a mismatched digest is 422, as is an
+  archive whose members fail Cloud's re-validation. 409 is a digest that
+  disagrees with the declared one, or a different archive after one is
+  stored. 413 is over 2 MiB, 415 a body that is not one of the two formats.
+- Sending the same archive again answers 200 with the stored
+  `SupportCasePackageReceipt` (`caseId`, `sha256`, `state`,
+  `packageReference`). Its `state` is `pending` until the case's issue is
+  filed and `submitted` after; both mean the package is stored. 502 means
+  storing failed and 503 that this server has no package storage; both are
+  worth a retry later.
+- `SupportCaseStatus` is the owner's view: `caseId`, `state`, `reason`,
+  `createdAt`, `hasContact`, and `issueUrl` and `packageReference`, which
+  are always present and null until they exist. It never carries the
+  message or the reply address. The support team's full view,
+  `GET /api/support/cases/{caseId}/detail`, is an administrator route and
+  is not declared here.
+- Limits: 30 uploads per hour per network address and 6 tries per case per
+  hour once the token is accepted; 60 status reads per hour per network
+  address. A refusal is 429 with `Retry-After`.
+
+Pinned by `validation/support_case_contract_test.go`, which runs the
+engine's upload request and Cloud's answers through kin-openapi's request
+and response validation.
