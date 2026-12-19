@@ -94,6 +94,9 @@ Rules the import enforces:
   guarantees the media stays retrievable while a post is drafted and
   previewed. A different version supplied later is a new import: a new copy and
   a new asset, and no versions are kept.
+- A `contentItemId` that does not name a live content item of the session
+  organization answers `400` on the import and on `createMediaAsset`, the check
+  `mediaAssetIds` gets, and no folder is made for it.
 - `createMediaAsset` takes the same optional `contentItemId` (`400` with
   `r2`), so a dropped file lands in the same folder as an imported one.
 - The contract never asks a reader to remove location metadata: the bytes

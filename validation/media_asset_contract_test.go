@@ -555,8 +555,24 @@ func TestMediaAssetDriveImportSchemas(t *testing.T) {
 	if desc, _ := mustValue(create, "description").(string); !strings.Contains(desc, "Blowhorn/activity/<contentItemId>/") {
 		t.Error("MediaAssetPayload.contentItemId must name the Blowhorn/activity/<contentItemId>/ folder")
 	}
-	imp2 := mustLookup(t, doc, "paths", "/api/media-assets/import", "post", "description")
-	if d, _ := imp2.(string); !strings.Contains(d, "Blowhorn/activity/<contentItemId>/") || !strings.Contains(d, "even\n        when the picked file is already in that Drive") && !strings.Contains(strings.Join(strings.Fields(d), " "), "even when the picked file is already in that Drive") {
-		t.Error("importMediaAsset must say it copies the file into Blowhorn/activity/<contentItemId>/ even when it is already in the person's Drive")
+	// A folder is made only for a live content item, so an id that is none answers 400.
+	imp2, _ := mustLookup(t, doc, "paths", "/api/media-assets/import", "post", "description").(string)
+	imp2 = strings.Join(strings.Fields(imp2), " ")
+	createOp, _ := mustLookup(t, doc, "paths", "/api/media-assets", "post", "description").(string)
+	createOp = strings.Join(strings.Fields(createOp), " ")
+	createProp, _ := mustValue(create, "description").(string)
+	importProp, _ := mustValue(mustLookup(t, doc, "components", "schemas", "MediaAssetImportPayload", "properties", "contentItemId"), "description").(string)
+	for name, text := range map[string]string{
+		"importMediaAsset": imp2, "createMediaAsset": createOp,
+		"MediaAssetPayload.contentItemId": createProp, "MediaAssetImportPayload.contentItemId": importProp,
+	} {
+		if !strings.Contains(strings.Join(strings.Fields(text), " "), "does not name a live content item of the session organization") {
+			t.Errorf("%s must say a contentItemId that is no live content item of the session organization answers 400", name)
+		}
+	}
+	for _, want := range []string{"Blowhorn/activity/<contentItemId>/", "even when the picked file is already in that Drive"} {
+		if !strings.Contains(imp2, want) {
+			t.Errorf("importMediaAsset must say it copies the file into Blowhorn/activity/<contentItemId>/ even when it is already in the person's Drive (missing %q)", want)
+		}
 	}
 }
