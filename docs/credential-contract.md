@@ -1,10 +1,12 @@
 # Credential conditional write
 
 `updateUserCredential` (`PUT /api/integrations/credentials`, v1beta2) can be
-made conditional on the stored credential's fingerprint. It exists so two
-computers never spend the same one-use secret: a GitHub refresh token can be
-exchanged once, and the computer that loses the race must not overwrite the
-winner's replacement.
+made conditional on the stored credential's fingerprint. It exists for
+one-use secrets: a GitHub refresh token can be exchanged once, and the
+computer that loses the race must not overwrite the winner's replacement.
+The guarantee is that a stale or late write never replaces the credential
+the winner stored. It does not stop a second computer from trying to
+exchange the old token.
 
 ## The fields
 
