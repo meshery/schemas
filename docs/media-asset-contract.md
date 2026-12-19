@@ -11,7 +11,7 @@ URL is minted only when the file is about to be used, and it is never stored.
 
 1. `createMediaAsset` (`POST /api/media-assets`) takes `MediaAssetPayload`:
    `contentType`, `bytes`, `sha256`, `locationStripped` and `backend`, plus
-   plus optional `name`, `connectionId`, `retainUntil` and `contentItemId` (with
+   optional `name`, `connectionId`, `retainUntil` and `contentItemId` (with
    `gdrive`, the file is stored in `Blowhorn/activity/<contentItemId>/` in the
    person's My Drive; omitted, in the provider's Blowhorn folder outside any
    activity folder; `400` with `r2`). `connectionId` is
@@ -113,13 +113,13 @@ person's Drive on a pick an AI app cannot make, so they carry no `x-mcp`.
 | `backend` | Bytes live in | Upload URL | Download URL |
 | --- | --- | --- | --- |
 | `r2` | The provider's private object storage | A signed `PUT` for that one object | A signed `GET` for that one object |
-| `gdrive` | The uploading or picking person's Google Drive, or a shared drive they picked from, through their Google Drive connection (`connectionId`) | A Drive resumable-upload session for that one file | A signed `getMediaAssetContent` URL on the provider, which relays the bytes from Drive |
+| `gdrive` | The uploading or picking person's My Drive, through their Google Drive connection (`connectionId`) | A Drive resumable-upload session for that one file | A signed `getMediaAssetContent` URL on the provider, which relays the bytes from Drive |
 
 - No request or response carries a storage credential, an access token, a
   bucket name or an object key. The `r2` object location is derived by the
   server and is never on the wire. `externalId` (the Drive file ID) is set
-  only for `gdrive`, where the file is in the person's own Drive or in a shared
-  drive they picked it from.
+  only for `gdrive`, where the file is in the person's own My Drive: an
+  import copies a picked file there, even one picked from a shared drive.
 - A transfer URL is the only grant. It covers one transfer of one file and
   lapses at its `expiresAt`. Treat it as a secret: never store it, log it or
   put it in a content item. `MediaAssetTransfer.headers` never contains an

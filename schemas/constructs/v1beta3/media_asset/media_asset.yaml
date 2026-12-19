@@ -83,7 +83,7 @@ properties:
       Identifier of the file in the person's own storage: the Google Drive
       file ID when `backend` is `gdrive`. Server-written once the upload is
       completed, or at import (`importMediaAsset`), where it names the
-      picked file; omitted for `r2`, whose storage location is never on the
+      server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the
       wire, and while a `gdrive` asset is `pending`.
     x-id-format: external
     minLength: 1
