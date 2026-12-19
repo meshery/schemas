@@ -1142,8 +1142,8 @@ components:
         publish to: such an item stays queued and is refused at posting time.
         Writers send the canonical lower-case value; any other case or
         spelling, such as `Bluesky` or `bsky`, is outside the enum and is
-        refused. Readers match a stored platform case-insensitively, so a
-        value stored before this rule still reads as its platform.
+        refused. A value stored before this rule is read case-insensitively
+        and answered in canonical form: lowercased, with `bsky` as `bluesky`.
       enum:
         - linkedin
         - x

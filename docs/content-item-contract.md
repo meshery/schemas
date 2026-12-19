@@ -50,10 +50,10 @@ not in the enum. `twitter` reads as `x`; new writers use `x`. `layer5` and
 
 Writers send the canonical lower-case value. Any other case or spelling, such
 as `Bluesky` or `bsky`, is outside the enum and a write that sets it is refused.
-Readers match a stored platform case-insensitively, as the posting client and
-Cloud's activity reads do, so a value stored before this rule (`Bluesky`,
-`bsky`) still reads as its platform, and sending it back unchanged is not
-refused (see **Validation** below).
+A value stored before this rule (`Bluesky`, `bsky`) is read case-insensitively
+and answered in canonical form, `bluesky`, as
+[Stored items match on read](#the-data-blob) says, so a read item's platform
+always validates. The posting client reads a platform the same way.
 `validation/content_item_contract_test.go` pins the list.
 
 **Why `approved` is a boolean only.** An older posting client reads any
@@ -73,7 +73,8 @@ key without resending the others.
 `ContentItemData`, so items stored before `data` was typed are normalized once
 by the server, the way the posting client already reads them: `promote_on` to
 an RFC 3339 instant in UTC, `approved` to a boolean (a value the posting
-client reads as true becomes `true`), `platform` lowercased, and a value that
+client reads as true becomes `true`), `platform` lowercased with `bsky` read
+as `bluesky`, and a value that
 fits no typed key moved under `extra`. After that, a write-back of a read item
 always validates, through the hosted server too.
 
