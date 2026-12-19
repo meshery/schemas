@@ -26,7 +26,7 @@ properties:
     x-oapi-codegen-extra-tags:
       json: version
   displayName:
-    $ref: ../../v1beta2/core/api.yml#/components/schemas/InputString
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/DisplayNameString
     x-order: 4
     description: Name of the component in human-readable format.
     x-oapi-codegen-extra-tags:
@@ -113,11 +113,10 @@ properties:
         kind: action
         type: operator
         subType: perf-test
-        key: ""
+        key: perf-test
         entityState:
           - instance
         status: enabled
-        metadata: null
       - schemaVersion: capability.meshery.io/v1beta1
         version: 0.7.0
         displayName: Workload Configuration
@@ -125,11 +124,10 @@ properties:
         kind: mutate
         type: configuration
         subType: config
-        key: ""
+        key: workload-configuration
         entityState:
           - declaration
         status: enabled
-        metadata: null
       - schemaVersion: capability.meshery.io/v1beta1
         version: 0.7.0
         displayName: Labels and Annotations Configuration
@@ -137,11 +135,10 @@ properties:
         kind: mutate
         type: configuration
         subType: labels-and-annotations
-        key: ""
+        key: labels-and-annotations-configuration
         entityState:
           - declaration
         status: enabled
-        metadata: null
       - schemaVersion: capability.meshery.io/v1beta1
         version: 0.7.0
         displayName: Relationships
@@ -149,12 +146,11 @@ properties:
         kind: view
         type: configuration
         subType: relationship
-        key: ""
+        key: relationships
         entityState:
           - declaration
           - instance
         status: enabled
-        metadata: null
       - schemaVersion: capability.meshery.io/v1beta1
         version: 0.7.0
         displayName: Json Schema
@@ -162,24 +158,22 @@ properties:
         kind: view
         type: configuration
         subType: definition
-        key: ""
+        key: json-schema
         entityState:
           - declaration
           - instance
         status: enabled
-        metadata: null
       - schemaVersion: capability.meshery.io/v1beta1
         version: 0.7.0
         displayName: Styling
         description: Configure the visual styles for the component
         kind: mutate
         type: style
-        subType: ""
-        key: ""
+        subType: style
+        key: styling
         entityState:
           - declaration
         status: enabled
-        metadata: null
       - schemaVersion: capability.meshery.io/v1beta1
         version: 0.7.0
         displayName: Change Shape
@@ -187,11 +181,10 @@ properties:
         kind: mutate
         type: style
         subType: shape
-        key: ""
+        key: change-shape
         entityState:
           - declaration
         status: enabled
-        metadata: null
       - schemaVersion: capability.meshery.io/v1beta1
         version: 0.7.0
         displayName: Compound Drag And Drop
@@ -199,11 +192,10 @@ properties:
         kind: interaction
         type: graph
         subType: compoundDnd
-        key: ""
+        key: compound-drag-and-drop
         entityState:
           - declaration
         status: enabled
-        metadata: null
   status:
     x-order: 10
     type: string

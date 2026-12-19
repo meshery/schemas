@@ -187,11 +187,10 @@ components:
     kind: action
     type: operator
     subType: perf-test
-    key: ''
+    key: perf-test
     entityState:
     - instance
     status: enabled
-    metadata: null
   - schemaVersion: capability.meshery.io/v1beta1
     version: 0.7.0
     displayName: Workload Configuration
@@ -199,11 +198,10 @@ components:
     kind: mutate
     type: configuration
     subType: config
-    key: ''
+    key: workload-configuration
     entityState:
     - declaration
     status: enabled
-    metadata: null
   - schemaVersion: capability.meshery.io/v1beta1
     version: 0.7.0
     displayName: Labels and Annotations Configuration
@@ -211,11 +209,10 @@ components:
     kind: mutate
     type: configuration
     subType: labels-and-annotations
-    key: ''
+    key: labels-and-annotations-configuration
     entityState:
     - declaration
     status: enabled
-    metadata: null
   - schemaVersion: capability.meshery.io/v1beta1
     version: 0.7.0
     displayName: Relationships
@@ -223,12 +220,11 @@ components:
     kind: view
     type: configuration
     subType: relationship
-    key: ''
+    key: relationships
     entityState:
     - declaration
     - instance
     status: enabled
-    metadata: null
   - schemaVersion: capability.meshery.io/v1beta1
     version: 0.7.0
     displayName: Json Schema
@@ -236,24 +232,22 @@ components:
     kind: view
     type: configuration
     subType: definition
-    key: ''
+    key: json-schema
     entityState:
     - declaration
     - instance
     status: enabled
-    metadata: null
   - schemaVersion: capability.meshery.io/v1beta1
     version: 0.7.0
     displayName: Styling
     description: Configure the visual styles for the component
     kind: mutate
     type: style
-    subType: ''
-    key: ''
+    subType: style
+    key: styling
     entityState:
     - declaration
     status: enabled
-    metadata: null
   - schemaVersion: capability.meshery.io/v1beta1
     version: 0.7.0
     displayName: Change Shape
@@ -261,11 +255,10 @@ components:
     kind: mutate
     type: style
     subType: shape
-    key: ''
+    key: change-shape
     entityState:
     - declaration
     status: enabled
-    metadata: null
   - schemaVersion: capability.meshery.io/v1beta1
     version: 0.7.0
     displayName: Compound Drag And Drop
@@ -273,11 +266,10 @@ components:
     kind: interaction
     type: graph
     subType: compoundDnd
-    key: ''
+    key: compound-drag-and-drop
     entityState:
     - declaration
     status: enabled
-    metadata: null
   status: enabled
   metadata:
     genealogy: ''
