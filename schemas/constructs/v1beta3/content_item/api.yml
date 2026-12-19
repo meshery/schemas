@@ -184,7 +184,9 @@ paths:
         the same call. An asset already filed under another item answers
         400 naming the asset: `copyMediaAsset` makes the copy this item
         needs. An asset dropped from `mediaAssetIds` on update is deleted
-        (no versions), its Drive copy moving to the Drive trash. The
+        (no versions), its Drive copy moving to the Drive trash, unless another unposted, unretracted item of the organization still names it (an `r2` asset
+        can be named by several items of one order, and none of them loses
+        it to another's edit). The
         organization's `removeMediaAfterPosting` setting applies to the
         item's assets once it is written back as posted (see
         `docs/media-asset-contract.md`).
@@ -328,7 +330,8 @@ paths:
         onto a `rowNumber` another live content item of the organization
         holds. An omitted `rowNumber` keeps the stored one.
         An omitted `mediaAssetIds` keeps the stored list and `[]`
-        clears it. Assets the sent list drops are deleted, and a drafts
+        clears it. Assets the sent list drops are deleted (unless another unposted,
+        unretracted item still names one), and a drafts
         asset it names is filed under this item and one filed under another
         item is refused with 400 naming it, exactly as on insert. A sent `data` replaces the stored blob whole; an omitted
         `data` keeps it (`updateContentItemFields` merges keys instead).
@@ -499,7 +502,8 @@ paths:
         `null` is removed (every key may be `null` except `platform`). `data.extra` is
         merged the same way one level down. A merge never touches the
         server-owned `Approved?` mirror. `mediaAssetIds` sent replaces the
-        stored list and `[]` clears it; the assets it drops are deleted, a
+        stored list and `[]` clears it; the assets it drops are deleted (unless another unposted,
+        unretracted item still names one), a
         drafts asset it names is filed under this item and one filed under
         another item is refused with 400 naming it.
         Concurrency: `expectedFingerprint` is required. A value that no
