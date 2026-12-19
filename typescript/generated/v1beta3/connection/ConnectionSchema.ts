@@ -1569,7 +1569,7 @@ const ConnectionSchema: Record<string, unknown> = {
         ],
         "operationId": "registerConnection",
         "summary": "Register a new connection",
-        "description": "Register a new connection with credentials. Meshery Cloud reserves the GitHub App connection's identity (name `GitHub App`, sub_type `git`): only its GitHub authorization flow creates that connection, so a request naming it is refused with a `409` MeshKit error that names the reserved GitHub App connection identity.\n\nEvery connection belongs to exactly one organization. The server assigns `organizationId` from the session (`X-Current-Orgid`, then the caller's selected organization) and does not accept it in the body. When the session names none, the server may use the caller's only organization (Meshery Cloud: the only live organization the caller belongs to, else the only one of those the caller owns); it must not guess between several, and answers 400 instead.\n\nDesktop registration uses this shared operation, but kind `desktop` is implemented by Cloud: a server that does not support it rejects a `desktop` body with `400`. The heartbeat and deregistration routes are Cloud-only. A client desktop app install registers itself on every connect to Cloud, sign-in included, with kind `desktop`, type `platform`, sub_type `management`, status `connected`, and `metadata` matching `DesktopConnectionMetadata`. Servers implementing this contract must take the organization from the `X-Current-Orgid` header, refuse a `desktop` registration without it with `400`, and refuse a caller who is not a live member of that organization with `403`. They must deduplicate on (organization, owner, `metadata.installationId`): registering the same install again updates that connection and returns `200`, while a new connection returns `201`. A repeat registration carries the stored `metadata.platformSessions`, `metadata.platformSessionsReportedAt`, `metadata.chromeProfileMappings` and `metadata.chromeProfileMappingsReportedAt` forward from the stored row: it can neither set nor erase them. A `desktop` body whose metadata lacks `installationId` is refused with `400`. Installs on one computer share `metadata.computerId`, so a server can group them by computer. The kind names the connection type, never the product that runs on the machine.\n\nA `desktop` registration whose `metadata.clientName` and `metadata.appVersion` fall below the server's minimum version for that client is refused with `426` and a `ClientUpgradeRequiredError` body; the connection, when it exists, is set to `maintenance`. Servers must link the API token that authenticated the registration to the connection (`metadata.tokenId`, server-written) and revoke that token when the connection is deregistered or deleted. When a later registration of the same connection authenticates with a different token, the server revokes the token previously linked to it. One sign-in can back one install's connections in several organizations, so a token is revoked only once no live connection of the same owner still links it: removing or superseding one organization's connection must not sign the install out of another. Registrations beyond the organization's device limit are accepted; the organization is flagged through the capabilities document's `session.deviceUsage` instead.\n",
+        "description": "Register a new connection with credentials. Meshery Cloud reserves the GitHub App connection's identity (name `GitHub App`, sub_type `git`): only its GitHub authorization flow creates that connection, so a request naming it is refused with a `409` MeshKit error that names the reserved GitHub App connection identity.\n\nA `linkedin` connection of sub-type `oauth` is created only by `handleLinkedInCallback`, which stores its credential from LinkedIn: a registration naming that kind and sub-type is refused with a `409` MeshKit error. Registering a `linkedin` connection of any other sub-type is unchanged.\n\nEvery connection belongs to exactly one organization. The server assigns `organizationId` from the session (`X-Current-Orgid`, then the caller's selected organization) and does not accept it in the body. When the session names none, the server may use the caller's only organization (Meshery Cloud: the only live organization the caller belongs to, else the only one of those the caller owns); it must not guess between several, and answers 400 instead.\n\nDesktop registration uses this shared operation, but kind `desktop` is implemented by Cloud: a server that does not support it rejects a `desktop` body with `400`. The heartbeat and deregistration routes are Cloud-only. A client desktop app install registers itself on every connect to Cloud, sign-in included, with kind `desktop`, type `platform`, sub_type `management`, status `connected`, and `metadata` matching `DesktopConnectionMetadata`. Servers implementing this contract must take the organization from the `X-Current-Orgid` header, refuse a `desktop` registration without it with `400`, and refuse a caller who is not a live member of that organization with `403`. They must deduplicate on (organization, owner, `metadata.installationId`): registering the same install again updates that connection and returns `200`, while a new connection returns `201`. A repeat registration carries the stored `metadata.platformSessions`, `metadata.platformSessionsReportedAt`, `metadata.chromeProfileMappings` and `metadata.chromeProfileMappingsReportedAt` forward from the stored row: it can neither set nor erase them. A `desktop` body whose metadata lacks `installationId` is refused with `400`. Installs on one computer share `metadata.computerId`, so a server can group them by computer. The kind names the connection type, never the product that runs on the machine.\n\nA `desktop` registration whose `metadata.clientName` and `metadata.appVersion` fall below the server's minimum version for that client is refused with `426` and a `ClientUpgradeRequiredError` body; the connection, when it exists, is set to `maintenance`. Servers must link the API token that authenticated the registration to the connection (`metadata.tokenId`, server-written) and revoke that token when the connection is deregistered or deleted. When a later registration of the same connection authenticates with a different token, the server revokes the token previously linked to it. One sign-in can back one install's connections in several organizations, so a token is revoked only once no live connection of the same owner still links it: removing or superseding one organization's connection must not sign the install out of another. Registrations beyond the organization's device limit are accepted; the organization is flagged through the capabilities document's `session.deviceUsage` instead.\n",
         "parameters": [
           {
             "name": "X-Current-Orgid",
@@ -6258,7 +6258,7 @@ const ConnectionSchema: Record<string, unknown> = {
         ],
         "operationId": "updateConnection",
         "summary": "Update a connection",
-        "description": "Update an existing connection. Meshery Cloud refuses, with a `409` MeshKit error naming the reserved identity, an edit that would give a connection the GitHub App connection's identity (name `GitHub App`, sub_type `git`). On the GitHub App connection itself, the server-written metadata keys `installations`, `installationId` and `installationsVerifiedAt` are carried forward from the stored row: a client edit can neither set nor erase them (other metadata keys are written as sent). Their shape is `GithubConnectionMetadata` in the v1beta3 `github` construct. On a `desktop` connection the server-written metadata keys `tokenId`, `lastSeenAt`, `platformSessions`, `platformSessionsReportedAt`, `chromeProfileMappings` and `chromeProfileMappingsReportedAt` are likewise carried forward from the stored row: an edit can neither set nor erase them, so a report can only be written through `reportDesktopPlatformSessions` or `reportDesktopChromeProfileMappings`. `organizationId` is not in the body. The server keeps the organization assigned at registration.\n",
+        "description": "Update an existing connection. Meshery Cloud refuses, with a `409` MeshKit error naming the reserved identity, an edit that would give a connection the GitHub App connection's identity (name `GitHub App`, sub_type `git`). On the GitHub App connection itself, the server-written metadata keys `installations`, `installationId` and `installationsVerifiedAt` are carried forward from the stored row: a client edit can neither set nor erase them (other metadata keys are written as sent). Their shape is `GithubConnectionMetadata` in the v1beta3 `github` construct. On a `desktop` connection the server-written metadata keys `tokenId`, `lastSeenAt`, `platformSessions`, `platformSessionsReportedAt`, `chromeProfileMappings` and `chromeProfileMappingsReportedAt` are likewise carried forward from the stored row: an edit can neither set nor erase them, so a report can only be written through `reportDesktopPlatformSessions` or `reportDesktopChromeProfileMappings`. On a `linkedin` connection of sub-type `oauth`, the server-written metadata keys `userId`, `memberName`, `expiresAt` and `scopes` (`LinkedInConnectionMetadata`) are likewise carried forward: an edit can neither set nor erase them. `organizationId` is not in the body. The server keeps the organization assigned at registration.\n",
         "parameters": [
           {
             "name": "connectionId",
@@ -17339,6 +17339,1901 @@ const ConnectionSchema: Record<string, unknown> = {
           }
         }
       }
+    },
+    "/api/integrations/linkedin/authorize": {
+      "get": {
+        "x-internal": [
+          "cloud"
+        ],
+        "tags": [
+          "linkedin"
+        ],
+        "summary": "Start a LinkedIn connection (browser navigation)",
+        "operationId": "startLinkedInAuthorization",
+        "description": "Browser navigation, not a data call. Issues a single-use state bound to the signed-in user, the acting organization and the request host, then redirects to LinkedIn's authorization page. The UI never links to LinkedIn directly. Meshery Cloud holds the LinkedIn application's client secret and exchanges the code itself: LinkedIn offers no PKCE or refresh token to this application, so the client gets neither.\n\nThe server always requests `openid`, `profile` and `w_member_social` (Share on LinkedIn). The `redirect_uri` sent to LinkedIn is the request host plus `/api/integrations/linkedin/callback` when that host is a served Cloud host; otherwise it is the configured fallback redirect URL. The later code exchange uses the same URI. Failures redirect to the return path with `kind=linkedin&linkedinError=<reason>`, as the callback does.\n\n`returnTo` names the page the browser comes back to. The server seals it in the state, so the callback cannot be steered elsewhere.\n\nAn unauthenticated caller is refused with `401`. A guest (anonymous) session is refused with a MeshKit `403`.\n",
+        "parameters": [
+          {
+            "name": "returnTo",
+            "in": "query",
+            "required": false,
+            "description": "Same-site path, with any query of its own, that the browser returns to with the outcome. When it is absent, or the server refuses it as unsafe (for example another site, a sign-in page or a static image), the browser returns to `/spaces/integrations`.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Redirect to LinkedIn's authorization page, or to the return path with a `linkedinError` reason when the trip cannot be started.\n",
+            "headers": {
+              "Location": {
+                "required": true,
+                "description": "On success, LinkedIn's authorization URL (`https://www.linkedin.com/oauth/v2/authorization`) whose query includes `response_type=code`, `client_id`, `redirect_uri` (as described), `state` and `scope` (`openid profile w_member_social`). On failure, the return path, with the LinkedInCallbackLanding keys added to its query.\n",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Expired or missing session, or insufficient privilege",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/integrations/linkedin/callback": {
+      "get": {
+        "x-internal": [
+          "cloud"
+        ],
+        "tags": [
+          "linkedin"
+        ],
+        "summary": "LinkedIn's authorization callback (browser navigation)",
+        "operationId": "handleLinkedInCallback",
+        "description": "Browser navigation, not a data call. LinkedIn returns the browser here with the `state` issued by `startLinkedInAuthorization` and either a one-time `code` or LinkedIn's `error` query parameter (`error` keeps LinkedIn's name). Nothing is stored until that state is redeemed for this user, organization and host. A missing, expired, reused or foreign `state`, a `state` issued to another user or organization, or a `state` issued for another host, is refused (`linkedinError=authorization-stale`). The state is consumed on the first redemption attempt, including when the session belongs to a different user, so a later retry with the original user also answers `authorization-stale` and the flow must be started again.\n\nThe server then exchanges the code, using the same `redirect_uri` rule as `startLinkedInAuthorization`, reads the member's id and name from LinkedIn, and stores a `LinkedInCredential` on a `linkedin` connection of sub-type `oauth`: the caller's existing one for that LinkedIn member in the organization, else a new one. It never touches a `linkedin` connection of any other sub-type, such as the one that holds a browser session, and never replaces its credential. Always answers a `302` to the return path, adding `kind=linkedin` and then `connectionId=<connectionId>&linkedinConnected=1` on success, else `linkedinError=<reason>`, `reason` one of `authorization-failed`, `authorization-stale`, `authorization-unavailable`, `account-identity`, `connection-failed`, `organization-unresolved`, `posting-access-not-granted`. LinkedIn's `error` (a declined authorization included) or a missing `code` is reported as `authorization-failed` after a valid state is redeemed. `posting-access-not-granted` means LinkedIn did not grant `w_member_social`; nothing is stored then.\n\nThe return path is the one `startLinkedInAuthorization` sealed in the state, else `/spaces/integrations`. A callback that cannot redeem its state, or cannot name an organization, has no sealed path and returns to `/spaces/integrations`.\n\nAn unauthenticated caller is refused with `401`. A guest (anonymous) session is refused with a MeshKit `403`.\n",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": true,
+            "description": "The single-use state `startLinkedInAuthorization` issued.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "description": "LinkedIn's one-time authorization code. Absent when `error` is set.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "required": false,
+            "description": "LinkedIn's error query parameter (LinkedIn's parameter name) when authorization is not granted, for example `user_cancelled_authorize`. After a valid state is redeemed this is reported as `linkedinError=authorization-failed`.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Redirect to the return path with the LinkedInCallbackLanding keys added to its query.\n",
+            "headers": {
+              "Location": {
+                "required": true,
+                "description": "The return path with `kind=linkedin&connectionId=<connectionId>&linkedinConnected=1` on success, or `kind=linkedin&linkedinError=<reason>` on failure.\n",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Expired or missing session, or insufficient privilege",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/integrations/linkedin/{connectionId}/disconnect": {
+      "post": {
+        "x-internal": [
+          "cloud"
+        ],
+        "tags": [
+          "linkedin"
+        ],
+        "summary": "Disconnect a LinkedIn connection",
+        "operationId": "disconnectLinkedIn",
+        "description": "Ends the caller's own `linkedin` connection of sub-type `oauth`: the server asks LinkedIn to revoke the access token, deletes the stored `LinkedInCredential` and sets the connection's status to `disconnected`. The connection and its links to profiles stay, so connecting again restores them. Removing the stored token does not wait on LinkedIn: when LinkedIn cannot be reached or refuses the revocation the credential is deleted anyway and the call still answers `200`. Disconnecting a connection that is already `disconnected` answers `200` and changes nothing.\n\nThe call reads no other connection: a `connectionId` that is not the caller's own `linkedin` connection of sub-type `oauth`, including a `linkedin` connection that holds a browser session, answers `404`. An unauthenticated caller is refused with `401`. A guest (anonymous) session is refused with a MeshKit `403`.\n",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "description": "Connection ID",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The connection after it was disconnected.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$id": "https://schemas.meshery.io/connection.yaml",
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "description": "Meshery Connections are managed and unmanaged resources that either through discovery or manual entry are tracked by Meshery. Learn more at https://docs.meshery.io/concepts/logical/connections",
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "schemaVersion",
+                    "name",
+                    "type",
+                    "subType",
+                    "kind",
+                    "status",
+                    "organizationId"
+                  ],
+                  "properties": {
+                    "id": {
+                      "description": "Connection ID",
+                      "x-order": 1,
+                      "x-go-name": "ID",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "id"
+                      },
+                      "type": "string",
+                      "format": "uuid",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      }
+                    },
+                    "name": {
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "name"
+                      },
+                      "x-order": 2,
+                      "type": "string",
+                      "description": "Connection Name",
+                      "minLength": 1,
+                      "maxLength": 255
+                    },
+                    "description": {
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "description",
+                        "json": "description,omitempty"
+                      },
+                      "x-order": 3,
+                      "type": "string",
+                      "description": "Human-readable description of the connection and its purpose.",
+                      "maxLength": 1000
+                    },
+                    "url": {
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "url",
+                        "json": "url,omitempty"
+                      },
+                      "x-order": 4,
+                      "type": "string",
+                      "format": "uri",
+                      "description": "URL of the remote resource this connection points to (e.g. the Helm repository URL, the Kubernetes API server endpoint, the Grafana instance URL).",
+                      "maxLength": 2048
+                    },
+                    "credentialId": {
+                      "x-go-name": "CredentialID",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "credential_id",
+                        "json": "credentialId"
+                      },
+                      "x-order": 5,
+                      "description": "Associated Credential ID",
+                      "type": "string",
+                      "format": "uuid",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      }
+                    },
+                    "type": {
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "type",
+                        "gorm": "column:type",
+                        "json": "type",
+                        "yaml": "type"
+                      },
+                      "x-go-name": "ConnectionType",
+                      "x-order": 6,
+                      "type": "string",
+                      "description": "Connection Type (platform, telemetry, collaboration)",
+                      "maxLength": 255
+                    },
+                    "subType": {
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "sub_type",
+                        "json": "subType"
+                      },
+                      "x-order": 7,
+                      "type": "string",
+                      "description": "Connection Subtype (cloud, identity, metrics, chat, git, orchestration)",
+                      "maxLength": 255
+                    },
+                    "kind": {
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "kind"
+                      },
+                      "x-order": 8,
+                      "type": "string",
+                      "description": "Connection Kind (meshery, kubernetes, prometheus, grafana, gke, aws, azure, slack, github, desktop)",
+                      "maxLength": 255
+                    },
+                    "modelReference": {
+                      "x-go-type": "modelv1beta1.ModelReference",
+                      "x-go-type-import": {
+                        "path": "github.com/meshery/schemas/models/v1beta1/model",
+                        "name": "modelv1beta1"
+                      },
+                      "x-order": 8,
+                      "description": "Reference to the specific registered model to which the component belongs and from which model version, category, and other properties may be referenced. Learn more at https://docs.meshery.io/concepts/models",
+                      "x-oapi-codegen-extra-tags": {
+                        "gorm": "model_reference",
+                        "db": "model_reference",
+                        "json": "modelReference",
+                        "yaml": "modelReference"
+                      },
+                      "x-generate-db-helpers": true,
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "name",
+                        "version",
+                        "displayName",
+                        "model",
+                        "registrant"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          }
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "The unique name for the model within the scope of a registrant.",
+                          "pattern": "^[a-z0-9-]+$",
+                          "examples": [
+                            "cert-manager"
+                          ]
+                        },
+                        "version": {
+                          "description": "Version of the model definition.",
+                          "type": "string",
+                          "minLength": 5,
+                          "maxLength": 100,
+                          "pattern": "^[a-z0-9]+.[0-9]+.[0-9]+(-[0-9A-Za-z-]+(.[0-9A-Za-z-]+)*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$"
+                        },
+                        "displayName": {
+                          "type": "string",
+                          "description": "Human-readable name for the model.",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "pattern": "^[a-zA-Z0-9 ]+$",
+                          "examples": [
+                            "Cert Manager"
+                          ]
+                        },
+                        "model": {
+                          "type": "object",
+                          "description": "Registrant-defined data associated with the model. Properties pertain to the software being managed (e.g. Kubernetes v1.31).",
+                          "required": [
+                            "version"
+                          ],
+                          "properties": {
+                            "version": {
+                              "description": "Version of the model as defined by the registrant.",
+                              "x-oapi-codegen-extra-tags": {
+                                "json": "version"
+                              },
+                              "x-order": 1,
+                              "type": "string",
+                              "minLength": 5,
+                              "maxLength": 100,
+                              "pattern": "^[a-z0-9]+.[0-9]+.[0-9]+(-[0-9A-Za-z-]+(.[0-9A-Za-z-]+)*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$"
+                            }
+                          }
+                        },
+                        "registrant": {
+                          "x-go-type": "RegistrantReference",
+                          "x-oapi-codegen-extra-tags": {
+                            "json": "registrant"
+                          },
+                          "type": "object",
+                          "required": [
+                            "kind"
+                          ],
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "description": "Kind of the registrant.",
+                              "maxLength": 255
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "metadata": {
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "metadata"
+                      },
+                      "x-order": 9,
+                      "x-go-type": "core.Map",
+                      "x-go-type-import": {
+                        "path": "github.com/meshery/schemas/models/core"
+                      },
+                      "x-go-type-skip-optional-pointer": true,
+                      "type": "object",
+                      "description": "Additional connection metadata"
+                    },
+                    "credentialSchema": {
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "credential_schema"
+                      },
+                      "x-order": 9,
+                      "x-go-type": "core.Map",
+                      "x-go-type-import": {
+                        "path": "github.com/meshery/schemas/models/core"
+                      },
+                      "x-go-type-skip-optional-pointer": true,
+                      "type": "object",
+                      "description": "Schema for the credential Associated with the connection"
+                    },
+                    "connectionSchema": {
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "connection_schema"
+                      },
+                      "x-order": 9,
+                      "x-go-type": "core.Map",
+                      "x-go-type-import": {
+                        "path": "github.com/meshery/schemas/models/core"
+                      },
+                      "x-go-type-skip-optional-pointer": true,
+                      "type": "object",
+                      "description": "Schema for the connection"
+                    },
+                    "styles": {
+                      "x-oapi-codegen-extra-tags": {
+                        "gorm": "type:bytes;serializer:json",
+                        "db": "-",
+                        "yaml": "styles",
+                        "json": "styles"
+                      },
+                      "x-go-type": "core.ComponentStyles",
+                      "x-go-type-import": {
+                        "path": "github.com/meshery/schemas/models/core",
+                        "name": "core"
+                      },
+                      "x-order": 17,
+                      "description": "Visualization styles for the connection, including svgColor and svgWhite used for UI representation.",
+                      "type": "object",
+                      "required": [
+                        "shape",
+                        "primaryColor",
+                        "svgColor",
+                        "svgWhite",
+                        "svgComplete"
+                      ],
+                      "allOf": [
+                        {
+                          "type": "object",
+                          "description": "Common styles for all entities",
+                          "additionalProperties": true,
+                          "required": [
+                            "primaryColor",
+                            "svgColor",
+                            "svgWhite",
+                            "svgComplete"
+                          ],
+                          "properties": {
+                            "primaryColor": {
+                              "type": "string",
+                              "description": "Primary color of the component used for UI representation.",
+                              "maxLength": 500
+                            },
+                            "secondaryColor": {
+                              "type": "string",
+                              "description": "Secondary color of the entity used for UI representation.",
+                              "maxLength": 500
+                            },
+                            "svgWhite": {
+                              "type": "string",
+                              "description": "White SVG of the entity used for UI representation on dark background.",
+                              "maxLength": 500
+                            },
+                            "svgColor": {
+                              "type": "string",
+                              "description": "Colored SVG of the entity used for UI representation on light background.",
+                              "maxLength": 500
+                            },
+                            "svgComplete": {
+                              "type": "string",
+                              "description": "Complete SVG of the entity used for UI representation, often inclusive of background.",
+                              "maxLength": 500
+                            },
+                            "color": {
+                              "type": "string",
+                              "description": "The color of the element's label. Colours may be specified by name (e.g. red), hex (e.g.",
+                              "maxLength": 500
+                            },
+                            "textOpacity": {
+                              "type": "number",
+                              "description": "The opacity of the label text, including its outline.",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "fontFamily": {
+                              "type": "string",
+                              "description": "A comma-separated list of font names to use on the label text.",
+                              "maxLength": 500
+                            },
+                            "fontSize": {
+                              "type": "string",
+                              "description": "The size of the label text.",
+                              "maxLength": 500
+                            },
+                            "fontStyle": {
+                              "type": "string",
+                              "description": "A CSS font style to be applied to the label text.",
+                              "maxLength": 500
+                            },
+                            "fontWeight": {
+                              "type": "string",
+                              "description": "A CSS font weight to be applied to the label text.",
+                              "maxLength": 500
+                            },
+                            "textTransform": {
+                              "type": "string",
+                              "description": "A transformation to apply to the label text",
+                              "enum": [
+                                "none",
+                                "uppercase",
+                                "lowercase"
+                              ]
+                            },
+                            "opacity": {
+                              "type": "number",
+                              "description": "The opacity of the element, ranging from 0 to 1. Note that the opacity of a compound node parent affects the effective opacity of its children.",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "zIndex": {
+                              "type": "integer",
+                              "description": "An integer value that affects the relative draw order of elements. In general, an element with a higher z-index will be drawn on top of an element with a lower z-index. Note that edges are under nodes despite z-index.",
+                              "minimum": 0
+                            },
+                            "label": {
+                              "type": "string",
+                              "description": "The text to display for an element's label. Can give a path, e.g. data(id) will label with the elements id",
+                              "maxLength": 500
+                            },
+                            "animation": {
+                              "type": "object",
+                              "description": "The animation to apply to the element. example ripple,bounce,etc"
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "shape": {
+                              "type": "string",
+                              "description": "The shape of the node's body. Note that each shape fits within the specified width and height, and so you may have to adjust width and height if you desire an equilateral shape (i.e. width !== height for several equilateral shapes)",
+                              "enum": [
+                                "ellipse",
+                                "triangle",
+                                "round-triangle",
+                                "rectangle",
+                                "round-rectangle",
+                                "bottom-round-rectangle",
+                                "cut-rectangle",
+                                "barrel",
+                                "rhomboid",
+                                "diamond",
+                                "round-diamond",
+                                "pentagon",
+                                "round-pentagon",
+                                "hexagon",
+                                "round-hexagon",
+                                "concave-hexagon",
+                                "heptagon",
+                                "round-heptagon",
+                                "octagon",
+                                "round-octagon",
+                                "star",
+                                "tag",
+                                "round-tag",
+                                "vee",
+                                "polygon"
+                              ]
+                            },
+                            "position": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "x",
+                                "y"
+                              ],
+                              "description": "The position of the node. If the position is set, the node is drawn at that position in the given dimensions. If the position is not set, the node is drawn at a random position.",
+                              "properties": {
+                                "x": {
+                                  "type": "number",
+                                  "description": "The x-coordinate of the node.",
+                                  "minimum": -1000000,
+                                  "maximum": 1000000,
+                                  "x-go-type": "float64"
+                                },
+                                "y": {
+                                  "type": "number",
+                                  "description": "The y-coordinate of the node.",
+                                  "minimum": -1000000,
+                                  "maximum": 1000000,
+                                  "x-go-type": "float64"
+                                }
+                              }
+                            },
+                            "bodyText": {
+                              "type": "string",
+                              "description": "The text to display for an element's body. Can give a path, e.g. data(id) will label with the elements id",
+                              "maxLength": 500
+                            },
+                            "bodyTextWrap": {
+                              "type": "string",
+                              "description": "How to wrap the text in the node. Can be 'none', 'wrap', or 'ellipsis'.",
+                              "enum": [
+                                "none",
+                                "wrap",
+                                "ellipsis"
+                              ]
+                            },
+                            "bodyTextMaxWidth": {
+                              "type": "string",
+                              "description": "The maximum width for wrapping text in the node.",
+                              "maxLength": 50
+                            },
+                            "bodyTextOpacity": {
+                              "type": "number",
+                              "description": "The opacity of the node's body text, including its outline.",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "bodyTextBackgroundColor": {
+                              "type": "string",
+                              "description": "The colour of the node's body text background. Colours may be specified by name (e.g. red), hex (e.g.",
+                              "maxLength": 100
+                            },
+                            "bodyTextFontSize": {
+                              "type": "number",
+                              "description": "The size of the node's body text.",
+                              "minimum": 0
+                            },
+                            "bodyTextColor": {
+                              "type": "string",
+                              "description": "The colour of the node's body text. Colours may be specified by name (e.g. red), hex (e.g.",
+                              "maxLength": 100
+                            },
+                            "bodyTextFontWeight": {
+                              "type": "string",
+                              "description": "A CSS font weight to be applied to the node's body text.",
+                              "maxLength": 50
+                            },
+                            "bodyTextHorizontalAlign": {
+                              "type": "string",
+                              "description": "A CSS horizontal alignment to be applied to the node's body text.",
+                              "maxLength": 50
+                            },
+                            "bodyTextDecoration": {
+                              "type": "string",
+                              "description": "A CSS text decoration to be applied to the node's body text.",
+                              "maxLength": 100
+                            },
+                            "bodyTextVerticalAlign": {
+                              "type": "string",
+                              "description": "A CSS vertical alignment to be applied to the node's body text.",
+                              "maxLength": 50
+                            },
+                            "width": {
+                              "type": "number",
+                              "description": "The width of the node's body or the width of an edge's line.",
+                              "minimum": 0
+                            },
+                            "height": {
+                              "type": "number",
+                              "description": "The height of the node's body",
+                              "minimum": 0
+                            },
+                            "backgroundImage": {
+                              "type": "string",
+                              "format": "uri",
+                              "description": "The URL that points to the image to show in the node.",
+                              "maxLength": 2048
+                            },
+                            "backgroundColor": {
+                              "type": "string",
+                              "description": "The colour of the node's body. Colours may be specified by name (e.g. red), hex (e.g.",
+                              "maxLength": 100
+                            },
+                            "backgroundBlacken": {
+                              "type": "number",
+                              "description": "Blackens the node's body for values from 0 to 1; whitens the node's body for values from 0 to -1.",
+                              "maximum": 1,
+                              "minimum": -1
+                            },
+                            "backgroundOpacity": {
+                              "type": "number",
+                              "description": "The opacity level of the node's background colour",
+                              "maximum": 1,
+                              "minimum": 0
+                            },
+                            "backgroundPositionX": {
+                              "type": "string",
+                              "description": "The x position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px)",
+                              "maxLength": 50
+                            },
+                            "backgroundPositionY": {
+                              "type": "string",
+                              "description": "The y position of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px)",
+                              "maxLength": 50
+                            },
+                            "backgroundOffsetX": {
+                              "type": "string",
+                              "description": "The x offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px)",
+                              "maxLength": 50
+                            },
+                            "backgroundOffsetY": {
+                              "type": "string",
+                              "description": "The y offset of the background image, measured in percent (e.g. 50%) or pixels (e.g. 10px)",
+                              "maxLength": 50
+                            },
+                            "backgroundFit": {
+                              "type": "string",
+                              "description": "How the background image is fit to the node. Can be 'none', 'contain', or 'cover'.",
+                              "enum": [
+                                "none",
+                                "contain",
+                                "cover"
+                              ]
+                            },
+                            "backgroundClip": {
+                              "type": "string",
+                              "description": "How the background image is clipped to the node. Can be 'none', 'node', or 'node-border'.",
+                              "enum": [
+                                "none",
+                                "node",
+                                "node-border"
+                              ]
+                            },
+                            "backgroundWidthRelativeTo": {
+                              "type": "string",
+                              "description": "How the background image's width is determined. Can be 'none', 'inner', or 'outer'.",
+                              "enum": [
+                                "none",
+                                "inner",
+                                "outer"
+                              ]
+                            },
+                            "backgroundHeightRelativeTo": {
+                              "type": "string",
+                              "description": "How the background image's height is determined. Can be 'none', 'inner', or 'outer'.",
+                              "enum": [
+                                "none",
+                                "inner",
+                                "outer"
+                              ]
+                            },
+                            "borderWidth": {
+                              "type": "number",
+                              "description": "The size of the node's border.",
+                              "minimum": 0
+                            },
+                            "borderStyle": {
+                              "type": "string",
+                              "description": "The style of the node's border",
+                              "enum": [
+                                "solid",
+                                "dotted",
+                                "dashed",
+                                "double"
+                              ]
+                            },
+                            "borderColor": {
+                              "type": "string",
+                              "description": "The colour of the node's border. Colours may be specified by name (e.g. red), hex (e.g.",
+                              "maxLength": 100
+                            },
+                            "borderOpacity": {
+                              "type": "number",
+                              "description": "The opacity of the node's border",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "padding": {
+                              "type": "number",
+                              "description": "The amount of padding around all sides of the node.",
+                              "minimum": 0
+                            },
+                            "textHalign": {
+                              "type": "string",
+                              "description": "The horizontal alignment of a node's label",
+                              "enum": [
+                                "left",
+                                "center",
+                                "right"
+                              ]
+                            },
+                            "textValign": {
+                              "type": "string",
+                              "description": "The vertical alignment of a node's label",
+                              "enum": [
+                                "top",
+                                "center",
+                                "bottom"
+                              ]
+                            },
+                            "ghost": {
+                              "type": "string",
+                              "description": "Whether to use the ghost effect, a semitransparent duplicate of the element drawn at an offset.",
+                              "default": "no",
+                              "enum": [
+                                "yes",
+                                "no"
+                              ]
+                            },
+                            "activeBgColor": {
+                              "type": "string",
+                              "description": "The colour of the indicator shown when the background is grabbed by the user. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g.",
+                              "maxLength": 100
+                            },
+                            "activeBgOpacity": {
+                              "type": "string",
+                              "description": "The opacity of the active background indicator. Selector needs to be *core*.",
+                              "maxLength": 50
+                            },
+                            "activeBgSize": {
+                              "type": "string",
+                              "description": "The opacity of the active background indicator. Selector needs to be *core*.",
+                              "maxLength": 50
+                            },
+                            "selectionBoxColor": {
+                              "type": "string",
+                              "description": "The background colour of the selection box used for drag selection. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g.",
+                              "maxLength": 100
+                            },
+                            "selectionBoxBorderWidth": {
+                              "type": "number",
+                              "description": "The size of the border on the selection box. Selector needs to be *core*",
+                              "minimum": 0
+                            },
+                            "selectionBoxOpacity": {
+                              "type": "number",
+                              "description": "The opacity of the selection box. Selector needs to be *core*",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "outsideTextureBgColor": {
+                              "type": "string",
+                              "description": "The colour of the area outside the viewport texture when initOptions.textureOnViewport === true. Selector needs to be *core*. Colours may be specified by name (e.g. red), hex (e.g.",
+                              "maxLength": 100
+                            },
+                            "outsideTextureBgOpacity": {
+                              "type": "number",
+                              "description": "The opacity of the area outside the viewport texture. Selector needs to be *core*",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "shapePolygonPoints": {
+                              "type": "string",
+                              "description": "An array (or a space-separated string) of numbers ranging on [-1, 1], representing alternating x and y values (i.e. x1 y1 x2 y2, x3 y3 ...). This represents the points in the polygon for the node's shape. The bounding box of the node is given by (-1, -1), (1, -1), (1, 1), (-1, 1). The node's position is the origin (0, 0 )",
+                              "maxLength": 2000
+                            },
+                            "menuBackgroundColor": {
+                              "type": "string",
+                              "description": "The colour of the background of the component menu. Colours may be specified by name (e.g. red), hex (e.g.",
+                              "maxLength": 100
+                            },
+                            "menuBackgroundOpacity": {
+                              "type": "number",
+                              "description": "The opacity of the background of the component menu.",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "menuForgroundColor": {
+                              "type": "string",
+                              "description": "The colour of the text or icons in the component menu. Colours may be specified by name (e.g. red), hex (e.g.",
+                              "maxLength": 100
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "status": {
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "status"
+                      },
+                      "x-order": 10,
+                      "description": "Connection Status",
+                      "type": "string",
+                      "enum": [
+                        "discovered",
+                        "registered",
+                        "connected",
+                        "ignored",
+                        "maintenance",
+                        "disconnected",
+                        "deleted",
+                        "not found"
+                      ]
+                    },
+                    "transitionMap": {
+                      "type": "object",
+                      "description": "Map describing the connection state machine. Each key is a current connection status and its value is the list of states the connection may transition to from that status, along with a description of each transition.",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "description": "A single permissible state transition for a connection, describing the next reachable state and the meaning of that transition.",
+                          "required": [
+                            "nextState"
+                          ],
+                          "properties": {
+                            "nextState": {
+                              "type": "string",
+                              "description": "Connection Status Value",
+                              "x-go-name": "ConnectionStatusValue",
+                              "enum": [
+                                "discovered",
+                                "registered",
+                                "connected",
+                                "ignored",
+                                "maintenance",
+                                "disconnected",
+                                "deleted",
+                                "not found"
+                              ],
+                              "x-order": 1
+                            },
+                            "description": {
+                              "type": "string",
+                              "description": "Human-readable explanation of when or why this transition occurs.",
+                              "maxLength": 1000,
+                              "x-oapi-codegen-extra-tags": {
+                                "json": "description,omitempty"
+                              },
+                              "x-order": 2
+                            }
+                          }
+                        }
+                      },
+                      "x-go-type-skip-optional-pointer": true,
+                      "x-oapi-codegen-extra-tags": {
+                        "gorm": "type:bytes;serializer:json",
+                        "db": "-",
+                        "json": "transitionMap,omitempty"
+                      },
+                      "x-order": 18
+                    },
+                    "owner": {
+                      "x-go-name": "Owner",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "owner",
+                        "json": "owner"
+                      },
+                      "x-order": 11,
+                      "description": "User ID who owns this connection",
+                      "type": "string",
+                      "format": "uuid",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      }
+                    },
+                    "createdAt": {
+                      "description": "Timestamp when the connection was created.",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "created_at",
+                        "json": "createdAt"
+                      },
+                      "x-order": 12,
+                      "type": "string",
+                      "format": "date-time",
+                      "x-go-type-skip-optional-pointer": true
+                    },
+                    "updatedAt": {
+                      "description": "Timestamp when the connection was last updated.",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "updated_at",
+                        "json": "updatedAt"
+                      },
+                      "x-order": 13,
+                      "type": "string",
+                      "format": "date-time",
+                      "x-go-type-skip-optional-pointer": true
+                    },
+                    "deletedAt": {
+                      "description": "Timestamp when the connection was soft-deleted, if applicable.",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "deleted_at",
+                        "json": "deletedAt"
+                      },
+                      "x-order": 14,
+                      "x-go-type": "meshcore.NullTime",
+                      "x-go-type-import": {
+                        "name": "meshcore",
+                        "path": "github.com/meshery/schemas/models/core"
+                      },
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true,
+                      "x-go-type-skip-optional-pointer": true
+                    },
+                    "organizationId": {
+                      "description": "The organization the connection belongs to. The server sets it from the session organization (`X-Current-Orgid`, or the caller's selected organization when that header is absent) when the connection is registered, and keeps it on later updates. Never accepted from clients on connection write payloads. Not marked readOnly: `RegistrantData` inlines this entity into registry registration requests, and readOnly there drops the connection field from the generated RTK client. A value sent on that inlined connection is ignored. With the owner and `metadata.installationId`, it is the deduplication key for `desktop` connections.\n",
+                      "x-go-name": "OrganizationID",
+                      "x-go-type-skip-optional-pointer": true,
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "organization_id",
+                        "json": "organizationId"
+                      },
+                      "x-order": 19,
+                      "type": "string",
+                      "format": "uuid",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      }
+                    },
+                    "environments": {
+                      "type": "array",
+                      "description": "Associated environments for this connection",
+                      "items": {
+                        "x-go-type": "*environmentv1beta3.Environment",
+                        "x-go-type-import": {
+                          "path": "github.com/meshery/schemas/models/v1beta3/environment",
+                          "name": "environmentv1beta3"
+                        },
+                        "$id": "https://schemas.meshery.io/environment.yaml",
+                        "$schema": "http://json-schema.org/draft-07/schema#",
+                        "title": "Environment",
+                        "description": "Environments allow you to logically group related Connections and their associated Credentials. Learn more at https://docs.meshery.io/concepts/logical/environments",
+                        "additionalProperties": false,
+                        "type": "object",
+                        "example": {
+                          "id": "00000000-0000-0000-0000-000000000000",
+                          "schemaVersion": "environments.meshery.io/v1beta3",
+                          "name": "Production Environment",
+                          "description": "Connections and credentials for the production cluster.",
+                          "purpose": "user",
+                          "organizationId": "00000000-0000-0000-0000-000000000000",
+                          "owner": "00000000-0000-0000-0000-000000000000",
+                          "createdAt": "0001-01-01T00:00:00Z",
+                          "metadata": {},
+                          "updatedAt": "0001-01-01T00:00:00Z",
+                          "deletedAt": null
+                        },
+                        "required": [
+                          "id",
+                          "schemaVersion",
+                          "name",
+                          "description",
+                          "organizationId"
+                        ],
+                        "properties": {
+                          "id": {
+                            "description": "ID",
+                            "x-order": 1,
+                            "x-go-name": "ID",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "id",
+                              "json": "id"
+                            },
+                            "type": "string",
+                            "format": "uuid",
+                            "x-go-type": "uuid.UUID",
+                            "x-go-type-import": {
+                              "path": "github.com/gofrs/uuid"
+                            }
+                          },
+                          "schemaVersion": {
+                            "description": "Specifies the version of the schema to which the environment conforms.",
+                            "x-order": 2,
+                            "x-oapi-codegen-extra-tags": {
+                              "json": "schemaVersion",
+                              "db": "-",
+                              "gorm": "-"
+                            },
+                            "default": "environments.meshery.io/v1beta3",
+                            "type": "string",
+                            "minLength": 2,
+                            "maxLength": 100,
+                            "pattern": "^([a-z][a-z0-9.-]*\\/)?v(alpha|beta|[0-9]+(alpha[0-9]*|beta[0-9]*|rc[0-9]*)?)([.-][a-z0-9]+)*$",
+                            "example": [
+                              "v1",
+                              "v1alpha1",
+                              "v2beta3",
+                              "v1.custom-suffix",
+                              "models.meshery.io/v1beta1",
+                              "capability.meshery.io/v1alpha1"
+                            ]
+                          },
+                          "name": {
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "name",
+                              "json": "name"
+                            },
+                            "x-order": 3,
+                            "type": "string",
+                            "maxLength": 100,
+                            "description": "Environment name"
+                          },
+                          "description": {
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "description",
+                              "json": "description"
+                            },
+                            "x-order": 4,
+                            "type": "string",
+                            "maxLength": 1000,
+                            "description": "Environment description"
+                          },
+                          "organizationId": {
+                            "x-go-name": "OrganizationID",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "organization_id",
+                              "json": "organizationId"
+                            },
+                            "x-order": 5,
+                            "description": "Environment organization ID",
+                            "type": "string",
+                            "format": "uuid",
+                            "x-go-type": "uuid.UUID",
+                            "x-go-type-import": {
+                              "path": "github.com/gofrs/uuid"
+                            }
+                          },
+                          "owner": {
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "owner",
+                              "json": "owner"
+                            },
+                            "x-order": 6,
+                            "description": "Environment owner",
+                            "type": "string",
+                            "format": "uuid",
+                            "x-go-type": "uuid.UUID",
+                            "x-go-type-import": {
+                              "path": "github.com/gofrs/uuid"
+                            }
+                          },
+                          "createdAt": {
+                            "description": "Timestamp when the environment was created.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "created_at",
+                              "yaml": "created_at",
+                              "json": "createdAt"
+                            },
+                            "x-order": 7,
+                            "x-go-type": "time.Time",
+                            "type": "string",
+                            "format": "date-time",
+                            "x-go-name": "CreatedAt",
+                            "x-go-type-skip-optional-pointer": true
+                          },
+                          "metadata": {
+                            "description": "Additional metadata associated with the environment.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "metadata",
+                              "json": "metadata"
+                            },
+                            "x-order": 8,
+                            "x-go-type": "core.Map",
+                            "x-go-type-skip-optional-pointer": true,
+                            "type": "object"
+                          },
+                          "updatedAt": {
+                            "description": "Timestamp when the environment was last updated.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "updated_at",
+                              "yaml": "updated_at",
+                              "json": "updatedAt"
+                            },
+                            "x-order": 9,
+                            "x-go-type": "time.Time",
+                            "type": "string",
+                            "format": "date-time",
+                            "x-go-name": "UpdatedAt",
+                            "x-go-type-skip-optional-pointer": true
+                          },
+                          "deletedAt": {
+                            "description": "Timestamp when the environment was soft deleted. Null while the environment remains active.",
+                            "nullable": true,
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "deleted_at",
+                              "json": "deletedAt"
+                            },
+                            "x-go-type": "core.NullTime",
+                            "x-go-import": "database/sql",
+                            "x-order": 10,
+                            "type": "string",
+                            "format": "date-time",
+                            "x-go-type-skip-optional-pointer": true
+                          },
+                          "purpose": {
+                            "type": "string",
+                            "description": "What the environment exists for. `user` is an ordinary environment that people create to logically group Connections and their Credentials. `administrative` designates an environment the platform itself provisions to hold organization-level configuration, and which resolvers of that configuration therefore trust. Profiles are not environments: they are their own construct (`schemas/constructs/v1beta3/profile`, served at `/api/profiles` and assigned to workspaces under `/api/workspaces/{workspaceId}/profiles`).\n\nAbsent means `user`. Nothing may read an unset or unrecognised value as administrative: test for the administrative value explicitly rather than for \"not user\", so the property fails closed.\n\nAt most one live environment per organization may carry any single privileged purpose - `administrative`, and each privileged value a later version adds. Name those values explicitly wherever the rule is enforced, including the database index predicate: a \"not `user`\" test also matches the empty value that unmigrated rows and un-normalised writes read back as, which means ordinary. A resolver that selects an environment by purpose MUST fail closed when more than one live row matches: return an error rather than whichever row the database happened to return first.\n\nPrivileged values are server-owned and never client-settable. `EnvironmentPayload`, which every environment POST and PUT requestBody references, accepts only the non-privileged value `user`, and the create-or-edit form has no field for it, so the environment create and update endpoints cannot designate an environment administrative. That restriction is a codegen guarantee, never access control: the registrant connection inlines the full environment entity, so `registerRegistryComponent` and `registerRegistryRelationship` do carry `purpose` in a request type and consumers MUST refuse it on input there too. Whatever surface a value arrives on, every consumer MUST assign this property only from server-side provisioning or a data migration. Permission to create an environment does not confer the ability to make one administrative.\n\nThe database index that enforces the uniqueness invariant, the migration path for environments that are administrative by naming convention today, and each consumer's obligations are specified in https://github.com/meshery/schemas/blob/master/docs/environment-purpose-contract.md.",
+                            "enum": [
+                              "user",
+                              "administrative"
+                            ],
+                            "x-enum-varnames": [
+                              "EnvironmentPurposeUser",
+                              "EnvironmentPurposeAdministrative"
+                            ],
+                            "x-go-type-skip-optional-pointer": true,
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "purpose",
+                              "gorm": "not null;default:user",
+                              "json": "purpose,omitempty"
+                            },
+                            "x-order": 11
+                          }
+                        }
+                      },
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "-",
+                        "gorm": "-"
+                      },
+                      "x-go-type-skip-optional-pointer": true,
+                      "x-order": 15
+                    },
+                    "schemaVersion": {
+                      "description": "Specifies the version of the schema used for the definition.",
+                      "x-order": 16,
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "-",
+                        "gorm": "-"
+                      },
+                      "default": "connections.meshery.io/v1beta3",
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 100,
+                      "pattern": "^([a-z][a-z0-9.-]*\\/)?v(alpha|beta|[0-9]+(alpha[0-9]*|beta[0-9]*|rc[0-9]*)?)([.-][a-z0-9]+)*$",
+                      "example": [
+                        "v1",
+                        "v1alpha1",
+                        "v2beta3",
+                        "v1.custom-suffix",
+                        "models.meshery.io/v1beta1",
+                        "capability.meshery.io/v1alpha1"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Expired or missing session, or insufficient privilege",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Result not found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -18001,6 +19896,42 @@ const ConnectionSchema: Record<string, unknown> = {
         "in": "query",
         "required": false,
         "description": "Google's error query parameter (Google's parameter name) when authorization is not granted. After a valid state is redeemed this is reported as `gdriveError=authorization-failed`.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "linkedinReturnTo": {
+        "name": "returnTo",
+        "in": "query",
+        "required": false,
+        "description": "Same-site path, with any query of its own, that the browser returns to with the outcome. When it is absent, or the server refuses it as unsafe (for example another site, a sign-in page or a static image), the browser returns to `/spaces/integrations`.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "linkedinState": {
+        "name": "state",
+        "in": "query",
+        "required": true,
+        "description": "The single-use state `startLinkedInAuthorization` issued.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "linkedinCode": {
+        "name": "code",
+        "in": "query",
+        "required": false,
+        "description": "LinkedIn's one-time authorization code. Absent when `error` is set.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "linkedinProviderError": {
+        "name": "error",
+        "in": "query",
+        "required": false,
+        "description": "LinkedIn's error query parameter (LinkedIn's parameter name) when authorization is not granted, for example `user_cancelled_authorize`. After a valid state is redeemed this is reported as `linkedinError=authorization-failed`.",
         "schema": {
           "type": "string"
         }
@@ -25287,6 +27218,144 @@ const ConnectionSchema: Record<string, unknown> = {
               "organization-unresolved",
               "drive-access-not-granted"
             ]
+          }
+        }
+      },
+      "LinkedInCallbackError": {
+        "type": "string",
+        "description": "The `linkedinError` reason on the return path when a LinkedIn authorization attempt does not store a connection.",
+        "enum": [
+          "authorization-failed",
+          "authorization-stale",
+          "authorization-unavailable",
+          "account-identity",
+          "connection-failed",
+          "organization-unresolved",
+          "posting-access-not-granted"
+        ]
+      },
+      "LinkedInCallbackLanding": {
+        "type": "object",
+        "description": "Query keys that `startLinkedInAuthorization` and `handleLinkedInCallback` add to the return path. The path keeps its own query, except that these outcome keys are replaced. Every outcome sets `kind`. Success also sets `connectionId` and `linkedinConnected=1`. Failure also sets `linkedinError`.",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "Always `linkedin`, the connection kind the outcome belongs to.",
+            "enum": [
+              "linkedin"
+            ],
+            "x-order": 1
+          },
+          "connectionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The stored connection id. Present only with `linkedinConnected=1`.",
+            "x-go-name": "ConnectionID",
+            "x-order": 2
+          },
+          "linkedinConnected": {
+            "type": "string",
+            "description": "Set to `1` when a LinkedIn connection was stored.",
+            "enum": [
+              "1"
+            ],
+            "x-order": 3
+          },
+          "linkedinError": {
+            "x-order": 4,
+            "type": "string",
+            "description": "The `linkedinError` reason on the return path when a LinkedIn authorization attempt does not store a connection.",
+            "enum": [
+              "authorization-failed",
+              "authorization-stale",
+              "authorization-unavailable",
+              "account-identity",
+              "connection-failed",
+              "organization-unresolved",
+              "posting-access-not-granted"
+            ]
+          }
+        }
+      },
+      "LinkedInCredential": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The secret of the credential a `linkedin` connection of sub-type `oauth` references through `credentialId`: what `handleLinkedInCallback` stores and what a signed-in client reads with `getCredentialById` under that route's own rules. LinkedIn issues no refresh token to this application, so the token lasts until `expiresAt` (about 60 days) and the person connects again after it. `disconnectLinkedIn` deletes the credential. The token never appears in the connection's `metadata` (see `LinkedInConnectionMetadata`) or in any other response.",
+        "required": [
+          "accessToken",
+          "expiresAt",
+          "scopes",
+          "memberId",
+          "memberName"
+        ],
+        "properties": {
+          "accessToken": {
+            "type": "string",
+            "minLength": 1,
+            "description": "LinkedIn's bearer access token for the member. A secret; never log, show or store it outside the credential.",
+            "x-order": 1
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When `accessToken` stops working, LinkedIn's `expires_in` added to the time it was issued.",
+            "x-order": 2
+          },
+          "scopes": {
+            "type": "array",
+            "description": "The scopes LinkedIn granted, which may be fewer than were requested. Posting needs `w_member_social`.",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "x-go-type-skip-optional-pointer": true,
+            "x-order": 3
+          },
+          "memberId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "x-id-format": "external",
+            "description": "LinkedIn's durable identifier for the member (the OpenID `sub`), the part of the member URN after `urn:li:person:`.",
+            "x-order": 4
+          },
+          "memberName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "The member's name as LinkedIn gave it at connection time.",
+            "x-order": 5
+          }
+        }
+      },
+      "LinkedInConnectionMetadata": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "The known keys of `metadata` on a `linkedin` connection of sub-type `oauth`, as Meshery Cloud writes them: the part of the credential a client may read without the token, so it can name the account and warn before the token lapses. `userId`, `memberName`, `expiresAt` and `scopes` are server-written and equal the credential's `memberId`, `memberName`, `expiresAt` and `scopes`; a connection edit can neither set nor erase them (see `updateConnection`). `disconnectLinkedIn` removes `expiresAt` and `scopes`. Never carries the access token.",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "x-id-format": "external",
+            "description": "The LinkedIn member id, the same value as `DestinationConnectionMetadata.userId`."
+          },
+          "memberName": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "The member's name as LinkedIn gave it."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the stored access token stops working."
+          },
+          "scopes": {
+            "type": "array",
+            "description": "The scopes LinkedIn granted.",
+            "items": {
+              "type": "string"
+            }
           }
         }
       }
