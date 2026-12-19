@@ -601,3 +601,77 @@ func findCycles(refs map[string][]string) [][]string {
 
 	return cycles
 }
+type operationIDLocation struct {
+	File        string
+	Method      string
+	Path        string
+	OperationID string
+}
+
+func collectOperationIDs(filePath string, doc *openapi3.T, occurrences map[string][]operationIDLocation) {
+	if doc == nil || doc.Paths == nil {
+		return
+	}
+	for path, item := range doc.Paths.Map() {
+		if item == nil {
+			continue
+		}
+		for _, method := range httpMethods {
+			op := getOperation(item, method)
+			if op == nil || op.OperationID == "" {
+				continue
+			}
+			occurrences[op.OperationID] = append(occurrences[op.OperationID], operationIDLocation{
+				File:        filePath,
+				Method:      strings.ToUpper(method),
+				Path:        path,
+				OperationID: op.OperationID,
+			})
+		}
+	}
+}
+
+func reportDuplicateOperationIDs(occurrences map[string][]operationIDLocation) []Violation {
+	var violations []Violation
+
+	ids := make([]string, 0, len(occurrences))
+	for id := range occurrences {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+
+	for _, id := range ids {
+		entries := append([]operationIDLocation(nil), occurrences[id]...)
+		if len(entries) < 2 {
+			continue
+		}
+
+		sort.Slice(entries, func(i, j int) bool {
+			if entries[i].File != entries[j].File {
+				return entries[i].File < entries[j].File
+			}
+			if entries[i].Method != entries[j].Method {
+				return entries[i].Method < entries[j].Method
+			}
+			return entries[i].Path < entries[j].Path
+		})
+
+		locationParts := make([]string, 0, len(entries))
+		for _, e := range entries {
+			locationParts = append(locationParts, fmt.Sprintf("%s %s (%s)", e.Method, e.Path, e.File))
+		}
+		locations := strings.Join(locationParts, ", ")
+
+		violations = append(violations, Violation{
+			File: entries[0].File,
+			Message: fmt.Sprintf(
+				`Duplicate operationId %q across validated API specifications: %s. `+
+					`Operation IDs must be globally unique across all constructs; duplicates break generated clients.`,
+				id, locations),
+			Severity:   SeverityBlocking,
+			RuleNumber: 53,
+		})
+	}
+
+	return violations
+}

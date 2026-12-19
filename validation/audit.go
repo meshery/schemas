@@ -158,6 +158,8 @@ func Audit(opts AuditOptions) AuditResult {
 
 	// Cross-file sibling-endpoint parameter parity accumulator for Rule 46.
 	parity := &parityAccumulator{}
+	// operationId occurrences for Rule 53, keyed by operationId value.
+	operationIDs := make(map[string][]operationIDLocation)
 	// Malformed API specs get a blocking Rule 12 finding here. Exclude those
 	// same paths from the separate MCP scan to avoid a duplicate, out-of-scope
 	// Rule 48 finding for a parse failure.
@@ -197,6 +199,11 @@ func Audit(opts AuditOptions) AuditResult {
 			if !spec.Deprecated && spec.Doc != nil {
 				relPath := relativeToRoot(spec.APIYMLPath, opts.RootDir)
 				collectParityEndpoints(relPath, spec.Version, spec.Doc, parity)
+				// Rule 53: collect operationIds from the latest active,
+				// loadable api.yml of each construct only. Deprecated and
+				// malformed specs are excluded so the same construct's id
+				// across versions cannot false-positive.
+				collectOperationIDs(relPath, spec.Doc, operationIDs)
 			}
 		}
 		return nil
@@ -209,6 +216,11 @@ func Audit(opts AuditOptions) AuditResult {
 
 	// Rule 46: cross-file sibling-endpoint parameter parity.
 	for _, v := range reportParityViolations(parity, opts) {
+		addViolation(&result, v, baseline)
+	}
+
+	// Rule 53: globally unique operationId across validated API specs.
+	for _, v := range reportDuplicateOperationIDs(operationIDs) {
 		addViolation(&result, v, baseline)
 	}
 
