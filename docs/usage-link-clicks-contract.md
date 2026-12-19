@@ -9,7 +9,7 @@ reuses its client-key authentication.
 
 ## Constructs
 
-- `schemas/constructs/v1beta1/usage/api.yml` - `LinkClickBatch`,
+- `schemas/constructs/v1beta1/usage/api.yml` - `LinkClickBatchPayload`,
   `LinkClickCount`, `POST /api/usage/link-clicks` (`submitLinkClickCounts`).
 - `schemas/constructs/v1beta3/provider_capability/provider_capability.yaml` -
   `usageEndpoint` on the capabilities document.
@@ -40,7 +40,7 @@ one count per day, link and surface. A day with no clicks is not sent.
 
 ## What a batch says
 
-`LinkClickBatch` is `{installId, client, counts}`. Every object is closed
+`LinkClickBatchPayload` is `{installId, client, counts}`. Every object is closed
 (`additionalProperties: false`), so an unknown field is a 400, not a
 silently widened report. `counts` holds 1 to 40 counts, so a full batch stays well under the 16 KB
 body cap (a worst-case valid batch is about 13 KB).
