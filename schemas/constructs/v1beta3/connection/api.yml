@@ -3593,7 +3593,7 @@ components:
         memberId:
           type: string
           minLength: 1
-          maxLength: 512
+          maxLength: 498
           x-id-format: external
           description: LinkedIn's durable identifier for the member (the OpenID `sub`), the part of the member URN after `urn:li:person:`.
           x-order: 4
