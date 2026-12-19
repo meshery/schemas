@@ -405,8 +405,36 @@ ones do: a single-use state bound to the user, organization and host, a sealed
 same-site `returnTo`, and a `302` to the return path with the
 `LinkedInCallbackLanding` keys. LinkedIn issues no refresh token and no PKCE to
 this application, so Cloud holds the client secret and exchanges the code
-itself. There is no connect address. See
+itself. A client with no browser session uses a connect address, as below. See
 [`linkedin-connection-contract.md`](linkedin-connection-contract.md).
+
+### Connecting LinkedIn from a client with no browser session
+
+A client that signs in with an API token, such as a desktop app, cannot open
+`startLinkedInAuthorization` in a browser that holds no Cloud session. As for
+[Drive](#connecting-from-a-client-with-no-browser-session), the connect address
+travels in the free-form `metadata` of a `linkedin` connection of sub-type
+`oauth`. This is Meshery Cloud behavior.
+
+- The client calls `registerConnection` with kind `linkedin`, sub-type `oauth`,
+  type `platform` and status `registered`, with no credential. The `201`
+  connection carries `metadata.connectUrl`: a single-use Cloud address, valid
+  for about 60 seconds, bound to the user and the organization. The token never
+  goes into it. Cloud returns it only in that answer and never stores it or
+  returns it from a read.
+- The address opens Cloud's confirm page, which needs no session and names the
+  account and organization that will receive the LinkedIn account, with a
+  Continue button. Nothing goes to LinkedIn before Continue.
+- LinkedIn's return needs no session for such an attempt. Cloud stores the
+  credential on the registered connection, or on the user's existing `oauth`
+  connection for that LinkedIn member (removing the unfinished one), and shows its
+  own result page instead of redirecting to a return path. A client must not
+  assume the registered connection ends up holding the credential.
+- A user has at most one unfinished connection of this kind in an organization.
+  A new call removes the earlier one, so its address stops working. Cloud also
+  removes it when the attempt fails or is abandoned.
+- A registration of this kind and sub-type with another status, or with a
+  credential, is a `409`.
 
 ## Native client sign-in (loopback + PKCE)
 
