@@ -527,8 +527,16 @@ func TestMediaAssetDriveImportSchemas(t *testing.T) {
 		t.Errorf("MediaAssetImportPayload required = %v, want [driveFileId]", got)
 	}
 	for _, optional := range []string{"pickerSessionId", "connectionId", "contentItemId", "retainUntil"} {
-		if _, ok := props[optional]; !ok {
+		prop, ok := props[optional].(map[string]any)
+		if !ok {
 			t.Errorf("MediaAssetImportPayload must accept optional %q", optional)
+			continue
+		}
+		// An overridden json tag is emitted verbatim; without omitempty a Go client sends null for a non-nullable field.
+		if tags, ok := prop["x-oapi-codegen-extra-tags"].(map[string]any); ok {
+			if tag, _ := tags["json"].(string); tag != optional+",omitempty" {
+				t.Errorf("MediaAssetImportPayload.%s json tag = %q, want %q", optional, tag, optional+",omitempty")
+			}
 		}
 	}
 

@@ -1170,7 +1170,7 @@ components:
             (422) one it cannot read or copy.
           x-go-name: PickerSessionID
           x-oapi-codegen-extra-tags:
-            json: "pickerSessionId"
+            json: "pickerSessionId,omitempty"
         driveFileId:
           $ref: "#/components/schemas/MediaAssetDriveFileId"
           description: >
