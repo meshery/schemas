@@ -1,0 +1,283 @@
+package validation
+
+import (
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	connectionv1beta3 "github.com/meshery/schemas/models/v1beta3/connection"
+)
+
+// The LinkedIn connection contract: two Cloud-only browser navigations that
+// connect a LinkedIn member and return the browser to a same-site path, one
+// disconnect call, and the credential those store. Additive to the
+// browser-session LinkedIn connection and to the Drive contract. Reuses the
+// helpers and spec path of gdrive_authorization_contract_test.go.
+
+func TestLinkedInAuthorizationOperationsContract(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
+
+	ops := []struct {
+		path          string
+		method        string
+		operationID   string
+		tags          []string
+		params        []string
+		responseCodes []string
+	}{
+		{
+			path:          "/api/integrations/linkedin/authorize",
+			method:        "get",
+			operationID:   "startLinkedInAuthorization",
+			tags:          []string{"linkedin"},
+			params:        []string{"linkedinReturnTo"},
+			responseCodes: []string{"302", "401", "403", "500"},
+		},
+		{
+			path:          "/api/integrations/linkedin/callback",
+			method:        "get",
+			operationID:   "handleLinkedInCallback",
+			tags:          []string{"linkedin"},
+			params:        []string{"linkedinState", "linkedinCode", "linkedinProviderError"},
+			responseCodes: []string{"302", "401", "403", "500"},
+		},
+		{
+			path:        "/api/integrations/linkedin/{connectionId}/disconnect",
+			method:      "post",
+			operationID: "disconnectLinkedIn",
+			// Connections too, so the generated client refreshes the connection
+			// list and reads after a disconnect.
+			tags:          []string{"Connections", "linkedin"},
+			params:        []string{"connectionId"},
+			responseCodes: []string{"200", "400", "401", "403", "404", "500"},
+		},
+	}
+
+	for _, op := range ops {
+		op := op
+		t.Run(op.operationID, func(t *testing.T) {
+			operation := mustLookup(t, doc, "paths", op.path, op.method)
+
+			if got := mustValue(operation, "operationId"); got != op.operationID {
+				t.Errorf("operationId = %v, want %q", got, op.operationID)
+			}
+			if got := sequenceStrings(mustValue(operation, "x-internal")); !reflect.DeepEqual(got, []string{"cloud"}) {
+				t.Errorf("x-internal = %v, want [cloud]", got)
+			}
+			if got := sequenceStrings(mustValue(operation, "tags")); !reflect.DeepEqual(got, op.tags) {
+				t.Errorf("tags = %v, want %v", got, op.tags)
+			}
+
+			var params []string
+			if raw, ok := mappingValue(operation, "parameters"); ok {
+				for _, p := range raw.([]any) {
+					ref, _ := mappingValue(p, "$ref")
+					params = append(params, strings.TrimPrefix(ref.(string), "#/components/parameters/"))
+				}
+			}
+			if !reflect.DeepEqual(params, op.params) {
+				t.Errorf("parameters = %v, want %v", params, op.params)
+			}
+			if _, hasBody := mappingValue(operation, "requestBody"); hasBody {
+				t.Errorf("declares a requestBody; it takes none")
+			}
+
+			responses := mustValue(operation, "responses")
+			if got := sortedMappingKeys(responses); !reflect.DeepEqual(got, op.responseCodes) {
+				t.Errorf("responses = %v, want %v", got, op.responseCodes)
+			}
+			if ref, _ := mappingValue(mustValue(responses, "403"), "$ref"); ref != "#/components/responses/MeshkitError403" {
+				t.Errorf("403 $ref = %v, want #/components/responses/MeshkitError403", ref)
+			}
+
+			if op.method == "get" {
+				found := mustValue(responses, "302")
+				if _, hasContent := mappingValue(found, "content"); hasContent {
+					t.Errorf("302 declares a body; it answers none")
+				}
+				if got := mustLookup(t, found, "headers", "Location", "required"); got != true {
+					t.Errorf("302 Location.required = %v, want true", got)
+				}
+			} else {
+				ref := mustLookup(t, responses, "200", "content", "application/json", "schema", "$ref")
+				if ref != "#/components/schemas/Connection" {
+					t.Errorf("200 schema = %v, want the Connection", ref)
+				}
+			}
+		})
+	}
+}
+
+func TestLinkedInAuthorizationParameters(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
+	params := mustLookup(t, doc, "components", "parameters")
+
+	for _, want := range []struct {
+		key, name string
+		required  bool
+	}{
+		{"linkedinReturnTo", "returnTo", false},
+		{"linkedinState", "state", true},
+		{"linkedinCode", "code", false},
+		{"linkedinProviderError", "error", false},
+	} {
+		got := mustLookup(t, params, want.key)
+		if name := mustValue(got, "name"); name != want.name {
+			t.Errorf("%s name = %v, want %q", want.key, name, want.name)
+		}
+		if in := mustValue(got, "in"); in != "query" {
+			t.Errorf("%s in = %v, want query", want.key, in)
+		}
+		if required, _ := mappingValue(got, "required"); required != want.required {
+			t.Errorf("%s required = %v, want %v", want.key, required, want.required)
+		}
+	}
+}
+
+func TestLinkedInCallbackLanding(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
+	want := []string{
+		"authorization-failed",
+		"authorization-stale",
+		"authorization-unavailable",
+		"account-identity",
+		"connection-failed",
+		"organization-unresolved",
+		"posting-access-not-granted",
+	}
+	got := sequenceStrings(mustLookup(t, doc, "components", "schemas", "LinkedInCallbackError", "enum"))
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("LinkedInCallbackError enum = %v, want %v", got, want)
+	}
+
+	landing := mustLookup(t, doc, "components", "schemas", "LinkedInCallbackLanding", "properties")
+	wantKeys := []string{"connectionId", "kind", "linkedinConnected", "linkedinError"}
+	if got := sortedMappingKeys(landing); !reflect.DeepEqual(got, wantKeys) {
+		t.Errorf("LinkedInCallbackLanding properties = %v, want %v", got, wantKeys)
+	}
+	if got := mustLookup(t, landing, "kind", "enum"); !reflect.DeepEqual(sequenceStrings(got), []string{"linkedin"}) {
+		t.Errorf("kind enum = %v, want [linkedin]", got)
+	}
+	if got := mustLookup(t, landing, "linkedinConnected", "enum"); !reflect.DeepEqual(sequenceStrings(got), []string{"1"}) {
+		t.Errorf("linkedinConnected enum = %v, want [1]", got)
+	}
+	if got := mustLookup(t, landing, "linkedinError", "$ref"); got != "#/components/schemas/LinkedInCallbackError" {
+		t.Errorf("linkedinError $ref = %v", got)
+	}
+}
+
+func TestLinkedInCredentialShape(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
+	schemas := mustLookup(t, doc, "components", "schemas")
+
+	credential := mustLookup(t, schemas, "LinkedInCredential")
+	props := mustLookup(t, credential, "properties")
+	wantProps := []string{"accessToken", "expiresAt", "memberId", "memberName", "scopes"}
+	if got := sortedMappingKeys(props); !reflect.DeepEqual(got, wantProps) {
+		t.Errorf("LinkedInCredential properties = %v, want %v", got, wantProps)
+	}
+	if got := sortedStrings(sequenceStrings(mustValue(credential, "required"))); !reflect.DeepEqual(got, wantProps) {
+		t.Errorf("LinkedInCredential required = %v, want %v", got, wantProps)
+	}
+	if got := mustValue(credential, "additionalProperties"); got != false {
+		t.Errorf("LinkedInCredential additionalProperties = %v, want false", got)
+	}
+	if got := mustLookup(t, props, "expiresAt", "format"); got != "date-time" {
+		t.Errorf("expiresAt format = %v, want date-time", got)
+	}
+
+	// The readable projection must never carry the token.
+	metadata := mustLookup(t, schemas, "LinkedInConnectionMetadata", "properties")
+	wantMeta := []string{"expiresAt", "memberName", "scopes", "userId"}
+	if got := sortedMappingKeys(metadata); !reflect.DeepEqual(got, wantMeta) {
+		t.Errorf("LinkedInConnectionMetadata properties = %v, want %v", got, wantMeta)
+	}
+
+	// The projection mirrors the credential: a stored credential always holds
+	// the posting scope, so neither side may represent an empty name or scope list.
+	for name, spec := range map[string]struct{ path []string }{
+		"credential scopes minItems":      {[]string{"LinkedInCredential", "properties", "scopes", "minItems"}},
+		"metadata scopes minItems":        {[]string{"LinkedInConnectionMetadata", "properties", "scopes", "minItems"}},
+		"metadata memberName minLength":   {[]string{"LinkedInConnectionMetadata", "properties", "memberName", "minLength"}},
+		"metadata scopes items minLength": {[]string{"LinkedInConnectionMetadata", "properties", "scopes", "items", "minLength"}},
+	} {
+		if got := mustLookup(t, schemas, spec.path...); got != 1 {
+			t.Errorf("%s = %v, want 1", name, got)
+		}
+	}
+
+	// userId is the member URN of memberId, so the longest memberId the
+	// credential accepts must still project to a userId its own schema accepts.
+	memberIDMax, ok := mustLookup(t, schemas, "LinkedInCredential", "properties", "memberId", "maxLength").(int)
+	if !ok {
+		t.Fatal("LinkedInCredential memberId maxLength must be an integer")
+	}
+	userID := "urn:li:person:" + strings.Repeat("a", memberIDMax)
+	if userIDMax, ok := mustLookup(t, schemas, "LinkedInConnectionMetadata", "properties", "userId", "maxLength").(int); !ok || len(userID) > userIDMax {
+		t.Errorf("projected userId of a %d-char memberId is %d chars, over userId maxLength %v", memberIDMax, len(userID), userIDMax)
+	}
+}
+
+// The connection kind is a Platform value, so the LinkedIn connection is a
+// publishing destination like the existing one.
+func TestLinkedInConnectionKindIsAPlatform(t *testing.T) {
+	found := false
+	for _, v := range enumStrings(t, loadYAMLMap(t, "schemas/constructs/v1beta3/platform/platform.yaml"), "Platform") {
+		if v == "linkedin" {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("Platform must include linkedin, the kind of a LinkedIn connection")
+	}
+}
+
+// The LinkedIn and Drive callback enums share values; the Drive Go constants
+// keep the names they were published under only while the LinkedIn enums name
+// their own constants.
+func TestDriveCallbackConstantsKeepPublishedNames(t *testing.T) {
+	for _, c := range []struct{ got, want string }{
+		{string(connectionv1beta3.AccountIdentity), "account-identity"},
+		{string(connectionv1beta3.AuthorizationFailed), "authorization-failed"},
+		{string(connectionv1beta3.AuthorizationStale), "authorization-stale"},
+		{string(connectionv1beta3.AuthorizationUnavailable), "authorization-unavailable"},
+		{string(connectionv1beta3.ConnectionFailed), "connection-failed"},
+		{string(connectionv1beta3.DriveAccessNotGranted), "drive-access-not-granted"},
+		{string(connectionv1beta3.OrganizationUnresolved), "organization-unresolved"},
+		{string(connectionv1beta3.N1), "1"},
+		{string(connectionv1beta3.LinkedInCallbackErrorAccountIdentity), "account-identity"},
+	} {
+		if c.got != c.want {
+			t.Errorf("constant value = %q, want %q", c.got, c.want)
+		}
+	}
+}
+
+func TestLinkedInMemberURN(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
+	pattern := mustLookup(t, doc, "components", "schemas", "LinkedInConnectionMetadata", "properties", "userId", "pattern")
+	if pattern != "^urn:li:person:.+$" {
+		t.Errorf("userId pattern = %v, want the member URN form", pattern)
+	}
+}
+
+// registerConnection answers a LinkedIn connect-address registration with the
+// Connection itself and refuses any other linkedin/oauth registration with a
+// MeshKit 409; the connect address is never a stored metadata key.
+func TestLinkedInRegisterDeclaresConnectAddress(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
+	responses := mustLookup(t, doc, "paths", "/api/integrations/connections", "post", "responses")
+
+	if got := mustLookup(t, responses, "201", "content", "application/json", "schema", "$ref"); got != "#/components/schemas/Connection" {
+		t.Errorf("registerConnection 201 schema = %v, want #/components/schemas/Connection", got)
+	}
+	if got := mustLookup(t, responses, "409", "$ref"); got != "#/components/responses/MeshkitError409" {
+		t.Errorf("registerConnection 409 = %v, want #/components/responses/MeshkitError409", got)
+	}
+
+	props := mustLookup(t, doc, "components", "schemas", "LinkedInConnectionMetadata", "properties")
+	if _, ok := mappingValue(props, "connectUrl"); ok {
+		t.Error("LinkedInConnectionMetadata must not declare connectUrl: the connect address is never stored or read back")
+	}
+}
