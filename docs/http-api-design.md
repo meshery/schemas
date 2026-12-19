@@ -413,6 +413,18 @@ connection. This is Meshery Cloud behavior.
   account in the organization, Cloud stores the tokens there and removes the
   unfinished one.
 
+## LinkedIn account connections
+
+`v1beta3/connection` declares the same shape of Cloud browser flow for LinkedIn
+(`startLinkedInAuthorization`, `handleLinkedInCallback`) plus
+`disconnectLinkedIn`. The authorize and callback operations behave as the Drive
+ones do: a single-use state bound to the user, organization and host, a sealed
+same-site `returnTo`, and a `302` to the return path with the
+`LinkedInCallbackLanding` keys. LinkedIn issues no refresh token and no PKCE to
+this application, so Cloud holds the client secret and exchanges the code
+itself. There is no connect address. See
+[`linkedin-connection-contract.md`](linkedin-connection-contract.md).
+
 ## Native client sign-in (loopback + PKCE)
 
 Local native clients (CLIs, desktop agents) sign in with the RFC 8252 loopback
