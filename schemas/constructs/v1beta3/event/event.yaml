@@ -248,6 +248,9 @@ properties:
       `ShortDescription`, `LongDescription`, `ProbableCause` and
       `SuggestedRemediation` as lists); readers fall back to those keys when
       `code` is absent and treat their flat lists as unpaired.
+      `metadata.actors` is an optional list of EventActor entries naming
+      the participants shown for the event; readers that find none fall
+      back to `owner` (person) and `systemId` (system).
     additionalProperties: true
     nullable: true
     x-go-type: core.Map

@@ -80,6 +80,17 @@ jobs:
       - name: Run generated-output guard tests
         run: make test-generated-outputs
 
+      # Renders constructs through build/generate-typescript.js from schema
+      # source, so it needs no bundle step.
+      - name: Run TypeScript type generation tests
+        run: make test-generate-ts
+
+      # The OAuth scope map and verified-client list tests read the committed
+      # permissions outputs, so a stale permissions.go or permissions.ts fails
+      # here instead of passing until the post-merge regeneration.
+      - name: Run OAuth scope and verified-client tests
+        run: make test-oauth-scopes test-oauth-verified-clients
+
       - name: Generate Go models
         run: make generate-golang
 
@@ -147,6 +158,23 @@ jobs:
 
       - name: Run full schema audit
         run: make audit-schemas-full
+
+  advisory-gate:
+    name: Advisory schema gate
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Fail on new advisory issues
+        run: make audit-schemas-gate
 
   # Read-only consumer audit: a non-zero exit from `make consumer-audit` fails
   # the build, while reported drift is surfaced in the PR comment/artifact for

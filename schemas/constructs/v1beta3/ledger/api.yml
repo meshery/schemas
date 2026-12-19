@@ -13,7 +13,24 @@ info:
 
     Authorization: ledgers are organization-shared bookkeeping. Any member of
     the session organization may record, claim, list, read, update and delete
-    entries in that organization's ledgers. A claim names the connection that
+    entries in that organization's ledgers. The two reads (listLedgerEntries
+    and getLedgerEntry) are to also check View Ledger Entries (Workflow
+    Management / Ledgers) in that organization, which every member role
+    holds, so a token whose effective keys lack it (an OAuth token without
+    `analytics:read`) receives a 403 before any entry is read. Planned: Cloud
+    adds the check with the typed analytics reads; until then the two reads
+    check membership only.
+
+    Analytics ledgers have typed reads: `analytics-history`,
+    `activity-metrics`, `follower-metrics`, `content-metrics` and
+    `follower-demographics` are read through listFollowerHistory,
+    listActivityMetrics, listFollowerMetrics, listContentMetrics and
+    listFollowerDemographics, which filter by subject and day and answer the
+    construct of each ledger (docs/analytics-contract.md). The ledger reads
+    carry no `x-mcp`: their free `ledger` argument would also reach ledgers
+    that hold other people's contact details.
+
+    A claim names the connection that
     takes the key (`connectionId`), which must be the caller's own live
     connection in the session organization; any other connection, including
     one that does not exist, is `404`, the same answer as a missing ledger. A
@@ -78,7 +95,9 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
         "429":
@@ -121,7 +140,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "429":
           $ref: "#/components/responses/MeshkitError429"
         "500":
@@ -169,7 +188,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "409":
@@ -198,7 +217,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/LedgerEntry"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
         "429":
@@ -246,7 +267,7 @@ paths:
         "400":
           $ref: "#/components/responses/400"
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "412":
@@ -269,7 +290,7 @@ paths:
         "204":
           description: Ledger entry deleted
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "404":
           $ref: "#/components/responses/404"
         "429":
@@ -287,8 +308,8 @@ components:
   responses:
     400:
       $ref: "../../v1beta2/core/api.yml#/components/responses/400"
-    401:
-      $ref: "../../v1beta2/core/api.yml#/components/responses/401"
+    403:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/403"
     404:
       $ref: "../../v1beta2/core/api.yml#/components/responses/404"
     409:
@@ -303,6 +324,8 @@ components:
         text/plain:
           schema:
             type: string
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
     MeshkitError429:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
     500:

@@ -61,6 +61,8 @@ required, so `build/generate-rtk.js` (`markOptionalRequestBodies`) rewrites the 
 
 Use **201** (not 200) for `POST` endpoints that exclusively create a new resource. Use **200** for upsert operations where the resource may already exist. A create `POST` that accepts an `idempotencyKey` answers **201** on first creation and **200** with the originally recorded resource when the same caller repeats the key. `createEvent` also answers **200** when it counts an occurrence or resolves a condition, and a server may answer a legacy create with **200**; see [Event correlation](event-correlation-contract.md).
 
+Declare a success body only when the server sends one. Where it answers with the status alone, the response declares a `description` that says `No body` and no `content`, as the `200` of `assignBadges` and `getGithubAppStatus` do: a placeholder `type: object` makes every generated client type a value that never arrives. `make audit-schemas-gate` reports this shape (Rule 47), so the same pull request records the finding in the [advisory baseline](schema-tooling.md#advisory-baseline).
+
 Response descriptions and response message text must not include the word `successfully`. Use neutral wording such as `Connection deleted`, `Webhook processed`, or `Plans response`.
 
 Error responses are shared: `schemas/constructs/v1beta2/core/api.yml#/components/responses` defines
@@ -74,20 +76,40 @@ same `text/plain` body and a description that names its conflict.
 
 Those shared responses declare a `text/plain` body. An operation whose server answers its refusals
 as a MeshKit JSON error body - `{error, code, severity, probableCause, suggestedRemediation}`, as
-Meshery Cloud does from its GitHub integration, invitation-write, invitation-acceptance and
-events-aggregate routes - references `MeshkitError400`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`,
+Meshery Cloud does from its GitHub integration, invitation-write, invitation-acceptance,
+badge-assignment and events-aggregate routes - references `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`,
 `MeshkitError500` or `MeshkitError502` instead, which carry the `MeshkitError` schema as
 `application/json`. The four design operations that reach GitHub use `MeshkitError403` and
 `MeshkitError502` for those two refusals, and `registerConnection`/`updateConnection` use
-`MeshkitError409`. Three existing contracts changed when these were introduced: the `403` and `502`
-bodies of the four design operations - `refreshPatternFromSource`, `updatePatternSource`,
-`importGithubRepository` and `getGithubRepositoryBranches` - the `400`, `403` and `500` bodies
-of `createInvitation` and `updateInvitation` (plus `updateInvitation`'s `404`), and the `400`,
-`404` and `500` bodies of `acceptInvitation` moved from `text/plain` to the MeshKit JSON
-error body. The rest were new responses: the connection `409`, the `getEventsAggregate` `403`, and
-the MeshKit refusals of the new `v1beta3/github` operations. Every other error response, including the
-shared `401`, keeps its plain-text body. Descriptions name a MeshKit refusal by its meaning, never by its numeric `code`: codes
-are the emitting service's internal allocation and are renumbered. Two generator constraints shape these:
+`MeshkitError409`. `assignBadges` uses `MeshkitError403` and `MeshkitError409`. Existing contracts moved from `text/plain` or no declared body to the MeshKit JSON error body: the
+`403` and `502` bodies of the four design operations - `refreshPatternFromSource`,
+`updatePatternSource`, `importGithubRepository` and `getGithubRepositoryBranches` - the `400`, `403`
+and `500` bodies of `createInvitation` and `updateInvitation` (plus `updateInvitation`'s `404`),
+the `400`, `404` and `500` bodies of `deleteInvitation`, the `400`, `404` and `500` bodies of
+`acceptInvitation`, and the `404` and `500` bodies of `getEventsAggregate` and
+`getEventSummaryByUser`, whose `404` is Cloud's Provider Admin refusal.
+Cloud's RTK clients JSON-parse error bodies, so a `text/plain` refusal surfaced as a
+`PARSING_ERROR`. The rest were new responses: the connection `409`, the `getEventsAggregate` `403`,
+the `deleteInvitation` `403`, the `assignBadges` `403` and `409`, and the MeshKit refusals of the new `v1beta3/github` operations.
+Every other error response keeps its plain-text body. Descriptions
+name a MeshKit refusal by its meaning, never by its numeric `code`: codes
+are the emitting service's internal allocation and are renumbered.
+
+The `401` of a Meshery Cloud operation follows the server, not the construct. Cloud's
+authentication middleware answers a missing or refused sign-in with the MeshKit body, so an
+operation behind it references `MeshkitError401`. So does an operation that anyone may call but
+that refuses an anonymous read of a private resource with the same body (`getPattern`, `getFilter`,
+`getFilterFile`). An operation keeps another `401` when Cloud
+answers it differently: a refused `X-Client-Key` (`{"message": ...}`, declared as
+`ClientKeyUnauthorized`), the native token exchange and token introspection protocol endpoints,
+operations Cloud never refuses for lack of a sign-in, and operations Cloud registers no reachable route for.
+`validation/unauthorized_body_contract_test.go` lists those operations, each with its reason, and
+fails when any other Cloud operation declares a `401` without `MeshkitError401`. Meshery Server
+serves some of the same operations. It answers their `401` as `{"error": ...}` or a MeshKit body,
+both of which the `MeshkitError` schema allows, except that its authentication middleware sends a
+`401` with no body when the session's provider is not the enforced one.
+
+Two generator constraints shape these `MeshkitError*` responses:
 
 - Every `$ref` to a `v1beta2/core` schema generates a Go reference into the unversioned
   `models/core` package, which is generated from `v1alpha1/core`. `MeshkitError` is therefore
@@ -107,7 +129,7 @@ wait before retrying. Reference it, through a `MeshkitError429` alias under the 
 `components/responses`, from every operation whose server applies a per-user rate limit. Layer5
 Cloud rate-limits the posting-client route families per user, so every operation of the v1beta3
 `claim`, `schedule`, `ledger`, `content_item`, `media_asset`, `mention_alias`, `event`, `profile`,
-`provider_capability` and `blowhorn_health` constructs declares it, as do the desktop `registerConnection`,
+`provider_capability`, `blowhorn_desktop` constructs declare it, as do the desktop `registerConnection`,
 `recordConnectionHeartbeat` and `deregisterDesktopConnection` connection operations. A client
 that receives `429` waits `Retry-After` seconds and retries; it does not treat the response as a
 refusal of the request itself. `validation/rate_limit_contract_test.go` pins the response and its
@@ -191,8 +213,8 @@ its accept and reject decisions `oauthConsentDecisions`, apart from the read's
 read would only answer `404` (see [the contract](oauth-consent-request-contract.md)).
 
 The GitHub integration operations that touch no design - the connection status, an installation's
-repositories, a repository's file tree, the Kanvas workflow check and install, and the two browser
-navigations of the authorization trip - are declared in their own `v1beta3/github` construct, so
+repositories, a repository's file tree, the Kanvas workflow check and install, the JSON install-start
+(`getGithubAppInstallation`) and the two browser navigations of the authorization trip - are declared in their own `v1beta3/github` construct, so
 they share the `GitHub_github` tag: a workflow install refetches the status, repository and tree
 reads, and no design write refetches any of them. `validation/github_integration_contract_test.go`
 pins them.
@@ -264,12 +286,26 @@ authorize the App, which the server stores on the caller's GitHub connection
   whether the App is not installed on the repository's account or is installed there for someone
   else, so no route reveals where the App is installed. A distinct `403`, whose MeshKit
   error says the connection must be re-authorized, means the connection predates verification.
-- The authorization trip starts at `startGithubAuthorization` (`GET
-  /api/integrations/github/authorize?flow=install|authorize`), which issues a single-use state the
-  callback (`githubAppCallback`) must present; the UI never links to GitHub directly. Both are
+- The authorization trip starts at `startGithubAuthorization` or, for JSON clients, `getGithubAppInstallation`, which each issue a single-use state the callback
+  (`githubAppCallback`) must present (`GET /api/integrations/github/authorize?flow=install|authorize`
+  for the former); the UI never links to GitHub directly. The authorize and callback operations are
   browser navigations answering `302`, not data calls. The callback's `installation_id` and
   `setup_action` query parameters keep GitHub's names, the one deliberate exception to camelCase
   query parameters in the construct.
+- Clients that cannot follow a browser redirect, such as Kanvas calling through Meshery Server's
+  extension proxy, start the install with `getGithubAppInstallation` (`GET
+  /api/integrations/github/app`), which returns `{installUrl, appSlug}` as JSON and answers `503`
+  when no GitHub App is configured. Its optional `returnTo` (a relative path, at most 2048
+  characters) is stored with the single-use state; a successful `githubAppCallback` redirects to it
+  on a Meshery Server origin Cloud already trusts for the caller, and Cloud refuses an absolute,
+  protocol-relative or backslash path with `400`. Without it the callback lands in Cloud's wizard,
+  and a popup client polls `getConnections` (`kind=github`) instead. The state is single-use and
+  expires, so a client requests a new URL for each install attempt and never reuses a cached one;
+  the answer is `Cache-Control: no-store`, and `502` means GitHub could not be reached while `503`
+  means no App is configured.
+- `getGithubInstallationRepositories` returns the camelCase `GithubRepositoryPage` (`totalCount`,
+  `repositories[]` of `id`, `name`, `fullName`, `private`, `defaultBranch`, `htmlUrl`,
+  `ownerLogin`), not GitHub's snake_case answer; Cloud projects it.
 - `registerConnection` and `updateConnection` refuse with a `409` MeshKit error a write
   that would give a connection the GitHub App connection's identity (name `GitHub App`, sub_type
   `git`), and an edit of that connection cannot set or erase its server-written installation keys.
@@ -284,10 +320,15 @@ data calls, and are Cloud-only (`x-internal: [cloud]`).
   a single-use state bound to the signed-in user, the acting organization and
   the request host, then redirects to Google with PKCE. An optional `scope`
   query may add allowlisted scopes; the server always requests `drive.file`,
-  `openid` and `email`. An unknown scope, or a missing host, redirects to
-  `/connect/gdrive?gdriveError=authorization-failed` and does not call Google.
+  `openid` and `email`. An unknown scope, or a missing host, redirects to the
+  return path with `gdriveError=authorization-failed` and does not call Google.
   When the Drive OAuth client is not configured, the reason is
   `authorization-unavailable`.
+- An optional `returnTo` query names the page the browser comes back to, a
+  same-site path with any query of its own. Without one, or when Cloud refuses
+  it as unsafe (for example another site, a sign-in page or a static image),
+  the return path is `/spaces/integrations`. Cloud seals it in the state, so the
+  callback cannot be steered elsewhere.
 - The `redirect_uri` sent to Google is the request host plus
   `/api/integrations/gdrive/callback` when that host is a served Cloud host
   (the canonical host, a product Cloud host, or a registered custom domain);
@@ -301,13 +342,59 @@ data calls, and are Cloud-only (`x-internal: [cloud]`).
   redemption attempt, so a later retry with the original user also answers
   `authorization-stale`. Google's `error` query parameter (Google's name) or a
   missing `code` is `authorization-failed` after a valid state is redeemed.
-- Every completed attempt lands on `/connect/gdrive`:
-  `gdriveConnected=1&id=<connectionId>` on success, or `gdriveError=<reason>`
-  on failure. That landing query is the per-attempt result; there is no
-  separate status poll.
+- Every completed attempt redirects to the return path with `kind=gdrive`, and
+  `connectionId=<connectionId>&gdriveConnected=1` on success or
+  `gdriveError=<reason>` on failure (`GDriveCallbackLanding`). The path keeps
+  its own query, except that earlier outcome keys are replaced. A callback that
+  cannot redeem its state, or cannot name an organization, returns to
+  `/spaces/integrations`. That query is the per-attempt result; there is no
+  separate status poll. An attempt started from a
+  [connect address](#connecting-from-a-client-with-no-browser-session) is the
+  exception: it ends on a page that needs no session.
+- On `/spaces/integrations`, `kind=gdrive` opens the Google Drive connections
+  list, `connectionId` highlights that row, and the outcome is reported once.
+  Another return path receives the same keys and shows only what it reads.
+  `/connect/gdrive` is no longer a landing: it forwards an old address to
+  `/spaces/integrations`, renaming its `id` to `connectionId`.
 - An unauthenticated caller is `401`. A guest (anonymous) session is a MeshKit
   `403`. Completing the callback is a browser navigation and needs the same
-  user and host as the start, typically via the session cookie on that host.
+  user and host as the start, typically via the session cookie on that host. An
+  attempt started from a connect address is the exception: Google's return needs
+  no session, and whatever session the browser holds is ignored.
+
+### Connecting from a client with no browser session
+
+A client that signs in with an API token, such as a desktop app, opens Google in
+a browser that may hold no Cloud session, so it cannot open
+`startGDriveAuthorization` there. It needs no operation or property of its own:
+the connect address travels in the free-form `metadata` of a `gdrive`
+connection. This is Meshery Cloud behavior.
+
+- The client calls `registerConnection` with kind `gdrive` and status
+  `registered`, authenticated with its token. The `201` connection carries
+  `metadata.connectUrl`: a single-use Cloud address, valid for about 60 seconds,
+  bound to the user and the organization. The token never goes into it.
+- Cloud returns `metadata.connectUrl` only in that answer. It never stores it on
+  the connection or returns it from a read, because other people who can view
+  the connection must not be able to use it.
+- The address opens Cloud's confirm page, `GET /api/integrations/gdrive/connect`.
+  It needs no session and names the account and organization that will receive
+  the Drive, with a Continue button. Nothing goes to Google before Continue.
+  Anyone can be sent a connect address, so without that page they could connect
+  their own Drive to the sender's account without knowing it.
+- Google's return needs no session for such an attempt. Cloud stores the tokens
+  on the registered connection, or on the user's existing connection for that
+  Google account (see the last bullet), and shows its own result page, which
+  needs no session, instead of redirecting to a return path. A client must not
+  assume the registered connection ends up holding the tokens.
+- A user has at most one unfinished connection of this kind in an organization.
+  A new call removes the earlier one, so its address stops working. Cloud also
+  removes it when the attempt fails, or is abandoned: the address expires
+  unused, or the person stops at the confirm page or at Google and the attempt
+  expires.
+- When the user already has a connected `gdrive` connection for that Google
+  account in the organization, Cloud stores the tokens there and removes the
+  unfinished one.
 
 ## Native client sign-in (loopback + PKCE)
 
@@ -405,7 +492,10 @@ a typed target (`targetType`, `targetId`) and `params`, a due time, an optional 
 IANA `timezone`, an owner (`createdBy`), a retry budget and a `status` (`pending`,
 `scheduled`, `assigned`, `claimed`, `running`, `retrying`, `completed`, `failed`, `cancelled`).
 The per-user `/user/schedules` routes of `v1beta2/schedule` remain as a deprecated alias for
-Meshery Server's persist-schedules capability.
+Meshery Server's persist-schedules capability. The `action` is one of the schedulable commands
+(`ScheduleAction`), `params` has a typed layout whose `rowNumber` the server assigns, `dryRun`
+rehearses every run, and a client cancels with `status` `cancelled` (Cancel schedule key), never
+with a delete. Full contract: [`schedule-contract.md`](schedule-contract.md).
 
 Workers take a schedule through a **claim**, the generic `v1beta3/claim` construct: a time-bound
 hold by one connection (`claimantConnectionId`, on behalf of the session user
@@ -433,15 +523,18 @@ The rules a consumer must enforce:
   (and optionally `pauseReason`) on `PUT /api/schedules/{scheduleId}`, and the organization-wide
   pause is set or lifted by updating the organization's preferences, or alone through the
   sub-resource `PUT /api/identity/orgs/{orgId}/schedule-pause` (`updateOrgSchedulePause`, gated by
-  its own permission key so an OAuth scope can carry it; see
-  [`schedule-pause-contract.md`](schedule-pause-contract.md)). There are no `/pause` or
-  `/resume` routes.
+  its own permission key so an OAuth scope can carry it). The organization-wide stop is the
+  sub-resource `PUT /api/identity/orgs/{orgId}/schedule-stop` (`updateOrgScheduleStop`); both
+  have a matching GET (see [`schedule-pause-contract.md`](schedule-pause-contract.md)). There
+  are no `/pause`, `/resume` or `/stop` routes.
 - To change one preference member without resending the others, use
   `PATCH /api/identity/orgs/{orgId}/preferences` (`PreferencesPatchPayload`): a present member
   replaces that member, an omitted one stays unchanged. Send the `ETag` from the preferences read
   back as `If-Match` to make the write conditional (412 when the preferences changed since).
-- On schedule payloads, the claim, `pausedAt`, `pausedBy`, `retryCount`, `lastRunAt`, `lastError`,
-  `organizationId` and the timestamps are server-managed and ignored on input, not refused. A
+- On schedule payloads, the claim, `pausedAt`, `pausedBy`, `lastRunAt`, `lastError`,
+  `lastOutcome`, `lastOutcomeEventId`, `createdByClient`, `params.rowNumber`,
+  `organizationId` and the timestamps are server-managed and refused as unknown fields
+  (`SchedulePayload` is closed). A
   schedule payload accepts `status` only as `pending`, `scheduled` or `cancelled`, so the
   claim-set statuses are rejected. Organization preference writes use the closed
   `PreferencesPayload` (or the closed `PreferencesPatchPayload` on PATCH), whose `schedulePause` is
@@ -459,6 +552,20 @@ registration, heartbeat and deregistration routes under
 the deduplication key, organization handling and `lastSeenAt` semantics, is
 owned by `schemas/constructs/v1beta3/connection/api.yml` and
 `DesktopConnectionMetadata` there.
+
+## Blowhorn desktop aggregate reads
+
+`v1beta3/blowhorn_desktop` serves the Blowhorn desktop three additive,
+read-only reads: `getBlowhornDesktopShell` (`GET /api/blowhorn/desktop/shell`)
+answers the session organization's preferences, schedule stop, visible
+profiles with their accounts, members, counts and a revision token in one
+call; `listBlowhornDesktopActivity` (`GET /api/blowhorn/desktop/activity`)
+answers cursor pages of the posts or routines view with each row's schedule
+and live claim embedded; `getBlowhornDesktopRevision` (`GET
+/api/blowhorn/desktop/revision`) answers the revision token alone. Embedded
+objects are the existing constructs by `$ref`, a part the caller lacks the
+key for is left out and named in `withheld`, and no answer carries a secret.
+Full contract: [`blowhorn-desktop-contract.md`](blowhorn-desktop-contract.md).
 
 ## Provider capabilities document
 
@@ -489,18 +596,31 @@ does not use a separate health endpoint.
 ## Hosted MCP tools, requests and idempotent creates
 
 An operation becomes a tool of the hosted MCP server with the operation-level
-`x-mcp` extension (`expose`, optional `title` and `description`, required OAuth
-`scope`). The tool
-name is the `operationId` and the hints derive from the method, so nothing is
-hand-written. Rule 48 of `make validate-schemas` enforces the contract, and a
+`x-mcp` extension (`expose` and the OAuth `scope`, plus an optional `title`,
+`description`, `outputSchema` projection and the `destructive`, `idempotent`
+and `openWorld` hints where the method's default is wrong). The tool name is
+the `operationId`. Rule 48 of `make validate-schemas` enforces the contract, and a
 scope is a keychain. Full contract:
 [`mcp-operation-contract.md`](mcp-operation-contract.md).
 
 - Every `x-mcp` operation accepts the optional `X-Current-Orgid` header, the
   shared `currentOrgId` parameter in `v1beta2/core/api.yml`.
-- `insertContentItem` and `updateContentItem` are the only `x-mcp` writes
-  (`content:write`). They queue content for a person's approval (barring an item whose stored policy is `not_required`) and never
-  approve; see [`mcp-operation-contract.md`](mcp-operation-contract.md).
+- The content item tools (`insertContentItem`, `updateContentItem`,
+  `updateContentItemFields`, `retractContentItem`) and the media asset uploads
+  (`createMediaAsset`, `completeMediaAsset`) are the `x-mcp` writes
+  (`content:write`). The content writes follow the two-gate rule (an item
+  posts once marked ready and not held; whether a write is held
+  follows the plan and the writer's key), never approve, and retract instead of deleting; see
+  [`mcp-operation-contract.md`](mcp-operation-contract.md) and
+  [`content-item-contract.md`](content-item-contract.md).
+- A merge that changes some fields of a resource and keeps the rest is a `PUT`
+  on a `fields` sub-resource (`PUT /api/content-items/{contentItemId}/fields`)
+  when the resource's main `PUT` replaces, so no operation means two things
+  and no hosted tool is a `PATCH`.
+- A read whose HTTP response carries fields a model must not see (personal
+  data, an invitation id, owner details) names an `outputSchema`: a component
+  schema of its own `api.yml` that the hosted server projects the result onto.
+  The HTTP response is unchanged.
 - A create that is safe to retry takes the optional `Idempotency-Key` header
   (the shared `idempotencyKey` parameter): within 24 hours the same key and the
   same request hash return the stored response, a different hash answers
@@ -518,7 +638,8 @@ scope is a keychain. Full contract:
 - `v1beta3/request` is the one generic request-for-a-decision construct:
   `listRequests`, `getRequest`, `approveRequest`, `denyRequest`, with
   `approve` and `deny` as POST action sub-resources like the claim routes.
-  Deciding is a human act and never a tool. Full contract:
+  Reading them is a tool (`approvals:read`); deciding is a human act and
+  never a tool. Full contract:
   [`request-contract.md`](request-contract.md).
 
 ## Media assets
@@ -544,6 +665,25 @@ list conventions plus repeatable `entity` and `platform` filters, `upsertMention
 all or nothing (`POST`, `200`, an upsert by the natural key, so its payload has no `id`), and
 `deleteMentionAlias` removes one. The organization is the session's. Full contract:
 [mention-alias-contract.md](mention-alias-contract.md).
+
+## Cursor paging
+
+Most lists page by number (`page`, `pageSize`, `totalCount`). A list over an
+append-only series that grows while a client reads it pages by cursor
+instead, so a row recorded meanwhile is never skipped or read twice: the
+analytics reads and `listRuns` ([analytics-contract.md](analytics-contract.md)).
+
+- Parameters: `cursor` and `limit`, defined once in `v1beta2/core` and
+  aliased by `$ref`. `limit` is 1 to 500, 100 by default. A cursor list
+  never takes `page` or `pageSize` too.
+- Response: the rows and `nextCursor`, a nullable string. The client sends
+  `nextCursor` back as `cursor` with the same filters; null ends the list. A
+  page may hold fewer rows than `limit` and still have a `nextCursor`.
+- A cursor is opaque. A server encodes in it what it needs (the last row's
+  sort key and a hash of the filters) and answers `400` for a cursor it did
+  not issue or one sent with other filters. Clients never build or parse one.
+- There is no `totalCount`: counting a growing series is a second full scan
+  and is stale by the time it is read.
 
 ## Ledgers
 
@@ -591,4 +731,11 @@ Ledgers are organization-shared bookkeeping: any member of the session
 organization may record, claim, list, read, update and delete. A claim is
 bound to a connection the caller owns, so one member cannot claim on behalf
 of another member's machine; a delete or an update is not checked against
-who holds the key.
+who holds the key. The two reads are to also check View Ledger Entries
+(Workflow Management / Ledgers), which every member role holds, so an OAuth
+token without `analytics:read` gets `403` (planned with the typed analytics
+reads in Cloud; until then they check membership only). The analytics ledgers have typed,
+cursor-paged reads under `/api/analytics/` that filter by subject and day;
+the ledger reads carry no `x-mcp`, because their free `ledger` argument
+would also reach ledgers holding other people's contact details
+([analytics-contract.md](analytics-contract.md)).

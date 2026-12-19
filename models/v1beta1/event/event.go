@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	core "github.com/meshery/schemas/models/core"
+	additionalprops "github.com/meshery/schemas/models/internal/additionalprops"
 )
 
 // BulkDeleteRequest defines model for BulkDeleteRequest.
@@ -66,7 +67,7 @@ type EventType struct {
 // EventsAggregate defines model for EventsAggregate.
 type EventsAggregate struct {
 	Audit                *int                   `json:"audit,omitempty" yaml:"audit,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-" yaml:"-"`
+	AdditionalProperties map[string]interface{} `json:"-" yaml:",inline"`
 }
 
 // EventsPage defines model for EventsPage.
@@ -87,6 +88,9 @@ type Cumulative = bool
 
 // Filter defines model for filter.
 type Filter = string
+
+// EventsFilter defines model for eventsFilter.
+type EventsFilter = string
 
 // Order defines model for order.
 type Order = string
@@ -169,4 +173,10 @@ func (a EventsAggregate) MarshalJSON() ([]byte, error) {
 		}
 	}
 	return json.Marshal(object)
+}
+
+// MarshalYAML encodes AdditionalProperties as MarshalJSON does.
+func (a EventsAggregate) MarshalYAML() (interface{}, error) {
+	type yamlFields EventsAggregate
+	return additionalprops.MarshalYAML(yamlFields(a))
 }

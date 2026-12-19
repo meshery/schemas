@@ -144,7 +144,7 @@ paths:
         "400":
           description: Invalid request payload or malformed recipient email address.
         "401":
-          $ref: "#/components/responses/401"
+          $ref: "#/components/responses/MeshkitError401"
         "500":
           description: Email configuration validation failed or the send attempt errored.
 
@@ -441,6 +441,8 @@ components:
   responses:
     401:
       $ref: "../../v1alpha1/core/api.yml#/components/responses/401"
+    MeshkitError401:
+      $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
 
   securitySchemes:
     jwt:

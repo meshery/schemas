@@ -200,10 +200,11 @@ properties:
       off.
 
 
-      The writers are disjoint on purpose: only an administrator writes
-      `ignored`, and only a delivery outcome writes `connected` or
-      `disconnected`. That is what keeps a deliberate opt-out distinguishable
-      from a failing relay. It also makes "enabled while the from domain is
+      `connected` and `disconnected` are written by a delivery outcome, by a
+      successful or failed connection probe (the `to`-omitted mode of the test
+      operation) and by a test delivery. Only an administrator writes
+      `ignored`; the enable switch is separate from the verdict. That is what
+      keeps a deliberate opt-out distinguishable from a failing relay. It also makes "enabled while the from domain is
       unverified" unrepresentable rather than merely forbidden, which is why
       this property replaces the separate `enabled` and `verificationState`
       pair it supersedes.

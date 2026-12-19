@@ -1,16 +1,15 @@
 $schema: http://json-schema.org/draft-07/schema#
 title: Content Metrics Schema
 description: |
-  Server-returned daily content figures for one page, as recorded in the
-  `metadata` of an event on the events service (category `blowhorn`,
-  action `content_metrics`); the event construct carries the envelope and
-  this construct names the metadata's own shape, which Event leaves open.
+  Server-returned daily content figures for one page, as stored as an
+  entry of the organization's `content-metrics` ledger; the ledger entry
+  carries the envelope and this construct names the value's shape.
   One row is one page on one day, keyed by (organizationId, platform,
   subject, readingDate): the day's impressions, clicks, reactions,
   comments and reposts, each split organic / sponsored alongside its
   total, plus the engagement rates the source export reports. A figure
-  exists only when the export carries its column — an export without a
-  sponsored breakdown records no sponsored figures — and every figure is
+  exists only when the export carries its column (an export without a
+  sponsored breakdown records no sponsored figures), and every figure is
   nullable: a blank cell is not a zero.
   Reactions, comments and reposts are net of the ones withdrawn, deleted
   or undone that day, and LinkedIn counts each such reversal as organic,
@@ -20,6 +19,10 @@ description: |
   can be negative. Impressions, unique impressions and clicks cannot be
   taken back, and the sponsored figures count engagements only, so those
   are never negative.
+  The ledger keeps one entry per key, so a later import of the same day
+  replaces that day's row. The entry's `value` carries these fields in the
+  store's snake_case column names (`reading_date`); the typed read answers
+  them in the camelCase below.
 type: object
 additionalProperties: false
 required:

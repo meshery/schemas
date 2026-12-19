@@ -41,9 +41,28 @@ const OrganizationSchema: Record<string, unknown> = {
           }
         ],
         "summary": "Read organizations",
-        "description": "Returns organizations for the current user.",
+        "description": "Returns organizations for the current user. `all` widens the list to every organization of the deployment and needs View All Organizations; without it the call answers 403. The list does not depend on an acting organization: `X-Current-Orgid` is accepted and does not narrow it. An `X-Current-Orgid` that is not a UUID answers 400.",
         "operationId": "getOrgs",
+        "x-mcp": {
+          "expose": true,
+          "title": "List my organizations",
+          "scope": "account:read",
+          "outputSchema": "#/components/schemas/OrganizationSummaryPage",
+          "description": "Read-only. Returns a page of the organizations the caller is a live member of, each with its `id`, `name` and `description` only. Use an `id` as the `organizationId` argument of another tool to act in that organization, and ask the person which one they mean when more than one could fit. The list does not depend on the organization a call acts in. `search` matches the name. Never send `all`: it lists organizations the caller is not a member of, needs a key no scope carries, and answers 403. An `X-Current-Orgid` that is not a UUID answers 400."
+        },
         "parameters": [
+          {
+            "name": "X-Current-Orgid",
+            "in": "header",
+            "required": false,
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "schema": {
+              "type": "string",
+              "minLength": 36,
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            }
+          },
           {
             "name": "page",
             "in": "query",
@@ -471,6 +490,147 @@ const OrganizationSchema: Record<string, unknown> = {
                                         "description": "Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted."
                                       }
                                     }
+                                  },
+                                  "riskDefaults": {
+                                    "x-go-type": "RiskDefaults",
+                                    "description": "The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset.",
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                      "platforms"
+                                    ],
+                                    "properties": {
+                                      "platforms": {
+                                        "x-go-type": "RiskDefaultsPlatforms",
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "description": "One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform).",
+                                        "properties": {
+                                          "linkedin": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "x": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "bluesky": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "reddit": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "hn": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "slack": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "github": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      "updatedAt": {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "description": "Time the map last changed. Server-managed."
+                                      },
+                                      "updatedBy": {
+                                        "type": "string",
+                                        "maxLength": 255,
+                                        "description": "Identity that last changed the map. Server-managed."
+                                      }
+                                    }
                                   }
                                 }
                               }
@@ -518,12 +678,202 @@ const OrganizationSchema: Record<string, unknown> = {
           "204": {
             "description": "No content"
           },
-          "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+          "400": {
+            "description": "Invalid request body or request param",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Expired or missing session, or insufficient privilege",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
+                  "required": [
+                    "code",
+                    "message",
+                    "choices"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
+                      "enum": [
+                        "organization_selection_required"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "choices": {
+                      "type": "array",
+                      "minItems": 2,
+                      "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
+                      "items": {
+                        "type": "object",
+                        "description": "An organization the call could act in. Same fields as AvailableOrganization.",
+                        "required": [
+                          "id",
+                          "name",
+                          "description"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "x-go-type": "uuid.UUID",
+                            "x-go-type-import": {
+                              "path": "github.com/gofrs/uuid"
+                            },
+                            "description": "Organization ID.",
+                            "x-go-name": "ID"
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "Name of the organization."
+                          },
+                          "description": {
+                            "type": "string",
+                            "description": "Description of the organization."
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -877,6 +1227,137 @@ const OrganizationSchema: Record<string, unknown> = {
                             "type": "string",
                             "maxLength": 1000,
                             "description": "Reason given for the pause. Cleared when the pause is lifted."
+                          }
+                        }
+                      },
+                      "riskDefaults": {
+                        "x-go-type": "RiskDefaultsPayload",
+                        "description": "The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset.",
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "platforms"
+                        ],
+                        "properties": {
+                          "platforms": {
+                            "x-go-type": "RiskDefaultsPlatforms",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "description": "One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform).",
+                            "properties": {
+                              "linkedin": {
+                                "x-go-type": "*posturev1beta3.Posture",
+                                "x-go-type-import": {
+                                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                  "name": "posturev1beta3"
+                                },
+                                "$schema": "http://json-schema.org/draft-07/schema#",
+                                "title": "Posture Schema",
+                                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                "type": "string",
+                                "enum": [
+                                  "cautious",
+                                  "standard",
+                                  "brisk"
+                                ]
+                              },
+                              "x": {
+                                "x-go-type": "*posturev1beta3.Posture",
+                                "x-go-type-import": {
+                                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                  "name": "posturev1beta3"
+                                },
+                                "$schema": "http://json-schema.org/draft-07/schema#",
+                                "title": "Posture Schema",
+                                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                "type": "string",
+                                "enum": [
+                                  "cautious",
+                                  "standard",
+                                  "brisk"
+                                ]
+                              },
+                              "bluesky": {
+                                "x-go-type": "*posturev1beta3.Posture",
+                                "x-go-type-import": {
+                                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                  "name": "posturev1beta3"
+                                },
+                                "$schema": "http://json-schema.org/draft-07/schema#",
+                                "title": "Posture Schema",
+                                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                "type": "string",
+                                "enum": [
+                                  "cautious",
+                                  "standard",
+                                  "brisk"
+                                ]
+                              },
+                              "reddit": {
+                                "x-go-type": "*posturev1beta3.Posture",
+                                "x-go-type-import": {
+                                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                  "name": "posturev1beta3"
+                                },
+                                "$schema": "http://json-schema.org/draft-07/schema#",
+                                "title": "Posture Schema",
+                                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                "type": "string",
+                                "enum": [
+                                  "cautious",
+                                  "standard",
+                                  "brisk"
+                                ]
+                              },
+                              "hn": {
+                                "x-go-type": "*posturev1beta3.Posture",
+                                "x-go-type-import": {
+                                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                  "name": "posturev1beta3"
+                                },
+                                "$schema": "http://json-schema.org/draft-07/schema#",
+                                "title": "Posture Schema",
+                                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                "type": "string",
+                                "enum": [
+                                  "cautious",
+                                  "standard",
+                                  "brisk"
+                                ]
+                              },
+                              "slack": {
+                                "x-go-type": "*posturev1beta3.Posture",
+                                "x-go-type-import": {
+                                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                  "name": "posturev1beta3"
+                                },
+                                "$schema": "http://json-schema.org/draft-07/schema#",
+                                "title": "Posture Schema",
+                                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                "type": "string",
+                                "enum": [
+                                  "cautious",
+                                  "standard",
+                                  "brisk"
+                                ]
+                              },
+                              "github": {
+                                "x-go-type": "*posturev1beta3.Posture",
+                                "x-go-type-import": {
+                                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                  "name": "posturev1beta3"
+                                },
+                                "$schema": "http://json-schema.org/draft-07/schema#",
+                                "title": "Posture Schema",
+                                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                "type": "string",
+                                "enum": [
+                                  "cautious",
+                                  "standard",
+                                  "brisk"
+                                ]
+                              }
+                            }
                           }
                         }
                       }
@@ -1272,6 +1753,147 @@ const OrganizationSchema: Record<string, unknown> = {
                                         "description": "Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted."
                                       }
                                     }
+                                  },
+                                  "riskDefaults": {
+                                    "x-go-type": "RiskDefaults",
+                                    "description": "The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset.",
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                      "platforms"
+                                    ],
+                                    "properties": {
+                                      "platforms": {
+                                        "x-go-type": "RiskDefaultsPlatforms",
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "description": "One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform).",
+                                        "properties": {
+                                          "linkedin": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "x": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "bluesky": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "reddit": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "hn": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "slack": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "github": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      "updatedAt": {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "description": "Time the map last changed. Server-managed."
+                                      },
+                                      "updatedBy": {
+                                        "type": "string",
+                                        "maxLength": 255,
+                                        "description": "Identity that last changed the map. Server-managed."
+                                      }
+                                    }
                                   }
                                 }
                               }
@@ -1327,11 +1949,115 @@ const OrganizationSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -1369,7 +2095,7 @@ const OrganizationSchema: Record<string, unknown> = {
           "Organizations"
         ],
         "summary": "Get organization by domain",
-        "description": "Unauthenticated lookup. Servers MUST omit `preferences.schedulePause` from this response; the organization-wide pause is read through getOrgPreferences.",
+        "description": "Unauthenticated lookup. Servers MUST omit `preferences.schedulePause` and `preferences.riskDefaults` from this response; both are read through getOrgPreferences.",
         "operationId": "getOrgByDomain",
         "parameters": [
           {
@@ -1972,6 +2698,147 @@ const OrganizationSchema: Record<string, unknown> = {
                                         "description": "Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted."
                                       }
                                     }
+                                  },
+                                  "riskDefaults": {
+                                    "x-go-type": "RiskDefaults",
+                                    "description": "The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset.",
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                      "platforms"
+                                    ],
+                                    "properties": {
+                                      "platforms": {
+                                        "x-go-type": "RiskDefaultsPlatforms",
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "description": "One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform).",
+                                        "properties": {
+                                          "linkedin": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "x": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "bluesky": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "reddit": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "hn": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "slack": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "github": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      "updatedAt": {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "description": "Time the map last changed. Server-managed."
+                                      },
+                                      "updatedBy": {
+                                        "type": "string",
+                                        "maxLength": 255,
+                                        "description": "Identity that last changed the map. Server-managed."
+                                      }
+                                    }
                                   }
                                 }
                               }
@@ -2111,11 +2978,115 @@ const OrganizationSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -2169,7 +3140,7 @@ const OrganizationSchema: Record<string, unknown> = {
           }
         ],
         "summary": "Update an organization",
-        "description": "Updates the organization. Changing `preferences.schedulePause` is restricted to organization admins (otherwise 403); omitting `schedulePause` keeps the current pause unchanged.",
+        "description": "Updates the organization. Changing `preferences.schedulePause` or `preferences.riskDefaults` is restricted to organization admins (otherwise 403); omitting either keeps its current value unchanged.",
         "operationId": "updateOrg",
         "parameters": [
           {
@@ -2514,6 +3485,137 @@ const OrganizationSchema: Record<string, unknown> = {
                             "type": "string",
                             "maxLength": 1000,
                             "description": "Reason given for the pause. Cleared when the pause is lifted."
+                          }
+                        }
+                      },
+                      "riskDefaults": {
+                        "x-go-type": "RiskDefaultsPayload",
+                        "description": "The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset.",
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "platforms"
+                        ],
+                        "properties": {
+                          "platforms": {
+                            "x-go-type": "RiskDefaultsPlatforms",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "description": "One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform).",
+                            "properties": {
+                              "linkedin": {
+                                "x-go-type": "*posturev1beta3.Posture",
+                                "x-go-type-import": {
+                                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                  "name": "posturev1beta3"
+                                },
+                                "$schema": "http://json-schema.org/draft-07/schema#",
+                                "title": "Posture Schema",
+                                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                "type": "string",
+                                "enum": [
+                                  "cautious",
+                                  "standard",
+                                  "brisk"
+                                ]
+                              },
+                              "x": {
+                                "x-go-type": "*posturev1beta3.Posture",
+                                "x-go-type-import": {
+                                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                  "name": "posturev1beta3"
+                                },
+                                "$schema": "http://json-schema.org/draft-07/schema#",
+                                "title": "Posture Schema",
+                                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                "type": "string",
+                                "enum": [
+                                  "cautious",
+                                  "standard",
+                                  "brisk"
+                                ]
+                              },
+                              "bluesky": {
+                                "x-go-type": "*posturev1beta3.Posture",
+                                "x-go-type-import": {
+                                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                  "name": "posturev1beta3"
+                                },
+                                "$schema": "http://json-schema.org/draft-07/schema#",
+                                "title": "Posture Schema",
+                                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                "type": "string",
+                                "enum": [
+                                  "cautious",
+                                  "standard",
+                                  "brisk"
+                                ]
+                              },
+                              "reddit": {
+                                "x-go-type": "*posturev1beta3.Posture",
+                                "x-go-type-import": {
+                                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                  "name": "posturev1beta3"
+                                },
+                                "$schema": "http://json-schema.org/draft-07/schema#",
+                                "title": "Posture Schema",
+                                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                "type": "string",
+                                "enum": [
+                                  "cautious",
+                                  "standard",
+                                  "brisk"
+                                ]
+                              },
+                              "hn": {
+                                "x-go-type": "*posturev1beta3.Posture",
+                                "x-go-type-import": {
+                                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                  "name": "posturev1beta3"
+                                },
+                                "$schema": "http://json-schema.org/draft-07/schema#",
+                                "title": "Posture Schema",
+                                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                "type": "string",
+                                "enum": [
+                                  "cautious",
+                                  "standard",
+                                  "brisk"
+                                ]
+                              },
+                              "slack": {
+                                "x-go-type": "*posturev1beta3.Posture",
+                                "x-go-type-import": {
+                                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                  "name": "posturev1beta3"
+                                },
+                                "$schema": "http://json-schema.org/draft-07/schema#",
+                                "title": "Posture Schema",
+                                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                "type": "string",
+                                "enum": [
+                                  "cautious",
+                                  "standard",
+                                  "brisk"
+                                ]
+                              },
+                              "github": {
+                                "x-go-type": "*posturev1beta3.Posture",
+                                "x-go-type-import": {
+                                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                  "name": "posturev1beta3"
+                                },
+                                "$schema": "http://json-schema.org/draft-07/schema#",
+                                "title": "Posture Schema",
+                                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                "type": "string",
+                                "enum": [
+                                  "cautious",
+                                  "standard",
+                                  "brisk"
+                                ]
+                              }
+                            }
                           }
                         }
                       }
@@ -2909,6 +4011,147 @@ const OrganizationSchema: Record<string, unknown> = {
                                         "description": "Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted."
                                       }
                                     }
+                                  },
+                                  "riskDefaults": {
+                                    "x-go-type": "RiskDefaults",
+                                    "description": "The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset.",
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                      "platforms"
+                                    ],
+                                    "properties": {
+                                      "platforms": {
+                                        "x-go-type": "RiskDefaultsPlatforms",
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "description": "One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform).",
+                                        "properties": {
+                                          "linkedin": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "x": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "bluesky": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "reddit": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "hn": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "slack": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "github": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      "updatedAt": {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "description": "Time the map last changed. Server-managed."
+                                      },
+                                      "updatedBy": {
+                                        "type": "string",
+                                        "maxLength": 255,
+                                        "description": "Identity that last changed the map. Server-managed."
+                                      }
+                                    }
                                   }
                                 }
                               }
@@ -2964,11 +4207,115 @@ const OrganizationSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -3174,11 +4521,115 @@ const OrganizationSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -3576,6 +5027,137 @@ const OrganizationSchema: Record<string, unknown> = {
                             "description": "Reason given for the pause. Cleared when the pause is lifted."
                           }
                         }
+                      },
+                      "riskDefaults": {
+                        "x-go-type": "RiskDefaultsPayload",
+                        "description": "The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset.",
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "platforms"
+                        ],
+                        "properties": {
+                          "platforms": {
+                            "x-go-type": "RiskDefaultsPlatforms",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "description": "One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform).",
+                            "properties": {
+                              "linkedin": {
+                                "x-go-type": "*posturev1beta3.Posture",
+                                "x-go-type-import": {
+                                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                  "name": "posturev1beta3"
+                                },
+                                "$schema": "http://json-schema.org/draft-07/schema#",
+                                "title": "Posture Schema",
+                                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                "type": "string",
+                                "enum": [
+                                  "cautious",
+                                  "standard",
+                                  "brisk"
+                                ]
+                              },
+                              "x": {
+                                "x-go-type": "*posturev1beta3.Posture",
+                                "x-go-type-import": {
+                                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                  "name": "posturev1beta3"
+                                },
+                                "$schema": "http://json-schema.org/draft-07/schema#",
+                                "title": "Posture Schema",
+                                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                "type": "string",
+                                "enum": [
+                                  "cautious",
+                                  "standard",
+                                  "brisk"
+                                ]
+                              },
+                              "bluesky": {
+                                "x-go-type": "*posturev1beta3.Posture",
+                                "x-go-type-import": {
+                                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                  "name": "posturev1beta3"
+                                },
+                                "$schema": "http://json-schema.org/draft-07/schema#",
+                                "title": "Posture Schema",
+                                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                "type": "string",
+                                "enum": [
+                                  "cautious",
+                                  "standard",
+                                  "brisk"
+                                ]
+                              },
+                              "reddit": {
+                                "x-go-type": "*posturev1beta3.Posture",
+                                "x-go-type-import": {
+                                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                  "name": "posturev1beta3"
+                                },
+                                "$schema": "http://json-schema.org/draft-07/schema#",
+                                "title": "Posture Schema",
+                                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                "type": "string",
+                                "enum": [
+                                  "cautious",
+                                  "standard",
+                                  "brisk"
+                                ]
+                              },
+                              "hn": {
+                                "x-go-type": "*posturev1beta3.Posture",
+                                "x-go-type-import": {
+                                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                  "name": "posturev1beta3"
+                                },
+                                "$schema": "http://json-schema.org/draft-07/schema#",
+                                "title": "Posture Schema",
+                                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                "type": "string",
+                                "enum": [
+                                  "cautious",
+                                  "standard",
+                                  "brisk"
+                                ]
+                              },
+                              "slack": {
+                                "x-go-type": "*posturev1beta3.Posture",
+                                "x-go-type-import": {
+                                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                  "name": "posturev1beta3"
+                                },
+                                "$schema": "http://json-schema.org/draft-07/schema#",
+                                "title": "Posture Schema",
+                                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                "type": "string",
+                                "enum": [
+                                  "cautious",
+                                  "standard",
+                                  "brisk"
+                                ]
+                              },
+                              "github": {
+                                "x-go-type": "*posturev1beta3.Posture",
+                                "x-go-type-import": {
+                                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                  "name": "posturev1beta3"
+                                },
+                                "$schema": "http://json-schema.org/draft-07/schema#",
+                                "title": "Posture Schema",
+                                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                "type": "string",
+                                "enum": [
+                                  "cautious",
+                                  "standard",
+                                  "brisk"
+                                ]
+                              }
+                            }
+                          }
+                        }
                       }
                     }
                   }
@@ -3969,6 +5551,147 @@ const OrganizationSchema: Record<string, unknown> = {
                                         "description": "Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted."
                                       }
                                     }
+                                  },
+                                  "riskDefaults": {
+                                    "x-go-type": "RiskDefaults",
+                                    "description": "The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset.",
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                      "platforms"
+                                    ],
+                                    "properties": {
+                                      "platforms": {
+                                        "x-go-type": "RiskDefaultsPlatforms",
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "description": "One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform).",
+                                        "properties": {
+                                          "linkedin": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "x": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "bluesky": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "reddit": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "hn": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "slack": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          },
+                                          "github": {
+                                            "x-go-type": "*posturev1beta3.Posture",
+                                            "x-go-type-import": {
+                                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                              "name": "posturev1beta3"
+                                            },
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "title": "Posture Schema",
+                                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                            "type": "string",
+                                            "enum": [
+                                              "cautious",
+                                              "standard",
+                                              "brisk"
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      "updatedAt": {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "description": "Time the map last changed. Server-managed."
+                                      },
+                                      "updatedBy": {
+                                        "type": "string",
+                                        "maxLength": 255,
+                                        "description": "Identity that last changed the map. Server-managed."
+                                      }
+                                    }
                                   }
                                 }
                               }
@@ -4024,11 +5747,115 @@ const OrganizationSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -4423,6 +6250,147 @@ const OrganizationSchema: Record<string, unknown> = {
                               "description": "Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted."
                             }
                           }
+                        },
+                        "riskDefaults": {
+                          "x-go-type": "RiskDefaults",
+                          "description": "The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset.",
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "platforms"
+                          ],
+                          "properties": {
+                            "platforms": {
+                              "x-go-type": "RiskDefaultsPlatforms",
+                              "type": "object",
+                              "additionalProperties": false,
+                              "description": "One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform).",
+                              "properties": {
+                                "linkedin": {
+                                  "x-go-type": "*posturev1beta3.Posture",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                    "name": "posturev1beta3"
+                                  },
+                                  "$schema": "http://json-schema.org/draft-07/schema#",
+                                  "title": "Posture Schema",
+                                  "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                  "type": "string",
+                                  "enum": [
+                                    "cautious",
+                                    "standard",
+                                    "brisk"
+                                  ]
+                                },
+                                "x": {
+                                  "x-go-type": "*posturev1beta3.Posture",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                    "name": "posturev1beta3"
+                                  },
+                                  "$schema": "http://json-schema.org/draft-07/schema#",
+                                  "title": "Posture Schema",
+                                  "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                  "type": "string",
+                                  "enum": [
+                                    "cautious",
+                                    "standard",
+                                    "brisk"
+                                  ]
+                                },
+                                "bluesky": {
+                                  "x-go-type": "*posturev1beta3.Posture",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                    "name": "posturev1beta3"
+                                  },
+                                  "$schema": "http://json-schema.org/draft-07/schema#",
+                                  "title": "Posture Schema",
+                                  "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                  "type": "string",
+                                  "enum": [
+                                    "cautious",
+                                    "standard",
+                                    "brisk"
+                                  ]
+                                },
+                                "reddit": {
+                                  "x-go-type": "*posturev1beta3.Posture",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                    "name": "posturev1beta3"
+                                  },
+                                  "$schema": "http://json-schema.org/draft-07/schema#",
+                                  "title": "Posture Schema",
+                                  "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                  "type": "string",
+                                  "enum": [
+                                    "cautious",
+                                    "standard",
+                                    "brisk"
+                                  ]
+                                },
+                                "hn": {
+                                  "x-go-type": "*posturev1beta3.Posture",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                    "name": "posturev1beta3"
+                                  },
+                                  "$schema": "http://json-schema.org/draft-07/schema#",
+                                  "title": "Posture Schema",
+                                  "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                  "type": "string",
+                                  "enum": [
+                                    "cautious",
+                                    "standard",
+                                    "brisk"
+                                  ]
+                                },
+                                "slack": {
+                                  "x-go-type": "*posturev1beta3.Posture",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                    "name": "posturev1beta3"
+                                  },
+                                  "$schema": "http://json-schema.org/draft-07/schema#",
+                                  "title": "Posture Schema",
+                                  "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                  "type": "string",
+                                  "enum": [
+                                    "cautious",
+                                    "standard",
+                                    "brisk"
+                                  ]
+                                },
+                                "github": {
+                                  "x-go-type": "*posturev1beta3.Posture",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                    "name": "posturev1beta3"
+                                  },
+                                  "$schema": "http://json-schema.org/draft-07/schema#",
+                                  "title": "Posture Schema",
+                                  "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                  "type": "string",
+                                  "enum": [
+                                    "cautious",
+                                    "standard",
+                                    "brisk"
+                                  ]
+                                }
+                              }
+                            },
+                            "updatedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "description": "Time the map last changed. Server-managed."
+                            },
+                            "updatedBy": {
+                              "type": "string",
+                              "maxLength": 255,
+                              "description": "Identity that last changed the map. Server-managed."
+                            }
+                          }
                         }
                       }
                     }
@@ -4487,7 +6455,7 @@ const OrganizationSchema: Record<string, unknown> = {
           }
         ],
         "summary": "Partially update organization preferences",
-        "description": "Merges the body into the organization's stored preferences. Every member of the body is optional: a member that is present replaces that member of the stored preferences as a whole, and a member that is omitted stays unchanged. An empty body changes nothing and returns the current preferences. Members may not be null. Authorization is the same as updating the organization (updateOrg) for every member, and changing `schedulePause` is additionally restricted to organization admins (otherwise 403, and nothing is written). Lifting the pause clears its reason and server-recorded fields exactly as updateOrg does. The optional `If-Match` header makes the write conditional on the entity tag the preferences carried when they were read (see the `ETag` header of getOrgPreferences and of this response): when it no longer matches, the request is refused with 412 and nothing is written. Without `If-Match` the write is unconditional.",
+        "description": "Merges the body into the organization's stored preferences. Every member of the body is optional: a member that is present replaces that member of the stored preferences as a whole, and a member that is omitted stays unchanged. An empty body changes nothing and returns the current preferences. Members may not be null. Authorization is the same as updating the organization (updateOrg) for every member, and changing `schedulePause` or `riskDefaults` is additionally restricted to organization admins (otherwise 403, and nothing is written). Lifting the pause clears its reason and server-recorded fields exactly as updateOrg does. The optional `If-Match` header makes the write conditional on the entity tag the preferences carried when they were read (see the `ETag` header of getOrgPreferences and of this response): when it no longer matches, the request is refused with 412 and nothing is written. Without `If-Match` the write is unconditional.",
         "operationId": "patchOrgPreferences",
         "parameters": [
           {
@@ -4809,6 +6777,137 @@ const OrganizationSchema: Record<string, unknown> = {
                         "type": "string",
                         "maxLength": 1000,
                         "description": "Reason given for the pause. Cleared when the pause is lifted."
+                      }
+                    }
+                  },
+                  "riskDefaults": {
+                    "x-go-type": "RiskDefaultsPayload",
+                    "description": "The organization's Risk Profile preset per platform, replaced as a whole when present. Changing it requires organization admin; a write from anyone else that changes it is refused with 403. Omitted keeps the current value unchanged.",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "platforms"
+                    ],
+                    "properties": {
+                      "platforms": {
+                        "x-go-type": "RiskDefaultsPlatforms",
+                        "type": "object",
+                        "additionalProperties": false,
+                        "description": "One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform).",
+                        "properties": {
+                          "linkedin": {
+                            "x-go-type": "*posturev1beta3.Posture",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                              "name": "posturev1beta3"
+                            },
+                            "$schema": "http://json-schema.org/draft-07/schema#",
+                            "title": "Posture Schema",
+                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                            "type": "string",
+                            "enum": [
+                              "cautious",
+                              "standard",
+                              "brisk"
+                            ]
+                          },
+                          "x": {
+                            "x-go-type": "*posturev1beta3.Posture",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                              "name": "posturev1beta3"
+                            },
+                            "$schema": "http://json-schema.org/draft-07/schema#",
+                            "title": "Posture Schema",
+                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                            "type": "string",
+                            "enum": [
+                              "cautious",
+                              "standard",
+                              "brisk"
+                            ]
+                          },
+                          "bluesky": {
+                            "x-go-type": "*posturev1beta3.Posture",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                              "name": "posturev1beta3"
+                            },
+                            "$schema": "http://json-schema.org/draft-07/schema#",
+                            "title": "Posture Schema",
+                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                            "type": "string",
+                            "enum": [
+                              "cautious",
+                              "standard",
+                              "brisk"
+                            ]
+                          },
+                          "reddit": {
+                            "x-go-type": "*posturev1beta3.Posture",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                              "name": "posturev1beta3"
+                            },
+                            "$schema": "http://json-schema.org/draft-07/schema#",
+                            "title": "Posture Schema",
+                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                            "type": "string",
+                            "enum": [
+                              "cautious",
+                              "standard",
+                              "brisk"
+                            ]
+                          },
+                          "hn": {
+                            "x-go-type": "*posturev1beta3.Posture",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                              "name": "posturev1beta3"
+                            },
+                            "$schema": "http://json-schema.org/draft-07/schema#",
+                            "title": "Posture Schema",
+                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                            "type": "string",
+                            "enum": [
+                              "cautious",
+                              "standard",
+                              "brisk"
+                            ]
+                          },
+                          "slack": {
+                            "x-go-type": "*posturev1beta3.Posture",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                              "name": "posturev1beta3"
+                            },
+                            "$schema": "http://json-schema.org/draft-07/schema#",
+                            "title": "Posture Schema",
+                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                            "type": "string",
+                            "enum": [
+                              "cautious",
+                              "standard",
+                              "brisk"
+                            ]
+                          },
+                          "github": {
+                            "x-go-type": "*posturev1beta3.Posture",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                              "name": "posturev1beta3"
+                            },
+                            "$schema": "http://json-schema.org/draft-07/schema#",
+                            "title": "Posture Schema",
+                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                            "type": "string",
+                            "enum": [
+                              "cautious",
+                              "standard",
+                              "brisk"
+                            ]
+                          }
+                        }
                       }
                     }
                   }
@@ -5135,6 +7234,147 @@ const OrganizationSchema: Record<string, unknown> = {
                               "description": "Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted."
                             }
                           }
+                        },
+                        "riskDefaults": {
+                          "x-go-type": "RiskDefaults",
+                          "description": "The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset.",
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "platforms"
+                          ],
+                          "properties": {
+                            "platforms": {
+                              "x-go-type": "RiskDefaultsPlatforms",
+                              "type": "object",
+                              "additionalProperties": false,
+                              "description": "One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform).",
+                              "properties": {
+                                "linkedin": {
+                                  "x-go-type": "*posturev1beta3.Posture",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                    "name": "posturev1beta3"
+                                  },
+                                  "$schema": "http://json-schema.org/draft-07/schema#",
+                                  "title": "Posture Schema",
+                                  "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                  "type": "string",
+                                  "enum": [
+                                    "cautious",
+                                    "standard",
+                                    "brisk"
+                                  ]
+                                },
+                                "x": {
+                                  "x-go-type": "*posturev1beta3.Posture",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                    "name": "posturev1beta3"
+                                  },
+                                  "$schema": "http://json-schema.org/draft-07/schema#",
+                                  "title": "Posture Schema",
+                                  "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                  "type": "string",
+                                  "enum": [
+                                    "cautious",
+                                    "standard",
+                                    "brisk"
+                                  ]
+                                },
+                                "bluesky": {
+                                  "x-go-type": "*posturev1beta3.Posture",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                    "name": "posturev1beta3"
+                                  },
+                                  "$schema": "http://json-schema.org/draft-07/schema#",
+                                  "title": "Posture Schema",
+                                  "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                  "type": "string",
+                                  "enum": [
+                                    "cautious",
+                                    "standard",
+                                    "brisk"
+                                  ]
+                                },
+                                "reddit": {
+                                  "x-go-type": "*posturev1beta3.Posture",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                    "name": "posturev1beta3"
+                                  },
+                                  "$schema": "http://json-schema.org/draft-07/schema#",
+                                  "title": "Posture Schema",
+                                  "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                  "type": "string",
+                                  "enum": [
+                                    "cautious",
+                                    "standard",
+                                    "brisk"
+                                  ]
+                                },
+                                "hn": {
+                                  "x-go-type": "*posturev1beta3.Posture",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                    "name": "posturev1beta3"
+                                  },
+                                  "$schema": "http://json-schema.org/draft-07/schema#",
+                                  "title": "Posture Schema",
+                                  "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                  "type": "string",
+                                  "enum": [
+                                    "cautious",
+                                    "standard",
+                                    "brisk"
+                                  ]
+                                },
+                                "slack": {
+                                  "x-go-type": "*posturev1beta3.Posture",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                    "name": "posturev1beta3"
+                                  },
+                                  "$schema": "http://json-schema.org/draft-07/schema#",
+                                  "title": "Posture Schema",
+                                  "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                  "type": "string",
+                                  "enum": [
+                                    "cautious",
+                                    "standard",
+                                    "brisk"
+                                  ]
+                                },
+                                "github": {
+                                  "x-go-type": "*posturev1beta3.Posture",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                    "name": "posturev1beta3"
+                                  },
+                                  "$schema": "http://json-schema.org/draft-07/schema#",
+                                  "title": "Posture Schema",
+                                  "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                  "type": "string",
+                                  "enum": [
+                                    "cautious",
+                                    "standard",
+                                    "brisk"
+                                  ]
+                                }
+                              }
+                            },
+                            "updatedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "description": "Time the map last changed. Server-managed."
+                            },
+                            "updatedBy": {
+                              "type": "string",
+                              "maxLength": 255,
+                              "description": "Identity that last changed the map. Server-managed."
+                            }
+                          }
                         }
                       }
                     }
@@ -5154,11 +7394,115 @@ const OrganizationSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -5200,6 +7544,375 @@ const OrganizationSchema: Record<string, unknown> = {
       }
     },
     "/api/identity/orgs/{orgId}/schedule-pause": {
+      "get": {
+        "x-internal": [
+          "cloud"
+        ],
+        "tags": [
+          "Organizations"
+        ],
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "summary": "Get the organization schedule pause",
+        "operationId": "getOrgSchedulePause",
+        "x-mcp": {
+          "expose": true,
+          "title": "Get the organization schedule pause",
+          "scope": "schedule:read",
+          "description": "Read-only. Returns whether all scheduled work of the organization named by `orgId` is paused: `paused`, and while it holds the `reason`, `pausedAt` and `pausedBy`. While it holds, no desktop app of the organization starts a scheduled run; a run already in progress finishes. When `X-Current-Orgid` is also sent it must name the same organization as `orgId`, else 400."
+        },
+        "description": "Returns the organization-wide schedule pause and nothing else about the organization. Unset reads as `paused` false. Authorization is one permission key in the organization named by `orgId` (\"Workflow Management / Schedules: View Schedules\", in the Schedule View keychain, whose OAuth scope is `schedule:read`); a caller without it receives 403. The caller must be a live member of that organization; a caller who is not receives 404. When `X-Current-Orgid` is also sent it must name the same organization as `orgId` (the organization selector in docs/mcp-operation-contract.md); a mismatch answers 400. See docs/schedule-pause-contract.md.",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "description": "Organization ID.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "x-go-type": "uuid.UUID",
+              "x-go-type-import": {
+                "path": "github.com/gofrs/uuid"
+              },
+              "x-oapi-codegen-extra-tags": {
+                "db": "org_id",
+                "json": "org_id"
+              },
+              "x-go-type-name": "OrganizationId",
+              "x-go-type-skip-optional-pointer": true
+            }
+          },
+          {
+            "name": "X-Current-Orgid",
+            "in": "header",
+            "required": false,
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "schema": {
+              "type": "string",
+              "minLength": 36,
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The organization schedule pause",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "Organization-wide pause of scheduled work, stored in organization.metadata.preferences. While `paused` is true no schedule in the organization is claimed. Set or lift it by updating the organization's preferences, or alone through updateOrgSchedulePause. Unset is treated as not paused. Lifting the pause (`paused` false) clears `reason`, `pausedAt` and `pausedBy` on the server, so a stored `paused` false never carries a stale pause time or identity.",
+                  "properties": {
+                    "paused": {
+                      "type": "boolean",
+                      "description": "Whether every schedule in the organization is paused."
+                    },
+                    "reason": {
+                      "type": "string",
+                      "maxLength": 1000,
+                      "description": "Reason given for the pause. Cleared when the pause is lifted."
+                    },
+                    "pausedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Time the pause was set. Server-managed; recorded when `paused` turns true and cleared when it is lifted."
+                    },
+                    "pausedBy": {
+                      "type": "string",
+                      "maxLength": 255,
+                      "description": "Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request body or request param",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Expired or missing session, or insufficient privilege",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Result not found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying.",
+            "headers": {
+              "Retry-After": {
+                "description": "Number of seconds the caller must wait before retrying.",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
       "put": {
         "x-internal": [
           "cloud"
@@ -5213,7 +7926,13 @@ const OrganizationSchema: Record<string, unknown> = {
           }
         ],
         "summary": "Set or lift the organization schedule pause",
-        "description": "Sets or lifts the organization-wide schedule pause and changes nothing else about the organization: no other preference, no branding, no links. The body is the closed SchedulePausePayload (`paused` required, `reason` optional); an echoed `pausedAt` or `pausedBy` is refused with 400. `paused` true pauses every schedule in the organization, and the server records `pausedAt` and `pausedBy`. `paused` false lifts the pause and clears `reason`, `pausedAt` and `pausedBy`. The call is idempotent: sending the state the organization is already in succeeds and returns it. It answers the resulting SchedulePause. Authorization is one permission key in the organization named by `orgId` (\"Workflow Management / Schedules: Pause schedules\", in the Schedule Edit keychain, whose OAuth scope is `schedule:write`), seeded to the organization admin role; a caller without it receives 403 and nothing is written. The broad updateOrg and patchOrgPreferences operations can still change `schedulePause`; there the change requires organization admin, as before. The caller must be a live member of the organization named by `orgId`; a caller who is not receives 404, and this operation does not take `X-Current-Orgid` (see the organization selector in docs/mcp-operation-contract.md). See docs/schedule-pause-contract.md.",
+        "x-mcp": {
+          "expose": true,
+          "title": "Pause or resume all scheduled work",
+          "scope": "controls:write",
+          "description": "Pauses or resumes all scheduled work of the organization named by `orgId`, and changes nothing else about it. Send `paused` true, with an optional `reason`, to pause: no desktop app of the organization starts a scheduled run while it holds, and a run already in progress finishes (stop all scheduled work with `updateOrgScheduleStop` instead). Send `paused` false to resume. Sending the state the organization is already in succeeds and returns it. Needs the Pause schedules permission, which organization admins hold; otherwise 403. When `X-Current-Orgid` is also sent it must name the same organization as `orgId`, else 400."
+        },
+        "description": "Sets or lifts the organization-wide schedule pause and changes nothing else about the organization: no other preference, no branding, no links. The body is the closed SchedulePausePayload (`paused` required, `reason` optional); an echoed `pausedAt` or `pausedBy` is refused with 400. `paused` true pauses every schedule in the organization, and the server records `pausedAt` and `pausedBy`. `paused` false lifts the pause and clears `reason`, `pausedAt` and `pausedBy`. The call is idempotent: sending the state the organization is already in succeeds and returns it. It answers the resulting SchedulePause. Authorization is one permission key in the organization named by `orgId` (\"Workflow Management / Schedules: Pause schedules\", in the Control Edit keychain, whose OAuth scope is `controls:write`), seeded to the organization admin role; a caller without it receives 403 and nothing is written. The broad updateOrg and patchOrgPreferences operations can still change `schedulePause`; there the change requires organization admin, as before. The caller must be a live member of the organization named by `orgId`; a caller who is not receives 404. When `X-Current-Orgid` is also sent it must name the same organization as `orgId` (the organization selector in docs/mcp-operation-contract.md); a mismatch answers 400 and nothing is written. See docs/schedule-pause-contract.md.",
         "operationId": "updateOrgSchedulePause",
         "parameters": [
           {
@@ -5234,6 +7953,18 @@ const OrganizationSchema: Record<string, unknown> = {
               },
               "x-go-type-name": "OrganizationId",
               "x-go-type-skip-optional-pointer": true
+            }
+          },
+          {
+            "name": "X-Current-Orgid",
+            "in": "header",
+            "required": false,
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "schema": {
+              "type": "string",
+              "minLength": 36,
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
             }
           }
         ],
@@ -5308,11 +8039,115 @@ const OrganizationSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Expired JWT token used or insufficient privilege",
+            "description": "Expired or missing session, or insufficient privilege",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -5333,6 +8168,130 @@ const OrganizationSchema: Record<string, unknown> = {
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying.",
+            "headers": {
+              "Retry-After": {
+                "description": "Number of seconds the caller must wait before retrying.",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -5665,7 +8624,118 @@ const OrganizationSchema: Record<string, unknown> = {
             "description": "Bad request"
           },
           "401": {
-            "description": "Unauthorized"
+            "description": "Expired or missing session, or insufficient privilege",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "403": {
             "description": "Forbidden",
@@ -5973,7 +9043,118 @@ const OrganizationSchema: Record<string, unknown> = {
             }
           },
           "401": {
-            "description": "Unauthorized"
+            "description": "Expired or missing session, or insufficient privilege",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "403": {
             "description": "Forbidden",
@@ -6062,7 +9243,118 @@ const OrganizationSchema: Record<string, unknown> = {
             "description": "User removed from organization"
           },
           "401": {
-            "description": "Unauthorized"
+            "description": "Expired or missing session, or insufficient privilege",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "403": {
             "description": "Forbidden",
@@ -6149,9 +9441,201 @@ const OrganizationSchema: Record<string, unknown> = {
             }
           }
         }
+      },
+      "OrganizationSelectionRequired": {
+        "description": "Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
+              "required": [
+                "code",
+                "message",
+                "choices"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
+                  "enum": [
+                    "organization_selection_required"
+                  ]
+                },
+                "message": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The sentence the caller is shown."
+                },
+                "choices": {
+                  "type": "array",
+                  "minItems": 2,
+                  "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
+                  "items": {
+                    "type": "object",
+                    "description": "An organization the call could act in. Same fields as AvailableOrganization.",
+                    "required": [
+                      "id",
+                      "name",
+                      "description"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "x-go-type": "uuid.UUID",
+                        "x-go-type-import": {
+                          "path": "github.com/gofrs/uuid"
+                        },
+                        "description": "Organization ID.",
+                        "x-go-name": "ID"
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "Name of the organization."
+                      },
+                      "description": {
+                        "type": "string",
+                        "description": "Description of the organization."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "MeshkitError401": {
+        "description": "Expired or missing session, or insufficient privilege",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+              "required": [
+                "error"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The sentence the caller is shown."
+                },
+                "code": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                },
+                "severity": {
+                  "type": "string",
+                  "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                  "enum": [
+                    "emergency",
+                    "alert",
+                    "critical",
+                    "fatal"
+                  ]
+                },
+                "probableCause": {
+                  "type": "array",
+                  "description": "MeshKit's probable causes of the error.",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "suggestedRemediation": {
+                  "type": "array",
+                  "description": "MeshKit's suggested remediations for the error.",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "planRequirement": {
+                  "type": "object",
+                  "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                  "required": [
+                    "organizationId",
+                    "currentPlans",
+                    "eligiblePlans",
+                    "upgradeRoles"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "organizationId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "x-go-type": "uuid.UUID",
+                      "x-go-type-import": {
+                        "path": "github.com/gofrs/uuid"
+                      },
+                      "x-go-name": "OrganizationID",
+                      "description": "The organization whose plan was checked, the acting organization of the call."
+                    },
+                    "feature": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                    },
+                    "featureTitle": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                    },
+                    "currentPlans": {
+                      "type": "array",
+                      "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "eligiblePlans": {
+                      "type": "array",
+                      "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "upgradeUrl": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                    },
+                    "upgradeRoles": {
+                      "type": "array",
+                      "minItems": 1,
+                      "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "parameters": {
+      "currentOrgId": {
+        "name": "X-Current-Orgid",
+        "in": "header",
+        "required": false,
+        "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+        "schema": {
+          "type": "string",
+          "minLength": 36,
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        }
+      },
       "orgId": {
         "name": "orgId",
         "in": "path",
@@ -6595,6 +10079,137 @@ const OrganizationSchema: Record<string, unknown> = {
                           "type": "string",
                           "maxLength": 1000,
                           "description": "Reason given for the pause. Cleared when the pause is lifted."
+                        }
+                      }
+                    },
+                    "riskDefaults": {
+                      "x-go-type": "RiskDefaultsPayload",
+                      "description": "The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset.",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "platforms"
+                      ],
+                      "properties": {
+                        "platforms": {
+                          "x-go-type": "RiskDefaultsPlatforms",
+                          "type": "object",
+                          "additionalProperties": false,
+                          "description": "One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform).",
+                          "properties": {
+                            "linkedin": {
+                              "x-go-type": "*posturev1beta3.Posture",
+                              "x-go-type-import": {
+                                "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                "name": "posturev1beta3"
+                              },
+                              "$schema": "http://json-schema.org/draft-07/schema#",
+                              "title": "Posture Schema",
+                              "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                              "type": "string",
+                              "enum": [
+                                "cautious",
+                                "standard",
+                                "brisk"
+                              ]
+                            },
+                            "x": {
+                              "x-go-type": "*posturev1beta3.Posture",
+                              "x-go-type-import": {
+                                "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                "name": "posturev1beta3"
+                              },
+                              "$schema": "http://json-schema.org/draft-07/schema#",
+                              "title": "Posture Schema",
+                              "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                              "type": "string",
+                              "enum": [
+                                "cautious",
+                                "standard",
+                                "brisk"
+                              ]
+                            },
+                            "bluesky": {
+                              "x-go-type": "*posturev1beta3.Posture",
+                              "x-go-type-import": {
+                                "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                "name": "posturev1beta3"
+                              },
+                              "$schema": "http://json-schema.org/draft-07/schema#",
+                              "title": "Posture Schema",
+                              "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                              "type": "string",
+                              "enum": [
+                                "cautious",
+                                "standard",
+                                "brisk"
+                              ]
+                            },
+                            "reddit": {
+                              "x-go-type": "*posturev1beta3.Posture",
+                              "x-go-type-import": {
+                                "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                "name": "posturev1beta3"
+                              },
+                              "$schema": "http://json-schema.org/draft-07/schema#",
+                              "title": "Posture Schema",
+                              "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                              "type": "string",
+                              "enum": [
+                                "cautious",
+                                "standard",
+                                "brisk"
+                              ]
+                            },
+                            "hn": {
+                              "x-go-type": "*posturev1beta3.Posture",
+                              "x-go-type-import": {
+                                "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                "name": "posturev1beta3"
+                              },
+                              "$schema": "http://json-schema.org/draft-07/schema#",
+                              "title": "Posture Schema",
+                              "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                              "type": "string",
+                              "enum": [
+                                "cautious",
+                                "standard",
+                                "brisk"
+                              ]
+                            },
+                            "slack": {
+                              "x-go-type": "*posturev1beta3.Posture",
+                              "x-go-type-import": {
+                                "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                "name": "posturev1beta3"
+                              },
+                              "$schema": "http://json-schema.org/draft-07/schema#",
+                              "title": "Posture Schema",
+                              "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                              "type": "string",
+                              "enum": [
+                                "cautious",
+                                "standard",
+                                "brisk"
+                              ]
+                            },
+                            "github": {
+                              "x-go-type": "*posturev1beta3.Posture",
+                              "x-go-type-import": {
+                                "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                "name": "posturev1beta3"
+                              },
+                              "$schema": "http://json-schema.org/draft-07/schema#",
+                              "title": "Posture Schema",
+                              "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                              "type": "string",
+                              "enum": [
+                                "cautious",
+                                "standard",
+                                "brisk"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
@@ -7405,6 +11020,147 @@ const OrganizationSchema: Record<string, unknown> = {
                 "description": "Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted."
               }
             }
+          },
+          "riskDefaults": {
+            "x-go-type": "RiskDefaults",
+            "description": "The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "platforms"
+            ],
+            "properties": {
+              "platforms": {
+                "x-go-type": "RiskDefaultsPlatforms",
+                "type": "object",
+                "additionalProperties": false,
+                "description": "One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform).",
+                "properties": {
+                  "linkedin": {
+                    "x-go-type": "*posturev1beta3.Posture",
+                    "x-go-type-import": {
+                      "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                      "name": "posturev1beta3"
+                    },
+                    "$schema": "http://json-schema.org/draft-07/schema#",
+                    "title": "Posture Schema",
+                    "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                    "type": "string",
+                    "enum": [
+                      "cautious",
+                      "standard",
+                      "brisk"
+                    ]
+                  },
+                  "x": {
+                    "x-go-type": "*posturev1beta3.Posture",
+                    "x-go-type-import": {
+                      "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                      "name": "posturev1beta3"
+                    },
+                    "$schema": "http://json-schema.org/draft-07/schema#",
+                    "title": "Posture Schema",
+                    "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                    "type": "string",
+                    "enum": [
+                      "cautious",
+                      "standard",
+                      "brisk"
+                    ]
+                  },
+                  "bluesky": {
+                    "x-go-type": "*posturev1beta3.Posture",
+                    "x-go-type-import": {
+                      "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                      "name": "posturev1beta3"
+                    },
+                    "$schema": "http://json-schema.org/draft-07/schema#",
+                    "title": "Posture Schema",
+                    "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                    "type": "string",
+                    "enum": [
+                      "cautious",
+                      "standard",
+                      "brisk"
+                    ]
+                  },
+                  "reddit": {
+                    "x-go-type": "*posturev1beta3.Posture",
+                    "x-go-type-import": {
+                      "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                      "name": "posturev1beta3"
+                    },
+                    "$schema": "http://json-schema.org/draft-07/schema#",
+                    "title": "Posture Schema",
+                    "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                    "type": "string",
+                    "enum": [
+                      "cautious",
+                      "standard",
+                      "brisk"
+                    ]
+                  },
+                  "hn": {
+                    "x-go-type": "*posturev1beta3.Posture",
+                    "x-go-type-import": {
+                      "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                      "name": "posturev1beta3"
+                    },
+                    "$schema": "http://json-schema.org/draft-07/schema#",
+                    "title": "Posture Schema",
+                    "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                    "type": "string",
+                    "enum": [
+                      "cautious",
+                      "standard",
+                      "brisk"
+                    ]
+                  },
+                  "slack": {
+                    "x-go-type": "*posturev1beta3.Posture",
+                    "x-go-type-import": {
+                      "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                      "name": "posturev1beta3"
+                    },
+                    "$schema": "http://json-schema.org/draft-07/schema#",
+                    "title": "Posture Schema",
+                    "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                    "type": "string",
+                    "enum": [
+                      "cautious",
+                      "standard",
+                      "brisk"
+                    ]
+                  },
+                  "github": {
+                    "x-go-type": "*posturev1beta3.Posture",
+                    "x-go-type-import": {
+                      "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                      "name": "posturev1beta3"
+                    },
+                    "$schema": "http://json-schema.org/draft-07/schema#",
+                    "title": "Posture Schema",
+                    "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                    "type": "string",
+                    "enum": [
+                      "cautious",
+                      "standard",
+                      "brisk"
+                    ]
+                  }
+                }
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Time the map last changed. Server-managed."
+              },
+              "updatedBy": {
+                "type": "string",
+                "maxLength": 255,
+                "description": "Identity that last changed the map. Server-managed."
+              }
+            }
           }
         }
       },
@@ -7453,9 +11209,398 @@ const OrganizationSchema: Record<string, unknown> = {
           }
         }
       },
+      "RiskDefaultsPlatforms": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform).",
+        "properties": {
+          "linkedin": {
+            "x-go-type": "*posturev1beta3.Posture",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+              "name": "posturev1beta3"
+            },
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "title": "Posture Schema",
+            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+            "type": "string",
+            "enum": [
+              "cautious",
+              "standard",
+              "brisk"
+            ]
+          },
+          "x": {
+            "x-go-type": "*posturev1beta3.Posture",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+              "name": "posturev1beta3"
+            },
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "title": "Posture Schema",
+            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+            "type": "string",
+            "enum": [
+              "cautious",
+              "standard",
+              "brisk"
+            ]
+          },
+          "bluesky": {
+            "x-go-type": "*posturev1beta3.Posture",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+              "name": "posturev1beta3"
+            },
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "title": "Posture Schema",
+            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+            "type": "string",
+            "enum": [
+              "cautious",
+              "standard",
+              "brisk"
+            ]
+          },
+          "reddit": {
+            "x-go-type": "*posturev1beta3.Posture",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+              "name": "posturev1beta3"
+            },
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "title": "Posture Schema",
+            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+            "type": "string",
+            "enum": [
+              "cautious",
+              "standard",
+              "brisk"
+            ]
+          },
+          "hn": {
+            "x-go-type": "*posturev1beta3.Posture",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+              "name": "posturev1beta3"
+            },
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "title": "Posture Schema",
+            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+            "type": "string",
+            "enum": [
+              "cautious",
+              "standard",
+              "brisk"
+            ]
+          },
+          "slack": {
+            "x-go-type": "*posturev1beta3.Posture",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+              "name": "posturev1beta3"
+            },
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "title": "Posture Schema",
+            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+            "type": "string",
+            "enum": [
+              "cautious",
+              "standard",
+              "brisk"
+            ]
+          },
+          "github": {
+            "x-go-type": "*posturev1beta3.Posture",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+              "name": "posturev1beta3"
+            },
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "title": "Posture Schema",
+            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+            "type": "string",
+            "enum": [
+              "cautious",
+              "standard",
+              "brisk"
+            ]
+          }
+        }
+      },
+      "RiskDefaults": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The organization's Risk Profile preset per platform, stored in organization.metadata.preferences under `riskDefaults`: \"LinkedIn runs cautious for every profile\". Every client that runs the organization's work reads it, so a choice made on one computer holds on all of them. A platform absent from `platforms` has no choice of its own, and its profiles fall through to their own choice or to the account default. Where a platform's choice and a profile's own choice both exist, the client applies the more careful of the two; a per-profile, per-platform binding still overrides both. Set it by updating the organization's preferences; there is no route of its own. Unset is treated as no platform having a choice. Each preset is a Posture value; each key is a Platform value (v1beta3/platform), as pinned by validation/platform_contract_test.go.",
+        "required": [
+          "platforms"
+        ],
+        "properties": {
+          "platforms": {
+            "x-go-type": "RiskDefaultsPlatforms",
+            "type": "object",
+            "additionalProperties": false,
+            "description": "One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform).",
+            "properties": {
+              "linkedin": {
+                "x-go-type": "*posturev1beta3.Posture",
+                "x-go-type-import": {
+                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                  "name": "posturev1beta3"
+                },
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "title": "Posture Schema",
+                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                "type": "string",
+                "enum": [
+                  "cautious",
+                  "standard",
+                  "brisk"
+                ]
+              },
+              "x": {
+                "x-go-type": "*posturev1beta3.Posture",
+                "x-go-type-import": {
+                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                  "name": "posturev1beta3"
+                },
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "title": "Posture Schema",
+                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                "type": "string",
+                "enum": [
+                  "cautious",
+                  "standard",
+                  "brisk"
+                ]
+              },
+              "bluesky": {
+                "x-go-type": "*posturev1beta3.Posture",
+                "x-go-type-import": {
+                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                  "name": "posturev1beta3"
+                },
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "title": "Posture Schema",
+                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                "type": "string",
+                "enum": [
+                  "cautious",
+                  "standard",
+                  "brisk"
+                ]
+              },
+              "reddit": {
+                "x-go-type": "*posturev1beta3.Posture",
+                "x-go-type-import": {
+                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                  "name": "posturev1beta3"
+                },
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "title": "Posture Schema",
+                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                "type": "string",
+                "enum": [
+                  "cautious",
+                  "standard",
+                  "brisk"
+                ]
+              },
+              "hn": {
+                "x-go-type": "*posturev1beta3.Posture",
+                "x-go-type-import": {
+                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                  "name": "posturev1beta3"
+                },
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "title": "Posture Schema",
+                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                "type": "string",
+                "enum": [
+                  "cautious",
+                  "standard",
+                  "brisk"
+                ]
+              },
+              "slack": {
+                "x-go-type": "*posturev1beta3.Posture",
+                "x-go-type-import": {
+                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                  "name": "posturev1beta3"
+                },
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "title": "Posture Schema",
+                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                "type": "string",
+                "enum": [
+                  "cautious",
+                  "standard",
+                  "brisk"
+                ]
+              },
+              "github": {
+                "x-go-type": "*posturev1beta3.Posture",
+                "x-go-type-import": {
+                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                  "name": "posturev1beta3"
+                },
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "title": "Posture Schema",
+                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                "type": "string",
+                "enum": [
+                  "cautious",
+                  "standard",
+                  "brisk"
+                ]
+              }
+            }
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Time the map last changed. Server-managed."
+          },
+          "updatedBy": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Identity that last changed the map. Server-managed."
+          }
+        }
+      },
+      "RiskDefaultsPayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Client-settable organization Risk Profile defaults: the member a client sends under `riskDefaults` in an organization preferences write. Carries only `platforms`, the whole map, which replaces the stored one; a client reads the map, changes one platform and sends it back under the read's ETag. `updatedAt` and `updatedBy` are recorded by the server and refused here. Only organization admins may change it, as with the schedule pause.",
+        "required": [
+          "platforms"
+        ],
+        "properties": {
+          "platforms": {
+            "x-go-type": "RiskDefaultsPlatforms",
+            "type": "object",
+            "additionalProperties": false,
+            "description": "One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform).",
+            "properties": {
+              "linkedin": {
+                "x-go-type": "*posturev1beta3.Posture",
+                "x-go-type-import": {
+                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                  "name": "posturev1beta3"
+                },
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "title": "Posture Schema",
+                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                "type": "string",
+                "enum": [
+                  "cautious",
+                  "standard",
+                  "brisk"
+                ]
+              },
+              "x": {
+                "x-go-type": "*posturev1beta3.Posture",
+                "x-go-type-import": {
+                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                  "name": "posturev1beta3"
+                },
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "title": "Posture Schema",
+                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                "type": "string",
+                "enum": [
+                  "cautious",
+                  "standard",
+                  "brisk"
+                ]
+              },
+              "bluesky": {
+                "x-go-type": "*posturev1beta3.Posture",
+                "x-go-type-import": {
+                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                  "name": "posturev1beta3"
+                },
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "title": "Posture Schema",
+                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                "type": "string",
+                "enum": [
+                  "cautious",
+                  "standard",
+                  "brisk"
+                ]
+              },
+              "reddit": {
+                "x-go-type": "*posturev1beta3.Posture",
+                "x-go-type-import": {
+                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                  "name": "posturev1beta3"
+                },
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "title": "Posture Schema",
+                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                "type": "string",
+                "enum": [
+                  "cautious",
+                  "standard",
+                  "brisk"
+                ]
+              },
+              "hn": {
+                "x-go-type": "*posturev1beta3.Posture",
+                "x-go-type-import": {
+                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                  "name": "posturev1beta3"
+                },
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "title": "Posture Schema",
+                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                "type": "string",
+                "enum": [
+                  "cautious",
+                  "standard",
+                  "brisk"
+                ]
+              },
+              "slack": {
+                "x-go-type": "*posturev1beta3.Posture",
+                "x-go-type-import": {
+                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                  "name": "posturev1beta3"
+                },
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "title": "Posture Schema",
+                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                "type": "string",
+                "enum": [
+                  "cautious",
+                  "standard",
+                  "brisk"
+                ]
+              },
+              "github": {
+                "x-go-type": "*posturev1beta3.Posture",
+                "x-go-type-import": {
+                  "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                  "name": "posturev1beta3"
+                },
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "title": "Posture Schema",
+                "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                "type": "string",
+                "enum": [
+                  "cautious",
+                  "standard",
+                  "brisk"
+                ]
+              }
+            }
+          }
+        }
+      },
       "PreferencesPayload": {
         "type": "object",
-        "description": "Client-settable organization preferences. Identical to Preferences except that schedulePause is SchedulePausePayload.",
+        "description": "Client-settable organization preferences. Identical to Preferences except that schedulePause is SchedulePausePayload and riskDefaults is RiskDefaultsPayload.",
         "required": [
           "theme",
           "dashboard"
@@ -7741,6 +11886,137 @@ const OrganizationSchema: Record<string, unknown> = {
                 "type": "string",
                 "maxLength": 1000,
                 "description": "Reason given for the pause. Cleared when the pause is lifted."
+              }
+            }
+          },
+          "riskDefaults": {
+            "x-go-type": "RiskDefaultsPayload",
+            "description": "The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "platforms"
+            ],
+            "properties": {
+              "platforms": {
+                "x-go-type": "RiskDefaultsPlatforms",
+                "type": "object",
+                "additionalProperties": false,
+                "description": "One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform).",
+                "properties": {
+                  "linkedin": {
+                    "x-go-type": "*posturev1beta3.Posture",
+                    "x-go-type-import": {
+                      "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                      "name": "posturev1beta3"
+                    },
+                    "$schema": "http://json-schema.org/draft-07/schema#",
+                    "title": "Posture Schema",
+                    "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                    "type": "string",
+                    "enum": [
+                      "cautious",
+                      "standard",
+                      "brisk"
+                    ]
+                  },
+                  "x": {
+                    "x-go-type": "*posturev1beta3.Posture",
+                    "x-go-type-import": {
+                      "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                      "name": "posturev1beta3"
+                    },
+                    "$schema": "http://json-schema.org/draft-07/schema#",
+                    "title": "Posture Schema",
+                    "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                    "type": "string",
+                    "enum": [
+                      "cautious",
+                      "standard",
+                      "brisk"
+                    ]
+                  },
+                  "bluesky": {
+                    "x-go-type": "*posturev1beta3.Posture",
+                    "x-go-type-import": {
+                      "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                      "name": "posturev1beta3"
+                    },
+                    "$schema": "http://json-schema.org/draft-07/schema#",
+                    "title": "Posture Schema",
+                    "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                    "type": "string",
+                    "enum": [
+                      "cautious",
+                      "standard",
+                      "brisk"
+                    ]
+                  },
+                  "reddit": {
+                    "x-go-type": "*posturev1beta3.Posture",
+                    "x-go-type-import": {
+                      "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                      "name": "posturev1beta3"
+                    },
+                    "$schema": "http://json-schema.org/draft-07/schema#",
+                    "title": "Posture Schema",
+                    "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                    "type": "string",
+                    "enum": [
+                      "cautious",
+                      "standard",
+                      "brisk"
+                    ]
+                  },
+                  "hn": {
+                    "x-go-type": "*posturev1beta3.Posture",
+                    "x-go-type-import": {
+                      "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                      "name": "posturev1beta3"
+                    },
+                    "$schema": "http://json-schema.org/draft-07/schema#",
+                    "title": "Posture Schema",
+                    "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                    "type": "string",
+                    "enum": [
+                      "cautious",
+                      "standard",
+                      "brisk"
+                    ]
+                  },
+                  "slack": {
+                    "x-go-type": "*posturev1beta3.Posture",
+                    "x-go-type-import": {
+                      "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                      "name": "posturev1beta3"
+                    },
+                    "$schema": "http://json-schema.org/draft-07/schema#",
+                    "title": "Posture Schema",
+                    "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                    "type": "string",
+                    "enum": [
+                      "cautious",
+                      "standard",
+                      "brisk"
+                    ]
+                  },
+                  "github": {
+                    "x-go-type": "*posturev1beta3.Posture",
+                    "x-go-type-import": {
+                      "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                      "name": "posturev1beta3"
+                    },
+                    "$schema": "http://json-schema.org/draft-07/schema#",
+                    "title": "Posture Schema",
+                    "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                    "type": "string",
+                    "enum": [
+                      "cautious",
+                      "standard",
+                      "brisk"
+                    ]
+                  }
+                }
               }
             }
           }
@@ -8030,6 +12306,137 @@ const OrganizationSchema: Record<string, unknown> = {
                 "type": "string",
                 "maxLength": 1000,
                 "description": "Reason given for the pause. Cleared when the pause is lifted."
+              }
+            }
+          },
+          "riskDefaults": {
+            "x-go-type": "RiskDefaultsPayload",
+            "description": "The organization's Risk Profile preset per platform, replaced as a whole when present. Changing it requires organization admin; a write from anyone else that changes it is refused with 403. Omitted keeps the current value unchanged.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "platforms"
+            ],
+            "properties": {
+              "platforms": {
+                "x-go-type": "RiskDefaultsPlatforms",
+                "type": "object",
+                "additionalProperties": false,
+                "description": "One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform).",
+                "properties": {
+                  "linkedin": {
+                    "x-go-type": "*posturev1beta3.Posture",
+                    "x-go-type-import": {
+                      "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                      "name": "posturev1beta3"
+                    },
+                    "$schema": "http://json-schema.org/draft-07/schema#",
+                    "title": "Posture Schema",
+                    "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                    "type": "string",
+                    "enum": [
+                      "cautious",
+                      "standard",
+                      "brisk"
+                    ]
+                  },
+                  "x": {
+                    "x-go-type": "*posturev1beta3.Posture",
+                    "x-go-type-import": {
+                      "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                      "name": "posturev1beta3"
+                    },
+                    "$schema": "http://json-schema.org/draft-07/schema#",
+                    "title": "Posture Schema",
+                    "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                    "type": "string",
+                    "enum": [
+                      "cautious",
+                      "standard",
+                      "brisk"
+                    ]
+                  },
+                  "bluesky": {
+                    "x-go-type": "*posturev1beta3.Posture",
+                    "x-go-type-import": {
+                      "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                      "name": "posturev1beta3"
+                    },
+                    "$schema": "http://json-schema.org/draft-07/schema#",
+                    "title": "Posture Schema",
+                    "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                    "type": "string",
+                    "enum": [
+                      "cautious",
+                      "standard",
+                      "brisk"
+                    ]
+                  },
+                  "reddit": {
+                    "x-go-type": "*posturev1beta3.Posture",
+                    "x-go-type-import": {
+                      "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                      "name": "posturev1beta3"
+                    },
+                    "$schema": "http://json-schema.org/draft-07/schema#",
+                    "title": "Posture Schema",
+                    "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                    "type": "string",
+                    "enum": [
+                      "cautious",
+                      "standard",
+                      "brisk"
+                    ]
+                  },
+                  "hn": {
+                    "x-go-type": "*posturev1beta3.Posture",
+                    "x-go-type-import": {
+                      "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                      "name": "posturev1beta3"
+                    },
+                    "$schema": "http://json-schema.org/draft-07/schema#",
+                    "title": "Posture Schema",
+                    "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                    "type": "string",
+                    "enum": [
+                      "cautious",
+                      "standard",
+                      "brisk"
+                    ]
+                  },
+                  "slack": {
+                    "x-go-type": "*posturev1beta3.Posture",
+                    "x-go-type-import": {
+                      "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                      "name": "posturev1beta3"
+                    },
+                    "$schema": "http://json-schema.org/draft-07/schema#",
+                    "title": "Posture Schema",
+                    "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                    "type": "string",
+                    "enum": [
+                      "cautious",
+                      "standard",
+                      "brisk"
+                    ]
+                  },
+                  "github": {
+                    "x-go-type": "*posturev1beta3.Posture",
+                    "x-go-type-import": {
+                      "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                      "name": "posturev1beta3"
+                    },
+                    "$schema": "http://json-schema.org/draft-07/schema#",
+                    "title": "Posture Schema",
+                    "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                    "type": "string",
+                    "enum": [
+                      "cautious",
+                      "standard",
+                      "brisk"
+                    ]
+                  }
+                }
               }
             }
           }
@@ -8338,6 +12745,147 @@ const OrganizationSchema: Record<string, unknown> = {
                     "type": "string",
                     "maxLength": 255,
                     "description": "Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted."
+                  }
+                }
+              },
+              "riskDefaults": {
+                "x-go-type": "RiskDefaults",
+                "description": "The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "platforms"
+                ],
+                "properties": {
+                  "platforms": {
+                    "x-go-type": "RiskDefaultsPlatforms",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform).",
+                    "properties": {
+                      "linkedin": {
+                        "x-go-type": "*posturev1beta3.Posture",
+                        "x-go-type-import": {
+                          "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                          "name": "posturev1beta3"
+                        },
+                        "$schema": "http://json-schema.org/draft-07/schema#",
+                        "title": "Posture Schema",
+                        "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                        "type": "string",
+                        "enum": [
+                          "cautious",
+                          "standard",
+                          "brisk"
+                        ]
+                      },
+                      "x": {
+                        "x-go-type": "*posturev1beta3.Posture",
+                        "x-go-type-import": {
+                          "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                          "name": "posturev1beta3"
+                        },
+                        "$schema": "http://json-schema.org/draft-07/schema#",
+                        "title": "Posture Schema",
+                        "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                        "type": "string",
+                        "enum": [
+                          "cautious",
+                          "standard",
+                          "brisk"
+                        ]
+                      },
+                      "bluesky": {
+                        "x-go-type": "*posturev1beta3.Posture",
+                        "x-go-type-import": {
+                          "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                          "name": "posturev1beta3"
+                        },
+                        "$schema": "http://json-schema.org/draft-07/schema#",
+                        "title": "Posture Schema",
+                        "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                        "type": "string",
+                        "enum": [
+                          "cautious",
+                          "standard",
+                          "brisk"
+                        ]
+                      },
+                      "reddit": {
+                        "x-go-type": "*posturev1beta3.Posture",
+                        "x-go-type-import": {
+                          "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                          "name": "posturev1beta3"
+                        },
+                        "$schema": "http://json-schema.org/draft-07/schema#",
+                        "title": "Posture Schema",
+                        "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                        "type": "string",
+                        "enum": [
+                          "cautious",
+                          "standard",
+                          "brisk"
+                        ]
+                      },
+                      "hn": {
+                        "x-go-type": "*posturev1beta3.Posture",
+                        "x-go-type-import": {
+                          "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                          "name": "posturev1beta3"
+                        },
+                        "$schema": "http://json-schema.org/draft-07/schema#",
+                        "title": "Posture Schema",
+                        "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                        "type": "string",
+                        "enum": [
+                          "cautious",
+                          "standard",
+                          "brisk"
+                        ]
+                      },
+                      "slack": {
+                        "x-go-type": "*posturev1beta3.Posture",
+                        "x-go-type-import": {
+                          "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                          "name": "posturev1beta3"
+                        },
+                        "$schema": "http://json-schema.org/draft-07/schema#",
+                        "title": "Posture Schema",
+                        "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                        "type": "string",
+                        "enum": [
+                          "cautious",
+                          "standard",
+                          "brisk"
+                        ]
+                      },
+                      "github": {
+                        "x-go-type": "*posturev1beta3.Posture",
+                        "x-go-type-import": {
+                          "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                          "name": "posturev1beta3"
+                        },
+                        "$schema": "http://json-schema.org/draft-07/schema#",
+                        "title": "Posture Schema",
+                        "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                        "type": "string",
+                        "enum": [
+                          "cautious",
+                          "standard",
+                          "brisk"
+                        ]
+                      }
+                    }
+                  },
+                  "updatedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Time the map last changed. Server-managed."
+                  },
+                  "updatedBy": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "description": "Identity that last changed the map. Server-managed."
                   }
                 }
               }
@@ -8834,6 +13382,147 @@ const OrganizationSchema: Record<string, unknown> = {
                         "description": "Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted."
                       }
                     }
+                  },
+                  "riskDefaults": {
+                    "x-go-type": "RiskDefaults",
+                    "description": "The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset.",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "platforms"
+                    ],
+                    "properties": {
+                      "platforms": {
+                        "x-go-type": "RiskDefaultsPlatforms",
+                        "type": "object",
+                        "additionalProperties": false,
+                        "description": "One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform).",
+                        "properties": {
+                          "linkedin": {
+                            "x-go-type": "*posturev1beta3.Posture",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                              "name": "posturev1beta3"
+                            },
+                            "$schema": "http://json-schema.org/draft-07/schema#",
+                            "title": "Posture Schema",
+                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                            "type": "string",
+                            "enum": [
+                              "cautious",
+                              "standard",
+                              "brisk"
+                            ]
+                          },
+                          "x": {
+                            "x-go-type": "*posturev1beta3.Posture",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                              "name": "posturev1beta3"
+                            },
+                            "$schema": "http://json-schema.org/draft-07/schema#",
+                            "title": "Posture Schema",
+                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                            "type": "string",
+                            "enum": [
+                              "cautious",
+                              "standard",
+                              "brisk"
+                            ]
+                          },
+                          "bluesky": {
+                            "x-go-type": "*posturev1beta3.Posture",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                              "name": "posturev1beta3"
+                            },
+                            "$schema": "http://json-schema.org/draft-07/schema#",
+                            "title": "Posture Schema",
+                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                            "type": "string",
+                            "enum": [
+                              "cautious",
+                              "standard",
+                              "brisk"
+                            ]
+                          },
+                          "reddit": {
+                            "x-go-type": "*posturev1beta3.Posture",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                              "name": "posturev1beta3"
+                            },
+                            "$schema": "http://json-schema.org/draft-07/schema#",
+                            "title": "Posture Schema",
+                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                            "type": "string",
+                            "enum": [
+                              "cautious",
+                              "standard",
+                              "brisk"
+                            ]
+                          },
+                          "hn": {
+                            "x-go-type": "*posturev1beta3.Posture",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                              "name": "posturev1beta3"
+                            },
+                            "$schema": "http://json-schema.org/draft-07/schema#",
+                            "title": "Posture Schema",
+                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                            "type": "string",
+                            "enum": [
+                              "cautious",
+                              "standard",
+                              "brisk"
+                            ]
+                          },
+                          "slack": {
+                            "x-go-type": "*posturev1beta3.Posture",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                              "name": "posturev1beta3"
+                            },
+                            "$schema": "http://json-schema.org/draft-07/schema#",
+                            "title": "Posture Schema",
+                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                            "type": "string",
+                            "enum": [
+                              "cautious",
+                              "standard",
+                              "brisk"
+                            ]
+                          },
+                          "github": {
+                            "x-go-type": "*posturev1beta3.Posture",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                              "name": "posturev1beta3"
+                            },
+                            "$schema": "http://json-schema.org/draft-07/schema#",
+                            "title": "Posture Schema",
+                            "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                            "type": "string",
+                            "enum": [
+                              "cautious",
+                              "standard",
+                              "brisk"
+                            ]
+                          }
+                        }
+                      },
+                      "updatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Time the map last changed. Server-managed."
+                      },
+                      "updatedBy": {
+                        "type": "string",
+                        "maxLength": 255,
+                        "description": "Identity that last changed the map. Server-managed."
+                      }
+                    }
                   }
                 }
               }
@@ -9251,6 +13940,147 @@ const OrganizationSchema: Record<string, unknown> = {
                               "description": "Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted."
                             }
                           }
+                        },
+                        "riskDefaults": {
+                          "x-go-type": "RiskDefaults",
+                          "description": "The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset.",
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "platforms"
+                          ],
+                          "properties": {
+                            "platforms": {
+                              "x-go-type": "RiskDefaultsPlatforms",
+                              "type": "object",
+                              "additionalProperties": false,
+                              "description": "One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform).",
+                              "properties": {
+                                "linkedin": {
+                                  "x-go-type": "*posturev1beta3.Posture",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                    "name": "posturev1beta3"
+                                  },
+                                  "$schema": "http://json-schema.org/draft-07/schema#",
+                                  "title": "Posture Schema",
+                                  "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                  "type": "string",
+                                  "enum": [
+                                    "cautious",
+                                    "standard",
+                                    "brisk"
+                                  ]
+                                },
+                                "x": {
+                                  "x-go-type": "*posturev1beta3.Posture",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                    "name": "posturev1beta3"
+                                  },
+                                  "$schema": "http://json-schema.org/draft-07/schema#",
+                                  "title": "Posture Schema",
+                                  "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                  "type": "string",
+                                  "enum": [
+                                    "cautious",
+                                    "standard",
+                                    "brisk"
+                                  ]
+                                },
+                                "bluesky": {
+                                  "x-go-type": "*posturev1beta3.Posture",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                    "name": "posturev1beta3"
+                                  },
+                                  "$schema": "http://json-schema.org/draft-07/schema#",
+                                  "title": "Posture Schema",
+                                  "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                  "type": "string",
+                                  "enum": [
+                                    "cautious",
+                                    "standard",
+                                    "brisk"
+                                  ]
+                                },
+                                "reddit": {
+                                  "x-go-type": "*posturev1beta3.Posture",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                    "name": "posturev1beta3"
+                                  },
+                                  "$schema": "http://json-schema.org/draft-07/schema#",
+                                  "title": "Posture Schema",
+                                  "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                  "type": "string",
+                                  "enum": [
+                                    "cautious",
+                                    "standard",
+                                    "brisk"
+                                  ]
+                                },
+                                "hn": {
+                                  "x-go-type": "*posturev1beta3.Posture",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                    "name": "posturev1beta3"
+                                  },
+                                  "$schema": "http://json-schema.org/draft-07/schema#",
+                                  "title": "Posture Schema",
+                                  "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                  "type": "string",
+                                  "enum": [
+                                    "cautious",
+                                    "standard",
+                                    "brisk"
+                                  ]
+                                },
+                                "slack": {
+                                  "x-go-type": "*posturev1beta3.Posture",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                    "name": "posturev1beta3"
+                                  },
+                                  "$schema": "http://json-schema.org/draft-07/schema#",
+                                  "title": "Posture Schema",
+                                  "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                  "type": "string",
+                                  "enum": [
+                                    "cautious",
+                                    "standard",
+                                    "brisk"
+                                  ]
+                                },
+                                "github": {
+                                  "x-go-type": "*posturev1beta3.Posture",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                    "name": "posturev1beta3"
+                                  },
+                                  "$schema": "http://json-schema.org/draft-07/schema#",
+                                  "title": "Posture Schema",
+                                  "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                  "type": "string",
+                                  "enum": [
+                                    "cautious",
+                                    "standard",
+                                    "brisk"
+                                  ]
+                                }
+                              }
+                            },
+                            "updatedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "description": "Time the map last changed. Server-managed."
+                            },
+                            "updatedBy": {
+                              "type": "string",
+                              "maxLength": 255,
+                              "description": "Identity that last changed the map. Server-managed."
+                            }
+                          }
                         }
                       }
                     }
@@ -9285,6 +14115,87 @@ const OrganizationSchema: Record<string, unknown> = {
                   "x-go-type-import": {
                     "path": "database/sql"
                   },
+                  "x-go-type-skip-optional-pointer": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "OrganizationSummary": {
+        "type": "object",
+        "description": "An organization as a hosted MCP tool returns it (each item of OrganizationSummaryPage, the `outputSchema` of getOrgs): its `id`, `name` and `description` only, the fields an organization selection `choices` item carries. A projection of AvailableOrganization that never carries the open invitation id, the custom domain, the owner, the location or the metadata a server may serve on the row.",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Organization ID.",
+            "x-go-name": "ID",
+            "type": "string",
+            "format": "uuid",
+            "x-go-type": "uuid.UUID",
+            "x-go-type-import": {
+              "path": "github.com/gofrs/uuid"
+            }
+          },
+          "name": {
+            "description": "Name of the organization.",
+            "type": "string",
+            "x-go-type-skip-optional-pointer": true
+          },
+          "description": {
+            "description": "Description of the organization.",
+            "type": "string",
+            "x-go-type-skip-optional-pointer": true
+          }
+        }
+      },
+      "OrganizationSummaryPage": {
+        "type": "object",
+        "description": "A page of organizations, each as an OrganizationSummary: the projection a hosted MCP tool returns for getOrgs.",
+        "additionalProperties": false,
+        "properties": {
+          "page": {
+            "type": "integer",
+            "description": "Zero-based page index returned in this response.",
+            "minimum": 0
+          },
+          "pageSize": {
+            "type": "integer",
+            "description": "Maximum number of items returned on each page.",
+            "minimum": 1
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "Total number of items across all pages.",
+            "minimum": 0
+          },
+          "organizations": {
+            "type": "array",
+            "description": "Organizations in this page.",
+            "items": {
+              "x-go-type": "OrganizationSummary",
+              "type": "object",
+              "description": "An organization as a hosted MCP tool returns it (each item of OrganizationSummaryPage, the `outputSchema` of getOrgs): its `id`, `name` and `description` only, the fields an organization selection `choices` item carries. A projection of AvailableOrganization that never carries the open invitation id, the custom domain, the owner, the location or the metadata a server may serve on the row.",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "description": "Organization ID.",
+                  "x-go-name": "ID",
+                  "type": "string",
+                  "format": "uuid",
+                  "x-go-type": "uuid.UUID",
+                  "x-go-type-import": {
+                    "path": "github.com/gofrs/uuid"
+                  }
+                },
+                "name": {
+                  "description": "Name of the organization.",
+                  "type": "string",
+                  "x-go-type-skip-optional-pointer": true
+                },
+                "description": {
+                  "description": "Description of the organization.",
+                  "type": "string",
                   "x-go-type-skip-optional-pointer": true
                 }
               }
@@ -9670,6 +14581,147 @@ const OrganizationSchema: Record<string, unknown> = {
                               "type": "string",
                               "maxLength": 255,
                               "description": "Identity that set the pause. Server-managed; recorded when `paused` turns true and cleared when it is lifted."
+                            }
+                          }
+                        },
+                        "riskDefaults": {
+                          "x-go-type": "RiskDefaults",
+                          "description": "The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset.",
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "platforms"
+                          ],
+                          "properties": {
+                            "platforms": {
+                              "x-go-type": "RiskDefaultsPlatforms",
+                              "type": "object",
+                              "additionalProperties": false,
+                              "description": "One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform).",
+                              "properties": {
+                                "linkedin": {
+                                  "x-go-type": "*posturev1beta3.Posture",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                    "name": "posturev1beta3"
+                                  },
+                                  "$schema": "http://json-schema.org/draft-07/schema#",
+                                  "title": "Posture Schema",
+                                  "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                  "type": "string",
+                                  "enum": [
+                                    "cautious",
+                                    "standard",
+                                    "brisk"
+                                  ]
+                                },
+                                "x": {
+                                  "x-go-type": "*posturev1beta3.Posture",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                    "name": "posturev1beta3"
+                                  },
+                                  "$schema": "http://json-schema.org/draft-07/schema#",
+                                  "title": "Posture Schema",
+                                  "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                  "type": "string",
+                                  "enum": [
+                                    "cautious",
+                                    "standard",
+                                    "brisk"
+                                  ]
+                                },
+                                "bluesky": {
+                                  "x-go-type": "*posturev1beta3.Posture",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                    "name": "posturev1beta3"
+                                  },
+                                  "$schema": "http://json-schema.org/draft-07/schema#",
+                                  "title": "Posture Schema",
+                                  "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                  "type": "string",
+                                  "enum": [
+                                    "cautious",
+                                    "standard",
+                                    "brisk"
+                                  ]
+                                },
+                                "reddit": {
+                                  "x-go-type": "*posturev1beta3.Posture",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                    "name": "posturev1beta3"
+                                  },
+                                  "$schema": "http://json-schema.org/draft-07/schema#",
+                                  "title": "Posture Schema",
+                                  "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                  "type": "string",
+                                  "enum": [
+                                    "cautious",
+                                    "standard",
+                                    "brisk"
+                                  ]
+                                },
+                                "hn": {
+                                  "x-go-type": "*posturev1beta3.Posture",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                    "name": "posturev1beta3"
+                                  },
+                                  "$schema": "http://json-schema.org/draft-07/schema#",
+                                  "title": "Posture Schema",
+                                  "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                  "type": "string",
+                                  "enum": [
+                                    "cautious",
+                                    "standard",
+                                    "brisk"
+                                  ]
+                                },
+                                "slack": {
+                                  "x-go-type": "*posturev1beta3.Posture",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                    "name": "posturev1beta3"
+                                  },
+                                  "$schema": "http://json-schema.org/draft-07/schema#",
+                                  "title": "Posture Schema",
+                                  "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                  "type": "string",
+                                  "enum": [
+                                    "cautious",
+                                    "standard",
+                                    "brisk"
+                                  ]
+                                },
+                                "github": {
+                                  "x-go-type": "*posturev1beta3.Posture",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                                    "name": "posturev1beta3"
+                                  },
+                                  "$schema": "http://json-schema.org/draft-07/schema#",
+                                  "title": "Posture Schema",
+                                  "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                                  "type": "string",
+                                  "enum": [
+                                    "cautious",
+                                    "standard",
+                                    "brisk"
+                                  ]
+                                }
+                              }
+                            },
+                            "updatedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "description": "Time the map last changed. Server-managed."
+                            },
+                            "updatedBy": {
+                              "type": "string",
+                              "maxLength": 255,
+                              "description": "Identity that last changed the map. Server-managed."
                             }
                           }
                         }
@@ -10210,6 +15262,137 @@ const OrganizationSchema: Record<string, unknown> = {
                     "type": "string",
                     "maxLength": 1000,
                     "description": "Reason given for the pause. Cleared when the pause is lifted."
+                  }
+                }
+              },
+              "riskDefaults": {
+                "x-go-type": "RiskDefaultsPayload",
+                "description": "The organization's Risk Profile preset per platform. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting riskDefaults from a preferences write keeps the current value unchanged; it does not clear any platform's preset.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "platforms"
+                ],
+                "properties": {
+                  "platforms": {
+                    "x-go-type": "RiskDefaultsPlatforms",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "One preset per platform; a platform with no entry has no shared choice. Each key is a Platform value (v1beta3/platform).",
+                    "properties": {
+                      "linkedin": {
+                        "x-go-type": "*posturev1beta3.Posture",
+                        "x-go-type-import": {
+                          "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                          "name": "posturev1beta3"
+                        },
+                        "$schema": "http://json-schema.org/draft-07/schema#",
+                        "title": "Posture Schema",
+                        "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                        "type": "string",
+                        "enum": [
+                          "cautious",
+                          "standard",
+                          "brisk"
+                        ]
+                      },
+                      "x": {
+                        "x-go-type": "*posturev1beta3.Posture",
+                        "x-go-type-import": {
+                          "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                          "name": "posturev1beta3"
+                        },
+                        "$schema": "http://json-schema.org/draft-07/schema#",
+                        "title": "Posture Schema",
+                        "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                        "type": "string",
+                        "enum": [
+                          "cautious",
+                          "standard",
+                          "brisk"
+                        ]
+                      },
+                      "bluesky": {
+                        "x-go-type": "*posturev1beta3.Posture",
+                        "x-go-type-import": {
+                          "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                          "name": "posturev1beta3"
+                        },
+                        "$schema": "http://json-schema.org/draft-07/schema#",
+                        "title": "Posture Schema",
+                        "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                        "type": "string",
+                        "enum": [
+                          "cautious",
+                          "standard",
+                          "brisk"
+                        ]
+                      },
+                      "reddit": {
+                        "x-go-type": "*posturev1beta3.Posture",
+                        "x-go-type-import": {
+                          "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                          "name": "posturev1beta3"
+                        },
+                        "$schema": "http://json-schema.org/draft-07/schema#",
+                        "title": "Posture Schema",
+                        "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                        "type": "string",
+                        "enum": [
+                          "cautious",
+                          "standard",
+                          "brisk"
+                        ]
+                      },
+                      "hn": {
+                        "x-go-type": "*posturev1beta3.Posture",
+                        "x-go-type-import": {
+                          "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                          "name": "posturev1beta3"
+                        },
+                        "$schema": "http://json-schema.org/draft-07/schema#",
+                        "title": "Posture Schema",
+                        "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                        "type": "string",
+                        "enum": [
+                          "cautious",
+                          "standard",
+                          "brisk"
+                        ]
+                      },
+                      "slack": {
+                        "x-go-type": "*posturev1beta3.Posture",
+                        "x-go-type-import": {
+                          "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                          "name": "posturev1beta3"
+                        },
+                        "$schema": "http://json-schema.org/draft-07/schema#",
+                        "title": "Posture Schema",
+                        "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                        "type": "string",
+                        "enum": [
+                          "cautious",
+                          "standard",
+                          "brisk"
+                        ]
+                      },
+                      "github": {
+                        "x-go-type": "*posturev1beta3.Posture",
+                        "x-go-type-import": {
+                          "path": "github.com/meshery/schemas/models/v1beta3/posture",
+                          "name": "posturev1beta3"
+                        },
+                        "$schema": "http://json-schema.org/draft-07/schema#",
+                        "title": "Posture Schema",
+                        "description": "The Posture preset value. Wherever the value is carried, the workload\nruns that preset end to end - pace, share of each built-in cap, quiet\nhours and the pause after a sign-in challenge - instead of the preset\nthe surrounding resolution (profile x platform, configuration,\nenvironment, account preference, defaults) would otherwise produce;\nomitting the value inherits that resolution unchanged. The value is a\npreset name, never `custom`: custom is a reported state of a profile\nwhose dials sit outside its preset, not a choice anything can make.\nReferenced by the optional `posture` property on the schedule\nconstruct's `Schedule` and `SchedulePayload` components\n(`v1beta3/schedule`). A new carrier references this component rather\nthan restating the enum.\n",
+                        "type": "string",
+                        "enum": [
+                          "cautious",
+                          "standard",
+                          "brisk"
+                        ]
+                      }
+                    }
                   }
                 }
               }

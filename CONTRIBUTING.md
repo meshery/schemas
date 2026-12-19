@@ -69,7 +69,7 @@ The Python and Rust client pilots are standalone targets, outside `make build`, 
 
 - [GitHub Issues](https://github.com/meshery/schemas/issues) - report bugs or request features
 - [Community Slack](https://slack.meshery.io) - chat with maintainers and contributors
-- [Weekly Meetings](https://meshery.io/community/calendar) - join our community calls
+- [Weekly Meetings](https://meshery.io/calendar) - join our community calls
 
 ---
 
