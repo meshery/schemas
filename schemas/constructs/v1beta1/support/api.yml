@@ -133,10 +133,9 @@ paths:
         is the case's: the 201 that creates it, and a replay with the same
         proof, which is how a client recovers after losing the 201. A replay
         with another proof, or none, answers 200 without it. Limits: 10 cases per hour per network
-        address, a 128 KiB body. The package upload (PUT
-        /api/support/cases/{caseId}/package) and status read (GET
-        /api/support/cases/{caseId}) are served by Layer5 Cloud and are not
-        declared here yet.
+        address, a 128 KiB body. The token is then sent as
+        `X-Support-Case-Token` to uploadSupportCasePackage and
+        getSupportCaseStatus.
       operationId: createSupportCase
       security:
         - clientKey: []
@@ -192,7 +191,188 @@ paths:
         "500":
           $ref: "#/components/responses/MeshkitError500"
 
+  /api/support/cases/{caseId}:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - Support
+      summary: Read a support case's status
+      description: >-
+        The owner's view of a case: where it is in filing, its issue address
+        and its package reference once they exist. It never returns what the
+        person wrote or their reply address. The case's management token,
+        sent as `X-Support-Case-Token`, is the only credential; a client key
+        or session is neither needed nor read, so a signed-out client can
+        follow its own case. A wrong, expired or missing token and an
+        unknown `caseId` all answer 403 alike, so the read does not reveal
+        whether a case exists. Limit: 60 reads per hour per network address.
+      operationId: getSupportCaseStatus
+      x-not-found-status: "403"
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/supportCaseId"
+        - $ref: "#/components/parameters/supportCaseToken"
+      responses:
+        "200":
+          description: The case's current status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportCaseStatus"
+        "400":
+          $ref: "#/components/responses/MeshkitError400"
+        "403":
+          $ref: "#/components/responses/SupportCaseTokenRefused"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/MeshkitError500"
+
+  /api/support/cases/{caseId}/package:
+    put:
+      x-internal: ["cloud"]
+      tags:
+        - Support
+      summary: Upload a support case's diagnostics package
+      description: >-
+        Uploads the one diagnostics archive the person reviewed for this
+        case, a gzip-compressed tar or a zip of at most 2 MiB. The case's
+        management token, sent as `X-Support-Case-Token`, is the only
+        credential; a client key or session is neither needed nor read, so
+        a signed-out client can upload. The token is checked before the
+        body is read. `X-Content-SHA256` names the archive's SHA-256, which
+        must match the bytes and, when the case declared `packageSha256`,
+        that digest too. A case created without `packageSha256` keeps the
+        digest of its first upload. Sending the same archive again answers
+        200 with the stored receipt and stores nothing new; a different
+        archive after one is stored is 409. The body is the archive itself,
+        or a `multipart/form-data` body with exactly one file part. Cloud
+        also accepts the media types `application/x-gzip` and
+        `application/x-tar+gzip` as `application/gzip`, and sniffs the
+        format of an `application/octet-stream` body or one with no
+        Content-Type. Cloud re-validates the archive's members before
+        storing it. Limits: 30 uploads per hour per network address, and 6
+        tries per case per hour once the token is accepted, replays and
+        refused archives included.
+      operationId: uploadSupportCasePackage
+      x-not-found-status: "403"
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/supportCaseId"
+        - $ref: "#/components/parameters/supportCaseToken"
+        - name: X-Content-SHA256
+          in: header
+          required: true
+          description: >-
+            Lowercase hex SHA-256 of the archive bytes as sent. A missing or
+            malformed value, or one that does not match the bytes, is 422.
+          schema:
+            type: string
+            pattern: "^[0-9a-f]{64}$"
+      requestBody:
+        required: true
+        content:
+          application/gzip:
+            schema:
+              $ref: "#/components/schemas/SupportCasePackagePayload"
+          application/zip:
+            schema:
+              $ref: "#/components/schemas/SupportCasePackagePayload"
+          application/octet-stream:
+            schema:
+              $ref: "#/components/schemas/SupportCasePackagePayload"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/SupportCasePackageFormPayload"
+      responses:
+        "200":
+          description: >-
+            The package is stored, by this request or an earlier one with the
+            same archive.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportCasePackageReceipt"
+        "400":
+          description: >-
+            The `caseId` is not a UUID, a multipart body did not carry
+            exactly one file part, or the body could not be read.
+          content:
+            application/json:
+              schema:
+                $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+        "403":
+          $ref: "#/components/responses/SupportCaseTokenRefused"
+        "409":
+          description: >-
+            The archive's digest is not the `packageSha256` the case
+            declared, or a different archive is already stored for the case.
+            Do not retry the same archive.
+          content:
+            application/json:
+              schema:
+                $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+        "413":
+          description: The archive exceeds 2 MiB. Do not retry the same archive.
+          content:
+            application/json:
+              schema:
+                $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+        "415":
+          description: >-
+            The body is not a gzip-compressed tar or a zip, or its
+            Content-Type names a type Cloud does not accept or the other of
+            the two formats.
+          content:
+            application/json:
+              schema:
+                $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+        "422":
+          description: >-
+            `X-Content-SHA256` is missing, malformed or does not match the
+            bytes, or the archive's members fail Cloud's re-validation.
+          content:
+            application/json:
+              schema:
+                $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/MeshkitError500"
+        "502":
+          description: Storing the archive failed; retry later.
+          content:
+            application/json:
+              schema:
+                $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+        "503":
+          description: Package storage is not configured on this server; retry later.
+          content:
+            application/json:
+              schema:
+                $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+
 components:
+  parameters:
+    supportCaseId:
+      name: caseId
+      in: path
+      required: true
+      description: The client-minted id of the case.
+      schema:
+        type: string
+        format: uuid
+    supportCaseToken:
+      name: X-Support-Case-Token
+      in: header
+      required: true
+      description: >-
+        The case's `managementToken`, from createSupportCase. Opaque to
+        clients. It lasts 7 days from the case's creation.
+      schema:
+        type: string
+        minLength: 1
+
   responses:
     401:
       $ref: "../core/api.yml#/components/responses/401"
@@ -202,6 +382,16 @@ components:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError409"
     MeshkitError500:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError500"
+    SupportCaseTokenRefused:
+      description: >-
+        The `X-Support-Case-Token` is missing, wrong or expired, or no case
+        has this `caseId`; all answer alike. A new token cannot be issued
+        for the case: a client that lost or outlived its token cannot
+        upload to or read that case.
+      content:
+        application/json:
+          schema:
+            $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
     PayloadTooLargeCase:
       description: The request body exceeds the 128 KiB cap. Do not retry the same body.
       content:
@@ -453,10 +643,12 @@ components:
           type: string
           minLength: 1
           description: >-
-            Credential for the package upload and status read of this case.
-            Present when the request's `X-Support-Creation-Proof` is the
-            case's: on the 201 that created it and on a replay with the same
-            proof. Omitted otherwise.
+            Credential for the package upload (uploadSupportCasePackage) and
+            status read (getSupportCaseStatus) of this case, sent as their
+            `X-Support-Case-Token` header. It lasts 7 days from the case's
+            creation. Present when the request's `X-Support-Creation-Proof`
+            is the case's: on the 201 that created it and on a replay with
+            the same proof. Omitted otherwise.
         issueUrl:
           type: string
           format: uri
@@ -466,3 +658,105 @@ components:
             carried: a caller needs the client-minted `caseId` and either a
             client key or a signed-in session to reach it, and the issue
             itself is readable only by the support team.
+    SupportCasePackagePayload:
+      type: string
+      format: binary
+      description: >-
+        The diagnostics archive's bytes, a gzip-compressed tar or a zip, at
+        most 2 MiB (2097152 bytes).
+    SupportCasePackageFormPayload:
+      type: object
+      description: >-
+        A `multipart/form-data` upload. Cloud reads the one part that carries
+        a file name, whatever its field name, and ignores parts without one;
+        `package` is the name generated clients send. The file part's own
+        Content-Type follows the same rules as a raw upload's.
+      required:
+        - package
+      properties:
+        package:
+          $ref: "#/components/schemas/SupportCasePackagePayload"
+    SupportCasePackageReceipt:
+      type: object
+      description: The answer of uploadSupportCasePackage once the package is stored.
+      additionalProperties: false
+      required:
+        - caseId
+        - sha256
+        - state
+        - packageReference
+      properties:
+        caseId:
+          type: string
+          format: uuid
+          description: The case's id, echoed.
+        sha256:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+          description: >-
+            Lowercase hex SHA-256 of the stored archive. On a replay it is
+            the stored digest, not the request's header.
+        state:
+          type: string
+          enum: ["pending", "issue-created", "awaiting-package", "submitted"]
+          description: >-
+            The case's state after the upload: `pending` while its private
+            issue is not filed yet, which is usual for a new case, and
+            `submitted` once it is. Both mean the package is stored.
+        packageReference:
+          type: string
+          minLength: 1
+          description: >-
+            Where the stored archive is kept, as Cloud's storage names it.
+            Opaque to clients; the support team uses it.
+    SupportCaseStatus:
+      type: object
+      description: >-
+        The owner's view of a case from getSupportCaseStatus. It carries no
+        message text and no contact details.
+      additionalProperties: false
+      required:
+        - caseId
+        - state
+        - reason
+        - createdAt
+        - hasContact
+        - issueUrl
+        - packageReference
+      properties:
+        caseId:
+          type: string
+          format: uuid
+          description: The case's id.
+        state:
+          type: string
+          enum: ["pending", "issue-created", "awaiting-package", "submitted"]
+          description: Where the case is in filing, as in SupportCaseState.
+        reason:
+          type: string
+          enum: ["issue", "feedback", "product", "pricing", "connect"]
+          description: The reason the case was sent with.
+        createdAt:
+          type: string
+          format: date-time
+          description: When Cloud stored the case, RFC 3339 in UTC, whole seconds.
+        hasContact:
+          type: boolean
+          description: >-
+            Whether Cloud holds a reply address for the case. Always false
+            for an anonymous case.
+        issueUrl:
+          type: string
+          format: uri
+          nullable: true
+          description: >-
+            Address of the case's private issue, readable only by the support
+            team; null until the issue is filed.
+        packageReference:
+          type: string
+          minLength: 1
+          nullable: true
+          description: >-
+            Where the stored archive is kept, as in SupportCasePackageReceipt;
+            null until a package is stored, for a case sent without one, and
+            once Cloud's retention period has removed the package.
