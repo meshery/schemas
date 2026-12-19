@@ -71,8 +71,11 @@ answers reach and fails on such a property at any depth.
   `BlowhornDesktopAccount` is a new, closed projection of `Connection`. Each
   of its fields has the name, type and value of the `Connection` field it
   copies, `status` included as the connection routes present it.
-  `credentialId` is a reference only. `metadata` keeps only the two keys
-  `DestinationConnectionMetadata` declares (`url`, `userId`) and is closed.
+  `credentialId` is a reference only. `metadata` keeps only the keys
+  `DestinationConnectionMetadata` declares (`url`, `userId`, `expiresAt`)
+  and is closed. `expiresAt` is when the account's sign-in ends, as the
+  client last read it (the shared `SignInExpiresAt`; see
+  [platform-session-contract.md](platform-session-contract.md#sign-in-expiry-on-the-accounts-connection)).
 - **Members.** `getUsersForOrg` serializes each member's raw `preferences`,
   which can hold a `grafanaApiKey`. The shell uses `SearchableUser` instead
   (id, username, names, email, avatar, `deletedAt`), which has no roles,

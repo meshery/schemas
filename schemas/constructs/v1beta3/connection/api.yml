@@ -1523,8 +1523,12 @@ components:
         another destination), not an organization member id. A reader that
         has both prefers `userId` over the handle taken from `url`, so a
         renamed handle still names the same account. Other keys may be
-        present. The secret stays in the credential named by `credentialId`
-        and never appears here.
+        present. `expiresAt` is when the sign-in the connection holds ends,
+        as the client last read it (for a browser session, the earliest
+        login cookie expiry in the Chrome profile that holds it); it is absent
+        when unknown, and a time in the past means signed out. The secret
+        stays in the credential named by `credentialId` and never appears
+        here.
       properties:
         url:
           type: string
@@ -1540,6 +1544,29 @@ components:
             is for, when known. Always a string, even when the platform writes
             the identifier as a number. Absent until it is first observed;
             once recorded it is the account the connection is for.
+        expiresAt:
+          $ref: "#/components/schemas/SignInExpiresAt"
+          description: >-
+            When the sign-in this destination connection holds ends, as the
+            client last read it. For a browser session it is the earliest
+            expiry among the login cookies in the Chrome profile that holds
+            the session. Absent when unknown; a time in the past means the
+            account is signed out.
+
+    # One meaning for every connection that records when its sign-in ends, so
+    # each metadata shape that carries an `expiresAt` references this
+    # definition instead of restating it.
+    SignInExpiresAt:
+      type: string
+      format: date-time
+      description: >-
+        When the sign-in a connection holds ends, as the client that recorded
+        it last read it. For an OAuth sign-in it is the access token's expiry;
+        for a browser session it is the earliest expiry among the login
+        cookies in the Chrome profile that holds the session. A property of
+        this type is absent when the expiry is unknown. A time in the past
+        means the sign-in has ended and the account is signed out; a reader
+        that needs the current state reads the sign-in again.
 
     ConnectionDefinition:
       description: A connection definition is an uninitialized connection, authored per-model (in a model's `connections/` folder) and registered into the registry alongside components and relationships. It conforms to the connection schema; the dynamic, kind-specific shape is carried in `metadata`. The `model` association scopes the definition to its owning model.

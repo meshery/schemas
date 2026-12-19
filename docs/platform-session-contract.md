@@ -42,6 +42,34 @@ The desktop builds each entry from what it already reads locally: `profile
 status --check-platform`, `chrome profiles` and `profile accounts`. The schema
 is the contract; the desktop projects its own output onto it.
 
+## Sign-in expiry on the account's connection
+
+A session report says where an account is signed in; the account's own
+connection (the publishing destination, a connection whose kind is a
+`Platform` value) keeps when that sign-in ends. `DestinationConnectionMetadata`
+declares `expiresAt`, a `date-time`: when the sign-in the connection holds
+ends, as the client last read it.
+
+- For a browser session it is the earliest expiry among the login cookies in
+  the Chrome profile that holds the session. Only that time is recorded; no
+  cookie name or value is.
+- It is absent when the client does not know the expiry.
+- A time in the past means the account is signed out. A reader that needs the
+  current state reads the sign-in again; the stored value is what the client
+  saw at its last check.
+- The client writes it with the rest of the connection's metadata
+  (`updateConnection` writes metadata keys as sent) when it discovers or
+  checks the session.
+
+The meaning is declared once, as the `SignInExpiresAt` component in
+`schemas/constructs/v1beta3/connection/api.yml`. Every metadata shape with an
+`expiresAt` for a sign-in references it rather than restating it:
+`DestinationConnectionMetadata.expiresAt` and the Blowhorn desktop account
+projection (`BlowhornDesktopAccountMetadata.expiresAt`) do, and an OAuth
+connection's metadata, whose sign-in ends when its access token does, can too.
+`validation/blowhorn_upstream_gaps_contract_test.go` checks both references
+and that a value that is not an RFC 3339 date-time is refused.
+
 ## Mappings
 
 A session links to the Chrome profile mapping that holds it through the optional
