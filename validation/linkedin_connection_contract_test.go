@@ -209,13 +209,13 @@ func TestLinkedInCredentialShape(t *testing.T) {
 
 	// userId is the member URN of memberId, so the longest memberId the
 	// credential accepts must still project to a userId its own schema accepts.
-	memberIdMax, ok := mustLookup(t, schemas, "LinkedInCredential", "properties", "memberId", "maxLength").(int)
+	memberIDMax, ok := mustLookup(t, schemas, "LinkedInCredential", "properties", "memberId", "maxLength").(int)
 	if !ok {
 		t.Fatal("LinkedInCredential memberId maxLength must be an integer")
 	}
-	userId := "urn:li:person:" + strings.Repeat("a", memberIdMax)
-	if userIdMax, ok := mustLookup(t, schemas, "LinkedInConnectionMetadata", "properties", "userId", "maxLength").(int); !ok || len(userId) > userIdMax {
-		t.Errorf("projected userId of a %d-char memberId is %d chars, over userId maxLength %v", memberIdMax, len(userId), userIdMax)
+	userID := "urn:li:person:" + strings.Repeat("a", memberIDMax)
+	if userIDMax, ok := mustLookup(t, schemas, "LinkedInConnectionMetadata", "properties", "userId", "maxLength").(int); !ok || len(userID) > userIDMax {
+		t.Errorf("projected userId of a %d-char memberId is %d chars, over userId maxLength %v", memberIDMax, len(userID), userIDMax)
 	}
 }
 
