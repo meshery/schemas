@@ -107,14 +107,96 @@ paths:
         "502":
           $ref: "#/components/responses/MeshkitError502"
 
+  /api/support/cases:
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - Support
+      summary: Create a support case
+      description: >-
+        Creates a durable support case, or replays one already created with
+        the same `caseId`. A signed-out client authenticates with the
+        per-client-kind `X-Client-Key`, the same key as
+        submitAnonymousSupportRequest; a signed-in caller may use its bearer
+        token instead and is then attributed. The answer is `pending`; Cloud
+        then files the case as a private issue for the support team in the
+        background. The diagnostics package is optional: a case with no
+        `packageSha256` ends in `submitted` as sent, and one that names a
+        package ends in `awaiting-package` until the package is uploaded.
+        `appVersion` lets the support team see which build sent a case that
+        carries no package. Ownership of the case is the creation proof, the
+        lowercase SHA-256 hex in the `X-Support-Creation-Proof` header, never
+        the body, so request logs that capture bodies do not hold it. The
+        first create answers 201 with a `managementToken`, which authorizes
+        the later package upload and status read and is shown once; a replay
+        answers 200 without it. Limits: 10 cases per hour per network
+        address, a 128 KiB body. The package upload (PUT
+        /api/support/cases/{caseId}/package) and status read (GET
+        /api/support/cases/{caseId}) are served by Layer5 Cloud and are not
+        declared here yet.
+      operationId: createSupportCase
+      security:
+        - clientKey: []
+        - jwt: []
+      parameters:
+        - name: X-Support-Creation-Proof
+          in: header
+          required: true
+          description: >-
+            Lowercase hex SHA-256 the client derives for this case. It is
+            folded into the management token, so only the creating client can
+            later upload a package or read the status.
+          schema:
+            type: string
+            pattern: "^[0-9a-f]{64}$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupportCaseRequest"
+      responses:
+        "200":
+          description: A case with this `caseId` already exists; its current state, without a management token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportCaseState"
+        "201":
+          description: Case created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportCaseState"
+        "400":
+          $ref: "#/components/responses/MeshkitError400"
+        "401":
+          $ref: "#/components/responses/ClientKeyUnauthorized"
+        "409":
+          $ref: "#/components/responses/MeshkitError409"
+        "413":
+          $ref: "#/components/responses/PayloadTooLargeCase"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/MeshkitError500"
+
 components:
   responses:
     401:
       $ref: "../core/api.yml#/components/responses/401"
     MeshkitError400:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError400"
+    MeshkitError409:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError409"
     MeshkitError500:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError500"
+    PayloadTooLargeCase:
+      description: The request body exceeds the 128 KiB cap. Do not retry the same body.
+      content:
+        application/json:
+          schema:
+            $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
     ClientKeyUnauthorized:
       description: >-
         Neither a signed-in session nor a valid X-Client-Key. A missing,
@@ -241,3 +323,114 @@ components:
             Optional id of the FailureDiagnostic submitted for the same
             incident (schemas/constructs/v1beta1/diagnostics/api.yml),
             linking the human report to the automatic diagnostic.
+    SupportCaseRequest:
+      type: object
+      description: >-
+        Body of createSupportCase. `caseId` is minted by the client so a retry
+        after a lost response replays the same case. The object is closed.
+        `email` is required unless `contactPreference` is `anonymous`; for an
+        anonymous case Cloud discards any `email` and `name` it was sent.
+      additionalProperties: false
+      required:
+        - caseId
+        - reason
+        - message
+        - contactPreference
+      properties:
+        caseId:
+          type: string
+          title: Case ID
+          format: uuid
+          description: Client-generated id of the case.
+        reason:
+          type: string
+          title: Reason
+          enum: ["issue", "feedback", "product", "pricing", "connect"]
+          description: Why the person is writing.
+        message:
+          type: string
+          title: Message
+          minLength: 1
+          maxLength: 20000
+          description: What the person wrote, at most 20000 characters after trimming.
+        contactPreference:
+          type: string
+          title: Contact preference
+          enum: ["anonymous", "reply", "fix-update"]
+          description: >-
+            `anonymous` stores no address. `reply` asks for an answer to this
+            case. `fix-update` asks the support team to send an update once a
+            fix ships; it is one request, not a subscription.
+        email:
+          type: string
+          title: Reply address
+          format: email
+          maxLength: 254
+          description: >-
+            Bare address, no display name. Required when `contactPreference`
+            is `reply` or `fix-update`.
+        name:
+          type: string
+          title: Name
+          maxLength: 100
+          description: Optional name, without control characters.
+        packageSha256:
+          type: string
+          title: Package SHA-256
+          pattern: "^[0-9a-f]{64}$"
+          description: >-
+            Lowercase hex SHA-256 of the diagnostics package the client will
+            upload. Omit it for a case sent without a package.
+        appVersion:
+          type: string
+          title: App version
+          minLength: 1
+          maxLength: 64
+          description: >-
+            Version of the app that sent the case, as the app reports it, for
+            example `1.4.2`. It is an opaque label for the support team, not
+            parsed or compared. Optional so a client that cannot read its own
+            version still sends the case.
+        consentChecksum:
+          type: string
+          title: Consent checksum
+          maxLength: 128
+          description: Checksum of the exact text the person agreed to share.
+        consentTime:
+          type: string
+          title: Consent time
+          format: date-time
+          description: When the person agreed to share it, RFC 3339.
+    SupportCaseState:
+      type: object
+      description: The state of a support case after createSupportCase.
+      additionalProperties: false
+      required:
+        - caseId
+        - state
+        - caseUrl
+      properties:
+        caseId:
+          type: string
+          format: uuid
+          description: The case's id, echoed.
+        state:
+          type: string
+          enum: ["pending", "issue-created", "awaiting-package", "submitted"]
+          description: >-
+            Where the case is in filing. A new case is `pending`, then
+            `issue-created` or straight to `awaiting-package` or `submitted`
+            once its issue exists. A case that named a package waits in
+            `awaiting-package` until it arrives.
+        caseUrl:
+          type: string
+          description: Path of the case on the API, `/api/support/cases/{caseId}`.
+        managementToken:
+          type: string
+          description: >-
+            Credential for the package upload and status read of this case.
+            Present only on the 201 that created it.
+        issueUrl:
+          type: string
+          format: uri
+          description: Address of the private issue, once one exists.

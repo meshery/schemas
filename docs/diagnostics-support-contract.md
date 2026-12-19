@@ -9,6 +9,9 @@ document is updated.
 
 - `schemas/constructs/v1beta1/support/api.yml` - `SupportRequest`
   (unchanged), `AnonymousSupportRequest`, `POST /api/support/anonymous`.
+- `schemas/constructs/v1beta1/support/api.yml` also declares
+  `SupportCaseRequest`, `SupportCaseState` and `POST /api/support/cases`
+  (see Support cases below).
 - `schemas/constructs/v1beta1/diagnostics/api.yml` - `FailureDiagnostic`,
   `POST /api/diagnostics/failures`.
 
@@ -122,3 +125,38 @@ The schema was declared first, then Cloud implemented it:
 layer5io/meshery-cloud#6330 serves both operations
 (`server/handlers/diagnostics.go`). Where this contract and the handler
 disagree, the handler's wire wins, and the schema is corrected to match.
+
+## Support cases
+
+`POST /api/support/cases` (`createSupportCase`) creates a durable case, the
+route the Blowhorn Support dialog and engine send to. Layer5 Cloud served it
+before it was declared (`server/handlers/support_cases.go`,
+`server/support/types.go`); this schema now owns the contract and Cloud and
+the engine use the generated `SupportCaseRequest` instead of their own
+hand-written payload structs.
+
+- Auth is the same two alternatives as the anonymous route: `X-Client-Key`
+  or a bearer token. A signed-in caller is attributed; a client-key caller
+  is not.
+- The body is closed. Required: `caseId` (client-minted uuid, so a retry
+  replays the same case), `reason` (`issue`, `feedback`, `product`,
+  `pricing`, `connect`), `message` (at most 20000 characters) and
+  `contactPreference` (`anonymous`, `reply`, `fix-update`). `email` is
+  required unless the preference is `anonymous`, which Cloud cannot express
+  in a type, so it is stated in the field text.
+- `packageSha256` is optional. Omit it for a case sent with no diagnostics
+  package; such a case ends in `submitted` with no upload. A case that names
+  a package ends in `awaiting-package` until it arrives.
+- `appVersion` is optional, an opaque label of 1 to 64 characters naming the
+  build that sent the case. It exists so a case with no package still says
+  which version it came from. Cloud decodes the body without rejecting
+  unknown keys today, so a client that sends `appVersion` before Cloud reads
+  it is not refused; Cloud adopting the field is a follow-up in that repo.
+- The creation proof is the `X-Support-Creation-Proof` header (64 lowercase
+  hex), never a body field, so body-capturing request logs never hold it.
+- 201 carries a one-time `managementToken`; a replay answers 200 without it;
+  the same `caseId` with different content is 409.
+- The package upload and status read are not declared yet; they stay a
+  follow-up so this change stays one operation.
+
+Pinned by `validation/support_case_contract_test.go`.
