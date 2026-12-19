@@ -453,11 +453,11 @@ func TestMediaAssetDriveImportOperations(t *testing.T) {
 	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), mediaAssetDir, "api.yml"))
 
 	cases := []struct {
-		path, method, id, success, schemaRef, body string
+		path, method, id, success, schemaRef, body, conflict string
 	}{
-		{"/api/media-assets/import", "post", "importMediaAsset", "201", "#/components/schemas/MediaAsset", "#/components/schemas/MediaAssetImportPayload"},
-		{"/api/media-assets/picker-sessions", "post", "createMediaAssetPickerSession", "201", "#/components/schemas/MediaAssetPickerSession", "#/components/schemas/MediaAssetPickerSessionPayload"},
-		{"/api/media-assets/picker-sessions/{pickerSessionId}", "get", "getMediaAssetPickerSession", "200", "#/components/schemas/MediaAssetPickerSession", ""},
+		{"/api/media-assets/import", "post", "importMediaAsset", "201", "#/components/schemas/MediaAsset", "#/components/schemas/MediaAssetImportPayload", "#/components/responses/409"},
+		{"/api/media-assets/picker-sessions", "post", "createMediaAssetPickerSession", "201", "#/components/schemas/MediaAssetPickerSession", "#/components/schemas/MediaAssetPickerSessionPayload", "#/components/responses/OrganizationSelectionRequired"},
+		{"/api/media-assets/picker-sessions/{pickerSessionId}", "get", "getMediaAssetPickerSession", "200", "#/components/schemas/MediaAssetPickerSession", "", "#/components/responses/OrganizationSelectionRequired"},
 	}
 	for _, c := range cases {
 		op := mustLookup(t, doc, "paths", c.path, c.method)
@@ -485,6 +485,9 @@ func TestMediaAssetDriveImportOperations(t *testing.T) {
 			if _, ok := mappingValue(mustLookup(t, op, "responses"), code); !ok {
 				t.Errorf("%s must document %s", c.id, code)
 			}
+		}
+		if got, _ := mappingValue(mustLookup(t, op, "responses", "409"), "$ref"); got != c.conflict {
+			t.Errorf("%s 409 $ref = %v, want %s", c.id, got, c.conflict)
 		}
 	}
 	// A Drive read can fail at Google, so the operations that make it answer 502.

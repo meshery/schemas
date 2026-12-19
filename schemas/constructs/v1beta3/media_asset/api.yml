@@ -325,7 +325,7 @@ paths:
         "404":
           $ref: "#/components/responses/404"
         "409":
-          $ref: "#/components/responses/409"
+          $ref: "#/components/responses/OrganizationSelectionRequired"
         "429":
           $ref: "#/components/responses/MeshkitError429"
         "500":
