@@ -733,8 +733,8 @@ paths:
         through the client. The copy is made through the source asset's
         Google Drive connection, into that connection owner's My Drive:
         refused with 404 when that connection is not the caller's own live
-        Google Drive connection in the session organization, and with 409
-        when it is gone (as `importMediaAsset` does for its connection). An order that posts to several platforms makes
+        Google Drive connection in the session organization, a deleted
+        connection included. An order that posts to several platforms makes
         one activity, and one copy, per content item, so each further
         activity calls this on the asset the first one used. The copy has its
         own `id`, `externalId` and retention; its type, size, `sha256`,
