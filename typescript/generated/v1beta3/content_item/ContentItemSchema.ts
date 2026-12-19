@@ -231,7 +231,7 @@ const ContentItemSchema: Record<string, unknown> = {
                             "properties": {
                               "platform": {
                                 "type": "string",
-                                "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
+                                "description": "The platform an item posts to: the platforms the posting client\npublishes to, each spelled once in canonical lower case. Bluesky is\n`bluesky` only. `twitter` is read as `x`; new writers use `x`.\n`layer5` and `meshery` name blog platforms the posting run does not\npublish to: such an item stays queued and is refused at posting time.\nThe enum lists only these canonical values, which generated clients\nand the hosted MCP server send. Matching is case-insensitive: on\ncreate, replace and merge the server accepts a listed platform in\nany case, and `bsky`, and stores the canonical value (lowercased,\n`bsky` as `bluesky`); a stored value is answered in that form. An\nunknown platform is refused with 400.\n",
                                 "enum": [
                                   "linkedin",
                                   "x",
@@ -240,7 +240,6 @@ const ContentItemSchema: Record<string, unknown> = {
                                   "hn",
                                   "slack",
                                   "bluesky",
-                                  "bsky",
                                   "github",
                                   "youtube",
                                   "layer5",
@@ -254,7 +253,6 @@ const ContentItemSchema: Record<string, unknown> = {
                                   "ContentItemPlatformHn",
                                   "ContentItemPlatformSlack",
                                   "ContentItemPlatformBluesky",
-                                  "ContentItemPlatformBsky",
                                   "ContentItemPlatformGithub",
                                   "ContentItemPlatformYoutube",
                                   "ContentItemPlatformLayer5",
@@ -1042,7 +1040,7 @@ const ContentItemSchema: Record<string, unknown> = {
                     "properties": {
                       "platform": {
                         "type": "string",
-                        "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
+                        "description": "The platform an item posts to: the platforms the posting client\npublishes to, each spelled once in canonical lower case. Bluesky is\n`bluesky` only. `twitter` is read as `x`; new writers use `x`.\n`layer5` and `meshery` name blog platforms the posting run does not\npublish to: such an item stays queued and is refused at posting time.\nThe enum lists only these canonical values, which generated clients\nand the hosted MCP server send. Matching is case-insensitive: on\ncreate, replace and merge the server accepts a listed platform in\nany case, and `bsky`, and stores the canonical value (lowercased,\n`bsky` as `bluesky`); a stored value is answered in that form. An\nunknown platform is refused with 400.\n",
                         "enum": [
                           "linkedin",
                           "x",
@@ -1051,7 +1049,6 @@ const ContentItemSchema: Record<string, unknown> = {
                           "hn",
                           "slack",
                           "bluesky",
-                          "bsky",
                           "github",
                           "youtube",
                           "layer5",
@@ -1065,7 +1062,6 @@ const ContentItemSchema: Record<string, unknown> = {
                           "ContentItemPlatformHn",
                           "ContentItemPlatformSlack",
                           "ContentItemPlatformBluesky",
-                          "ContentItemPlatformBsky",
                           "ContentItemPlatformGithub",
                           "ContentItemPlatformYoutube",
                           "ContentItemPlatformLayer5",
@@ -1350,7 +1346,7 @@ const ContentItemSchema: Record<string, unknown> = {
                       "properties": {
                         "platform": {
                           "type": "string",
-                          "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
+                          "description": "The platform an item posts to: the platforms the posting client\npublishes to, each spelled once in canonical lower case. Bluesky is\n`bluesky` only. `twitter` is read as `x`; new writers use `x`.\n`layer5` and `meshery` name blog platforms the posting run does not\npublish to: such an item stays queued and is refused at posting time.\nThe enum lists only these canonical values, which generated clients\nand the hosted MCP server send. Matching is case-insensitive: on\ncreate, replace and merge the server accepts a listed platform in\nany case, and `bsky`, and stores the canonical value (lowercased,\n`bsky` as `bluesky`); a stored value is answered in that form. An\nunknown platform is refused with 400.\n",
                           "enum": [
                             "linkedin",
                             "x",
@@ -1359,7 +1355,6 @@ const ContentItemSchema: Record<string, unknown> = {
                             "hn",
                             "slack",
                             "bluesky",
-                            "bsky",
                             "github",
                             "youtube",
                             "layer5",
@@ -1373,7 +1368,6 @@ const ContentItemSchema: Record<string, unknown> = {
                             "ContentItemPlatformHn",
                             "ContentItemPlatformSlack",
                             "ContentItemPlatformBluesky",
-                            "ContentItemPlatformBsky",
                             "ContentItemPlatformGithub",
                             "ContentItemPlatformYoutube",
                             "ContentItemPlatformLayer5",
@@ -2377,7 +2371,7 @@ const ContentItemSchema: Record<string, unknown> = {
                       "properties": {
                         "platform": {
                           "type": "string",
-                          "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
+                          "description": "The platform an item posts to: the platforms the posting client\npublishes to, each spelled once in canonical lower case. Bluesky is\n`bluesky` only. `twitter` is read as `x`; new writers use `x`.\n`layer5` and `meshery` name blog platforms the posting run does not\npublish to: such an item stays queued and is refused at posting time.\nThe enum lists only these canonical values, which generated clients\nand the hosted MCP server send. Matching is case-insensitive: on\ncreate, replace and merge the server accepts a listed platform in\nany case, and `bsky`, and stores the canonical value (lowercased,\n`bsky` as `bluesky`); a stored value is answered in that form. An\nunknown platform is refused with 400.\n",
                           "enum": [
                             "linkedin",
                             "x",
@@ -2386,7 +2380,6 @@ const ContentItemSchema: Record<string, unknown> = {
                             "hn",
                             "slack",
                             "bluesky",
-                            "bsky",
                             "github",
                             "youtube",
                             "layer5",
@@ -2400,7 +2393,6 @@ const ContentItemSchema: Record<string, unknown> = {
                             "ContentItemPlatformHn",
                             "ContentItemPlatformSlack",
                             "ContentItemPlatformBluesky",
-                            "ContentItemPlatformBsky",
                             "ContentItemPlatformGithub",
                             "ContentItemPlatformYoutube",
                             "ContentItemPlatformLayer5",
@@ -3188,7 +3180,7 @@ const ContentItemSchema: Record<string, unknown> = {
                     "properties": {
                       "platform": {
                         "type": "string",
-                        "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
+                        "description": "The platform an item posts to: the platforms the posting client\npublishes to, each spelled once in canonical lower case. Bluesky is\n`bluesky` only. `twitter` is read as `x`; new writers use `x`.\n`layer5` and `meshery` name blog platforms the posting run does not\npublish to: such an item stays queued and is refused at posting time.\nThe enum lists only these canonical values, which generated clients\nand the hosted MCP server send. Matching is case-insensitive: on\ncreate, replace and merge the server accepts a listed platform in\nany case, and `bsky`, and stores the canonical value (lowercased,\n`bsky` as `bluesky`); a stored value is answered in that form. An\nunknown platform is refused with 400.\n",
                         "enum": [
                           "linkedin",
                           "x",
@@ -3197,7 +3189,6 @@ const ContentItemSchema: Record<string, unknown> = {
                           "hn",
                           "slack",
                           "bluesky",
-                          "bsky",
                           "github",
                           "youtube",
                           "layer5",
@@ -3211,7 +3202,6 @@ const ContentItemSchema: Record<string, unknown> = {
                           "ContentItemPlatformHn",
                           "ContentItemPlatformSlack",
                           "ContentItemPlatformBluesky",
-                          "ContentItemPlatformBsky",
                           "ContentItemPlatformGithub",
                           "ContentItemPlatformYoutube",
                           "ContentItemPlatformLayer5",
@@ -3496,7 +3486,7 @@ const ContentItemSchema: Record<string, unknown> = {
                       "properties": {
                         "platform": {
                           "type": "string",
-                          "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
+                          "description": "The platform an item posts to: the platforms the posting client\npublishes to, each spelled once in canonical lower case. Bluesky is\n`bluesky` only. `twitter` is read as `x`; new writers use `x`.\n`layer5` and `meshery` name blog platforms the posting run does not\npublish to: such an item stays queued and is refused at posting time.\nThe enum lists only these canonical values, which generated clients\nand the hosted MCP server send. Matching is case-insensitive: on\ncreate, replace and merge the server accepts a listed platform in\nany case, and `bsky`, and stores the canonical value (lowercased,\n`bsky` as `bluesky`); a stored value is answered in that form. An\nunknown platform is refused with 400.\n",
                           "enum": [
                             "linkedin",
                             "x",
@@ -3505,7 +3495,6 @@ const ContentItemSchema: Record<string, unknown> = {
                             "hn",
                             "slack",
                             "bluesky",
-                            "bsky",
                             "github",
                             "youtube",
                             "layer5",
@@ -3519,7 +3508,6 @@ const ContentItemSchema: Record<string, unknown> = {
                             "ContentItemPlatformHn",
                             "ContentItemPlatformSlack",
                             "ContentItemPlatformBluesky",
-                            "ContentItemPlatformBsky",
                             "ContentItemPlatformGithub",
                             "ContentItemPlatformYoutube",
                             "ContentItemPlatformLayer5",
@@ -4633,7 +4621,7 @@ const ContentItemSchema: Record<string, unknown> = {
                     "properties": {
                       "platform": {
                         "type": "string",
-                        "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
+                        "description": "The platform an item posts to: the platforms the posting client\npublishes to, each spelled once in canonical lower case. Bluesky is\n`bluesky` only. `twitter` is read as `x`; new writers use `x`.\n`layer5` and `meshery` name blog platforms the posting run does not\npublish to: such an item stays queued and is refused at posting time.\nThe enum lists only these canonical values, which generated clients\nand the hosted MCP server send. Matching is case-insensitive: on\ncreate, replace and merge the server accepts a listed platform in\nany case, and `bsky`, and stores the canonical value (lowercased,\n`bsky` as `bluesky`); a stored value is answered in that form. An\nunknown platform is refused with 400.\n",
                         "enum": [
                           "linkedin",
                           "x",
@@ -4642,7 +4630,6 @@ const ContentItemSchema: Record<string, unknown> = {
                           "hn",
                           "slack",
                           "bluesky",
-                          "bsky",
                           "github",
                           "youtube",
                           "layer5",
@@ -4656,7 +4643,6 @@ const ContentItemSchema: Record<string, unknown> = {
                           "ContentItemPlatformHn",
                           "ContentItemPlatformSlack",
                           "ContentItemPlatformBluesky",
-                          "ContentItemPlatformBsky",
                           "ContentItemPlatformGithub",
                           "ContentItemPlatformYoutube",
                           "ContentItemPlatformLayer5",
@@ -4942,7 +4928,7 @@ const ContentItemSchema: Record<string, unknown> = {
                       "properties": {
                         "platform": {
                           "type": "string",
-                          "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
+                          "description": "The platform an item posts to: the platforms the posting client\npublishes to, each spelled once in canonical lower case. Bluesky is\n`bluesky` only. `twitter` is read as `x`; new writers use `x`.\n`layer5` and `meshery` name blog platforms the posting run does not\npublish to: such an item stays queued and is refused at posting time.\nThe enum lists only these canonical values, which generated clients\nand the hosted MCP server send. Matching is case-insensitive: on\ncreate, replace and merge the server accepts a listed platform in\nany case, and `bsky`, and stores the canonical value (lowercased,\n`bsky` as `bluesky`); a stored value is answered in that form. An\nunknown platform is refused with 400.\n",
                           "enum": [
                             "linkedin",
                             "x",
@@ -4951,7 +4937,6 @@ const ContentItemSchema: Record<string, unknown> = {
                             "hn",
                             "slack",
                             "bluesky",
-                            "bsky",
                             "github",
                             "youtube",
                             "layer5",
@@ -4965,7 +4950,6 @@ const ContentItemSchema: Record<string, unknown> = {
                             "ContentItemPlatformHn",
                             "ContentItemPlatformSlack",
                             "ContentItemPlatformBluesky",
-                            "ContentItemPlatformBsky",
                             "ContentItemPlatformGithub",
                             "ContentItemPlatformYoutube",
                             "ContentItemPlatformLayer5",
@@ -5833,7 +5817,7 @@ const ContentItemSchema: Record<string, unknown> = {
                       "properties": {
                         "platform": {
                           "type": "string",
-                          "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
+                          "description": "The platform an item posts to: the platforms the posting client\npublishes to, each spelled once in canonical lower case. Bluesky is\n`bluesky` only. `twitter` is read as `x`; new writers use `x`.\n`layer5` and `meshery` name blog platforms the posting run does not\npublish to: such an item stays queued and is refused at posting time.\nThe enum lists only these canonical values, which generated clients\nand the hosted MCP server send. Matching is case-insensitive: on\ncreate, replace and merge the server accepts a listed platform in\nany case, and `bsky`, and stores the canonical value (lowercased,\n`bsky` as `bluesky`); a stored value is answered in that form. An\nunknown platform is refused with 400.\n",
                           "enum": [
                             "linkedin",
                             "x",
@@ -5842,7 +5826,6 @@ const ContentItemSchema: Record<string, unknown> = {
                             "hn",
                             "slack",
                             "bluesky",
-                            "bsky",
                             "github",
                             "youtube",
                             "layer5",
@@ -5856,7 +5839,6 @@ const ContentItemSchema: Record<string, unknown> = {
                             "ContentItemPlatformHn",
                             "ContentItemPlatformSlack",
                             "ContentItemPlatformBluesky",
-                            "ContentItemPlatformBsky",
                             "ContentItemPlatformGithub",
                             "ContentItemPlatformYoutube",
                             "ContentItemPlatformLayer5",
@@ -7303,7 +7285,7 @@ const ContentItemSchema: Record<string, unknown> = {
             "properties": {
               "platform": {
                 "type": "string",
-                "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
+                "description": "The platform an item posts to: the platforms the posting client\npublishes to, each spelled once in canonical lower case. Bluesky is\n`bluesky` only. `twitter` is read as `x`; new writers use `x`.\n`layer5` and `meshery` name blog platforms the posting run does not\npublish to: such an item stays queued and is refused at posting time.\nThe enum lists only these canonical values, which generated clients\nand the hosted MCP server send. Matching is case-insensitive: on\ncreate, replace and merge the server accepts a listed platform in\nany case, and `bsky`, and stores the canonical value (lowercased,\n`bsky` as `bluesky`); a stored value is answered in that form. An\nunknown platform is refused with 400.\n",
                 "enum": [
                   "linkedin",
                   "x",
@@ -7312,7 +7294,6 @@ const ContentItemSchema: Record<string, unknown> = {
                   "hn",
                   "slack",
                   "bluesky",
-                  "bsky",
                   "github",
                   "youtube",
                   "layer5",
@@ -7326,7 +7307,6 @@ const ContentItemSchema: Record<string, unknown> = {
                   "ContentItemPlatformHn",
                   "ContentItemPlatformSlack",
                   "ContentItemPlatformBluesky",
-                  "ContentItemPlatformBsky",
                   "ContentItemPlatformGithub",
                   "ContentItemPlatformYoutube",
                   "ContentItemPlatformLayer5",
@@ -7716,7 +7696,7 @@ const ContentItemSchema: Record<string, unknown> = {
             "properties": {
               "platform": {
                 "type": "string",
-                "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
+                "description": "The platform an item posts to: the platforms the posting client\npublishes to, each spelled once in canonical lower case. Bluesky is\n`bluesky` only. `twitter` is read as `x`; new writers use `x`.\n`layer5` and `meshery` name blog platforms the posting run does not\npublish to: such an item stays queued and is refused at posting time.\nThe enum lists only these canonical values, which generated clients\nand the hosted MCP server send. Matching is case-insensitive: on\ncreate, replace and merge the server accepts a listed platform in\nany case, and `bsky`, and stores the canonical value (lowercased,\n`bsky` as `bluesky`); a stored value is answered in that form. An\nunknown platform is refused with 400.\n",
                 "enum": [
                   "linkedin",
                   "x",
@@ -7725,7 +7705,6 @@ const ContentItemSchema: Record<string, unknown> = {
                   "hn",
                   "slack",
                   "bluesky",
-                  "bsky",
                   "github",
                   "youtube",
                   "layer5",
@@ -7739,7 +7718,6 @@ const ContentItemSchema: Record<string, unknown> = {
                   "ContentItemPlatformHn",
                   "ContentItemPlatformSlack",
                   "ContentItemPlatformBluesky",
-                  "ContentItemPlatformBsky",
                   "ContentItemPlatformGithub",
                   "ContentItemPlatformYoutube",
                   "ContentItemPlatformLayer5",
@@ -7959,7 +7937,7 @@ const ContentItemSchema: Record<string, unknown> = {
             "properties": {
               "platform": {
                 "type": "string",
-                "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
+                "description": "The platform an item posts to: the platforms the posting client\npublishes to, each spelled once in canonical lower case. Bluesky is\n`bluesky` only. `twitter` is read as `x`; new writers use `x`.\n`layer5` and `meshery` name blog platforms the posting run does not\npublish to: such an item stays queued and is refused at posting time.\nThe enum lists only these canonical values, which generated clients\nand the hosted MCP server send. Matching is case-insensitive: on\ncreate, replace and merge the server accepts a listed platform in\nany case, and `bsky`, and stores the canonical value (lowercased,\n`bsky` as `bluesky`); a stored value is answered in that form. An\nunknown platform is refused with 400.\n",
                 "enum": [
                   "linkedin",
                   "x",
@@ -7968,7 +7946,6 @@ const ContentItemSchema: Record<string, unknown> = {
                   "hn",
                   "slack",
                   "bluesky",
-                  "bsky",
                   "github",
                   "youtube",
                   "layer5",
@@ -7982,7 +7959,6 @@ const ContentItemSchema: Record<string, unknown> = {
                   "ContentItemPlatformHn",
                   "ContentItemPlatformSlack",
                   "ContentItemPlatformBluesky",
-                  "ContentItemPlatformBsky",
                   "ContentItemPlatformGithub",
                   "ContentItemPlatformYoutube",
                   "ContentItemPlatformLayer5",
@@ -8196,7 +8172,7 @@ const ContentItemSchema: Record<string, unknown> = {
         "properties": {
           "platform": {
             "type": "string",
-            "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
+            "description": "The platform an item posts to: the platforms the posting client\npublishes to, each spelled once in canonical lower case. Bluesky is\n`bluesky` only. `twitter` is read as `x`; new writers use `x`.\n`layer5` and `meshery` name blog platforms the posting run does not\npublish to: such an item stays queued and is refused at posting time.\nThe enum lists only these canonical values, which generated clients\nand the hosted MCP server send. Matching is case-insensitive: on\ncreate, replace and merge the server accepts a listed platform in\nany case, and `bsky`, and stores the canonical value (lowercased,\n`bsky` as `bluesky`); a stored value is answered in that form. An\nunknown platform is refused with 400.\n",
             "enum": [
               "linkedin",
               "x",
@@ -8205,7 +8181,6 @@ const ContentItemSchema: Record<string, unknown> = {
               "hn",
               "slack",
               "bluesky",
-              "bsky",
               "github",
               "youtube",
               "layer5",
@@ -8219,7 +8194,6 @@ const ContentItemSchema: Record<string, unknown> = {
               "ContentItemPlatformHn",
               "ContentItemPlatformSlack",
               "ContentItemPlatformBluesky",
-              "ContentItemPlatformBsky",
               "ContentItemPlatformGithub",
               "ContentItemPlatformYoutube",
               "ContentItemPlatformLayer5",
@@ -8421,7 +8395,7 @@ const ContentItemSchema: Record<string, unknown> = {
       },
       "ContentItemPlatform": {
         "type": "string",
-        "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
+        "description": "The platform an item posts to: the platforms the posting client\npublishes to, each spelled once in canonical lower case. Bluesky is\n`bluesky` only. `twitter` is read as `x`; new writers use `x`.\n`layer5` and `meshery` name blog platforms the posting run does not\npublish to: such an item stays queued and is refused at posting time.\nThe enum lists only these canonical values, which generated clients\nand the hosted MCP server send. Matching is case-insensitive: on\ncreate, replace and merge the server accepts a listed platform in\nany case, and `bsky`, and stores the canonical value (lowercased,\n`bsky` as `bluesky`); a stored value is answered in that form. An\nunknown platform is refused with 400.\n",
         "enum": [
           "linkedin",
           "x",
@@ -8430,7 +8404,6 @@ const ContentItemSchema: Record<string, unknown> = {
           "hn",
           "slack",
           "bluesky",
-          "bsky",
           "github",
           "youtube",
           "layer5",
@@ -8444,7 +8417,6 @@ const ContentItemSchema: Record<string, unknown> = {
           "ContentItemPlatformHn",
           "ContentItemPlatformSlack",
           "ContentItemPlatformBluesky",
-          "ContentItemPlatformBsky",
           "ContentItemPlatformGithub",
           "ContentItemPlatformYoutube",
           "ContentItemPlatformLayer5",
@@ -8599,7 +8571,7 @@ const ContentItemSchema: Record<string, unknown> = {
                   "properties": {
                     "platform": {
                       "type": "string",
-                      "description": "The platform an item posts to, in every spelling the posting client\nreads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers\nuse `x` and `bluesky`. `layer5` and `meshery` name blog platforms\nthe posting run does not publish to: such an item stays queued and\nis refused at posting time. Lower case only.\n",
+                      "description": "The platform an item posts to: the platforms the posting client\npublishes to, each spelled once in canonical lower case. Bluesky is\n`bluesky` only. `twitter` is read as `x`; new writers use `x`.\n`layer5` and `meshery` name blog platforms the posting run does not\npublish to: such an item stays queued and is refused at posting time.\nThe enum lists only these canonical values, which generated clients\nand the hosted MCP server send. Matching is case-insensitive: on\ncreate, replace and merge the server accepts a listed platform in\nany case, and `bsky`, and stores the canonical value (lowercased,\n`bsky` as `bluesky`); a stored value is answered in that form. An\nunknown platform is refused with 400.\n",
                       "enum": [
                         "linkedin",
                         "x",
@@ -8608,7 +8580,6 @@ const ContentItemSchema: Record<string, unknown> = {
                         "hn",
                         "slack",
                         "bluesky",
-                        "bsky",
                         "github",
                         "youtube",
                         "layer5",
@@ -8622,7 +8593,6 @@ const ContentItemSchema: Record<string, unknown> = {
                         "ContentItemPlatformHn",
                         "ContentItemPlatformSlack",
                         "ContentItemPlatformBluesky",
-                        "ContentItemPlatformBsky",
                         "ContentItemPlatformGithub",
                         "ContentItemPlatformYoutube",
                         "ContentItemPlatformLayer5",

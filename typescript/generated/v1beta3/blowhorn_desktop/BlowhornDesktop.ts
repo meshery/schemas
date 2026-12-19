@@ -910,14 +910,20 @@ export interface components {
                 /** @description The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set. */
                 data?: {
                     /**
-                     * @description The platform an item posts to, in every spelling the posting client
-                     *     reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-                     *     use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-                     *     the posting run does not publish to: such an item stays queued and
-                     *     is refused at posting time. Lower case only.
+                     * @description The platform an item posts to: the platforms the posting client
+                     *     publishes to, each spelled once in canonical lower case. Bluesky is
+                     *     `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+                     *     `layer5` and `meshery` name blog platforms the posting run does not
+                     *     publish to: such an item stays queued and is refused at posting time.
+                     *     The enum lists only these canonical values, which generated clients
+                     *     and the hosted MCP server send. Matching is case-insensitive: on
+                     *     create, replace and merge the server accepts a listed platform in
+                     *     any case, and `bsky`, and stores the canonical value (lowercased,
+                     *     `bsky` as `bluesky`); a stored value is answered in that form. An
+                     *     unknown platform is refused with 400.
                      * @enum {string}
                      */
-                    platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "bsky" | "github" | "youtube" | "layer5" | "meshery";
+                    platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "youtube" | "layer5" | "meshery";
                     /**
                      * @description Marked ready: the first posting gate. `true` lets the posting
                      *     client post the item once no hold is open (the typed `approved`
@@ -1593,14 +1599,20 @@ export interface components {
                     /** @description The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set. */
                     data?: {
                         /**
-                         * @description The platform an item posts to, in every spelling the posting client
-                         *     reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-                         *     use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-                         *     the posting run does not publish to: such an item stays queued and
-                         *     is refused at posting time. Lower case only.
+                         * @description The platform an item posts to: the platforms the posting client
+                         *     publishes to, each spelled once in canonical lower case. Bluesky is
+                         *     `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+                         *     `layer5` and `meshery` name blog platforms the posting run does not
+                         *     publish to: such an item stays queued and is refused at posting time.
+                         *     The enum lists only these canonical values, which generated clients
+                         *     and the hosted MCP server send. Matching is case-insensitive: on
+                         *     create, replace and merge the server accepts a listed platform in
+                         *     any case, and `bsky`, and stores the canonical value (lowercased,
+                         *     `bsky` as `bluesky`); a stored value is answered in that form. An
+                         *     unknown platform is refused with 400.
                          * @enum {string}
                          */
-                        platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "bsky" | "github" | "youtube" | "layer5" | "meshery";
+                        platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "youtube" | "layer5" | "meshery";
                         /**
                          * @description Marked ready: the first posting gate. `true` lets the posting
                          *     client post the item once no hold is open (the typed `approved`
@@ -3131,14 +3143,20 @@ export interface operations {
                                 /** @description The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set. */
                                 data?: {
                                     /**
-                                     * @description The platform an item posts to, in every spelling the posting client
-                                     *     reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-                                     *     use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-                                     *     the posting run does not publish to: such an item stays queued and
-                                     *     is refused at posting time. Lower case only.
+                                     * @description The platform an item posts to: the platforms the posting client
+                                     *     publishes to, each spelled once in canonical lower case. Bluesky is
+                                     *     `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+                                     *     `layer5` and `meshery` name blog platforms the posting run does not
+                                     *     publish to: such an item stays queued and is refused at posting time.
+                                     *     The enum lists only these canonical values, which generated clients
+                                     *     and the hosted MCP server send. Matching is case-insensitive: on
+                                     *     create, replace and merge the server accepts a listed platform in
+                                     *     any case, and `bsky`, and stores the canonical value (lowercased,
+                                     *     `bsky` as `bluesky`); a stored value is answered in that form. An
+                                     *     unknown platform is refused with 400.
                                      * @enum {string}
                                      */
-                                    platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "bsky" | "github" | "youtube" | "layer5" | "meshery";
+                                    platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "youtube" | "layer5" | "meshery";
                                     /**
                                      * @description Marked ready: the first posting gate. `true` lets the posting
                                      *     client post the item once no hold is open (the typed `approved`

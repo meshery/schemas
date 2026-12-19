@@ -12315,11 +12315,17 @@ export type ListBlowhornDesktopActivityApiResponse = /** status 200 A page of ac
       /** The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.
        */
       data?: {
-        /** The platform an item posts to, in every spelling the posting client
-                reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-                use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-                the posting run does not publish to: such an item stays queued and
-                is refused at posting time. Lower case only.
+        /** The platform an item posts to: the platforms the posting client
+                publishes to, each spelled once in canonical lower case. Bluesky is
+                `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+                `layer5` and `meshery` name blog platforms the posting run does not
+                publish to: such an item stays queued and is refused at posting time.
+                The enum lists only these canonical values, which generated clients
+                and the hosted MCP server send. Matching is case-insensitive: on
+                create, replace and merge the server accepts a listed platform in
+                any case, and `bsky`, and stores the canonical value (lowercased,
+                `bsky` as `bluesky`); a stored value is answered in that form. An
+                unknown platform is refused with 400.
                  */
         platform?:
           | "linkedin"
@@ -12329,7 +12335,6 @@ export type ListBlowhornDesktopActivityApiResponse = /** status 200 A page of ac
           | "hn"
           | "slack"
           | "bluesky"
-          | "bsky"
           | "github"
           | "youtube"
           | "layer5"
@@ -16204,11 +16209,17 @@ export type ListContentItemsApiResponse = /** status 200 Content item page */ {
     /** The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.
      */
     data?: {
-      /** The platform an item posts to, in every spelling the posting client
-            reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-            use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-            the posting run does not publish to: such an item stays queued and
-            is refused at posting time. Lower case only.
+      /** The platform an item posts to: the platforms the posting client
+            publishes to, each spelled once in canonical lower case. Bluesky is
+            `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+            `layer5` and `meshery` name blog platforms the posting run does not
+            publish to: such an item stays queued and is refused at posting time.
+            The enum lists only these canonical values, which generated clients
+            and the hosted MCP server send. Matching is case-insensitive: on
+            create, replace and merge the server accepts a listed platform in
+            any case, and `bsky`, and stores the canonical value (lowercased,
+            `bsky` as `bluesky`); a stored value is answered in that form. An
+            unknown platform is refused with 400.
              */
       platform?:
         | "linkedin"
@@ -16218,7 +16229,6 @@ export type ListContentItemsApiResponse = /** status 200 Content item page */ {
         | "hn"
         | "slack"
         | "bluesky"
-        | "bsky"
         | "github"
         | "youtube"
         | "layer5"
@@ -16393,11 +16403,17 @@ export type InsertContentItemApiResponse = /** status 201 Content item created *
   /** The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.
    */
   data?: {
-    /** The platform an item posts to, in every spelling the posting client
-        reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-        use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-        the posting run does not publish to: such an item stays queued and
-        is refused at posting time. Lower case only.
+    /** The platform an item posts to: the platforms the posting client
+        publishes to, each spelled once in canonical lower case. Bluesky is
+        `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+        `layer5` and `meshery` name blog platforms the posting run does not
+        publish to: such an item stays queued and is refused at posting time.
+        The enum lists only these canonical values, which generated clients
+        and the hosted MCP server send. Matching is case-insensitive: on
+        create, replace and merge the server accepts a listed platform in
+        any case, and `bsky`, and stores the canonical value (lowercased,
+        `bsky` as `bluesky`); a stored value is answered in that form. An
+        unknown platform is refused with 400.
          */
     platform?:
       | "linkedin"
@@ -16407,7 +16423,6 @@ export type InsertContentItemApiResponse = /** status 201 Content item created *
       | "hn"
       | "slack"
       | "bluesky"
-      | "bsky"
       | "github"
       | "youtube"
       | "layer5"
@@ -16572,11 +16587,17 @@ export type InsertContentItemApiArg = {
         and an omitted one keeps it.
          */
     data?: {
-      /** The platform an item posts to, in every spelling the posting client
-            reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-            use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-            the posting run does not publish to: such an item stays queued and
-            is refused at posting time. Lower case only.
+      /** The platform an item posts to: the platforms the posting client
+            publishes to, each spelled once in canonical lower case. Bluesky is
+            `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+            `layer5` and `meshery` name blog platforms the posting run does not
+            publish to: such an item stays queued and is refused at posting time.
+            The enum lists only these canonical values, which generated clients
+            and the hosted MCP server send. Matching is case-insensitive: on
+            create, replace and merge the server accepts a listed platform in
+            any case, and `bsky`, and stores the canonical value (lowercased,
+            `bsky` as `bluesky`); a stored value is answered in that form. An
+            unknown platform is refused with 400.
              */
       platform?:
         | "linkedin"
@@ -16586,7 +16607,6 @@ export type InsertContentItemApiArg = {
         | "hn"
         | "slack"
         | "bluesky"
-        | "bsky"
         | "github"
         | "youtube"
         | "layer5"
@@ -16737,11 +16757,17 @@ export type GetContentItemApiResponse = /** status 200 Content item response */ 
   /** The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.
    */
   data?: {
-    /** The platform an item posts to, in every spelling the posting client
-        reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-        use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-        the posting run does not publish to: such an item stays queued and
-        is refused at posting time. Lower case only.
+    /** The platform an item posts to: the platforms the posting client
+        publishes to, each spelled once in canonical lower case. Bluesky is
+        `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+        `layer5` and `meshery` name blog platforms the posting run does not
+        publish to: such an item stays queued and is refused at posting time.
+        The enum lists only these canonical values, which generated clients
+        and the hosted MCP server send. Matching is case-insensitive: on
+        create, replace and merge the server accepts a listed platform in
+        any case, and `bsky`, and stores the canonical value (lowercased,
+        `bsky` as `bluesky`); a stored value is answered in that form. An
+        unknown platform is refused with 400.
          */
     platform?:
       | "linkedin"
@@ -16751,7 +16777,6 @@ export type GetContentItemApiResponse = /** status 200 Content item response */ 
       | "hn"
       | "slack"
       | "bluesky"
-      | "bsky"
       | "github"
       | "youtube"
       | "layer5"
@@ -16913,11 +16938,17 @@ export type UpdateContentItemApiResponse = /** status 200 Content item updated *
   /** The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.
    */
   data?: {
-    /** The platform an item posts to, in every spelling the posting client
-        reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-        use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-        the posting run does not publish to: such an item stays queued and
-        is refused at posting time. Lower case only.
+    /** The platform an item posts to: the platforms the posting client
+        publishes to, each spelled once in canonical lower case. Bluesky is
+        `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+        `layer5` and `meshery` name blog platforms the posting run does not
+        publish to: such an item stays queued and is refused at posting time.
+        The enum lists only these canonical values, which generated clients
+        and the hosted MCP server send. Matching is case-insensitive: on
+        create, replace and merge the server accepts a listed platform in
+        any case, and `bsky`, and stores the canonical value (lowercased,
+        `bsky` as `bluesky`); a stored value is answered in that form. An
+        unknown platform is refused with 400.
          */
     platform?:
       | "linkedin"
@@ -16927,7 +16958,6 @@ export type UpdateContentItemApiResponse = /** status 200 Content item updated *
       | "hn"
       | "slack"
       | "bluesky"
-      | "bsky"
       | "github"
       | "youtube"
       | "layer5"
@@ -17092,11 +17122,17 @@ export type UpdateContentItemApiArg = {
         and an omitted one keeps it.
          */
     data?: {
-      /** The platform an item posts to, in every spelling the posting client
-            reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-            use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-            the posting run does not publish to: such an item stays queued and
-            is refused at posting time. Lower case only.
+      /** The platform an item posts to: the platforms the posting client
+            publishes to, each spelled once in canonical lower case. Bluesky is
+            `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+            `layer5` and `meshery` name blog platforms the posting run does not
+            publish to: such an item stays queued and is refused at posting time.
+            The enum lists only these canonical values, which generated clients
+            and the hosted MCP server send. Matching is case-insensitive: on
+            create, replace and merge the server accepts a listed platform in
+            any case, and `bsky`, and stores the canonical value (lowercased,
+            `bsky` as `bluesky`); a stored value is answered in that form. An
+            unknown platform is refused with 400.
              */
       platform?:
         | "linkedin"
@@ -17106,7 +17142,6 @@ export type UpdateContentItemApiArg = {
         | "hn"
         | "slack"
         | "bluesky"
-        | "bsky"
         | "github"
         | "youtube"
         | "layer5"
@@ -17266,11 +17301,17 @@ export type UpdateContentItemFieldsApiResponse = /** status 200 Content item upd
   /** The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.
    */
   data?: {
-    /** The platform an item posts to, in every spelling the posting client
-        reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-        use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-        the posting run does not publish to: such an item stays queued and
-        is refused at posting time. Lower case only.
+    /** The platform an item posts to: the platforms the posting client
+        publishes to, each spelled once in canonical lower case. Bluesky is
+        `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+        `layer5` and `meshery` name blog platforms the posting run does not
+        publish to: such an item stays queued and is refused at posting time.
+        The enum lists only these canonical values, which generated clients
+        and the hosted MCP server send. Matching is case-insensitive: on
+        create, replace and merge the server accepts a listed platform in
+        any case, and `bsky`, and stores the canonical value (lowercased,
+        `bsky` as `bluesky`); a stored value is answered in that form. An
+        unknown platform is refused with 400.
          */
     platform?:
       | "linkedin"
@@ -17280,7 +17321,6 @@ export type UpdateContentItemFieldsApiResponse = /** status 200 Content item upd
       | "hn"
       | "slack"
       | "bluesky"
-      | "bsky"
       | "github"
       | "youtube"
       | "layer5"
@@ -17440,11 +17480,17 @@ export type UpdateContentItemFieldsApiArg = {
         level down.
          */
     data?: {
-      /** The platform an item posts to, in every spelling the posting client
-            reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-            use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-            the posting run does not publish to: such an item stays queued and
-            is refused at posting time. Lower case only.
+      /** The platform an item posts to: the platforms the posting client
+            publishes to, each spelled once in canonical lower case. Bluesky is
+            `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+            `layer5` and `meshery` name blog platforms the posting run does not
+            publish to: such an item stays queued and is refused at posting time.
+            The enum lists only these canonical values, which generated clients
+            and the hosted MCP server send. Matching is case-insensitive: on
+            create, replace and merge the server accepts a listed platform in
+            any case, and `bsky`, and stores the canonical value (lowercased,
+            `bsky` as `bluesky`); a stored value is answered in that form. An
+            unknown platform is refused with 400.
              */
       platform?:
         | "linkedin"
@@ -17454,7 +17500,6 @@ export type UpdateContentItemFieldsApiArg = {
         | "hn"
         | "slack"
         | "bluesky"
-        | "bsky"
         | "github"
         | "youtube"
         | "layer5"
@@ -17589,11 +17634,17 @@ export type RetractContentItemApiResponse =
     /** The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.
      */
     data?: {
-      /** The platform an item posts to, in every spelling the posting client
-        reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-        use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-        the posting run does not publish to: such an item stays queued and
-        is refused at posting time. Lower case only.
+      /** The platform an item posts to: the platforms the posting client
+        publishes to, each spelled once in canonical lower case. Bluesky is
+        `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+        `layer5` and `meshery` name blog platforms the posting run does not
+        publish to: such an item stays queued and is refused at posting time.
+        The enum lists only these canonical values, which generated clients
+        and the hosted MCP server send. Matching is case-insensitive: on
+        create, replace and merge the server accepts a listed platform in
+        any case, and `bsky`, and stores the canonical value (lowercased,
+        `bsky` as `bluesky`); a stored value is answered in that form. An
+        unknown platform is refused with 400.
          */
       platform?:
         | "linkedin"
@@ -17603,7 +17654,6 @@ export type RetractContentItemApiResponse =
         | "hn"
         | "slack"
         | "bluesky"
-        | "bsky"
         | "github"
         | "youtube"
         | "layer5"
