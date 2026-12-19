@@ -535,10 +535,7 @@ func checkRule26(filePath string, doc *openapi3.T, opts AuditOptions) []Violatio
 
 // --- Rule 28: Response codes match method semantics ---
 
-var (
-	createPrefixes = []string{"create", "add", "register"}
-	actionSuffixRE = regexp.MustCompile(`/(accept|reject|approve|deny|revoke|verify|start|stop|cancel|upgrade|upgradePreview|webhooks|submit|withdraw)$`)
-)
+var createPrefixes = []string{"create", "add", "register"}
 
 func checkRule28(filePath string, doc *openapi3.T, opts AuditOptions) []Violation {
 	sev := classifyContractIssue(opts)
@@ -559,7 +556,7 @@ func checkRule28(filePath string, doc *openapi3.T, opts AuditOptions) []Violatio
 		item := paths[path]
 		// POST create → 201.
 		if item.Post != nil && item.Post.Responses != nil {
-			if isCreatePost(item.Post, path) {
+			if isCreatePost(item.Post.OperationID) {
 				codes := collectResponseCodes(item.Post)
 				if codes["200"] && !codes["201"] {
 					desc := createResponseDescription(item.Post)
@@ -726,8 +723,7 @@ func isExplicitlyPublic(op *openapi3.Operation, doc *openapi3.T) bool {
 	return false
 }
 
-// createResponseDescription returns the response description that triggered the
-// "create" heuristic, or "" if detection was based on operationID alone.
+// createResponseDescription supplies diagnostic context only, never classification.
 func createResponseDescription(op *openapi3.Operation) string {
 	if op.Responses == nil {
 		return ""
@@ -752,26 +748,11 @@ func createResponseDescription(op *openapi3.Operation) string {
 	return ""
 }
 
-func isCreatePost(op *openapi3.Operation, path string) bool {
-	if strings.HasSuffix(path, "/delete") || actionSuffixRE.MatchString(path) {
-		return false
-	}
-	if op.OperationID != "" {
-		lower := strings.ToLower(op.OperationID)
-		for _, prefix := range createPrefixes {
-			if strings.HasPrefix(lower, prefix) {
-				return true
-			}
-		}
-	}
-	if op.Responses != nil {
-		for _, resp := range op.Responses.Map() {
-			if resp != nil && resp.Value != nil && resp.Value.Description != nil {
-				desc := strings.ToLower(*resp.Value.Description)
-				if strings.Contains(desc, "created") || strings.Contains(desc, "new") {
-					return true
-				}
-			}
+func isCreatePost(operationID string) bool {
+	lower := strings.ToLower(operationID)
+	for _, prefix := range createPrefixes {
+		if strings.HasPrefix(lower, prefix) {
+			return true
 		}
 	}
 	return false
