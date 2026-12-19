@@ -183,7 +183,7 @@ paths:
         write names is filed under `Blowhorn/activity/<item id>/media/` in
         the same call. An asset already filed under another item answers
         400 naming the asset: `copyMediaAsset` makes the copy this item
-        needs. An asset dropped from `mediaAssetIds` on update: a caller who holds Delete Content Item sees the asset deleted at once (no versions), its Drive copy moving to the Drive trash; for any other caller, including a hosted tool, the asset is unfiled (its `contentItemId` is cleared) and lapses `defaultRetentionDays` after it stopped being named. Either way nothing is removed while another unposted, unretracted item of the organization still names it (an `r2` asset can be named by several items of one order). The
+        needs. An asset dropped from `mediaAssetIds` on update: a caller who holds Delete Content Item sees the asset deleted at once (no versions), its Drive copy moving to the Drive trash; for any other caller, including a hosted tool, the asset is unfiled (its `contentItemId` is cleared and its Drive copy moves back to `Blowhorn/drafts/`) and lapses `defaultRetentionDays` after it stopped being named. Either way nothing is removed while another unposted, unretracted item of the organization still names it (an `r2` asset can be named by several items of one order). The
         organization's `removeMediaAfterPosting` setting applies to the
         item's assets once it is written back as posted (see
         `docs/media-asset-contract.md`).
@@ -329,7 +329,7 @@ paths:
         An omitted `mediaAssetIds` keeps the stored list and `[]`
         clears it. Assets the sent list drops follow the rule of `insertContentItem` (deleted
         at once only for a caller who holds Delete Content Item and when no other
-        unposted, unretracted item names them; otherwise unfiled and lapsing), and a drafts
+        unposted, unretracted item names them; otherwise unfiled into `Blowhorn/drafts/` and lapsing), and a drafts
         asset it names is filed under this item and one filed under another
         item is refused with 400 naming it, exactly as on insert. A sent `data` replaces the stored blob whole; an omitted
         `data` keeps it (`updateContentItemFields` merges keys instead).
@@ -502,7 +502,7 @@ paths:
         server-owned `Approved?` mirror. `mediaAssetIds` sent replaces the
         stored list and `[]` clears it; the assets it drops are deleted at once only for a caller who holds
         Delete Content Item and when no other unposted, unretracted item names
-        them; otherwise they are unfiled and lapse, a
+        them; otherwise they are unfiled into `Blowhorn/drafts/` and lapse, a
         drafts asset it names is filed under this item and one filed under
         another item is refused with 400 naming it.
         Concurrency: `expectedFingerprint` is required. A value that no
