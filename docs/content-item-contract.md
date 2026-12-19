@@ -41,13 +41,19 @@ would change the stored shape of every YouTube item. Keys
 outside the typed set are kept as given and the posting client reads them as
 part of `extra`; new writers put such values under `extra`.
 
-**Platforms.** `ContentItemPlatform` lists every spelling the posting client
-reads (`SUPPORTED_POST_PLATFORMS` in the Blowhorn engine): `linkedin`, `x`,
-`twitter`, `reddit`, `hn`, `slack`, `bluesky`, `bsky`, `github`, `youtube`,
-`layer5` and `meshery`. `twitter` reads as `x` and `bsky` as `bluesky`; new
-writers use `x` and `bluesky`. `layer5` and `meshery` are blog platforms the
-posting run refuses at posting time. Lower case only: the engine lowercases
-what it reads, but a writer that relies on that hides a typo from validation.
+**Platforms.** `ContentItemPlatform` lists the platforms the posting client
+publishes to (`SUPPORTED_POST_PLATFORMS` in the Blowhorn engine): `linkedin`,
+`x`, `twitter`, `reddit`, `hn`, `slack`, `bluesky`, `github`, `youtube`,
+`layer5` and `meshery`. Bluesky has one value, `bluesky`; the alias `bsky` is
+not in the enum. `twitter` reads as `x`; new writers use `x`. `layer5` and
+`meshery` are blog platforms the posting run refuses at posting time.
+
+Writers send the canonical lower-case value. Any other case or spelling, such
+as `Bluesky` or `bsky`, is outside the enum and a write that sets it is refused.
+Readers match a stored platform case-insensitively, as the posting client and
+Cloud's activity reads do, so a value stored before this rule (`Bluesky`,
+`bsky`) still reads as its platform, and sending it back unchanged is not
+refused (see **Validation** below).
 `validation/content_item_contract_test.go` pins the list.
 
 **Why `approved` is a boolean only.** An older posting client reads any
