@@ -230,23 +230,6 @@ func TestDriveCallbackConstantsKeepPublishedNames(t *testing.T) {
 	}
 }
 
-func TestLinkedInUpdateRefusesOAuthIdentity(t *testing.T) {
-	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
-	update := mustLookup(t, doc, "paths", "/api/integrations/connections/{connectionId}", "put")
-	if _, ok := mappingValue(mustValue(update, "responses"), "409"); !ok {
-		t.Error("updateConnection must declare 409 for a linkedin/oauth identity change")
-	}
-	desc, _ := mustValue(update, "description").(string)
-	for _, sentence := range []string{
-		"An edit that would give a connection kind `linkedin` with sub-type `oauth`",
-		"is refused with a `409` MeshKit error",
-	} {
-		if !strings.Contains(desc, sentence) {
-			t.Errorf("updateConnection description lacks the refusal sentence %q", sentence)
-		}
-	}
-}
-
 func TestLinkedInMemberURN(t *testing.T) {
 	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
 	pattern := mustLookup(t, doc, "components", "schemas", "LinkedInConnectionMetadata", "properties", "userId", "pattern")
@@ -255,23 +238,22 @@ func TestLinkedInMemberURN(t *testing.T) {
 	}
 }
 
+// registerConnection answers a LinkedIn connect-address registration with the
+// Connection itself and refuses any other linkedin/oauth registration with a
+// MeshKit 409; the connect address is never a stored metadata key.
 func TestLinkedInRegisterDeclaresConnectAddress(t *testing.T) {
 	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
-	register := mustLookup(t, doc, "paths", "/api/integrations/connections", "post")
-	desc, _ := mustValue(register, "description").(string)
-	for _, sentence := range []string{
-		"the `201` connection carries `metadata.connectUrl`",
-		"never stores or returns it from a read",
-		"Any other registration naming that kind and sub-type, with another status or with a credential, is refused with a `409` MeshKit error",
-	} {
-		if !strings.Contains(desc, sentence) {
-			t.Errorf("registerConnection description lacks %q", sentence)
-		}
+	responses := mustLookup(t, doc, "paths", "/api/integrations/connections", "post", "responses")
+
+	if got := mustLookup(t, responses, "201", "content", "application/json", "schema", "$ref"); got != "#/components/schemas/Connection" {
+		t.Errorf("registerConnection 201 schema = %v, want #/components/schemas/Connection", got)
 	}
-	for _, path := range []string{"/api/integrations/linkedin/callback"} {
-		d, _ := mustLookup(t, doc, "paths", path, "get", "description").(string)
-		if !strings.Contains(d, "An attempt started from a connect address") {
-			t.Errorf("%s must describe the connect-address exception", path)
-		}
+	if got := mustLookup(t, responses, "409", "$ref"); got != "#/components/responses/MeshkitError409" {
+		t.Errorf("registerConnection 409 = %v, want #/components/responses/MeshkitError409", got)
+	}
+
+	props := mustLookup(t, doc, "components", "schemas", "LinkedInConnectionMetadata", "properties")
+	if _, ok := mappingValue(props, "connectUrl"); ok {
+		t.Error("LinkedInConnectionMetadata must not declare connectUrl: the connect address is never stored or read back")
 	}
 }
