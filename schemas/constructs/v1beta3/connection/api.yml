@@ -336,9 +336,10 @@ paths:
         are likewise carried forward: an edit can neither set nor erase them.
         An edit that would give a connection kind `linkedin` with sub-type
         `oauth`, or change the kind, sub-type or `credentialId` of one that
-        has them, is refused with a `409` MeshKit error, as `registerConnection`
-        refuses to create one: only `handleLinkedInCallback` makes or changes
-        it. `organizationId` is not in the body. The server keeps the organization
+        has them, is refused with a `409` MeshKit error: only
+        `handleLinkedInCallback` gives it a credential or changes it, apart
+        from the `registered` placeholder `registerConnection` accepts.
+        `organizationId` is not in the body. The server keeps the organization
         assigned at registration.
       parameters:
         - $ref: "#/components/parameters/connectionId"
