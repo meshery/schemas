@@ -236,8 +236,14 @@ func TestLinkedInUpdateRefusesOAuthIdentity(t *testing.T) {
 	if _, ok := mappingValue(mustValue(update, "responses"), "409"); !ok {
 		t.Error("updateConnection must declare 409 for a linkedin/oauth identity change")
 	}
-	if desc, _ := mustValue(update, "description").(string); !strings.Contains(desc, "`oauth`") {
-		t.Error("updateConnection description must name the linkedin/oauth refusal")
+	desc, _ := mustValue(update, "description").(string)
+	for _, sentence := range []string{
+		"An edit that would give a connection kind `linkedin` with sub-type `oauth`",
+		"is refused with a `409` MeshKit error",
+	} {
+		if !strings.Contains(desc, sentence) {
+			t.Errorf("updateConnection description lacks the refusal sentence %q", sentence)
+		}
 	}
 }
 
