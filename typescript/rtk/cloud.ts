@@ -1508,7 +1508,7 @@ const injectedRtkApi = api
           url: `/api/integrations/linkedin/${queryArg.connectionId}/disconnect`,
           method: "POST",
         }),
-        invalidatesTags: ["Connection_API_linkedin"],
+        invalidatesTags: ["Connection_API_Connections", "Connection_API_linkedin"],
       }),
       listContentItems: build.query<ListContentItemsApiResponse, ListContentItemsApiArg>({
         query: (queryArg) => ({

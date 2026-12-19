@@ -6258,7 +6258,7 @@ const ConnectionSchema: Record<string, unknown> = {
         ],
         "operationId": "updateConnection",
         "summary": "Update a connection",
-        "description": "Update an existing connection. Meshery Cloud refuses, with a `409` MeshKit error naming the reserved identity, an edit that would give a connection the GitHub App connection's identity (name `GitHub App`, sub_type `git`). On the GitHub App connection itself, the server-written metadata keys `installations`, `installationId` and `installationsVerifiedAt` are carried forward from the stored row: a client edit can neither set nor erase them (other metadata keys are written as sent). Their shape is `GithubConnectionMetadata` in the v1beta3 `github` construct. On a `desktop` connection the server-written metadata keys `tokenId`, `lastSeenAt`, `platformSessions`, `platformSessionsReportedAt`, `chromeProfileMappings` and `chromeProfileMappingsReportedAt` are likewise carried forward from the stored row: an edit can neither set nor erase them, so a report can only be written through `reportDesktopPlatformSessions` or `reportDesktopChromeProfileMappings`. On a `linkedin` connection of sub-type `oauth`, the server-written metadata keys `userId`, `memberName`, `expiresAt` and `scopes` (`LinkedInConnectionMetadata`) are likewise carried forward: an edit can neither set nor erase them. `organizationId` is not in the body. The server keeps the organization assigned at registration.\n",
+        "description": "Update an existing connection. Meshery Cloud refuses, with a `409` MeshKit error naming the reserved identity, an edit that would give a connection the GitHub App connection's identity (name `GitHub App`, sub_type `git`). On the GitHub App connection itself, the server-written metadata keys `installations`, `installationId` and `installationsVerifiedAt` are carried forward from the stored row: a client edit can neither set nor erase them (other metadata keys are written as sent). Their shape is `GithubConnectionMetadata` in the v1beta3 `github` construct. On a `desktop` connection the server-written metadata keys `tokenId`, `lastSeenAt`, `platformSessions`, `platformSessionsReportedAt`, `chromeProfileMappings` and `chromeProfileMappingsReportedAt` are likewise carried forward from the stored row: an edit can neither set nor erase them, so a report can only be written through `reportDesktopPlatformSessions` or `reportDesktopChromeProfileMappings`. On a `linkedin` connection of sub-type `oauth`, the server-written metadata keys `userId`, `memberName`, `expiresAt` and `scopes` (`LinkedInConnectionMetadata`) are likewise carried forward: an edit can neither set nor erase them. An edit that would give a connection kind `linkedin` with sub-type `oauth`, or change the kind, sub-type or `credentialId` of one that has them, is refused with a `409` MeshKit error, as `registerConnection` refuses to create one: only `handleLinkedInCallback` makes or changes it. `organizationId` is not in the body. The server keeps the organization assigned at registration.\n",
         "parameters": [
           {
             "name": "connectionId",
@@ -17896,6 +17896,7 @@ const ConnectionSchema: Record<string, unknown> = {
           "cloud"
         ],
         "tags": [
+          "Connections",
           "linkedin"
         ],
         "summary": "Disconnect a LinkedIn connection",
@@ -27232,6 +27233,15 @@ const ConnectionSchema: Record<string, unknown> = {
           "connection-failed",
           "organization-unresolved",
           "posting-access-not-granted"
+        ],
+        "x-enum-varnames": [
+          "LinkedInCallbackErrorAuthorizationFailed",
+          "LinkedInCallbackErrorAuthorizationStale",
+          "LinkedInCallbackErrorAuthorizationUnavailable",
+          "LinkedInCallbackErrorAccountIdentity",
+          "LinkedInCallbackErrorConnectionFailed",
+          "LinkedInCallbackErrorOrganizationUnresolved",
+          "LinkedInCallbackErrorPostingAccessNotGranted"
         ]
       },
       "LinkedInCallbackLanding": {
@@ -27259,6 +27269,9 @@ const ConnectionSchema: Record<string, unknown> = {
             "enum": [
               "1"
             ],
+            "x-enum-varnames": [
+              "LinkedInCallbackLandingConnectedTrue"
+            ],
             "x-order": 3
           },
           "linkedinError": {
@@ -27273,6 +27286,15 @@ const ConnectionSchema: Record<string, unknown> = {
               "connection-failed",
               "organization-unresolved",
               "posting-access-not-granted"
+            ],
+            "x-enum-varnames": [
+              "LinkedInCallbackErrorAuthorizationFailed",
+              "LinkedInCallbackErrorAuthorizationStale",
+              "LinkedInCallbackErrorAuthorizationUnavailable",
+              "LinkedInCallbackErrorAccountIdentity",
+              "LinkedInCallbackErrorConnectionFailed",
+              "LinkedInCallbackErrorOrganizationUnresolved",
+              "LinkedInCallbackErrorPostingAccessNotGranted"
             ]
           }
         }
@@ -27331,14 +27353,15 @@ const ConnectionSchema: Record<string, unknown> = {
       "LinkedInConnectionMetadata": {
         "type": "object",
         "additionalProperties": true,
-        "description": "The known keys of `metadata` on a `linkedin` connection of sub-type `oauth`, as Meshery Cloud writes them: the part of the credential a client may read without the token, so it can name the account and warn before the token lapses. `userId`, `memberName`, `expiresAt` and `scopes` are server-written and equal the credential's `memberId`, `memberName`, `expiresAt` and `scopes`; a connection edit can neither set nor erase them (see `updateConnection`). `disconnectLinkedIn` removes `expiresAt` and `scopes`. Never carries the access token.",
+        "description": "The known keys of `metadata` on a `linkedin` connection of sub-type `oauth`, as Meshery Cloud writes them: the part of the credential a client may read without the token, so it can name the account and warn before the token lapses. `userId`, `memberName`, `expiresAt` and `scopes` are server-written: `userId` is the URN of the credential's `memberId`, the others equal the credential's; a connection edit can neither set nor erase them (see `updateConnection`). `disconnectLinkedIn` removes `expiresAt` and `scopes`. Never carries the access token.",
         "properties": {
           "userId": {
             "type": "string",
             "minLength": 1,
             "maxLength": 512,
             "x-id-format": "external",
-            "description": "The LinkedIn member id, the same value as `DestinationConnectionMetadata.userId`."
+            "pattern": "^urn:li:person:.+$",
+            "description": "The member URN, `urn:li:person:` followed by the credential's `memberId`, the form `DestinationConnectionMetadata.userId` takes for LinkedIn. The browser-session `linkedin` connection records its own form of the account id, so a consumer must not match the two connections by `userId`."
           },
           "memberName": {
             "type": "string",

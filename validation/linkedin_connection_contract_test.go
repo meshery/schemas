@@ -5,15 +5,15 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	connectionv1beta3 "github.com/meshery/schemas/models/v1beta3/connection"
 )
 
 // The LinkedIn connection contract: two Cloud-only browser navigations that
 // connect a LinkedIn member and return the browser to a same-site path, one
-// disconnect call, and the credential those store. Intent: the captain asked
-// for a LinkedIn connection kind, its credential and the start, callback and
-// disconnect operations, modeled on the Google Drive connection and additive
-// to the existing browser-session LinkedIn connection. Reuses the helpers and
-// spec path of gdrive_authorization_contract_test.go.
+// disconnect call, and the credential those store. Additive to the
+// browser-session LinkedIn connection and to the Drive contract. Reuses the
+// helpers and spec path of gdrive_authorization_contract_test.go.
 
 func TestLinkedInAuthorizationOperationsContract(t *testing.T) {
 	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
@@ -22,6 +22,7 @@ func TestLinkedInAuthorizationOperationsContract(t *testing.T) {
 		path          string
 		method        string
 		operationID   string
+		tags          []string
 		params        []string
 		responseCodes []string
 	}{
@@ -29,6 +30,7 @@ func TestLinkedInAuthorizationOperationsContract(t *testing.T) {
 			path:          "/api/integrations/linkedin/authorize",
 			method:        "get",
 			operationID:   "startLinkedInAuthorization",
+			tags:          []string{"linkedin"},
 			params:        []string{"linkedinReturnTo"},
 			responseCodes: []string{"302", "401", "403"},
 		},
@@ -36,13 +38,17 @@ func TestLinkedInAuthorizationOperationsContract(t *testing.T) {
 			path:          "/api/integrations/linkedin/callback",
 			method:        "get",
 			operationID:   "handleLinkedInCallback",
+			tags:          []string{"linkedin"},
 			params:        []string{"linkedinState", "linkedinCode", "linkedinProviderError"},
 			responseCodes: []string{"302", "401", "403"},
 		},
 		{
-			path:          "/api/integrations/linkedin/{connectionId}/disconnect",
-			method:        "post",
-			operationID:   "disconnectLinkedIn",
+			path:        "/api/integrations/linkedin/{connectionId}/disconnect",
+			method:      "post",
+			operationID: "disconnectLinkedIn",
+			// Connections too, so the generated client refreshes the connection
+			// list and reads after a disconnect.
+			tags:          []string{"Connections", "linkedin"},
 			params:        []string{"connectionId"},
 			responseCodes: []string{"200", "401", "403", "404", "500"},
 		},
@@ -59,8 +65,8 @@ func TestLinkedInAuthorizationOperationsContract(t *testing.T) {
 			if got := sequenceStrings(mustValue(operation, "x-internal")); !reflect.DeepEqual(got, []string{"cloud"}) {
 				t.Errorf("x-internal = %v, want [cloud]", got)
 			}
-			if got := sequenceStrings(mustValue(operation, "tags")); !reflect.DeepEqual(got, []string{"linkedin"}) {
-				t.Errorf("tags = %v, want [linkedin]", got)
+			if got := sequenceStrings(mustValue(operation, "tags")); !reflect.DeepEqual(got, op.tags) {
+				t.Errorf("tags = %v, want %v", got, op.tags)
 			}
 
 			var params []string
@@ -200,5 +206,45 @@ func TestLinkedInConnectionKindIsAPlatform(t *testing.T) {
 	}
 	if !found {
 		t.Error("Platform must include linkedin, the kind of a LinkedIn connection")
+	}
+}
+
+// The LinkedIn and Drive callback enums share values; the Drive Go constants
+// keep the names they were published under only while the LinkedIn enums name
+// their own constants.
+func TestDriveCallbackConstantsKeepPublishedNames(t *testing.T) {
+	for _, c := range []struct{ got, want string }{
+		{string(connectionv1beta3.AccountIdentity), "account-identity"},
+		{string(connectionv1beta3.AuthorizationFailed), "authorization-failed"},
+		{string(connectionv1beta3.AuthorizationStale), "authorization-stale"},
+		{string(connectionv1beta3.AuthorizationUnavailable), "authorization-unavailable"},
+		{string(connectionv1beta3.ConnectionFailed), "connection-failed"},
+		{string(connectionv1beta3.DriveAccessNotGranted), "drive-access-not-granted"},
+		{string(connectionv1beta3.OrganizationUnresolved), "organization-unresolved"},
+		{string(connectionv1beta3.N1), "1"},
+		{string(connectionv1beta3.LinkedInCallbackErrorAccountIdentity), "account-identity"},
+	} {
+		if c.got != c.want {
+			t.Errorf("constant value = %q, want %q", c.got, c.want)
+		}
+	}
+}
+
+func TestLinkedInUpdateRefusesOAuthIdentity(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
+	update := mustLookup(t, doc, "paths", "/api/integrations/connections/{connectionId}", "put")
+	if _, ok := mappingValue(mustValue(update, "responses"), "409"); !ok {
+		t.Error("updateConnection must declare 409 for a linkedin/oauth identity change")
+	}
+	if desc, _ := mustValue(update, "description").(string); !strings.Contains(desc, "`oauth`") {
+		t.Error("updateConnection description must name the linkedin/oauth refusal")
+	}
+}
+
+func TestLinkedInMemberURN(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
+	pattern := mustLookup(t, doc, "components", "schemas", "LinkedInConnectionMetadata", "properties", "userId", "pattern")
+	if pattern != "^urn:li:person:.+$" {
+		t.Errorf("userId pattern = %v, want the member URN form", pattern)
 	}
 }

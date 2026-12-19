@@ -16,7 +16,8 @@ reads, replaces or deletes it.
 | `status` | `connected` while the token is stored, `disconnected` after `disconnectLinkedIn` |
 
 A consumer that reads destinations by platform kind gets both connections for one
-LinkedIn account and must pick by `subType`.
+LinkedIn account and must pick by `subType`. The browser-session connection
+records its own form of the account id, so never match the two by `userId`.
 
 ## The credential
 
@@ -24,8 +25,9 @@ LinkedIn account and must pick by `subType`.
 `scopes` (what LinkedIn granted), `memberId` (the OpenID `sub`, the part of the
 member URN after `urn:li:person:`) and `memberName`. A signed-in client reads it
 with `getCredentialById` under that route's own rules. The token appears nowhere
-else: `LinkedInConnectionMetadata` carries the same `memberId` (as `userId`),
-name, expiry and scopes so a client can name the account and warn before the
+else: `LinkedInConnectionMetadata` carries the member URN as `userId` (`urn:li:person:`
+followed by `memberId`, the form `DestinationConnectionMetadata.userId` takes for
+LinkedIn), the name, expiry and scopes so a client can name the account and warn before the
 token lapses without holding the token.
 
 LinkedIn offers no refresh token and no PKCE to this application. The token lasts
@@ -49,7 +51,9 @@ single-use state bound to user, organization and host; sealed same-site
 - The callback stores the credential on the caller's existing `oauth` connection
   for that LinkedIn member in the organization, else creates one.
   `registerConnection` refuses (`409`) a registration naming `linkedin` with
-  sub-type `oauth`, so only this flow creates one.
+  sub-type `oauth`, and `updateConnection` refuses (`409`) an edit that would
+  give a connection that kind and sub-type or change the kind, sub-type or
+  `credentialId` of one that has them, so only this flow makes or changes one.
 - `disconnectLinkedIn` revokes the token at LinkedIn, deletes the credential and
   sets `disconnected`; the connection and its profile links stay so connecting
   again restores them. It deletes the credential even when LinkedIn cannot be
