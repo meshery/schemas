@@ -35,10 +35,13 @@ function generateConstantName(category, func) {
  * @param {string} csvContent - Raw CSV content
  * @param {Object} [options] - Parse options
  * @param {number} [options.skipRows=2] - Number of header rows to skip
+ * @param {boolean} [options.partialSource=false] - The input is a fixture, not
+ *   the full source sheet: allowlisted duplicate names missing from it are not
+ *   reported as stale
  * @returns {Array<{name: string, uuid: string, feature: string}>} Parsed permissions
  */
 function parsePermissions(csvContent, options = {}) {
-  const { skipRows = DEFAULT_SKIP_ROWS } = options;
+  const { skipRows = DEFAULT_SKIP_ROWS, partialSource = false } = options;
   const rows = parseCSV(csvContent, { skipRows });
   const permissions = [];
   const seenNames = new Set();
@@ -113,20 +116,23 @@ function parsePermissions(csvContent, options = {}) {
     "PerformanceManagementComparativeTesting",
     "PerformanceManagementPerformanceProfiles",
   ]);
+  const collidesByName = (name) =>
+    new Set((nameToRows.get(name) || []).map((r) => r.uuid)).size > 1;
   const unexpectedNameDupes = [];
-  const staleNameAllowlist = [];
   for (const [name, nameRows] of nameToRows) {
-    const collides = new Set(nameRows.map((r) => r.uuid)).size > 1;
-    if (collides && !KNOWN_DUPLICATE_NAMES.has(name)) {
+    if (collidesByName(name) && !KNOWN_DUPLICATE_NAMES.has(name)) {
       unexpectedNameDupes.push(
         `  ${name} -> ${nameRows.map((r) => `row ${r.rowNum}: ${r.uuid}`).join(", ")}`,
       );
     }
-    // Only names present in the input are checked, so small test CSVs pass.
-    if (!collides && KNOWN_DUPLICATE_NAMES.has(name)) {
-      staleNameAllowlist.push(name);
-    }
   }
+  // Like the UUID guard, a name absent from the full sheet is stale too, so a
+  // removed name can't come back later with a collision nobody notices.
+  // Fixtures that cover only a few rows pass partialSource to skip absent names.
+  const staleNameAllowlist = [...KNOWN_DUPLICATE_NAMES].filter(
+    (name) =>
+      !collidesByName(name) && (!partialSource || nameToRows.has(name)),
+  );
   if (unexpectedNameDupes.length > 0) {
     throw new Error(
       "Duplicate permission constant name(s): rows with different key UUIDs " +

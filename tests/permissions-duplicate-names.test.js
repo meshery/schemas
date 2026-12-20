@@ -25,7 +25,7 @@ test("a new constant name with different UUIDs fails generation and names the co
     ["Widget Management", "Do Thing", UUID_B],
   ]);
   assert.throws(
-    () => parsePermissions(csv),
+    () => parsePermissions(csv, { partialSource: true }),
     (err) =>
       /Duplicate permission constant name/.test(err.message) &&
       err.message.includes(`WidgetManagementDoThing -> row 3: ${UUID_A}, row 4: ${UUID_B}`),
@@ -37,7 +37,7 @@ test("an allowlisted constant name with different UUIDs keeps the first row", ()
     ["Catalog Management", "Deploy Design", UUID_A],
     ["Catalog Management", "Deploy Design", UUID_B],
   ]);
-  const permissions = parsePermissions(csv);
+  const permissions = parsePermissions(csv, { partialSource: true });
   assert.deepEqual(
     permissions.map((p) => [p.name, p.uuid]),
     [["CatalogManagementDeployDesign", UUID_A]],
@@ -46,7 +46,7 @@ test("an allowlisted constant name with different UUIDs keeps the first row", ()
 
 test("an allowlisted name that no longer collides fails as stale", () => {
   const csv = csvOf([["Catalog Management", "Deploy Design", UUID_B]]);
-  assert.throws(() => parsePermissions(csv), /KNOWN_DUPLICATE_NAMES is shrink-only[\s\S]*CatalogManagementDeployDesign/);
+  assert.throws(() => parsePermissions(csv, { partialSource: true }), /KNOWN_DUPLICATE_NAMES is shrink-only[\s\S]*CatalogManagementDeployDesign/);
 });
 
 test("identical duplicate rows (same UUID) are still deduplicated without failing", () => {
@@ -54,9 +54,22 @@ test("identical duplicate rows (same UUID) are still deduplicated without failin
     ["Widget Management", "Do Thing", UUID_A],
     ["Widget Management", "Do Thing", UUID_A],
   ]);
-  const permissions = parsePermissions(csv);
+  const permissions = parsePermissions(csv, { partialSource: true });
   assert.deepEqual(
     permissions.map((p) => [p.name, p.uuid]),
     [["WidgetManagementDoThing", UUID_A]],
   );
+});
+
+test("an allowlisted name missing from the full source sheet fails as stale", () => {
+  const csv = csvOf([["Widget Management", "Do Thing", UUID_A]]);
+  assert.throws(
+    () => parsePermissions(csv),
+    /KNOWN_DUPLICATE_NAMES is shrink-only[\s\S]*CatalogManagementDeployDesign/,
+  );
+});
+
+test("a fixture marked partialSource does not report absent allowlisted names", () => {
+  const csv = csvOf([["Widget Management", "Do Thing", UUID_A]]);
+  assert.doesNotThrow(() => parsePermissions(csv, { partialSource: true }));
 });
