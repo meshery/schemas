@@ -19,7 +19,7 @@
  *   Run bundle-openapi.js first to generate the OpenAPI specs in _openapi_build/
  *
  * DEPENDENCIES:
- *   - @rtk-query/codegen-openapi (via npx)
+ *   - @rtk-query/codegen-openapi
  *
  * CONFIGURATION:
  *   - typescript/rtk/cloud-rtk-config.ts - Configuration for cloud API
@@ -36,7 +36,7 @@ const { httpMethods } = require("./filterOpenapiByTag");
 const logger = require("./lib/logger");
 const config = require("./lib/config");
 const paths = require("./lib/paths");
-const { npx } = require("./lib/exec");
+const { exec } = require("./lib/exec");
 
 /**
  * RTK Query configurations to process
@@ -401,11 +401,17 @@ function endpointAuthRequirements(spec, constructs) {
   }
 
   const entries = [];
+  const origins = new Map();
   for (const [route, item] of Object.entries(spec.paths || {})) {
     for (const [verb, operation] of Object.entries(item)) {
       if (!httpMethods.includes(verb)) continue;
       // Match RTK codegen even for operations without an operationId.
       const name = getOperationName(verb, route, operation.operationId);
+      const origin = `${verb.toUpperCase()} ${route}`;
+      if (origins.has(name)) {
+        throw new Error(`Duplicate RTK endpoint "${name}" for ${origins.get(name)} and ${origin}`);
+      }
+      origins.set(name, origin);
       const security = operation.security ?? defaults.get(operation) ?? spec.security ?? [];
       // OpenAPI alternatives are ORed. An empty requirement allows anonymous access.
       entries.push([name, security.length > 0 && security.every((req) => Object.keys(req).length > 0)]);
@@ -426,18 +432,19 @@ async function generateRtkClient(rtk, constructs = bundledConstructs()) {
   logger.step(`Generating ${rtk.name} API client...`);
 
   try {
-    await npx("@rtk-query/codegen-openapi", [`"${configPath}"`]);
+    const spec = yaml.load(fs.readFileSync(paths.fromRoot(rtk.requiredSpec), "utf8"));
+    const auth = endpointAuthRequirements(spec, constructs);
+    const cli = require.resolve("@rtk-query/codegen-openapi/cli");
+    await exec(process.execPath, [cli, configPath], { shell: false });
     logger.success(`Generated: ${rtk.outputDescription}`);
     if (rtk.outputFile) {
       const outputPath = paths.fromRoot(rtk.outputFile);
       if (paths.fileExists(outputPath)) {
         const source = fs.readFileSync(outputPath, "utf8");
-        const spec = yaml.load(fs.readFileSync(paths.fromRoot(rtk.requiredSpec), "utf8"));
         const { content, rewrites } = markOptionalRequestBodies(
           encodePathParams(source),
           findOptionalRequestBodyOperations(spec)
         );
-        const auth = endpointAuthRequirements(spec, constructs);
         const metadata =
           `export const endpointAuthRequirements = ${JSON.stringify(auth, null, 2)} as const ` +
           "satisfies Record<keyof typeof injectedRtkApi.endpoints, boolean>;\n";

@@ -157,8 +157,8 @@ test("markOptionalRequestBodies fails loudly when the expected ApiArg type is mi
   );
 });
 
-test("RTK codegen with spaces in the config path exposes OpenAPI security by endpoint name", async (t) => {
-  const dir = fs.mkdtempSync(path.join(__dirname, "rtk auth-"));
+test("RTK codegen preserves spaces and literal shell variables in the config path", async (t) => {
+  const dir = fs.mkdtempSync(path.join(__dirname, "rtk $HOME %OS%-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const operation = (operationId, security) => ({
     operationId, security, responses: { 200: { description: "OK" } },
@@ -215,4 +215,12 @@ test("RTK uses only the owning construct's security for filtered operations", ()
       listThings: true, createThing: false, publicInfo: false,
     });
   }
+});
+
+test("RTK rejects duplicate endpoint names before conflicting security can overwrite a requirement", () => {
+  const spec = { paths: {
+    "/public": { get: { operationId: "listThings", security: [] } },
+    "/private": { post: { operationId: "listThings", security: [{ jwt: [] }] } },
+  } };
+  assert.throws(() => endpointAuthRequirements(spec, []), /listThings.*GET \/public.*POST \/private/);
 });
