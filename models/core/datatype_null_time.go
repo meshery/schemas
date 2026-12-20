@@ -106,6 +106,9 @@ func (nt NullTime) MarshalJSON() ([]byte, error) {
 // we need support for JSON object as provider is using sql.NullTime now for DeletedAt field
 // which is marshaled to json as such object
 // and is returned from api
+//
+// Both Time and Valid are reset on entry, so null, empty, and failed parses all
+// leave the receiver zeroed (Valid=false, Time=time.Time{}).
 func (nt *NullTime) UnmarshalJSON(text []byte) error {
 	nt.Time = time.Time{}
 	nt.Valid = false

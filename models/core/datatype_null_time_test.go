@@ -267,6 +267,24 @@ func TestNullTime(t *testing.T) {
 					assert.Nil(t, d.DeletedAt)
 				}
 			})
+
+			t.Run("invalid and non-scalar YAML clear stale Time on reused receiver", func(t *testing.T) {
+				for _, tc := range []struct {
+					name  string
+					input string
+				}{
+					{name: "invalid time string", input: "not-a-time"},
+					{name: "non-scalar mapping", input: "{a: 1}"},
+				} {
+					t.Run(tc.name, func(t *testing.T) {
+						nt := NewTime(time.Date(2023, 1, 1, 10, 0, 0, 0, time.UTC))
+						err := yaml.Unmarshal([]byte(tc.input), &nt)
+						assert.Error(t, err)
+						assert.False(t, nt.Valid)
+						assert.True(t, nt.Time.IsZero())
+					})
+				}
+			})
 		})
 	})
 
@@ -283,6 +301,14 @@ func TestNullTime(t *testing.T) {
 			nt := NewTime(time.Date(2023, 1, 1, 10, 0, 0, 0, time.UTC))
 			err := nt.UnmarshalJSON([]byte{})
 			assert.NoError(t, err)
+			assert.False(t, nt.Valid)
+			assert.True(t, nt.Time.IsZero())
+		})
+
+		t.Run("invalid JSON clears stale Time on reused receiver", func(t *testing.T) {
+			nt := NewTime(time.Date(2023, 1, 1, 10, 0, 0, 0, time.UTC))
+			err := nt.UnmarshalJSON([]byte(`"bad-time"`))
+			assert.Error(t, err)
 			assert.False(t, nt.Valid)
 			assert.True(t, nt.Time.IsZero())
 		})
