@@ -246,13 +246,10 @@ components:
     providerId:
       name: providerId
       in: path
-      description: Identifies the identity provider connection. Unverified whether this is the connection ID or the provider name (github, google, oidc), so it is typed as a plain string.
+      description: The identity provider the connection signs in with. An organization addresses a connection by its provider, not by `connectionId`.
       required: true
       schema:
-        type: string
-        minLength: 1
-        maxLength: 255
-        x-id-format: external
+        $ref: "#/components/schemas/IdentityProviderType"
 
   requestBodies:
     identityProviderConnectionPayload:

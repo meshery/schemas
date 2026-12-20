@@ -104,12 +104,12 @@ func TestIdentityProviderIDParameterAcceptsProviderName(t *testing.T) {
 		t.Fatal("parameter providerId is not declared")
 	}
 	schema := param.Value.Schema.Value
-	for _, v := range []string{"github", "google", "oidc", "00000000-0000-0000-0000-000000000000"} {
+	for _, v := range []string{"github", "google", "oidc"} {
 		if err := schema.VisitJSON(v); err != nil {
 			t.Errorf("%q should be accepted: %v", v, err)
 		}
 	}
-	for _, v := range []string{""} {
+	for _, v := range []string{"", "00000000-0000-0000-0000-000000000000"} {
 		if err := schema.VisitJSON(v); err == nil {
 			t.Errorf("%q should be rejected", v)
 		}

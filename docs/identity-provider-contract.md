@@ -43,16 +43,17 @@ generated types.
 The connection is identified by `connectionId` and declares no `id` or
 `deletedAt`, following the fields listed in the issue.
 
+## Checked against the web app
+
+The calls Meshery Cloud's web app makes use these routes. It passes the
+provider name (`github`, `google` or `oidc`) as `{providerId}`, and an edit
+sends the whole payload again, with a new `clientSecret`.
+
 ## Open questions
 
-The routes, operation IDs and connection fields come from
-[issue #1131](https://github.com/meshery/schemas/issues/1131). The handlers are
-not public, so these still need to be checked against the server:
+The handlers are not public, so these still need to be checked against the
+server:
 
-- whether `{providerId}` is the connection ID or the provider name (the schema
-  types it as a plain string, not a UUID, until this is known)
-- whether update needs `clientSecret` again, and whether leaving out `scopes`
-  or `issuer` on update clears them
 - whether the environment routes answer the full `Environment` shape
   (the issue's local type has `orgId` and `createdByUserId`)
 - whether create and update responses mask the secret the way reads do
