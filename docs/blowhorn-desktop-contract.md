@@ -75,7 +75,7 @@ answers reach and fails on such a property at any depth.
   `DestinationConnectionMetadata` declares (`url`, `userId`, `expiresAt`)
   and is closed. `expiresAt` is when the account's sign-in ends, as the
   client last read it (the shared `SignInExpiresAt`; see
-  [platform-session-contract.md](platform-session-contract.md#sign-in-expiry-on-the-accounts-connection)).
+  [platform-session-contract.md](platform-session-contract.md#sign-in-expiry)).
 - **Members.** `getUsersForOrg` serializes each member's raw `preferences`,
   which can hold a `grafanaApiKey`. The shell uses `SearchableUser` instead
   (id, username, names, email, avatar, `deletedAt`), which has no roles,

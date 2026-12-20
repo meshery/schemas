@@ -1523,12 +1523,11 @@ components:
         another destination), not an organization member id. A reader that
         has both prefers `userId` over the handle taken from `url`, so a
         renamed handle still names the same account. Other keys may be
-        present. `expiresAt` is when the sign-in the connection holds ends,
-        as the client last read it (for a browser session, the earliest
-        login cookie expiry in the Chrome profile that holds it); it is absent
-        when unknown, and a time in the past means signed out. The secret
-        stays in the credential named by `credentialId` and never appears
-        here.
+        present. `expiresAt` is when the account's sign-in ends, as the
+        client last read it (with several browser sessions, the latest of
+        their expiries); it is absent when unknown, and a time in the past
+        means signed out. The secret stays in the credential named by
+        `credentialId` and never appears here.
       properties:
         url:
           type: string
@@ -1547,11 +1546,13 @@ components:
         expiresAt:
           $ref: "#/components/schemas/SignInExpiresAt"
           description: >-
-            When the sign-in this destination connection holds ends, as the
-            client last read it. For a browser session it is the earliest
-            expiry among the login cookies in the Chrome profile that holds
-            the session. Absent when unknown; a time in the past means the
-            account is signed out.
+            When the account's sign-in ends, as the client last read it.
+            When browser sessions hold the account, it is the latest
+            `expiresAt` among the reported sessions whose `socialConnectionId`
+            is this connection (see PlatformSession), since the account stays
+            signed in until the last of them ends; with one session it is that
+            session's. Absent when unknown; a time in the past means the
+            account is signed out everywhere.
 
     # One meaning for every connection that records when its sign-in ends, so
     # each metadata shape that carries an `expiresAt` references this
@@ -2092,6 +2093,13 @@ components:
           type: string
           format: uuid
           description: The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection.
+        expiresAt:
+          $ref: "#/components/schemas/SignInExpiresAt"
+          description: >-
+            When this sign-in ends, as the install read it at `lastVerifiedAt`:
+            the earliest expiry among the login cookies in this session's
+            Chrome profile. Absent when the install could not read it; a time
+            in the past means this session is signed out.
 
     PlatformSessionList:
       type: array
