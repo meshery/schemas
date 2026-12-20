@@ -86,9 +86,10 @@ header of whole seconds (at least 1), which is declared on the response.
 - `compat` carries `requiresSchema` and `contractVersion` as strings, so
   dotted versions and plain numbers both fit.
 - `installId` is optional and `format: uuid`: the per-install id is a
-  uuid4 minted once per install (the client's `installationId`, written
-  beside `cloud.yaml` and reused), never a hardware id, and it is
-  omitted entirely when the person has opted out of failure reports.
+  random uuid4 the client makes for failure reports alone and keeps on
+  its own, never the client's `installationId`, an account id or a
+  hardware id. It is omitted entirely when the person has opted out of
+  failure reports.
 
 ## Authentication on POST /api/diagnostics/failures
 

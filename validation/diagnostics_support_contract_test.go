@@ -302,8 +302,8 @@ func TestFailureDiagnosticExactFieldList(t *testing.T) {
 		t.Errorf("count minimum = %v, want 1", prop(t, props, "count")["minimum"])
 	}
 	// installId is optional, and it IS format uuid: the per-install id
-	// is a uuid4 minted once per install (the client's installationId,
-	// written beside cloud.yaml and reused), never a hardware id.
+	// is a random uuid4 the client makes for failure reports alone, never
+	// the client's installationId.
 	if prop(t, props, "installId")["format"] != "uuid" {
 		t.Errorf("installId format = %v, want uuid", prop(t, props, "installId")["format"])
 	}

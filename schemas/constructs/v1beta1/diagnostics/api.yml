@@ -343,7 +343,7 @@ components:
           maxLength: 128
           description: >-
             Optional per-install id, present only when the person has
-            not opted out of failure reports. A random uuid4 minted
-            once per install (the client's installationId, written beside
-            cloud.yaml and reused), never a hardware id. Omitted
-            entirely when opted out.
+            not opted out of failure reports. A random uuid4 the client
+            makes for failure reports alone and keeps on its own, never
+            the client's installationId, an account id or a hardware id.
+            Omitted entirely when opted out.
