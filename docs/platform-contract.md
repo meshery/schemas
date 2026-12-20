@@ -27,7 +27,7 @@ or one of the extras below.
 
 | List | Extras beyond `Platform` |
 | --- | --- |
-| `ContentItemPlatform` (`v1beta3/content_item`) | `twitter` (read as `x`), `bsky` (read as `bluesky`) |
+| `ContentItemPlatform` (`v1beta3/content_item`) | `twitter` (read as `x`) |
 | `SchedulePlatform` (`v1beta3/schedule`) | `all` (every platform the action supports) |
 | `SocialSite` (`v1beta3/user`) | `company`, `personal` (websites, not platforms) |
 | `EventFeedItem.platform` (`v1beta3/event`) | `hacker-news` (legacy spelling of `hn`) |

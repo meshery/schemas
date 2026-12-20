@@ -197,6 +197,38 @@ const injectedRtkApi = api
         query: (queryArg) => ({ url: `/api/support/anonymous`, method: "POST", body: queryArg.body }),
         invalidatesTags: ["Support_Support"],
       }),
+      createSupportCase: build.mutation<CreateSupportCaseApiResponse, CreateSupportCaseApiArg>({
+        query: (queryArg) => ({
+          url: `/api/support/cases`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Support-Creation-Proof": queryArg["X-Support-Creation-Proof"],
+          },
+        }),
+        invalidatesTags: ["Support_Support"],
+      }),
+      getSupportCaseStatus: build.query<GetSupportCaseStatusApiResponse, GetSupportCaseStatusApiArg>({
+        query: (queryArg) => ({
+          url: `/api/support/cases/${queryArg.caseId}`,
+          headers: {
+            "X-Support-Case-Token": queryArg["X-Support-Case-Token"],
+          },
+        }),
+        providesTags: ["Support_Support"],
+      }),
+      uploadSupportCasePackage: build.mutation<UploadSupportCasePackageApiResponse, UploadSupportCasePackageApiArg>({
+        query: (queryArg) => ({
+          url: `/api/support/cases/${queryArg.caseId}/package`,
+          method: "PUT",
+          body: queryArg.body,
+          headers: {
+            "X-Support-Case-Token": queryArg["X-Support-Case-Token"],
+            "X-Content-SHA256": queryArg["X-Content-SHA256"],
+          },
+        }),
+        invalidatesTags: ["Support_Support"],
+      }),
       getSystemVersion: build.query<GetSystemVersionApiResponse, GetSystemVersionApiArg>({
         query: () => ({ url: `/api/system/version` }),
         providesTags: ["System_API_System"],
@@ -2141,6 +2173,40 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["MediaAsset_mediaAssets"],
       }),
+      importMediaAsset: build.mutation<ImportMediaAssetApiResponse, ImportMediaAssetApiArg>({
+        query: (queryArg) => ({
+          url: `/api/media-assets/import`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["MediaAsset_mediaAssets"],
+      }),
+      createMediaAssetPickerSession: build.mutation<
+        CreateMediaAssetPickerSessionApiResponse,
+        CreateMediaAssetPickerSessionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/media-assets/picker-sessions`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["MediaAsset_mediaAssets"],
+      }),
+      getMediaAssetPickerSession: build.query<GetMediaAssetPickerSessionApiResponse, GetMediaAssetPickerSessionApiArg>({
+        query: (queryArg) => ({
+          url: `/api/media-assets/picker-sessions/${queryArg.pickerSessionId}`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        providesTags: ["MediaAsset_mediaAssets"],
+      }),
       getMediaAssetQuota: build.query<GetMediaAssetQuotaApiResponse, GetMediaAssetQuotaApiArg>({
         query: (queryArg) => ({
           url: `/api/media-assets/quota`,
@@ -3846,6 +3912,100 @@ export type SubmitAnonymousSupportRequestApiArg = {
     diagnosticId?: string;
   };
 };
+export type CreateSupportCaseApiResponse =
+  /** status 200 A case with this `caseId` already exists; its current state. It carries the `managementToken` when the request's creation proof is the case's, and omits it otherwise. */
+    | {
+        /** The case's id, echoed. */
+        caseId: string;
+        /** Where the case is in filing. A new case is `pending`, then `issue-created` or straight to `awaiting-package` or `submitted` once its issue exists. A case that named a package waits in `awaiting-package` until it arrives. */
+        state: "pending" | "issue-created" | "awaiting-package" | "submitted";
+        /** Path of the case on the API, `/api/support/cases/{caseId}`. */
+        caseUrl: string;
+        /** Credential for the package upload (uploadSupportCasePackage) and status read (getSupportCaseStatus) of this case, sent as their `X-Support-Case-Token` header. It lasts 7 days from the case's creation. Present when the request's `X-Support-Creation-Proof` is the case's: on the 201 that created it and on a replay with the same proof. Omitted otherwise. */
+        managementToken?: string;
+        /** Address of the private issue, once one exists. Cloud sends it on every answer, replay included, whatever proof the request carried: a caller needs the client-minted `caseId` and either a client key or a signed-in session to reach it, and the issue itself is readable only by the support team. */
+        issueUrl?: string;
+      }
+    | /** status 201 Case created; always carries the `managementToken`. */ ({
+        /** The case's id, echoed. */
+        caseId: string;
+        /** Where the case is in filing. A new case is `pending`, then `issue-created` or straight to `awaiting-package` or `submitted` once its issue exists. A case that named a package waits in `awaiting-package` until it arrives. */
+        state: "pending" | "issue-created" | "awaiting-package" | "submitted";
+        /** Path of the case on the API, `/api/support/cases/{caseId}`. */
+        caseUrl: string;
+        /** Credential for the package upload (uploadSupportCasePackage) and status read (getSupportCaseStatus) of this case, sent as their `X-Support-Case-Token` header. It lasts 7 days from the case's creation. Present when the request's `X-Support-Creation-Proof` is the case's: on the 201 that created it and on a replay with the same proof. Omitted otherwise. */
+        managementToken?: string;
+        /** Address of the private issue, once one exists. Cloud sends it on every answer, replay included, whatever proof the request carried: a caller needs the client-minted `caseId` and either a client key or a signed-in session to reach it, and the issue itself is readable only by the support team. */
+        issueUrl?: string;
+      } & object);
+export type CreateSupportCaseApiArg = {
+  /** Required to create a new case, which Cloud refuses with a 400 without it; optional on a replay, which answers 200 without a `managementToken` when it is absent or not the case's. Random 256-bit secret, as 64 lowercase hex characters, that the client generates once per case and keeps for retries. It is folded into the management token, so only the creating client can later upload a package or read the status. Never derive it from the case's content: anyone who sees that content could then reproduce the token. */
+  "X-Support-Creation-Proof"?: string;
+  body: {
+    /** Client-generated id of the case. */
+    caseId: string;
+    /** Why the person is writing. */
+    reason: "issue" | "feedback" | "product" | "pricing" | "connect";
+    /** What the person wrote, at most 20000 characters. Cloud trims surrounding whitespace before it counts, but this schema counts the string as sent, so send the trimmed text. */
+    message: string;
+    /** `anonymous` stores no address. `reply` asks for an answer to this case. `fix-update` asks the support team to send an update once a fix ships; it is one request, not a subscription. */
+    contactPreference: "anonymous" | "reply" | "fix-update";
+    /** Bare address, no display name. Required when `contactPreference` is `reply` or `fix-update`. */
+    email?: string;
+    /** Optional name, without control characters. */
+    name?: string;
+    /** Lowercase hex SHA-256 of the diagnostics package the client will upload. Omit it for a case sent without a package. */
+    packageSha256?: string;
+    /** Version of the app that sent the case, as the app reports it, for example `1.4.2`. It is an opaque label for the support team, not parsed or compared. Optional so a client that cannot read its own version still sends the case. */
+    appVersion?: string;
+    /** Checksum of the exact text the person agreed to share. */
+    consentChecksum?: string;
+    /** When the person agreed to share it, RFC 3339. */
+    consentTime?: string;
+  };
+};
+export type GetSupportCaseStatusApiResponse = /** status 200 The case's current status. */ {
+  /** The case's id. */
+  caseId: string;
+  /** Where the case is in filing, as in SupportCaseState. */
+  state: "pending" | "issue-created" | "awaiting-package" | "submitted";
+  /** The reason the case was sent with. */
+  reason: "issue" | "feedback" | "product" | "pricing" | "connect";
+  /** When Cloud stored the case, RFC 3339 in UTC, whole seconds. */
+  createdAt: string;
+  /** Whether Cloud holds a reply address for the case. Always false for an anonymous case. */
+  hasContact: boolean;
+  /** Address of the case's private issue, readable only by the support team; null until the issue is filed. */
+  issueUrl: string | null;
+  /** Where the stored archive is kept, as in SupportCasePackageReceipt; null until a package is stored, for a case sent without one, and once Cloud's retention period has removed the package. */
+  packageReference: string | null;
+};
+export type GetSupportCaseStatusApiArg = {
+  /** The client-minted id of the case. */
+  caseId: string;
+  /** The case's `managementToken`, from createSupportCase. Opaque to clients. It lasts 7 days from the case's creation. */
+  "X-Support-Case-Token": string;
+};
+export type UploadSupportCasePackageApiResponse =
+  /** status 200 The package is stored, by this request or an earlier one with the same archive. */ {
+    /** The case's id, echoed. */
+    caseId: string;
+    /** Lowercase hex SHA-256 of the stored archive. On a replay it is the stored digest, not the request's header. */
+    sha256: string;
+    /** The case's state after the upload: `pending` while its private issue is not filed yet, which is usual for a new case, and `submitted` once it is. Both mean the package is stored. */
+    state: "pending" | "issue-created" | "awaiting-package" | "submitted";
+    /** Where the stored archive is kept, as Cloud's storage names it. Opaque to clients; the support team uses it. */
+    packageReference: string;
+  };
+export type UploadSupportCasePackageApiArg = {
+  /** The client-minted id of the case. */
+  caseId: string;
+  /** The case's `managementToken`, from createSupportCase. Opaque to clients. It lasts 7 days from the case's creation. */
+  "X-Support-Case-Token": string;
+  /** Lowercase hex SHA-256 of the archive bytes as sent. A missing value, or one that is not 64 hex characters or does not match the bytes, is 422. Cloud lowercases the value before comparing, but this schema takes only the lowercase form, so send it lowercase. */
+  "X-Content-SHA256": string;
+  body: Blob;
+};
 export type GetSystemVersionApiResponse = /** status 200 Server version metadata */ {
   /** Meshery Cloud deployment version. */
   version?: string;
@@ -4000,6 +4160,8 @@ export type GetUserCredentialsApiResponse = /** status 200 Credentials response 
     type: string;
     /** Key-value pairs containing the sensitive credential data. */
     secret?: object;
+    /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+    fingerprint?: string;
     /** Timestamp when the credential was created. */
     createdAt: string;
     /** Timestamp when the credential was last updated. */
@@ -4041,6 +4203,8 @@ export type SaveUserCredentialApiResponse = /** status 201 Credential saved */ {
   type: string;
   /** Key-value pairs containing the sensitive credential data. */
   secret?: object;
+  /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+  fingerprint?: string;
   /** Timestamp when the credential was created. */
   createdAt: string;
   /** Timestamp when the credential was last updated. */
@@ -4062,6 +4226,8 @@ export type SaveUserCredentialApiArg = {
     type: string;
     /** Key-value pairs containing the sensitive credential data. */
     secret?: object;
+    /** The `fingerprint` of the credential as last read. Honored on update only: when supplied, the update applies only while the stored fingerprint still matches, and is refused with a 409 otherwise. Omit it for an unconditional write. Ignored on create. */
+    expectedFingerprint?: string;
   };
 };
 export type UpdateUserCredentialApiResponse = /** status 200 Credential updated */ {
@@ -4077,6 +4243,8 @@ export type UpdateUserCredentialApiResponse = /** status 200 Credential updated 
   type: string;
   /** Key-value pairs containing the sensitive credential data. */
   secret?: object;
+  /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+  fingerprint?: string;
   /** Timestamp when the credential was created. */
   createdAt: string;
   /** Timestamp when the credential was last updated. */
@@ -4098,6 +4266,8 @@ export type UpdateUserCredentialApiArg = {
     type: string;
     /** Key-value pairs containing the sensitive credential data. */
     secret?: object;
+    /** The `fingerprint` of the credential as last read. Honored on update only: when supplied, the update applies only while the stored fingerprint still matches, and is refused with a 409 otherwise. Omit it for an unconditional write. Ignored on create. */
+    expectedFingerprint?: string;
   };
 };
 export type DeleteUserCredentialApiResponse = unknown;
@@ -4118,6 +4288,8 @@ export type GetCredentialByIdApiResponse = /** status 200 Credential response */
   type: string;
   /** Key-value pairs containing the sensitive credential data. */
   secret?: object;
+  /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+  fingerprint?: string;
   /** Timestamp when the credential was created. */
   createdAt: string;
   /** Timestamp when the credential was last updated. */
@@ -4142,6 +4314,8 @@ export type TransferCredentialOwnershipApiResponse = /** status 200 Credential o
   type: string;
   /** Key-value pairs containing the sensitive credential data. */
   secret?: object;
+  /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+  fingerprint?: string;
   /** Timestamp when the credential was created. */
   createdAt: string;
   /** Timestamp when the credential was last updated. */
@@ -12241,6 +12415,8 @@ export type GetBlowhornDesktopShellApiResponse = /** status 200 The desktop shel
         url?: string;
         /** The platform's durable identifier of the account, when known. */
         userId?: string;
+        /** When the account's sign-in ends, as the client last read it; a time in the past means signed out. */
+        expiresAt?: string;
       };
       /** ID of the user who registered the connection. */
       owner?: string;
@@ -12315,11 +12491,17 @@ export type ListBlowhornDesktopActivityApiResponse = /** status 200 A page of ac
       /** The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.
        */
       data?: {
-        /** The platform an item posts to, in every spelling the posting client
-                reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-                use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-                the posting run does not publish to: such an item stays queued and
-                is refused at posting time. Lower case only.
+        /** The platform an item posts to: the platforms the posting client
+                publishes to, each spelled once in canonical lower case. Bluesky is
+                `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+                `layer5` and `meshery` name blog platforms the posting run does not
+                publish to: such an item stays queued and is refused at posting time.
+                The enum lists only these canonical values, which generated clients
+                and the hosted MCP server send. Matching is case-insensitive: on
+                create, replace and merge the server accepts a listed platform in
+                any case, and `bsky`, and stores the canonical value (lowercased,
+                `bsky` as `bluesky`); a stored value is answered in that form. An
+                unknown platform is refused with 400.
                  */
         platform?:
           | "linkedin"
@@ -12329,7 +12511,6 @@ export type ListBlowhornDesktopActivityApiResponse = /** status 200 A page of ac
           | "hn"
           | "slack"
           | "bluesky"
-          | "bsky"
           | "github"
           | "youtube"
           | "layer5"
@@ -15012,6 +15193,8 @@ export type ReportDesktopPlatformSessionsApiResponse = /** status 200 The stored
     identity?: "ok" | "drift" | "missing" | "unknown";
     /** The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection. */
     socialConnectionId?: string;
+    /** When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out. */
+    expiresAt?: string;
   }[];
 };
 export type ReportDesktopPlatformSessionsApiArg = {
@@ -15055,6 +15238,8 @@ export type ReportDesktopPlatformSessionsApiArg = {
       identity?: "ok" | "drift" | "missing" | "unknown";
       /** The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection. */
       socialConnectionId?: string;
+      /** When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out. */
+      expiresAt?: string;
     }[];
   };
 };
@@ -15120,6 +15305,8 @@ export type GetPlatformSessionsApiResponse = /** status 200 Where the matching a
       identity?: "ok" | "drift" | "missing" | "unknown";
       /** The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection. */
       socialConnectionId?: string;
+      /** When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out. */
+      expiresAt?: string;
     };
   }[];
   /** Total number of matches on all pages. */
@@ -16204,11 +16391,17 @@ export type ListContentItemsApiResponse = /** status 200 Content item page */ {
     /** The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.
      */
     data?: {
-      /** The platform an item posts to, in every spelling the posting client
-            reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-            use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-            the posting run does not publish to: such an item stays queued and
-            is refused at posting time. Lower case only.
+      /** The platform an item posts to: the platforms the posting client
+            publishes to, each spelled once in canonical lower case. Bluesky is
+            `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+            `layer5` and `meshery` name blog platforms the posting run does not
+            publish to: such an item stays queued and is refused at posting time.
+            The enum lists only these canonical values, which generated clients
+            and the hosted MCP server send. Matching is case-insensitive: on
+            create, replace and merge the server accepts a listed platform in
+            any case, and `bsky`, and stores the canonical value (lowercased,
+            `bsky` as `bluesky`); a stored value is answered in that form. An
+            unknown platform is refused with 400.
              */
       platform?:
         | "linkedin"
@@ -16218,7 +16411,6 @@ export type ListContentItemsApiResponse = /** status 200 Content item page */ {
         | "hn"
         | "slack"
         | "bluesky"
-        | "bsky"
         | "github"
         | "youtube"
         | "layer5"
@@ -16393,11 +16585,17 @@ export type InsertContentItemApiResponse = /** status 201 Content item created *
   /** The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.
    */
   data?: {
-    /** The platform an item posts to, in every spelling the posting client
-        reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-        use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-        the posting run does not publish to: such an item stays queued and
-        is refused at posting time. Lower case only.
+    /** The platform an item posts to: the platforms the posting client
+        publishes to, each spelled once in canonical lower case. Bluesky is
+        `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+        `layer5` and `meshery` name blog platforms the posting run does not
+        publish to: such an item stays queued and is refused at posting time.
+        The enum lists only these canonical values, which generated clients
+        and the hosted MCP server send. Matching is case-insensitive: on
+        create, replace and merge the server accepts a listed platform in
+        any case, and `bsky`, and stores the canonical value (lowercased,
+        `bsky` as `bluesky`); a stored value is answered in that form. An
+        unknown platform is refused with 400.
          */
     platform?:
       | "linkedin"
@@ -16407,7 +16605,6 @@ export type InsertContentItemApiResponse = /** status 201 Content item created *
       | "hn"
       | "slack"
       | "bluesky"
-      | "bsky"
       | "github"
       | "youtube"
       | "layer5"
@@ -16572,11 +16769,17 @@ export type InsertContentItemApiArg = {
         and an omitted one keeps it.
          */
     data?: {
-      /** The platform an item posts to, in every spelling the posting client
-            reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-            use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-            the posting run does not publish to: such an item stays queued and
-            is refused at posting time. Lower case only.
+      /** The platform an item posts to: the platforms the posting client
+            publishes to, each spelled once in canonical lower case. Bluesky is
+            `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+            `layer5` and `meshery` name blog platforms the posting run does not
+            publish to: such an item stays queued and is refused at posting time.
+            The enum lists only these canonical values, which generated clients
+            and the hosted MCP server send. Matching is case-insensitive: on
+            create, replace and merge the server accepts a listed platform in
+            any case, and `bsky`, and stores the canonical value (lowercased,
+            `bsky` as `bluesky`); a stored value is answered in that form. An
+            unknown platform is refused with 400.
              */
       platform?:
         | "linkedin"
@@ -16586,7 +16789,6 @@ export type InsertContentItemApiArg = {
         | "hn"
         | "slack"
         | "bluesky"
-        | "bsky"
         | "github"
         | "youtube"
         | "layer5"
@@ -16737,11 +16939,17 @@ export type GetContentItemApiResponse = /** status 200 Content item response */ 
   /** The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.
    */
   data?: {
-    /** The platform an item posts to, in every spelling the posting client
-        reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-        use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-        the posting run does not publish to: such an item stays queued and
-        is refused at posting time. Lower case only.
+    /** The platform an item posts to: the platforms the posting client
+        publishes to, each spelled once in canonical lower case. Bluesky is
+        `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+        `layer5` and `meshery` name blog platforms the posting run does not
+        publish to: such an item stays queued and is refused at posting time.
+        The enum lists only these canonical values, which generated clients
+        and the hosted MCP server send. Matching is case-insensitive: on
+        create, replace and merge the server accepts a listed platform in
+        any case, and `bsky`, and stores the canonical value (lowercased,
+        `bsky` as `bluesky`); a stored value is answered in that form. An
+        unknown platform is refused with 400.
          */
     platform?:
       | "linkedin"
@@ -16751,7 +16959,6 @@ export type GetContentItemApiResponse = /** status 200 Content item response */ 
       | "hn"
       | "slack"
       | "bluesky"
-      | "bsky"
       | "github"
       | "youtube"
       | "layer5"
@@ -16913,11 +17120,17 @@ export type UpdateContentItemApiResponse = /** status 200 Content item updated *
   /** The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.
    */
   data?: {
-    /** The platform an item posts to, in every spelling the posting client
-        reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-        use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-        the posting run does not publish to: such an item stays queued and
-        is refused at posting time. Lower case only.
+    /** The platform an item posts to: the platforms the posting client
+        publishes to, each spelled once in canonical lower case. Bluesky is
+        `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+        `layer5` and `meshery` name blog platforms the posting run does not
+        publish to: such an item stays queued and is refused at posting time.
+        The enum lists only these canonical values, which generated clients
+        and the hosted MCP server send. Matching is case-insensitive: on
+        create, replace and merge the server accepts a listed platform in
+        any case, and `bsky`, and stores the canonical value (lowercased,
+        `bsky` as `bluesky`); a stored value is answered in that form. An
+        unknown platform is refused with 400.
          */
     platform?:
       | "linkedin"
@@ -16927,7 +17140,6 @@ export type UpdateContentItemApiResponse = /** status 200 Content item updated *
       | "hn"
       | "slack"
       | "bluesky"
-      | "bsky"
       | "github"
       | "youtube"
       | "layer5"
@@ -17092,11 +17304,17 @@ export type UpdateContentItemApiArg = {
         and an omitted one keeps it.
          */
     data?: {
-      /** The platform an item posts to, in every spelling the posting client
-            reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-            use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-            the posting run does not publish to: such an item stays queued and
-            is refused at posting time. Lower case only.
+      /** The platform an item posts to: the platforms the posting client
+            publishes to, each spelled once in canonical lower case. Bluesky is
+            `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+            `layer5` and `meshery` name blog platforms the posting run does not
+            publish to: such an item stays queued and is refused at posting time.
+            The enum lists only these canonical values, which generated clients
+            and the hosted MCP server send. Matching is case-insensitive: on
+            create, replace and merge the server accepts a listed platform in
+            any case, and `bsky`, and stores the canonical value (lowercased,
+            `bsky` as `bluesky`); a stored value is answered in that form. An
+            unknown platform is refused with 400.
              */
       platform?:
         | "linkedin"
@@ -17106,7 +17324,6 @@ export type UpdateContentItemApiArg = {
         | "hn"
         | "slack"
         | "bluesky"
-        | "bsky"
         | "github"
         | "youtube"
         | "layer5"
@@ -17266,11 +17483,17 @@ export type UpdateContentItemFieldsApiResponse = /** status 200 Content item upd
   /** The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.
    */
   data?: {
-    /** The platform an item posts to, in every spelling the posting client
-        reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-        use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-        the posting run does not publish to: such an item stays queued and
-        is refused at posting time. Lower case only.
+    /** The platform an item posts to: the platforms the posting client
+        publishes to, each spelled once in canonical lower case. Bluesky is
+        `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+        `layer5` and `meshery` name blog platforms the posting run does not
+        publish to: such an item stays queued and is refused at posting time.
+        The enum lists only these canonical values, which generated clients
+        and the hosted MCP server send. Matching is case-insensitive: on
+        create, replace and merge the server accepts a listed platform in
+        any case, and `bsky`, and stores the canonical value (lowercased,
+        `bsky` as `bluesky`); a stored value is answered in that form. An
+        unknown platform is refused with 400.
          */
     platform?:
       | "linkedin"
@@ -17280,7 +17503,6 @@ export type UpdateContentItemFieldsApiResponse = /** status 200 Content item upd
       | "hn"
       | "slack"
       | "bluesky"
-      | "bsky"
       | "github"
       | "youtube"
       | "layer5"
@@ -17440,11 +17662,17 @@ export type UpdateContentItemFieldsApiArg = {
         level down.
          */
     data?: {
-      /** The platform an item posts to, in every spelling the posting client
-            reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-            use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-            the posting run does not publish to: such an item stays queued and
-            is refused at posting time. Lower case only.
+      /** The platform an item posts to: the platforms the posting client
+            publishes to, each spelled once in canonical lower case. Bluesky is
+            `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+            `layer5` and `meshery` name blog platforms the posting run does not
+            publish to: such an item stays queued and is refused at posting time.
+            The enum lists only these canonical values, which generated clients
+            and the hosted MCP server send. Matching is case-insensitive: on
+            create, replace and merge the server accepts a listed platform in
+            any case, and `bsky`, and stores the canonical value (lowercased,
+            `bsky` as `bluesky`); a stored value is answered in that form. An
+            unknown platform is refused with 400.
              */
       platform?:
         | "linkedin"
@@ -17454,7 +17682,6 @@ export type UpdateContentItemFieldsApiArg = {
         | "hn"
         | "slack"
         | "bluesky"
-        | "bsky"
         | "github"
         | "youtube"
         | "layer5"
@@ -17589,11 +17816,17 @@ export type RetractContentItemApiResponse =
     /** The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set.
      */
     data?: {
-      /** The platform an item posts to, in every spelling the posting client
-        reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-        use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-        the posting run does not publish to: such an item stays queued and
-        is refused at posting time. Lower case only.
+      /** The platform an item posts to: the platforms the posting client
+        publishes to, each spelled once in canonical lower case. Bluesky is
+        `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+        `layer5` and `meshery` name blog platforms the posting run does not
+        publish to: such an item stays queued and is refused at posting time.
+        The enum lists only these canonical values, which generated clients
+        and the hosted MCP server send. Matching is case-insensitive: on
+        create, replace and merge the server accepts a listed platform in
+        any case, and `bsky`, and stores the canonical value (lowercased,
+        `bsky` as `bluesky`); a stored value is answered in that form. An
+        unknown platform is refused with 400.
          */
       platform?:
         | "linkedin"
@@ -17603,7 +17836,6 @@ export type RetractContentItemApiResponse =
         | "hn"
         | "slack"
         | "bluesky"
-        | "bsky"
         | "github"
         | "youtube"
         | "layer5"
@@ -23989,10 +24221,10 @@ export type ListMediaAssetsApiResponse = /** status 200 Media asset page */ {
     createdBy?: string;
     /** Where the bytes are stored (`r2` or `gdrive`). */
     backend: "r2" | "gdrive";
-    /** ID of the Google Drive connection (`connections.id`) the file was uploaded through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
+    /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
      */
     connectionId?: string;
-    /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+    /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
      */
     externalId?: string;
     /** Image or video, derived by the server from `contentType`. */
@@ -24007,16 +24239,16 @@ export type ListMediaAssetsApiResponse = /** status 200 Media asset page */ {
       | "video/mp4"
       | "video/quicktime"
       | "video/webm";
-    /** Size of the file in bytes, as declared at create. `completeMediaAsset` refuses an upload whose stored size differs.
+    /** Size of the file in bytes, as declared at create or, for an import, read from the Drive file. `completeMediaAsset` refuses an upload whose stored size differs.
      */
     bytes: number;
-    /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
+    /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create or, for an import, computed over the bytes the server copied. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
      */
     sha256: string;
     /** Display name of the file, typically its original file name. Shown to people only; the type is never inferred from it.
      */
     name?: string;
-    /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
+    /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. Always `false` on an imported asset, whose file is copied as it is. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
      */
     locationStripped: boolean;
     /** Lifecycle of the asset. `pending` from create until it is completed; `ready` once the stored bytes matched the declaration; `rejected` when they did not (see `rejectionReason`); `expired` once `expiresAt` passed, whether the upload was never completed or the retention of a `ready` asset ended. Evaluated when the asset is read.
@@ -24024,10 +24256,10 @@ export type ListMediaAssetsApiResponse = /** status 200 Media asset page */ {
     status: "pending" | "ready" | "rejected" | "expired";
     /** Why the upload was rejected. Set only on a `rejected` asset. */
     rejectionReason?: "missing" | "size" | "type" | "checksum";
-    /** Time the client asked the asset to stay downloadable until, from the create payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
+    /** Time the client asked the asset to stay downloadable until, from the create or import payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
      */
     retainUntil?: string | null;
-    /** Time `completeMediaAsset` accepted the upload. Null until the asset is `ready`, and on a `rejected` asset. */
+    /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
     completedAt?: string | null;
     /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
      */
@@ -24059,14 +24291,17 @@ export type ListMediaAssetsApiArg = {
 };
 export type CreateMediaAssetApiResponse = /** status 201 Media asset created */ {
   /** Server-returned media asset: one image or video file an organization
-    uploaded so that a content item can post it without a link. A content
+    uploaded, or picked from their Google Drive, so that a content item can
+    post it without a link. A content
     item refers to an asset by its `id`, never by a URL; a short-lived
     download URL is minted only when the file is about to be used
     (`getMediaAssetDownload`) and is never stored.
     An asset is created `pending` with a short-lived upload URL, becomes
     `ready` once `completeMediaAsset` has checked the stored bytes against
     the declared size, type and SHA-256, or `rejected` when they do not
-    match. A `pending` asset that is never completed, and a `ready` asset
+    match. An asset made by `importMediaAsset` from a picked Google Drive
+    file has no upload: it is created `ready`, with its type, size and
+    SHA-256 read from the file. A `pending` asset that is never completed, and a `ready` asset
     whose retention ended, read as `expired` from `expiresAt` on: expiry is
     evaluated when the asset is read, so an asset never reads `pending` or
     `ready` past its `expiresAt`.
@@ -24084,10 +24319,10 @@ export type CreateMediaAssetApiResponse = /** status 201 Media asset created */ 
     createdBy?: string;
     /** Where the bytes are stored (`r2` or `gdrive`). */
     backend: "r2" | "gdrive";
-    /** ID of the Google Drive connection (`connections.id`) the file was uploaded through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
+    /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
      */
     connectionId?: string;
-    /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+    /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
      */
     externalId?: string;
     /** Image or video, derived by the server from `contentType`. */
@@ -24102,16 +24337,16 @@ export type CreateMediaAssetApiResponse = /** status 201 Media asset created */ 
       | "video/mp4"
       | "video/quicktime"
       | "video/webm";
-    /** Size of the file in bytes, as declared at create. `completeMediaAsset` refuses an upload whose stored size differs.
+    /** Size of the file in bytes, as declared at create or, for an import, read from the Drive file. `completeMediaAsset` refuses an upload whose stored size differs.
      */
     bytes: number;
-    /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
+    /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create or, for an import, computed over the bytes the server copied. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
      */
     sha256: string;
     /** Display name of the file, typically its original file name. Shown to people only; the type is never inferred from it.
      */
     name?: string;
-    /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
+    /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. Always `false` on an imported asset, whose file is copied as it is. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
      */
     locationStripped: boolean;
     /** Lifecycle of the asset. `pending` from create until it is completed; `ready` once the stored bytes matched the declaration; `rejected` when they did not (see `rejectionReason`); `expired` once `expiresAt` passed, whether the upload was never completed or the retention of a `ready` asset ended. Evaluated when the asset is read.
@@ -24119,10 +24354,10 @@ export type CreateMediaAssetApiResponse = /** status 201 Media asset created */ 
     status: "pending" | "ready" | "rejected" | "expired";
     /** Why the upload was rejected. Set only on a `rejected` asset. */
     rejectionReason?: "missing" | "size" | "type" | "checksum";
-    /** Time the client asked the asset to stay downloadable until, from the create payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
+    /** Time the client asked the asset to stay downloadable until, from the create or import payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
      */
     retainUntil?: string | null;
-    /** Time `completeMediaAsset` accepted the upload. Null until the asset is `ready`, and on a `rejected` asset. */
+    /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
     completedAt?: string | null;
     /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
      */
@@ -24183,10 +24418,159 @@ export type CreateMediaAssetApiArg = {
     /** The caller's own live Google Drive connection in the session organization. Optional with `backend` `gdrive`: omitted, the server uses the caller's single live Google Drive connection in the session organization (404 when there is none, 400 asking for `connectionId` when there is more than one). Refused with 400 when `backend` is `r2`.
      */
     connectionId?: string;
+    /** The content item (the post, comment or repost) the file is for. With `backend` `gdrive` the file is stored in `Blowhorn/activity/<contentItemId>/` in the person's My Drive, beside the files imported for the same item; omitted, it goes in the provider's Blowhorn folder outside any activity folder. Refused with 400 when `backend` is `r2`, and when it does not name a live content item of the session organization (the check `mediaAssetIds` gets); no folder is made for it.
+     */
+    contentItemId?: string;
     /** Time the asset must stay downloadable until, for example a little after the post that uses it is scheduled. Omitted, the organization's default retention applies from completion.
      */
     retainUntil?: string;
   };
+};
+export type ImportMediaAssetApiResponse = /** status 201 Media asset imported */ {
+  /** Server-generated media asset ID. Reveals nothing about the file or where it is stored. */
+  id: string;
+  /** Owning organization ID. Derived from the authenticated session, never client-settable. */
+  organizationId: string;
+  /** ID of the user whose session created the asset. Derived from the authenticated session, never client-settable. Omitted when that user was later purged.
+   */
+  createdBy?: string;
+  /** Where the bytes are stored (`r2` or `gdrive`). */
+  backend: "r2" | "gdrive";
+  /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
+   */
+  connectionId?: string;
+  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+   */
+  externalId?: string;
+  /** Image or video, derived by the server from `contentType`. */
+  kind: "image" | "video";
+  /** Media type of the file, from the closed allowlist; checked against the sniffed bytes on completion. */
+  contentType:
+    | "image/png"
+    | "image/jpeg"
+    | "image/gif"
+    | "image/webp"
+    | "image/heic"
+    | "video/mp4"
+    | "video/quicktime"
+    | "video/webm";
+  /** Size of the file in bytes, as declared at create or, for an import, read from the Drive file. `completeMediaAsset` refuses an upload whose stored size differs.
+   */
+  bytes: number;
+  /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create or, for an import, computed over the bytes the server copied. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
+   */
+  sha256: string;
+  /** Display name of the file, typically its original file name. Shown to people only; the type is never inferred from it.
+   */
+  name?: string;
+  /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. Always `false` on an imported asset, whose file is copied as it is. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
+   */
+  locationStripped: boolean;
+  /** Lifecycle of the asset. `pending` from create until it is completed; `ready` once the stored bytes matched the declaration; `rejected` when they did not (see `rejectionReason`); `expired` once `expiresAt` passed, whether the upload was never completed or the retention of a `ready` asset ended. Evaluated when the asset is read.
+   */
+  status: "pending" | "ready" | "rejected" | "expired";
+  /** Why the upload was rejected. Set only on a `rejected` asset. */
+  rejectionReason?: "missing" | "size" | "type" | "checksum";
+  /** Time the client asked the asset to stay downloadable until, from the create or import payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
+   */
+  retainUntil?: string | null;
+  /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
+  completedAt?: string | null;
+  /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
+   */
+  expiresAt: string;
+  /** Timestamp of media asset creation. */
+  createdAt: string;
+  /** Timestamp of last media asset modification. */
+  updatedAt: string;
+  /** Timestamp when the media asset was deleted. A deleted asset is never returned by the API. */
+  deletedAt?: string | null;
+  /** OAuth client ID of the AI app that created the asset. Server-set from the access token, never client-settable (it is not in `MediaAssetPayload`), and never changed by an update. Empty or omitted on an asset a person created. Provenance only: it takes no part in the member's pending upload limit.
+   */
+  createdByClient?: string;
+};
+export type ImportMediaAssetApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** The Picker session in which the person picked the file. Its status must be `picked`. */
+    pickerSessionId: string;
+    /** Google Drive file ID of one of the session's `pickedFiles`. */
+    driveFileId: string;
+    /** The content item (the post, comment or repost) the media is for. The server copies the file into `Blowhorn/activity/<contentItemId>/` in the person's My Drive; omitted, the copy goes in the provider's Blowhorn folder outside any activity folder. Refused with 400 when it does not name a live content item of the session organization (the check `mediaAssetIds` gets); no folder is made for it.
+     */
+    contentItemId?: string;
+    /** Time the asset must stay usable until, for example a little after the post that uses it is scheduled. Omitted, the organization's default retention applies from the import.
+     */
+    retainUntil?: string;
+  };
+};
+export type CreateMediaAssetPickerSessionApiResponse = /** status 201 Picker session started */ {
+  /** Server-generated Picker session ID. */
+  id: string;
+  /** Lifecycle of a Picker session. `pending` until the person confirms or cancels the pick; `picked` once they confirmed and `pickedFiles` holds their files; `canceled` when they closed the Picker; `expired` once `expiresAt` passed. Evaluated when the session is read.
+   */
+  status: "pending" | "picked" | "canceled" | "expired";
+  /** Absolute HTTPS URL of the provider's Picker page for this session. The desktop app opens it in the system browser. It works for the signed-in person only until `expiresAt`; never log it or put it in a content item.
+   */
+  pickerUrl: string;
+  /** The Google Drive connection the session picks through. Omitted when that connection was later deleted. */
+  connectionId?: string;
+  /** Whether the Picker offers shared drives as well as My Drive. */
+  includeSharedDrives: boolean;
+  /** The files the person picked. Empty until `status` is `picked`. */
+  pickedFiles: {
+    /** Identifier of a file in Google Drive, as Google Picker returns it. */
+    driveFileId: string;
+    /** File name in Drive, shortened to 255 characters (keeping its extension) when Drive's is longer. */
+    name: string;
+    /** Media type Google Drive reports. The import checks it against `MediaAssetQuota.contentTypes`; it can be one the provider refuses. */
+    contentType: string;
+  }[];
+  /** Time the session stops working. After it the status reads `expired`. */
+  expiresAt: string;
+};
+export type CreateMediaAssetPickerSessionApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** The caller's own live Google Drive connection in the session organization. Omitted, the server uses the caller's single live Google Drive connection (404 when there is none, 400 asking for `connectionId` when there is more than one).
+     */
+    connectionId?: string;
+    /** Whether the person may also pick files from shared drives. `false` limits the Picker to My Drive. */
+    includeSharedDrives?: boolean;
+  };
+};
+export type GetMediaAssetPickerSessionApiResponse = /** status 200 Picker session */ {
+  /** Server-generated Picker session ID. */
+  id: string;
+  /** Lifecycle of a Picker session. `pending` until the person confirms or cancels the pick; `picked` once they confirmed and `pickedFiles` holds their files; `canceled` when they closed the Picker; `expired` once `expiresAt` passed. Evaluated when the session is read.
+   */
+  status: "pending" | "picked" | "canceled" | "expired";
+  /** Absolute HTTPS URL of the provider's Picker page for this session. The desktop app opens it in the system browser. It works for the signed-in person only until `expiresAt`; never log it or put it in a content item.
+   */
+  pickerUrl: string;
+  /** The Google Drive connection the session picks through. Omitted when that connection was later deleted. */
+  connectionId?: string;
+  /** Whether the Picker offers shared drives as well as My Drive. */
+  includeSharedDrives: boolean;
+  /** The files the person picked. Empty until `status` is `picked`. */
+  pickedFiles: {
+    /** Identifier of a file in Google Drive, as Google Picker returns it. */
+    driveFileId: string;
+    /** File name in Drive, shortened to 255 characters (keeping its extension) when Drive's is longer. */
+    name: string;
+    /** Media type Google Drive reports. The import checks it against `MediaAssetQuota.contentTypes`; it can be one the provider refuses. */
+    contentType: string;
+  }[];
+  /** Time the session stops working. After it the status reads `expired`. */
+  expiresAt: string;
+};
+export type GetMediaAssetPickerSessionApiArg = {
+  /** Picker session ID */
+  pickerSessionId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
 };
 export type GetMediaAssetQuotaApiResponse = /** status 200 Media asset quota */ {
   /** Backends this provider serves for the organization, and the only statement of what it serves. A create must name one of them in `backend` (there is no default); naming another is refused with 400.
@@ -24221,7 +24605,7 @@ export type GetMediaAssetQuotaApiResponse = /** status 200 Media asset quota */ 
   /** The caller's own live Google Drive connections in the session organization, server-set; empty when there are none. A client with only the content scopes reads it to pick a `connectionId` for a `gdrive` create when it holds more than one, without `connections:read`.
    */
   driveConnections: {
-    /** ID of the Google Drive connection. */
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
     id: string;
     /** Display name of the Google Drive connection. */
     name: string;
@@ -24241,10 +24625,10 @@ export type GetMediaAssetApiResponse = /** status 200 Media asset response */ {
   createdBy?: string;
   /** Where the bytes are stored (`r2` or `gdrive`). */
   backend: "r2" | "gdrive";
-  /** ID of the Google Drive connection (`connections.id`) the file was uploaded through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
+  /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
    */
   connectionId?: string;
-  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
    */
   externalId?: string;
   /** Image or video, derived by the server from `contentType`. */
@@ -24259,16 +24643,16 @@ export type GetMediaAssetApiResponse = /** status 200 Media asset response */ {
     | "video/mp4"
     | "video/quicktime"
     | "video/webm";
-  /** Size of the file in bytes, as declared at create. `completeMediaAsset` refuses an upload whose stored size differs.
+  /** Size of the file in bytes, as declared at create or, for an import, read from the Drive file. `completeMediaAsset` refuses an upload whose stored size differs.
    */
   bytes: number;
-  /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
+  /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create or, for an import, computed over the bytes the server copied. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
    */
   sha256: string;
   /** Display name of the file, typically its original file name. Shown to people only; the type is never inferred from it.
    */
   name?: string;
-  /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
+  /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. Always `false` on an imported asset, whose file is copied as it is. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
    */
   locationStripped: boolean;
   /** Lifecycle of the asset. `pending` from create until it is completed; `ready` once the stored bytes matched the declaration; `rejected` when they did not (see `rejectionReason`); `expired` once `expiresAt` passed, whether the upload was never completed or the retention of a `ready` asset ended. Evaluated when the asset is read.
@@ -24276,10 +24660,10 @@ export type GetMediaAssetApiResponse = /** status 200 Media asset response */ {
   status: "pending" | "ready" | "rejected" | "expired";
   /** Why the upload was rejected. Set only on a `rejected` asset. */
   rejectionReason?: "missing" | "size" | "type" | "checksum";
-  /** Time the client asked the asset to stay downloadable until, from the create payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
+  /** Time the client asked the asset to stay downloadable until, from the create or import payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
    */
   retainUntil?: string | null;
-  /** Time `completeMediaAsset` accepted the upload. Null until the asset is `ready`, and on a `rejected` asset. */
+  /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
   completedAt?: string | null;
   /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
    */
@@ -24310,10 +24694,10 @@ export type UpdateMediaAssetApiResponse = /** status 200 Media asset updated */ 
   createdBy?: string;
   /** Where the bytes are stored (`r2` or `gdrive`). */
   backend: "r2" | "gdrive";
-  /** ID of the Google Drive connection (`connections.id`) the file was uploaded through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
+  /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
    */
   connectionId?: string;
-  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
    */
   externalId?: string;
   /** Image or video, derived by the server from `contentType`. */
@@ -24328,16 +24712,16 @@ export type UpdateMediaAssetApiResponse = /** status 200 Media asset updated */ 
     | "video/mp4"
     | "video/quicktime"
     | "video/webm";
-  /** Size of the file in bytes, as declared at create. `completeMediaAsset` refuses an upload whose stored size differs.
+  /** Size of the file in bytes, as declared at create or, for an import, read from the Drive file. `completeMediaAsset` refuses an upload whose stored size differs.
    */
   bytes: number;
-  /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
+  /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create or, for an import, computed over the bytes the server copied. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
    */
   sha256: string;
   /** Display name of the file, typically its original file name. Shown to people only; the type is never inferred from it.
    */
   name?: string;
-  /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
+  /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. Always `false` on an imported asset, whose file is copied as it is. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
    */
   locationStripped: boolean;
   /** Lifecycle of the asset. `pending` from create until it is completed; `ready` once the stored bytes matched the declaration; `rejected` when they did not (see `rejectionReason`); `expired` once `expiresAt` passed, whether the upload was never completed or the retention of a `ready` asset ended. Evaluated when the asset is read.
@@ -24345,10 +24729,10 @@ export type UpdateMediaAssetApiResponse = /** status 200 Media asset updated */ 
   status: "pending" | "ready" | "rejected" | "expired";
   /** Why the upload was rejected. Set only on a `rejected` asset. */
   rejectionReason?: "missing" | "size" | "type" | "checksum";
-  /** Time the client asked the asset to stay downloadable until, from the create payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
+  /** Time the client asked the asset to stay downloadable until, from the create or import payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
    */
   retainUntil?: string | null;
-  /** Time `completeMediaAsset` accepted the upload. Null until the asset is `ready`, and on a `rejected` asset. */
+  /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
   completedAt?: string | null;
   /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
    */
@@ -24390,10 +24774,10 @@ export type CompleteMediaAssetApiResponse = /** status 200 Media asset ready */ 
   createdBy?: string;
   /** Where the bytes are stored (`r2` or `gdrive`). */
   backend: "r2" | "gdrive";
-  /** ID of the Google Drive connection (`connections.id`) the file was uploaded through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
+  /** ID of the Google Drive connection (`connections.id`) the file was uploaded through, or the one a Picker session picked the file through. Set only when `backend` is `gdrive`; omitted for `r2`, and when that connection was later deleted.
    */
   connectionId?: string;
-  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+  /** Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
    */
   externalId?: string;
   /** Image or video, derived by the server from `contentType`. */
@@ -24408,16 +24792,16 @@ export type CompleteMediaAssetApiResponse = /** status 200 Media asset ready */ 
     | "video/mp4"
     | "video/quicktime"
     | "video/webm";
-  /** Size of the file in bytes, as declared at create. `completeMediaAsset` refuses an upload whose stored size differs.
+  /** Size of the file in bytes, as declared at create or, for an import, read from the Drive file. `completeMediaAsset` refuses an upload whose stored size differs.
    */
   bytes: number;
-  /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
+  /** Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create or, for an import, computed over the bytes the server copied. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
    */
   sha256: string;
   /** Display name of the file, typically its original file name. Shown to people only; the type is never inferred from it.
    */
   name?: string;
-  /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
+  /** Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. Always `false` on an imported asset, whose file is copied as it is. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
    */
   locationStripped: boolean;
   /** Lifecycle of the asset. `pending` from create until it is completed; `ready` once the stored bytes matched the declaration; `rejected` when they did not (see `rejectionReason`); `expired` once `expiresAt` passed, whether the upload was never completed or the retention of a `ready` asset ended. Evaluated when the asset is read.
@@ -24425,10 +24809,10 @@ export type CompleteMediaAssetApiResponse = /** status 200 Media asset ready */ 
   status: "pending" | "ready" | "rejected" | "expired";
   /** Why the upload was rejected. Set only on a `rejected` asset. */
   rejectionReason?: "missing" | "size" | "type" | "checksum";
-  /** Time the client asked the asset to stay downloadable until, from the create payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
+  /** Time the client asked the asset to stay downloadable until, from the create or import payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
    */
   retainUntil?: string | null;
-  /** Time `completeMediaAsset` accepted the upload. Null until the asset is `ready`, and on a `rejected` asset. */
+  /** Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset. */
   completedAt?: string | null;
   /** Time the asset stops being usable. Always set by the server. While `pending` it is the end of the upload window (`uploadWindowSeconds` of the quota after creation). Once `ready` it is `retainUntil` when the client set one, otherwise `completedAt` plus the organization's `defaultRetentionDays`. Past it the asset reads `expired`, no download is minted, and the stored bytes of an `r2` asset are removed.
    */
@@ -31299,6 +31683,10 @@ export const {
   useVerifyOrganizationSmtpDomainMutation,
   useSubmitSupportRequestMutation,
   useSubmitAnonymousSupportRequestMutation,
+  useCreateSupportCaseMutation,
+  useGetSupportCaseStatusQuery,
+  useLazyGetSupportCaseStatusQuery,
+  useUploadSupportCasePackageMutation,
   useGetSystemVersionQuery,
   useLazyGetSystemVersionQuery,
   useSendTestEmailMutation,
@@ -31626,6 +32014,10 @@ export const {
   useListMediaAssetsQuery,
   useLazyListMediaAssetsQuery,
   useCreateMediaAssetMutation,
+  useImportMediaAssetMutation,
+  useCreateMediaAssetPickerSessionMutation,
+  useGetMediaAssetPickerSessionQuery,
+  useLazyGetMediaAssetPickerSessionQuery,
   useGetMediaAssetQuotaQuery,
   useLazyGetMediaAssetQuotaQuery,
   useGetMediaAssetQuery,

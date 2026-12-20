@@ -14,8 +14,8 @@ export interface components {
          *     destination connection kind, the entitlement platforms and the mention alias
          *     platform are this value itself. Every
          *     other platform list names a subset of these values plus only the extras
-         *     its own description names: `twitter` and `bsky` on a content item are read
-         *     as `x` and `bluesky`, `hacker-news` on an event is `hn`, a schedule's `all`
+         *     its own description names: `twitter` on a content item is read as `x`,
+         *     `hacker-news` on an event is `hn`, a schedule's `all`
          *     means every platform, and a social link's `company` and `personal` are
          *     websites, not platforms. validation/platform_contract_test.go fails when
          *     any of those lists gains a value that is neither a Platform value nor a

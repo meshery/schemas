@@ -379,7 +379,7 @@ components:
 			result := &AuditResult{}
 			doc := &openapi3.T{OpenAPI: "3.0.0", Info: &openapi3.Info{Title: "Test", Version: "v1"}}
 			auditAPISpec(apiPath, tmpDir, AuditOptions{RootDir: tmpDir}, make(map[string]bool), result,
-				make(map[string][]schemaLocation), "", doc, true)
+				make(map[string][]schemaLocation), "", doc, nil, false, true)
 			rule16 := false
 			for _, v := range result.Blocking {
 				if v.RuleNumber == 16 && v.Severity == SeverityBlocking {
@@ -428,7 +428,7 @@ components:
 			result := &AuditResult{}
 			doc := &openapi3.T{OpenAPI: "3.0.0", Info: &openapi3.Info{Title: "Test", Version: "v1"}}
 			auditAPISpec(apiPath, tmpDir, AuditOptions{RootDir: tmpDir}, make(map[string]bool), result,
-				make(map[string][]schemaLocation), "", doc, false)
+				make(map[string][]schemaLocation), "", doc, nil, false, false)
 			for _, v := range result.Blocking {
 				if v.RuleNumber == 16 {
 					t.Errorf("active API dispatch must retain prior behavior for empty/missing import name, got blocking Rule 16 %+v", v)

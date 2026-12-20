@@ -13659,6 +13659,8 @@ export type GetUserCredentialsApiResponse = /** status 200 Credentials response 
     type: string;
     /** Key-value pairs containing the sensitive credential data. */
     secret?: object;
+    /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+    fingerprint?: string;
     /** Timestamp when the credential was created. */
     createdAt: string;
     /** Timestamp when the credential was last updated. */
@@ -13700,6 +13702,8 @@ export type SaveUserCredentialApiResponse = /** status 201 Credential saved */ {
   type: string;
   /** Key-value pairs containing the sensitive credential data. */
   secret?: object;
+  /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+  fingerprint?: string;
   /** Timestamp when the credential was created. */
   createdAt: string;
   /** Timestamp when the credential was last updated. */
@@ -13721,6 +13725,8 @@ export type SaveUserCredentialApiArg = {
     type: string;
     /** Key-value pairs containing the sensitive credential data. */
     secret?: object;
+    /** The `fingerprint` of the credential as last read. Honored on update only: when supplied, the update applies only while the stored fingerprint still matches, and is refused with a 409 otherwise. Omit it for an unconditional write. Ignored on create. */
+    expectedFingerprint?: string;
   };
 };
 export type UpdateUserCredentialApiResponse = /** status 200 Credential updated */ {
@@ -13736,6 +13742,8 @@ export type UpdateUserCredentialApiResponse = /** status 200 Credential updated 
   type: string;
   /** Key-value pairs containing the sensitive credential data. */
   secret?: object;
+  /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+  fingerprint?: string;
   /** Timestamp when the credential was created. */
   createdAt: string;
   /** Timestamp when the credential was last updated. */
@@ -13757,6 +13765,8 @@ export type UpdateUserCredentialApiArg = {
     type: string;
     /** Key-value pairs containing the sensitive credential data. */
     secret?: object;
+    /** The `fingerprint` of the credential as last read. Honored on update only: when supplied, the update applies only while the stored fingerprint still matches, and is refused with a 409 otherwise. Omit it for an unconditional write. Ignored on create. */
+    expectedFingerprint?: string;
   };
 };
 export type DeleteUserCredentialApiResponse = unknown;
@@ -13777,6 +13787,8 @@ export type GetCredentialByIdApiResponse = /** status 200 Credential response */
   type: string;
   /** Key-value pairs containing the sensitive credential data. */
   secret?: object;
+  /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+  fingerprint?: string;
   /** Timestamp when the credential was created. */
   createdAt: string;
   /** Timestamp when the credential was last updated. */

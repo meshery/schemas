@@ -391,6 +391,12 @@ components:
         type: integer
 ```
 
+## Reference Integrity
+
+Rule 49 rejects broken local component references and filesystem-based external `$ref` targets as a blocking load failure. Scheme-based references (such as `https:` URLs) are not inspected by this rule. Malformed YAML and typed OpenAPI decoding errors remain Rule 12.
+
+Rule 52 reports multi-node circular `$ref` chains among local component schemas; it does not follow external schema references. Circular references are valid for recursive data structures, so the rule is advisory by default and blocks strict validation. Direct schema self-references are intentionally accepted.
+
 ## Canonical RJSF form schemas
 
 [`@rjsf/core`](https://github.com/rjsf-team/react-jsonschema-form) form
@@ -636,6 +642,10 @@ designs through meshkit's decode in JSON and YAML, with `encoding.Marshal`,
 - `x-internal: ["cloud"]` - cloud-only (`_openapi_build/cloud_openapi.yml`)
 - `x-internal: ["meshery"]` - Meshery-only (`_openapi_build/meshery_openapi.yml`)
 - `x-internal: ["cloud", "meshery"]` - both bundled outputs
+
+## x-not-found-status annotation
+
+An operation on a path with a parameter declares a `404`, and Rule 23 reports one that does not. When the server answers an unknown resource with another status on purpose, such as a uniform `403` that does not reveal whether the resource exists, set `x-not-found-status` on the operation to that 4xx status as a string (`x-not-found-status: "403"`) and declare that response. Rule 23 then asks for the named response instead of a `404`, and asks for it even when a `404` is also declared. Any other value, a success code included, is ignored and the `404` is still required. See [HTTP response codes](http-api-design.md#http-response-codes).
 
 ## x-ts-const annotation (runtime constants for string enums)
 

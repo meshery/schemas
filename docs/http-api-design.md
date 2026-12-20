@@ -67,6 +67,8 @@ Use **201** (not 200) for `POST` endpoints that exclusively create a new resourc
 
 Declare a success body only when the server sends one. Where it answers with the status alone, the response declares a `description` that says `No body` and no `content`, as the `200` of `assignBadges` and `getGithubAppStatus` do: a placeholder `type: object` makes every generated client type a value that never arrives. `make audit-schemas-gate` reports this shape (Rule 47), so the same pull request records the finding in the [advisory baseline](schema-tooling.md#advisory-baseline).
 
+Declare an error response only when the server sends it, too. An operation on a path with a parameter declares a `404` for an unknown resource, and `make audit-schemas-gate` reports one that does not (Rule 23). Where the server deliberately answers an unknown resource with another status, such as a uniform `403` that does not reveal whether the resource exists, the operation names that 4xx status in `x-not-found-status` (a string, such as `"403"`) and declares it instead of a `404` it never sends. `getSupportCaseStatus` and `uploadSupportCasePackage` do this.
+
 Response descriptions and response message text must not include the word `successfully`. Use neutral wording such as `Connection deleted`, `Webhook processed`, or `Plans response`.
 
 Error responses are shared: `schemas/constructs/v1beta2/core/api.yml#/components/responses` defines
@@ -659,6 +661,12 @@ item stores the asset ID, never a URL. No schema carries a storage
 credential. The Drive-backed relay `getMediaAssetContent` is the one route
 here without a session: its signed `expires` and `signature` are the grant.
 Limits are read from `getMediaAssetQuota` (`GET /api/media-assets/quota`).
+A file the person picked in Google Drive becomes a `ready` asset with no
+upload: `createMediaAssetPickerSession` and `getMediaAssetPickerSession`
+(`POST` and `GET .../picker-sessions`) run the Picker, and `importMediaAsset`
+(`POST /api/media-assets/import`) copies the picked file into the provider's
+own folder for the content item. None of the
+three is a hosted tool.
 Full contract: [`media-asset-contract.md`](media-asset-contract.md).
 
 ## Mention aliases

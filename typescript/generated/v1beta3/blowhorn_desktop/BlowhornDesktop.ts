@@ -579,6 +579,11 @@ export interface components {
                         url?: string;
                         /** @description The platform's durable identifier of the account, when known. */
                         userId?: string;
+                        /**
+                         * Format: date-time
+                         * @description When the account's sign-in ends, as the client last read it; a time in the past means signed out.
+                         */
+                        expiresAt?: string;
                     };
                     /**
                      * Format: uuid
@@ -778,6 +783,11 @@ export interface components {
                     url?: string;
                     /** @description The platform's durable identifier of the account, when known. */
                     userId?: string;
+                    /**
+                     * Format: date-time
+                     * @description When the account's sign-in ends, as the client last read it; a time in the past means signed out.
+                     */
+                    expiresAt?: string;
                 };
                 /**
                  * Format: uuid
@@ -801,7 +811,7 @@ export interface components {
                 updatedAt?: string;
             }[];
         };
-        /** @description An account a profile acts through: a secret-free projection of the Connection the connection routes (getConnections, getProfileConnections) answer. Every field carries the value the Connection's field of the same name carries there, `status` included (for a desktop connection, its heartbeat liveness as those routes present it). It carries no secret: `credentialId` names the credential that holds the account's secret, which stays readable only through getCredentialById under its own rules, and `metadata` keeps only the two keys DestinationConnectionMetadata declares (`url` and `userId`); every other metadata key a connection can hold (install details, provider tokens) is left out. The connection's `description`, `credentialSchema`, `connectionSchema`, `styles`, `transitionMap`, `modelReference` and `environments` are not part of it. */
+        /** @description An account a profile acts through: a secret-free projection of the Connection the connection routes (getConnections, getProfileConnections) answer. Every field carries the value the Connection's field of the same name carries there, `status` included (for a desktop connection, its heartbeat liveness as those routes present it). It carries no secret: `credentialId` names the credential that holds the account's secret, which stays readable only through getCredentialById under its own rules, and `metadata` keeps only the keys DestinationConnectionMetadata declares (`url`, `userId` and `expiresAt`); every other metadata key a connection can hold (install details, provider tokens) is left out. The connection's `description`, `credentialSchema`, `connectionSchema`, `styles`, `transitionMap`, `modelReference` and `environments` are not part of it. */
         BlowhornDesktopAccount: {
             /**
              * Format: uuid
@@ -834,6 +844,11 @@ export interface components {
                 url?: string;
                 /** @description The platform's durable identifier of the account, when known. */
                 userId?: string;
+                /**
+                 * Format: date-time
+                 * @description When the account's sign-in ends, as the client last read it; a time in the past means signed out.
+                 */
+                expiresAt?: string;
             };
             /**
              * Format: uuid
@@ -862,6 +877,11 @@ export interface components {
             url?: string;
             /** @description The platform's durable identifier of the account, when known. */
             userId?: string;
+            /**
+             * Format: date-time
+             * @description When the account's sign-in ends, as the client last read it; a time in the past means signed out.
+             */
+            expiresAt?: string;
         };
         /** @description The counts the desktop shows, each the `totalCount` its list route answers the caller. A count the caller may not read is left out and named in the shell's `withheld`. */
         BlowhornDesktopCounts: {
@@ -910,14 +930,20 @@ export interface components {
                 /** @description The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set. */
                 data?: {
                     /**
-                     * @description The platform an item posts to, in every spelling the posting client
-                     *     reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-                     *     use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-                     *     the posting run does not publish to: such an item stays queued and
-                     *     is refused at posting time. Lower case only.
+                     * @description The platform an item posts to: the platforms the posting client
+                     *     publishes to, each spelled once in canonical lower case. Bluesky is
+                     *     `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+                     *     `layer5` and `meshery` name blog platforms the posting run does not
+                     *     publish to: such an item stays queued and is refused at posting time.
+                     *     The enum lists only these canonical values, which generated clients
+                     *     and the hosted MCP server send. Matching is case-insensitive: on
+                     *     create, replace and merge the server accepts a listed platform in
+                     *     any case, and `bsky`, and stores the canonical value (lowercased,
+                     *     `bsky` as `bluesky`); a stored value is answered in that form. An
+                     *     unknown platform is refused with 400.
                      * @enum {string}
                      */
-                    platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "bsky" | "github" | "youtube" | "layer5" | "meshery";
+                    platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "youtube" | "layer5" | "meshery";
                     /**
                      * @description Marked ready: the first posting gate. `true` lets the posting
                      *     client post the item once no hold is open (the typed `approved`
@@ -1593,14 +1619,20 @@ export interface components {
                     /** @description The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set. */
                     data?: {
                         /**
-                         * @description The platform an item posts to, in every spelling the posting client
-                         *     reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-                         *     use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-                         *     the posting run does not publish to: such an item stays queued and
-                         *     is refused at posting time. Lower case only.
+                         * @description The platform an item posts to: the platforms the posting client
+                         *     publishes to, each spelled once in canonical lower case. Bluesky is
+                         *     `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+                         *     `layer5` and `meshery` name blog platforms the posting run does not
+                         *     publish to: such an item stays queued and is refused at posting time.
+                         *     The enum lists only these canonical values, which generated clients
+                         *     and the hosted MCP server send. Matching is case-insensitive: on
+                         *     create, replace and merge the server accepts a listed platform in
+                         *     any case, and `bsky`, and stores the canonical value (lowercased,
+                         *     `bsky` as `bluesky`); a stored value is answered in that form. An
+                         *     unknown platform is refused with 400.
                          * @enum {string}
                          */
-                        platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "bsky" | "github" | "youtube" | "layer5" | "meshery";
+                        platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "youtube" | "layer5" | "meshery";
                         /**
                          * @description Marked ready: the first posting gate. `true` lets the posting
                          *     client post the item once no hold is open (the typed `approved`
@@ -2832,6 +2864,11 @@ export interface operations {
                                     url?: string;
                                     /** @description The platform's durable identifier of the account, when known. */
                                     userId?: string;
+                                    /**
+                                     * Format: date-time
+                                     * @description When the account's sign-in ends, as the client last read it; a time in the past means signed out.
+                                     */
+                                    expiresAt?: string;
                                 };
                                 /**
                                  * Format: uuid
@@ -3131,14 +3168,20 @@ export interface operations {
                                 /** @description The content values (`ContentItemData`): what the item posts, whether it is marked ready (`approved`), and once posted `date_promoted` and `promotion_link`. Also carries the server-owned `Approved?` mirror of the typed `approved`, and any key a writer kept outside the typed set. */
                                 data?: {
                                     /**
-                                     * @description The platform an item posts to, in every spelling the posting client
-                                     *     reads. `twitter` is read as `x` and `bsky` as `bluesky`; new writers
-                                     *     use `x` and `bluesky`. `layer5` and `meshery` name blog platforms
-                                     *     the posting run does not publish to: such an item stays queued and
-                                     *     is refused at posting time. Lower case only.
+                                     * @description The platform an item posts to: the platforms the posting client
+                                     *     publishes to, each spelled once in canonical lower case. Bluesky is
+                                     *     `bluesky` only. `twitter` is read as `x`; new writers use `x`.
+                                     *     `layer5` and `meshery` name blog platforms the posting run does not
+                                     *     publish to: such an item stays queued and is refused at posting time.
+                                     *     The enum lists only these canonical values, which generated clients
+                                     *     and the hosted MCP server send. Matching is case-insensitive: on
+                                     *     create, replace and merge the server accepts a listed platform in
+                                     *     any case, and `bsky`, and stores the canonical value (lowercased,
+                                     *     `bsky` as `bluesky`); a stored value is answered in that form. An
+                                     *     unknown platform is refused with 400.
                                      * @enum {string}
                                      */
-                                    platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "bsky" | "github" | "youtube" | "layer5" | "meshery";
+                                    platform?: "linkedin" | "x" | "twitter" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "youtube" | "layer5" | "meshery";
                                     /**
                                      * @description Marked ready: the first posting gate. `true` lets the posting
                                      *     client post the item once no hold is open (the typed `approved`

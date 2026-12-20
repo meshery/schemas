@@ -10509,6 +10509,11 @@ const ConnectionSchema: Record<string, unknown> = {
                           "type": "string",
                           "format": "uuid",
                           "description": "The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection."
+                        },
+                        "expiresAt": {
+                          "description": "When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out.",
+                          "type": "string",
+                          "format": "date-time"
                         }
                       }
                     }
@@ -10656,6 +10661,11 @@ const ConnectionSchema: Record<string, unknown> = {
                             "type": "string",
                             "format": "uuid",
                             "description": "The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection."
+                          },
+                          "expiresAt": {
+                            "description": "When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out.",
+                            "type": "string",
+                            "format": "date-time"
                           }
                         }
                       }
@@ -11241,6 +11251,11 @@ const ConnectionSchema: Record<string, unknown> = {
                                 "type": "string",
                                 "format": "uuid",
                                 "description": "The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection."
+                              },
+                              "expiresAt": {
+                                "description": "When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out.",
+                                "type": "string",
+                                "format": "date-time"
                               }
                             }
                           }
@@ -19126,7 +19141,7 @@ const ConnectionSchema: Record<string, unknown> = {
       "DestinationConnectionMetadata": {
         "type": "object",
         "additionalProperties": true,
-        "description": "The known keys of `metadata` on a publishing-destination connection\n(a connection whose kind is a Platform value). `url` is the public\nURL of the target (profile, page, channel, repository, blog), an\nabsolute https URL. `userId` is the platform's durable identifier\nfor the account when known (a LinkedIn member URN, an X user id, a\nReddit id, a Bluesky DID, a GitHub numeric id, or the equivalent on\nanother destination), not an organization member id. A reader that\nhas both prefers `userId` over the handle taken from `url`, so a\nrenamed handle still names the same account. Other keys may be\npresent. The secret stays in the credential named by `credentialId`\nand never appears here.\n",
+        "description": "The known keys of `metadata` on a publishing-destination connection\n(a connection whose kind is a Platform value). `url` is the public\nURL of the target (profile, page, channel, repository, blog), an\nabsolute https URL. `userId` is the platform's durable identifier\nfor the account when known (a LinkedIn member URN, an X user id, a\nReddit id, a Bluesky DID, a GitHub numeric id, or the equivalent on\nanother destination), not an organization member id. A reader that\nhas both prefers `userId` over the handle taken from `url`, so a\nrenamed handle still names the same account. Other keys may be\npresent. `expiresAt` is when the account's sign-in ends, as the\nclient last read it (with several browser sessions, the latest\nexpiry among the `signed_in` ones the client can see); it is absent\nwhen unknown, and a time in the past means signed out. The secret\nstays in the credential named by `credentialId` and never appears\nhere.\n",
         "properties": {
           "url": {
             "type": "string",
@@ -19139,8 +19154,18 @@ const ConnectionSchema: Record<string, unknown> = {
             "minLength": 1,
             "maxLength": 512,
             "description": "The platform's durable identifier for the account this connection is for, when known. Always a string, even when the platform writes the identifier as a number. Absent until it is first observed; once recorded it is the account the connection is for."
+          },
+          "expiresAt": {
+            "description": "When the account's sign-in ends, as the client last read it. When browser sessions hold the account, it is the latest `expiresAt` among the `signed_in` sessions whose `socialConnectionId` is this connection that the writing client can see through getPlatformSessions (see PlatformSession), since the account stays signed in until the last of them ends. A session on a computer the client cannot see is not counted, so the value can be earlier than the account's real end, never later. Absent when unknown; a time in the past means the account is signed out everywhere the client can see.",
+            "type": "string",
+            "format": "date-time"
           }
         }
+      },
+      "SignInExpiresAt": {
+        "type": "string",
+        "format": "date-time",
+        "description": "When the sign-in a connection holds ends, as the client that recorded it last read it. For an OAuth sign-in it is the access token's expiry; for a browser session it is the earliest expiry among the login cookies in the Chrome profile that holds the session. A property of this type is absent when the expiry is unknown. A time in the past means the sign-in has ended and the account is signed out; a reader that needs the current state reads the sign-in again."
       },
       "ConnectionDefinition": {
         "description": "A connection definition is an uninitialized connection, authored per-model (in a model's `connections/` folder) and registered into the registry alongside components and relationships. It conforms to the connection schema; the dynamic, kind-specific shape is carried in `metadata`. The `model` association scopes the definition to its owning model.",
@@ -21428,6 +21453,11 @@ const ConnectionSchema: Record<string, unknown> = {
                   "type": "string",
                   "format": "uuid",
                   "description": "The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection."
+                },
+                "expiresAt": {
+                  "description": "When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out.",
+                  "type": "string",
+                  "format": "date-time"
                 }
               }
             }
@@ -21701,6 +21731,11 @@ const ConnectionSchema: Record<string, unknown> = {
             "type": "string",
             "format": "uuid",
             "description": "The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection."
+          },
+          "expiresAt": {
+            "description": "When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out.",
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -21815,6 +21850,11 @@ const ConnectionSchema: Record<string, unknown> = {
               "type": "string",
               "format": "uuid",
               "description": "The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection."
+            },
+            "expiresAt": {
+              "description": "When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out.",
+              "type": "string",
+              "format": "date-time"
             }
           }
         }
@@ -21938,6 +21978,11 @@ const ConnectionSchema: Record<string, unknown> = {
                   "type": "string",
                   "format": "uuid",
                   "description": "The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection."
+                },
+                "expiresAt": {
+                  "description": "When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out.",
+                  "type": "string",
+                  "format": "date-time"
                 }
               }
             }
@@ -22077,6 +22122,11 @@ const ConnectionSchema: Record<string, unknown> = {
                   "type": "string",
                   "format": "uuid",
                   "description": "The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection."
+                },
+                "expiresAt": {
+                  "description": "When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out.",
+                  "type": "string",
+                  "format": "date-time"
                 }
               }
             }
@@ -22313,6 +22363,11 @@ const ConnectionSchema: Record<string, unknown> = {
                 "type": "string",
                 "format": "uuid",
                 "description": "The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection."
+              },
+              "expiresAt": {
+                "description": "When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out.",
+                "type": "string",
+                "format": "date-time"
               }
             }
           }
@@ -22505,6 +22560,11 @@ const ConnectionSchema: Record<string, unknown> = {
                       "type": "string",
                       "format": "uuid",
                       "description": "The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection."
+                    },
+                    "expiresAt": {
+                      "description": "When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out.",
+                      "type": "string",
+                      "format": "date-time"
                     }
                   }
                 }

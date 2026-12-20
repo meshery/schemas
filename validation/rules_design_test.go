@@ -1751,3 +1751,60 @@ func TestCheckRule51_NilDoc(t *testing.T) {
 		t.Errorf("expected 0 violations for nil doc, got %d", len(vs))
 	}
 }
+
+// Rule 23's 404 requirement yields to x-not-found-status for an operation that
+// answers an unknown resource with a uniform refusal instead (the support case
+// status read and package upload answer 403 so a caller cannot learn whether a
+// case exists).
+func TestCheckRule23_NotFoundStatus(t *testing.T) {
+	findings := func(doc *openapi3.T, path string) []string {
+		var out []string
+		for _, v := range checkRule23(supportSpecPath, doc, AuditOptions{}) {
+			if strings.Contains(v.Message, " "+path+" ") {
+				out = append(out, v.Message)
+			}
+		}
+		return out
+	}
+	const statusPath = "/api/support/cases/{caseId}"
+
+	doc := loadSpec(t, supportSpecPath)
+	if got := findings(doc, statusPath); len(got) != 0 {
+		t.Errorf("status read declares x-not-found-status 403 and a 403; got %v", got)
+	}
+
+	op := doc.Paths.Value(statusPath).Get
+	op.Responses.Delete("403")
+	want := "GET /api/support/cases/{caseId} — x-not-found-status names `403`, which is not a declared response."
+	if got := findings(doc, statusPath); len(got) != 1 || got[0] != want {
+		t.Errorf("with its 403 removed, got %v, want [%s]", got, want)
+	}
+
+	doc = loadSpec(t, supportSpecPath)
+	op = doc.Paths.Value(statusPath).Get
+	delete(op.Extensions, "x-not-found-status")
+	want = "GET /api/support/cases/{caseId} — missing `404` (Not Found) response."
+	if got := findings(doc, statusPath); len(got) != 1 || got[0] != want {
+		t.Errorf("without the extension, got %v, want [%s]", got, want)
+	}
+
+	op.Extensions["x-not-found-status"] = "forbidden"
+	if got := findings(doc, statusPath); len(got) != 1 || got[0] != want {
+		t.Errorf("with a value that is not a status code, got %v, want [%s]", got, want)
+	}
+
+	// The status read declares a 200; naming it must not stand in for the 404.
+	op.Extensions["x-not-found-status"] = "200"
+	if got := findings(doc, statusPath); len(got) != 1 || got[0] != want {
+		t.Errorf("with a success code named, got %v, want [%s]", got, want)
+	}
+
+	doc = loadSpec(t, supportSpecPath)
+	op = doc.Paths.Value(statusPath).Get
+	op.Responses.Delete("403")
+	op.Responses.Set("404", op.Responses.Value("500"))
+	want = "GET /api/support/cases/{caseId} — x-not-found-status names `403`, which is not a declared response."
+	if got := findings(doc, statusPath); len(got) != 1 || got[0] != want {
+		t.Errorf("with a 404 declared and the named 403 removed, got %v, want [%s]", got, want)
+	}
+}
