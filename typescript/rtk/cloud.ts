@@ -12415,6 +12415,8 @@ export type GetBlowhornDesktopShellApiResponse = /** status 200 The desktop shel
         url?: string;
         /** The platform's durable identifier of the account, when known. */
         userId?: string;
+        /** When the account's sign-in ends, as the client last read it; a time in the past means signed out. */
+        expiresAt?: string;
       };
       /** ID of the user who registered the connection. */
       owner?: string;
@@ -15191,6 +15193,8 @@ export type ReportDesktopPlatformSessionsApiResponse = /** status 200 The stored
     identity?: "ok" | "drift" | "missing" | "unknown";
     /** The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection. */
     socialConnectionId?: string;
+    /** When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out. */
+    expiresAt?: string;
   }[];
 };
 export type ReportDesktopPlatformSessionsApiArg = {
@@ -15234,6 +15238,8 @@ export type ReportDesktopPlatformSessionsApiArg = {
       identity?: "ok" | "drift" | "missing" | "unknown";
       /** The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection. */
       socialConnectionId?: string;
+      /** When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out. */
+      expiresAt?: string;
     }[];
   };
 };
@@ -15299,6 +15305,8 @@ export type GetPlatformSessionsApiResponse = /** status 200 Where the matching a
       identity?: "ok" | "drift" | "missing" | "unknown";
       /** The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection. */
       socialConnectionId?: string;
+      /** When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out. */
+      expiresAt?: string;
     };
   }[];
   /** Total number of matches on all pages. */

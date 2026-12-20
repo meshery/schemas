@@ -812,17 +812,31 @@ export interface components {
          *     another destination), not an organization member id. A reader that
          *     has both prefers `userId` over the handle taken from `url`, so a
          *     renamed handle still names the same account. Other keys may be
-         *     present. The secret stays in the credential named by `credentialId`
-         *     and never appears here.
+         *     present. `expiresAt` is when the account's sign-in ends, as the
+         *     client last read it (with several browser sessions, the latest
+         *     expiry among the `signed_in` ones the client can see); it is absent
+         *     when unknown, and a time in the past means signed out. The secret
+         *     stays in the credential named by `credentialId` and never appears
+         *     here.
          */
         DestinationConnectionMetadata: {
             /** @description Absolute https URL of the destination account page, channel, repository or blog. */
             url?: string;
             /** @description The platform's durable identifier for the account this connection is for, when known. Always a string, even when the platform writes the identifier as a number. Absent until it is first observed; once recorded it is the account the connection is for. */
             userId?: string;
+            /**
+             * Format: date-time
+             * @description When the account's sign-in ends, as the client last read it. When browser sessions hold the account, it is the latest `expiresAt` among the `signed_in` sessions whose `socialConnectionId` is this connection that the writing client can see through getPlatformSessions (see PlatformSession), since the account stays signed in until the last of them ends. A session on a computer the client cannot see is not counted, so the value can be earlier than the account's real end, never later. Absent when unknown; a time in the past means the account is signed out everywhere the client can see.
+             */
+            expiresAt?: string;
         } & {
             [key: string]: unknown;
         };
+        /**
+         * Format: date-time
+         * @description When the sign-in a connection holds ends, as the client that recorded it last read it. For an OAuth sign-in it is the access token's expiry; for a browser session it is the earliest expiry among the login cookies in the Chrome profile that holds the session. A property of this type is absent when the expiry is unknown. A time in the past means the sign-in has ended and the account is signed out; a reader that needs the current state reads the sign-in again.
+         */
+        SignInExpiresAt: string;
         /** @description A connection definition is an uninitialized connection, authored per-model (in a model's `connections/` folder) and registered into the registry alongside components and relationships. It conforms to the connection schema; the dynamic, kind-specific shape is carried in `metadata`. The `model` association scopes the definition to its owning model. */
         ConnectionDefinition: unknown;
         /** @description Represents a page of connection definitions with meta information about the total count */
@@ -1607,6 +1621,11 @@ export interface components {
                  * @description The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection.
                  */
                 socialConnectionId?: string;
+                /**
+                 * Format: date-time
+                 * @description When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out.
+                 */
+                expiresAt?: string;
             }[];
             /**
              * Format: date-time
@@ -1714,6 +1733,11 @@ export interface components {
              * @description The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection.
              */
             socialConnectionId?: string;
+            /**
+             * Format: date-time
+             * @description When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out.
+             */
+            expiresAt?: string;
         };
         /** @description Browser sign-ins of one install, at most one per platform and handle, handles compared case-insensitively. */
         PlatformSessionList: {
@@ -1757,6 +1781,11 @@ export interface components {
              * @description The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection.
              */
             socialConnectionId?: string;
+            /**
+             * Format: date-time
+             * @description When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out.
+             */
+            expiresAt?: string;
         }[];
         /** @description The body a desktop install sends to report its browser sign-ins. It replaces the earlier report in full. */
         PlatformSessionsReport: {
@@ -1802,6 +1831,11 @@ export interface components {
                  * @description The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection.
                  */
                 socialConnectionId?: string;
+                /**
+                 * Format: date-time
+                 * @description When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out.
+                 */
+                expiresAt?: string;
             }[];
         };
         /** @description The report stored for one desktop install. */
@@ -1855,6 +1889,11 @@ export interface components {
                  * @description The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection.
                  */
                 socialConnectionId?: string;
+                /**
+                 * Format: date-time
+                 * @description When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out.
+                 */
+                expiresAt?: string;
             }[];
         };
         /** @description The computer a session was reported from. Nothing else of the desktop connection's metadata is shown here. */
@@ -1955,6 +1994,11 @@ export interface components {
                  * @description The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection.
                  */
                 socialConnectionId?: string;
+                /**
+                 * Format: date-time
+                 * @description When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out.
+                 */
+                expiresAt?: string;
             };
         };
         /** @description Page of the places matching accounts are signed in. */
@@ -2030,6 +2074,11 @@ export interface components {
                      * @description The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection.
                      */
                     socialConnectionId?: string;
+                    /**
+                     * Format: date-time
+                     * @description When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out.
+                     */
+                    expiresAt?: string;
                 };
             }[];
             /** @description Total number of matches on all pages. */
@@ -7164,6 +7213,11 @@ export interface operations {
                          * @description The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection.
                          */
                         socialConnectionId?: string;
+                        /**
+                         * Format: date-time
+                         * @description When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out.
+                         */
+                        expiresAt?: string;
                     }[];
                 };
             };
@@ -7225,6 +7279,11 @@ export interface operations {
                              * @description The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection.
                              */
                             socialConnectionId?: string;
+                            /**
+                             * Format: date-time
+                             * @description When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out.
+                             */
+                            expiresAt?: string;
                         }[];
                     };
                 };
@@ -7464,6 +7523,11 @@ export interface operations {
                                  * @description The id of the connection that is the account itself (kind is the platform), when the account is mapped to a connection.
                                  */
                                 socialConnectionId?: string;
+                                /**
+                                 * Format: date-time
+                                 * @description When this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest expiry among the login cookies in this session's Chrome profile. Absent when the install could not read it; a time in the past means this session is signed out.
+                                 */
+                                expiresAt?: string;
                             };
                         }[];
                         /** @description Total number of matches on all pages. */
