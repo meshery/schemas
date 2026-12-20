@@ -745,6 +745,7 @@ Before using the generated RTK clients, ensure you have:
 ## Checking authentication before an RTK request
 
 Both `@meshery/schemas/cloudApi` and `@meshery/schemas/mesheryApi` export a typed `endpointAuthRequirements` map.
+For dynamic lookups, type the endpoint name as `keyof typeof endpointAuthRequirements`.
 For anonymous visitors, [skip a query](#using-api-hooks) when `endpointAuthRequirements[endpointName]` is `true`.
 The value is `false` for `security: []`, an anonymous alternative (`{}`), or no declared or inherited security.
 Otherwise every alternative requires credentials. The map does not check permissions or enforce access.
