@@ -1524,9 +1524,9 @@ components:
         has both prefers `userId` over the handle taken from `url`, so a
         renamed handle still names the same account. Other keys may be
         present. `expiresAt` is when the account's sign-in ends, as the
-        client last read it (with several browser sessions, the latest of
-        their expiries); it is absent when unknown, and a time in the past
-        means signed out. The secret stays in the credential named by
+        client last read it (with several browser sessions, the latest
+        expiry among the `signed_in` ones the client can see); it is absent
+        when unknown, and a time in the past means signed out. The secret stays in the credential named by
         `credentialId` and never appears here.
       properties:
         url:
@@ -1548,11 +1548,14 @@ components:
           description: >-
             When the account's sign-in ends, as the client last read it.
             When browser sessions hold the account, it is the latest
-            `expiresAt` among the reported sessions whose `socialConnectionId`
-            is this connection (see PlatformSession), since the account stays
-            signed in until the last of them ends; with one session it is that
-            session's. Absent when unknown; a time in the past means the
-            account is signed out everywhere.
+            `expiresAt` among the `signed_in` sessions whose
+            `socialConnectionId` is this connection that the writing client
+            can see through getPlatformSessions (see PlatformSession), since
+            the account stays signed in until the last of them ends. A session
+            on a computer the client cannot see is not counted, so the value
+            can be earlier than the account's real end, never later. Absent
+            when unknown; a time in the past means the account is signed out
+            everywhere the client can see.
 
     # One meaning for every connection that records when its sign-in ends, so
     # each metadata shape that carries an `expiresAt` references this

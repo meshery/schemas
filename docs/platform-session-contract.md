@@ -57,14 +57,17 @@ value is.
 
 **On the account's connection.** The publishing-destination connection (a
 connection whose kind is a `Platform` value) keeps one value for the account,
-`DestinationConnectionMetadata.expiresAt`. When several sessions hold the
-account (several reported sessions whose `socialConnectionId` is that
-connection), it is the latest of their `expiresAt` values, since the account
-stays signed in until the last of them ends; with one session it is that
-session's. A client writes it with the rest of the connection's metadata
-(`updateConnection` writes metadata keys as sent) after it discovers or checks
-a session, reading the other sessions from `getPlatformSessions` first so it
-never replaces a later expiry with its own earlier one.
+`DestinationConnectionMetadata.expiresAt`. It is the latest `expiresAt` among
+the sessions whose `state` is `signed_in` and whose `socialConnectionId` is that
+connection, since the account stays signed in until the last of them ends. A
+`signed_out` or `unknown` session is not counted, even when its cookie still
+carries a later expiry. A client writes the value with the rest of the
+connection's metadata (`updateConnection` writes metadata keys as sent) after
+it discovers or checks a session, counting the sessions `getPlatformSessions`
+shows it. That read shows a caller only the computers it owns (all of them for
+the organization's owner or an organization admin), so a session on a computer
+the client cannot see is not counted. The stored value can then be earlier
+than the account's real end, never later: it warns early, not late.
 
 For both:
 

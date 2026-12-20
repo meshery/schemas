@@ -205,10 +205,10 @@ func TestPlatformSessionSamplesValidate(t *testing.T) {
 	}
 }
 
-// Each discovered session keeps its own sign-in expiry, the shared
+// Each discovered session records its own sign-in expiry, the shared
 // SignInExpiresAt, in the install's report and in the getPlatformSessions
-// answer: the captain asked that a discovered session's current expiry be
-// documented and persisted. docs/platform-session-contract.md carries the prose.
+// answer, so a reader can tell when each computer's sign-in ends.
+// docs/platform-session-contract.md carries the prose.
 func TestPlatformSessionExpiresAt(t *testing.T) {
 	raw := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), platformSessionSpec))
 	if ref := mustLookup(t, raw, "components", "schemas", "PlatformSession", "properties", "expiresAt", "$ref"); ref != "#/components/schemas/SignInExpiresAt" {
