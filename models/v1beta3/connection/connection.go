@@ -666,9 +666,16 @@ type DesktopPlatformSessions struct {
 // another destination), not an organization member id. A reader that
 // has both prefers `userId` over the handle taken from `url`, so a
 // renamed handle still names the same account. Other keys may be
-// present. The secret stays in the credential named by `credentialId`
-// and never appears here.
+// present. `expiresAt` is when the account's sign-in ends, as the
+// client last read it (with several browser sessions, the latest
+// expiry among the `signed_in` ones the client can see); it is absent
+// when unknown, and a time in the past means signed out. The secret
+// stays in the credential named by `credentialId` and never appears
+// here.
 type DestinationConnectionMetadata struct {
+	// ExpiresAt When the sign-in a connection holds ends, as the client that recorded it last read it. For an OAuth sign-in it is the access token's expiry; for a browser session it is the earliest expiry among the login cookies in the Chrome profile that holds the session. A property of this type is absent when the expiry is unknown. A time in the past means the sign-in has ended and the account is signed out; a reader that needs the current state reads the sign-in again.
+	ExpiresAt *SignInExpiresAt `json:"expiresAt,omitempty" yaml:"expiresAt,omitempty"`
+
 	// Url Absolute https URL of the destination account page, channel, repository or blog.
 	Url *string `json:"url,omitempty" yaml:"url,omitempty"`
 
@@ -826,6 +833,9 @@ type PlatformSession struct {
 	// ChromeProfile The Chrome profile on the computer that holds the sign-in. The Google account email is never part of it.
 	ChromeProfile *PlatformSessionChromeProfile `json:"chromeProfile,omitempty" yaml:"chromeProfile,omitempty"`
 
+	// ExpiresAt When the sign-in a connection holds ends, as the client that recorded it last read it. For an OAuth sign-in it is the access token's expiry; for a browser session it is the earliest expiry among the login cookies in the Chrome profile that holds the session. A property of this type is absent when the expiry is unknown. A time in the past means the sign-in has ended and the account is signed out; a reader that needs the current state reads the sign-in again.
+	ExpiresAt *SignInExpiresAt `json:"expiresAt,omitempty" yaml:"expiresAt,omitempty"`
+
 	// Handle The account handle on the platform, without a leading `@`. Never an email address. Absent when the check could not read it.
 	Handle *string `json:"handle,omitempty" yaml:"handle,omitempty"`
 
@@ -919,6 +929,9 @@ type PlatformSessionsReport struct {
 	Sessions PlatformSessionList `json:"sessions" yaml:"sessions"`
 }
 
+// SignInExpiresAt When the sign-in a connection holds ends, as the client that recorded it last read it. For an OAuth sign-in it is the access token's expiry; for a browser session it is the earliest expiry among the login cookies in the Chrome profile that holds the session. A property of this type is absent when the expiry is unknown. A time in the past means the sign-in has ended and the account is signed out; a reader that needs the current state reads the sign-in again.
+type SignInExpiresAt = time.Time
+
 // ConnectionDefinitionId defines model for connectionDefinitionId.
 type ConnectionDefinitionId = uuid.UUID
 
@@ -1010,6 +1023,14 @@ func (a *DestinationConnectionMetadata) UnmarshalJSON(b []byte) error {
 		return err
 	}
 
+	if raw, found := object["expiresAt"]; found {
+		err = json.Unmarshal(raw, &a.ExpiresAt)
+		if err != nil {
+			return fmt.Errorf("error reading 'expiresAt': %w", err)
+		}
+		delete(object, "expiresAt")
+	}
+
 	if raw, found := object["url"]; found {
 		err = json.Unmarshal(raw, &a.Url)
 		if err != nil {
@@ -1044,6 +1065,13 @@ func (a *DestinationConnectionMetadata) UnmarshalJSON(b []byte) error {
 func (a DestinationConnectionMetadata) MarshalJSON() ([]byte, error) {
 	var err error
 	object := make(map[string]json.RawMessage)
+
+	if a.ExpiresAt != nil {
+		object["expiresAt"], err = json.Marshal(a.ExpiresAt)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'expiresAt': %w", err)
+		}
+	}
 
 	if a.Url != nil {
 		object["url"], err = json.Marshal(a.Url)

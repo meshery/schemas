@@ -18,7 +18,7 @@ export interface paths {
         get: operations["getUserCredentials"];
         /**
          * Update credential
-         * @description Updates an existing credential for the authenticated user.
+         * @description Updates an existing credential for the authenticated user. When `expectedFingerprint` is supplied, the update applies only while the stored `fingerprint` still matches it, and is refused with a 409 otherwise, with nothing changed. Without it the update is unconditional. A client that spends a one-use secret, such as a GitHub refresh token, reads the credential, spends the token, then writes the replacement with the fingerprint it read: a second computer that spent the same token gets the 409 and reads again instead of overwriting the first computer's replacement. A retry of an update that succeeded also gets the 409, because the fingerprint changed, so it never applies twice.
          */
         put: operations["updateUserCredential"];
         /**
@@ -103,6 +103,8 @@ export interface components {
             type: string;
             /** @description Key-value pairs containing the sensitive credential data. */
             secret?: Record<string, never>;
+            /** @description Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+            fingerprint?: string;
             /**
              * Format: date-time
              * @description Timestamp when the credential was created.
@@ -142,6 +144,8 @@ export interface components {
             type: string;
             /** @description Key-value pairs containing the sensitive credential data. */
             secret?: Record<string, never>;
+            /** @description The `fingerprint` of the credential as last read. Honored on update only: when supplied, the update applies only while the stored fingerprint still matches, and is refused with a 409 otherwise. Omit it for an unconditional write. Ignored on create. */
+            expectedFingerprint?: string;
         };
         /** @description A paginated list of credentials. */
         CredentialPage: {
@@ -168,6 +172,8 @@ export interface components {
                 type: string;
                 /** @description Key-value pairs containing the sensitive credential data. */
                 secret?: Record<string, never>;
+                /** @description Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+                fingerprint?: string;
                 /**
                  * Format: date-time
                  * @description Timestamp when the credential was created.
@@ -313,6 +319,15 @@ export interface components {
                 };
             };
         };
+        /** @description The stored credential's fingerprint no longer matches `expectedFingerprint`: another write changed the credential after the caller read it. Nothing was changed. Read the credential again and decide whether to write. */
+        FingerprintConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "text/plain": string;
+            };
+        };
     };
     parameters: {
         /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
@@ -397,6 +412,8 @@ export interface operations {
                             type: string;
                             /** @description Key-value pairs containing the sensitive credential data. */
                             secret?: Record<string, never>;
+                            /** @description Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+                            fingerprint?: string;
                             /**
                              * Format: date-time
                              * @description Timestamp when the credential was created.
@@ -557,6 +574,8 @@ export interface operations {
                     type: string;
                     /** @description Key-value pairs containing the sensitive credential data. */
                     secret?: Record<string, never>;
+                    /** @description The `fingerprint` of the credential as last read. Honored on update only: when supplied, the update applies only while the stored fingerprint still matches, and is refused with a 409 otherwise. Omit it for an unconditional write. Ignored on create. */
+                    expectedFingerprint?: string;
                 };
             };
         };
@@ -589,6 +608,8 @@ export interface operations {
                         type: string;
                         /** @description Key-value pairs containing the sensitive credential data. */
                         secret?: Record<string, never>;
+                        /** @description Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+                        fingerprint?: string;
                         /**
                          * Format: date-time
                          * @description Timestamp when the credential was created.
@@ -671,6 +692,15 @@ export interface operations {
                     "text/plain": string;
                 };
             };
+            /** @description The stored credential's fingerprint no longer matches `expectedFingerprint`: another write changed the credential after the caller read it. Nothing was changed. Read the credential again and decide whether to write. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
             /** @description Internal server error */
             500: {
                 headers: {
@@ -713,6 +743,8 @@ export interface operations {
                     type: string;
                     /** @description Key-value pairs containing the sensitive credential data. */
                     secret?: Record<string, never>;
+                    /** @description The `fingerprint` of the credential as last read. Honored on update only: when supplied, the update applies only while the stored fingerprint still matches, and is refused with a 409 otherwise. Omit it for an unconditional write. Ignored on create. */
+                    expectedFingerprint?: string;
                 };
             };
         };
@@ -745,6 +777,8 @@ export interface operations {
                         type: string;
                         /** @description Key-value pairs containing the sensitive credential data. */
                         secret?: Record<string, never>;
+                        /** @description Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+                        fingerprint?: string;
                         /**
                          * Format: date-time
                          * @description Timestamp when the credential was created.
@@ -963,6 +997,8 @@ export interface operations {
                         type: string;
                         /** @description Key-value pairs containing the sensitive credential data. */
                         secret?: Record<string, never>;
+                        /** @description Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+                        fingerprint?: string;
                         /**
                          * Format: date-time
                          * @description Timestamp when the credential was created.
@@ -1097,6 +1133,8 @@ export interface operations {
                         type: string;
                         /** @description Key-value pairs containing the sensitive credential data. */
                         secret?: Record<string, never>;
+                        /** @description Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
+                        fingerprint?: string;
                         /**
                          * Format: date-time
                          * @description Timestamp when the credential was created.

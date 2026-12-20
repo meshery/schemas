@@ -7,6 +7,7 @@ import (
 	meshcore "github.com/meshery/schemas/models/core"
 	organizationv1beta2 "github.com/meshery/schemas/models/v1beta2/organization"
 	claimv1beta3 "github.com/meshery/schemas/models/v1beta3/claim"
+	connectionv1beta3 "github.com/meshery/schemas/models/v1beta3/connection"
 	content_itemv1beta3 "github.com/meshery/schemas/models/v1beta3/content_item"
 	profilev1beta3 "github.com/meshery/schemas/models/v1beta3/profile"
 	schedulev1beta3 "github.com/meshery/schemas/models/v1beta3/schedule"
@@ -33,7 +34,7 @@ const (
 	BlowhornDesktopViewRoutines BlowhornDesktopView = "routines"
 )
 
-// BlowhornDesktopAccount An account a profile acts through: a secret-free projection of the Connection the connection routes (getConnections, getProfileConnections) answer. Every field carries the value the Connection's field of the same name carries there, `status` included (for a desktop connection, its heartbeat liveness as those routes present it). It carries no secret: `credentialId` names the credential that holds the account's secret, which stays readable only through getCredentialById under its own rules, and `metadata` keeps only the two keys DestinationConnectionMetadata declares (`url` and `userId`); every other metadata key a connection can hold (install details, provider tokens) is left out. The connection's `description`, `credentialSchema`, `connectionSchema`, `styles`, `transitionMap`, `modelReference` and `environments` are not part of it.
+// BlowhornDesktopAccount An account a profile acts through: a secret-free projection of the Connection the connection routes (getConnections, getProfileConnections) answer. Every field carries the value the Connection's field of the same name carries there, `status` included (for a desktop connection, its heartbeat liveness as those routes present it). It carries no secret: `credentialId` names the credential that holds the account's secret, which stays readable only through getCredentialById under its own rules, and `metadata` keeps only the keys DestinationConnectionMetadata declares (`url`, `userId` and `expiresAt`); every other metadata key a connection can hold (install details, provider tokens) is left out. The connection's `description`, `credentialSchema`, `connectionSchema`, `styles`, `transitionMap`, `modelReference` and `environments` are not part of it.
 type BlowhornDesktopAccount struct {
 	// Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	ID meshcore.Uuid `json:"id" yaml:"id"`
@@ -78,6 +79,9 @@ type BlowhornDesktopAccountMetadata struct {
 
 	// UserId The platform's durable identifier of the account, when known.
 	UserId *string `json:"userId,omitempty" yaml:"userId,omitempty"`
+
+	// ExpiresAt When the sign-in a connection holds ends, as the client that recorded it last read it. For an OAuth sign-in it is the access token's expiry; for a browser session it is the earliest expiry among the login cookies in the Chrome profile that holds the session. A property of this type is absent when the expiry is unknown. A time in the past means the sign-in has ended and the account is signed out; a reader that needs the current state reads the sign-in again.
+	ExpiresAt *connectionv1beta3.SignInExpiresAt `json:"expiresAt,omitempty" yaml:"expiresAt,omitempty"`
 }
 
 // BlowhornDesktopActivityPage One cursor page of activity rows.

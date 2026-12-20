@@ -37,10 +37,54 @@ reconnect or an edit never wipes a report; only the report writes them.
 | `chromeProfile` | `directory` (for example `Profile 1`) and `displayName`, the Chrome profile that holds the sign-in |
 | `identity` | `ok`, `drift`, `missing` or `unknown`: whether the Chrome profile still shows the expected account |
 | `socialConnectionId` | the id of the connection that is the account itself, when mapped |
+| `expiresAt` | when this sign-in ends, as the install read it at `lastVerifiedAt`: the earliest login cookie expiry in the session's Chrome profile; absent when it could not be read |
 
 The desktop builds each entry from what it already reads locally: `profile
 status --check-platform`, `chrome profiles` and `profile accounts`. The schema
 is the contract; the desktop projects its own output onto it.
+
+## Sign-in expiry
+
+Each discovered sign-in records when it ends, in two places: on the session
+itself, and on the account's own connection.
+
+**On the session.** `PlatformSession.expiresAt` is when that sign-in ends, as
+the install read it at `lastVerifiedAt`: the earliest expiry among the login
+cookies in the session's Chrome profile. The install sends it in each report,
+and `getPlatformSessions` answers it with the session, so every computer's
+sign-in keeps its own expiry. Only that time is recorded; no cookie name or
+value is.
+
+**On the account's connection.** The publishing-destination connection (a
+connection whose kind is a `Platform` value) keeps one value for the account,
+`DestinationConnectionMetadata.expiresAt`. It is the latest `expiresAt` among
+the sessions whose `state` is `signed_in` and whose `socialConnectionId` is that
+connection, since the account stays signed in until the last of them ends. A
+`signed_out` or `unknown` session is not counted, even when its cookie still
+carries a later expiry. A client writes the value with the rest of the
+connection's metadata (`updateConnection` writes metadata keys as sent) after
+it discovers or checks a session, counting the sessions `getPlatformSessions`
+shows it. That read shows a caller only the computers it owns (all of them for
+the organization's owner or an organization admin), so a session on a computer
+the client cannot see is not counted. The stored value can then be earlier
+than the account's real end, never later: it warns early, not late.
+
+For both:
+
+- It is absent when the expiry is unknown.
+- A time in the past means signed out: that session, or, on the connection,
+  the account everywhere. The stored value is what a client saw at its last
+  check; a reader that needs the current state checks the sign-in again.
+
+The meaning is declared once, as the `SignInExpiresAt` component in
+`schemas/constructs/v1beta3/connection/api.yml`, and every `expiresAt` for a
+sign-in references it: `PlatformSession.expiresAt`,
+`DestinationConnectionMetadata.expiresAt` and the Blowhorn desktop account
+projection (`BlowhornDesktopAccountMetadata.expiresAt`) do, and an OAuth
+connection's metadata, whose sign-in ends when its access token does, can too.
+`validation/platform_session_contract_test.go` and
+`validation/blowhorn_upstream_gaps_contract_test.go` check the references and
+that a value that is not an RFC 3339 date-time is refused.
 
 ## Mappings
 
@@ -160,9 +204,14 @@ computer whose app has not reported yet.
   unknown `socialConnectionId` or an extra key, 403 for an MCP-only token),
   carry the two fields forward in a registration and in `updateConnection`,
   key both routes with `View Connections`, serve `getPlatformSessions` with the
-  visibility rule, and add the tool to the hosted catalog.
+  visibility rule, and add the tool to the hosted catalog. Store and answer
+  each session's `expiresAt` as sent.
 - **Desktop app**: send the report after each session check and after each
-  Chrome mapping change, and once on connect.
+  Chrome mapping change, and once on connect, with each session's
+  `expiresAt` when it can read it, and keep the account connection's
+  `expiresAt` by the rule in [Sign-in expiry](#sign-in-expiry). Send
+  `expiresAt` in a report only once Cloud runs a schemas release that has it:
+  the report is closed, so an older Cloud refuses the key.
 - **Hosted MCP gateway and docs**: nothing in the Worker (it forwards the
   tool unchanged); the tool list and counts in the public docs change when
   Cloud serves the tool.

@@ -13,6 +13,7 @@ import (
 // starts sending the MeshKit body.
 var cloudUnauthorizedExceptions = map[string]string{
 	// A refused X-Client-Key is answered {"message"}.
+	"createSupportCase":             "client key",
 	"submitAnonymousSupportRequest": "client key",
 	"submitFailureDiagnostic":       "client key",
 

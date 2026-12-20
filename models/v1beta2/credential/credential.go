@@ -37,6 +37,9 @@ type Credential struct {
 
 	// DeletedAt Timestamp when the credential was soft-deleted.
 	DeletedAt core.NullTime `db:"deleted_at" json:"deletedAt,omitempty" yaml:"deletedAt,omitempty"`
+
+	// Fingerprint Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it.
+	Fingerprint *string `db:"fingerprint" json:"fingerprint,omitempty" yaml:"fingerprint,omitempty"`
 }
 
 // CredentialPage A paginated list of credentials.
@@ -73,6 +76,9 @@ type CredentialPayload struct {
 
 	// Secret Key-value pairs containing the sensitive credential data.
 	Secret core.Map `json:"secret,omitempty" yaml:"secret,omitempty"`
+
+	// ExpectedFingerprint The `fingerprint` of the credential as last read. Honored on update only: when supplied, the update applies only while the stored fingerprint still matches, and is refused with a 409 otherwise. Omit it for an unconditional write. Ignored on create.
+	ExpectedFingerprint *string `json:"expectedFingerprint,omitempty" yaml:"expectedFingerprint,omitempty"`
 }
 
 // CredentialId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.

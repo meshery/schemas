@@ -33,6 +33,14 @@ const (
 	MediaAssetKindVideo MediaAssetKind = "video"
 )
 
+// Defines values for MediaAssetPickerSessionStatus.
+const (
+	MediaAssetPickerSessionStatusCanceled MediaAssetPickerSessionStatus = "canceled"
+	MediaAssetPickerSessionStatusExpired  MediaAssetPickerSessionStatus = "expired"
+	MediaAssetPickerSessionStatusPending  MediaAssetPickerSessionStatus = "pending"
+	MediaAssetPickerSessionStatusPicked   MediaAssetPickerSessionStatus = "picked"
+)
+
 // Defines values for MediaAssetRejectionReason.
 const (
 	MediaAssetRejectionReasonChecksum MediaAssetRejectionReason = "checksum"
@@ -56,14 +64,17 @@ const (
 )
 
 // MediaAsset Server-returned media asset: one image or video file an organization
-// uploaded so that a content item can post it without a link. A content
+// uploaded, or picked from their Google Drive, so that a content item can
+// post it without a link. A content
 // item refers to an asset by its `id`, never by a URL; a short-lived
 // download URL is minted only when the file is about to be used
 // (`getMediaAssetDownload`) and is never stored.
 // An asset is created `pending` with a short-lived upload URL, becomes
 // `ready` once `completeMediaAsset` has checked the stored bytes against
 // the declared size, type and SHA-256, or `rejected` when they do not
-// match. A `pending` asset that is never completed, and a `ready` asset
+// match. An asset made by `importMediaAsset` from a picked Google Drive
+// file has no upload: it is created `ready`, with its type, size and
+// SHA-256 read from the file. A `pending` asset that is never completed, and a `ready` asset
 // whose retention ended, read as `expired` from `expiresAt` on: expiry is
 // evaluated when the asset is read, so an asset never reads `pending` or
 // `ready` past its `expiresAt`.
@@ -86,7 +97,7 @@ type MediaAsset struct {
 	// ConnectionId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	ConnectionID *core.Uuid `db:"connection_id" json:"connectionId,omitempty" yaml:"connectionId,omitempty"`
 
-	// ExternalId Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
+	// ExternalId Identifier of the file in the person's own storage: the Google Drive file ID when `backend` is `gdrive`. Server-written once the upload is completed, or at import (`importMediaAsset`), where it names the server's copy of the picked file in the person's My Drive; omitted for `r2`, whose storage location is never on the wire, and while a `gdrive` asset is `pending`.
 	ExternalId *string `db:"external_id" json:"externalId,omitempty" yaml:"externalId,omitempty"`
 
 	// Kind Whether the asset is an image or a video. Derived by the server from `contentType`.
@@ -95,16 +106,16 @@ type MediaAsset struct {
 	// ContentType Media type of the file, from a closed allowlist. The server sniffs the stored bytes on completion and rejects an upload whose real type differs. A provider may accept fewer types than this list (`MediaAssetQuota.contentTypes`).
 	ContentType MediaAssetContentType `db:"content_type" json:"contentType" yaml:"contentType"`
 
-	// Bytes Size of the file in bytes, as declared at create. `completeMediaAsset` refuses an upload whose stored size differs.
+	// Bytes Size of the file in bytes, as declared at create or, for an import, read from the Drive file. `completeMediaAsset` refuses an upload whose stored size differs.
 	Bytes int64 `db:"bytes" json:"bytes" yaml:"bytes"`
 
-	// Sha256 Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
+	// Sha256 Lowercase hex SHA-256 of the file's bytes as uploaded (after any metadata stripping), as declared at create or, for an import, computed over the bytes the server copied. `completeMediaAsset` refuses an upload whose stored bytes hash differently, and a reader compares the bytes it downloads against it before posting them.
 	Sha256 string `db:"sha256" json:"sha256" yaml:"sha256"`
 
 	// Name Display name of the file, typically its original file name. Shown to people only; the type is never inferred from it.
 	Name *string `db:"name" json:"name,omitempty" yaml:"name,omitempty"`
 
-	// LocationStripped Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
+	// LocationStripped Whether the uploading client removed location metadata (EXIF and XMP GPS, plus maker notes and device serial numbers) from the file before uploading it. Declared by the client and recorded as sent; the server does not inspect the bytes for metadata. Always `false` on an imported asset, whose file is copied as it is. `false` records that the bytes may still carry where they were captured, for example a video whose location the client could not remove.
 	LocationStripped bool `db:"location_stripped" json:"locationStripped" yaml:"locationStripped"`
 
 	// Status Lifecycle of the asset. `pending` from create until it is completed; `ready` once the stored bytes matched the declaration; `rejected` when they did not (see `rejectionReason`); `expired` once `expiresAt` passed, whether the upload was never completed or the retention of a `ready` asset ended. Evaluated when the asset is read.
@@ -113,10 +124,10 @@ type MediaAsset struct {
 	// RejectionReason Why `completeMediaAsset` rejected the upload: `missing` when an upload that had been stored is gone at completion (an upload not stored yet is not rejected: the completion answers 409 and the asset stays `pending`), `size` when their size differs from `bytes`, `type` when the sniffed type differs from `contentType`, `checksum` when their SHA-256 differs from `sha256`. Set only on a `rejected` asset.
 	RejectionReason *MediaAssetRejectionReason `db:"rejection_reason" json:"rejectionReason,omitempty" yaml:"rejectionReason,omitempty"`
 
-	// RetainUntil Time the client asked the asset to stay downloadable until, from the create payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
+	// RetainUntil Time the client asked the asset to stay downloadable until, from the create or import payload or the last `updateMediaAsset`. Null when the client never asked, in which case the organization's default retention applies once the asset is completed.
 	RetainUntil *core.NullTime `db:"retain_until" json:"retainUntil" yaml:"retainUntil"`
 
-	// CompletedAt Time `completeMediaAsset` accepted the upload. Null until the asset is `ready`, and on a `rejected` asset.
+	// CompletedAt Time `completeMediaAsset` accepted the upload, or `importMediaAsset` made the asset. Null until the asset is `ready`, and on a `rejected` asset.
 	CompletedAt *core.NullTime `db:"completed_at" json:"completedAt" yaml:"completedAt"`
 	ExpiresAt   core.Time      `db:"expires_at" json:"expiresAt" yaml:"expiresAt"`
 	CreatedAt   core.Time      `db:"created_at" json:"createdAt" yaml:"createdAt"`
@@ -134,6 +145,27 @@ type MediaAssetBackend string
 
 // MediaAssetContentType Media type of the file, from a closed allowlist. The server sniffs the stored bytes on completion and rejects an upload whose real type differs. A provider may accept fewer types than this list (`MediaAssetQuota.contentTypes`).
 type MediaAssetContentType string
+
+// MediaAssetDriveFileId Identifier of a file in Google Drive, as Google Picker returns it.
+type MediaAssetDriveFileId = string
+
+// MediaAssetImportPayload Payload for making a `ready` asset from a Google Drive file the
+// person picked. Contains only client-settable fields: the type,
+// size, hash and name are read from the file by the server, and the
+// connection is the Picker session's.
+type MediaAssetImportPayload struct {
+	// ContentItemId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	ContentItemID *core.Uuid `json:"contentItemId,omitempty" yaml:"contentItemId,omitempty"`
+
+	// DriveFileId Identifier of a file in Google Drive, as Google Picker returns it.
+	DriveFileID MediaAssetDriveFileId `json:"driveFileId" yaml:"driveFileId"`
+
+	// PickerSessionId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	PickerSessionID core.Uuid `json:"pickerSessionId" yaml:"pickerSessionId"`
+
+	// RetainUntil Time the asset must stay usable until, for example a little after the post that uses it is scheduled. Omitted, the organization's default retention applies from the import.
+	RetainUntil *time.Time `json:"retainUntil,omitempty" yaml:"retainUntil,omitempty"`
+}
 
 // MediaAssetKind Whether the asset is an image or a video. Derived by the server from `contentType`.
 type MediaAssetKind string
@@ -168,6 +200,9 @@ type MediaAssetPayload struct {
 	// ConnectionId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	ConnectionID *core.Uuid `json:"connectionId,omitempty" yaml:"connectionId,omitempty"`
 
+	// ContentItemId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	ContentItemID *core.Uuid `json:"contentItemId,omitempty" yaml:"contentItemId,omitempty"`
+
 	// ContentType Media type of the file, from a closed allowlist. The server sniffs the stored bytes on completion and rejects an upload whose real type differs. A provider may accept fewer types than this list (`MediaAssetQuota.contentTypes`).
 	ContentType MediaAssetContentType `json:"contentType" yaml:"contentType"`
 
@@ -183,6 +218,52 @@ type MediaAssetPayload struct {
 	// Sha256 Lowercase hex SHA-256 of the exact bytes that will be uploaded.
 	Sha256 string `json:"sha256" yaml:"sha256"`
 }
+
+// MediaAssetPickedFile One file the person picked in a Picker session, as Google Picker described it.
+type MediaAssetPickedFile struct {
+	// ContentType Media type Google Drive reports. The import checks it against `MediaAssetQuota.contentTypes`; it can be one the provider refuses.
+	ContentType string `json:"contentType" yaml:"contentType"`
+
+	// DriveFileId Identifier of a file in Google Drive, as Google Picker returns it.
+	DriveFileID MediaAssetDriveFileId `json:"driveFileId" yaml:"driveFileId"`
+
+	// Name File name in Drive, shortened to 255 characters (keeping its extension) when Drive's is longer.
+	Name string `json:"name" yaml:"name"`
+}
+
+// MediaAssetPickerSession One pick of Google Drive files by a person. The session belongs to the caller who started it. It carries no Google token: `pickerUrl` is the provider's own page, and the Google Drive connection stays on the server.
+type MediaAssetPickerSession struct {
+	// ConnectionId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	ConnectionID *core.Uuid `json:"connectionId,omitempty" yaml:"connectionId,omitempty"`
+	ExpiresAt    core.Time  `json:"expiresAt" yaml:"expiresAt"`
+
+	// Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	ID core.Uuid `json:"id" yaml:"id"`
+
+	// IncludeSharedDrives Whether the Picker offers shared drives as well as My Drive.
+	IncludeSharedDrives bool `json:"includeSharedDrives" yaml:"includeSharedDrives"`
+
+	// PickedFiles The files the person picked. Empty until `status` is `picked`.
+	PickedFiles []MediaAssetPickedFile `json:"pickedFiles" yaml:"pickedFiles"`
+
+	// PickerUrl Absolute HTTPS URL of the provider's Picker page for this session. The desktop app opens it in the system browser. It works for the signed-in person only until `expiresAt`; never log it or put it in a content item.
+	PickerUrl string `json:"pickerUrl" yaml:"pickerUrl"`
+
+	// Status Lifecycle of a Picker session. `pending` until the person confirms or cancels the pick; `picked` once they confirmed and `pickedFiles` holds their files; `canceled` when they closed the Picker; `expired` once `expiresAt` passed. Evaluated when the session is read.
+	Status MediaAssetPickerSessionStatus `json:"status" yaml:"status"`
+}
+
+// MediaAssetPickerSessionPayload Payload for starting a Picker session. Contains only client-settable fields.
+type MediaAssetPickerSessionPayload struct {
+	// ConnectionId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+	ConnectionID *core.Uuid `json:"connectionId,omitempty" yaml:"connectionId,omitempty"`
+
+	// IncludeSharedDrives Whether the person may also pick files from shared drives. `false` limits the Picker to My Drive.
+	IncludeSharedDrives *bool `json:"includeSharedDrives,omitempty" yaml:"includeSharedDrives,omitempty"`
+}
+
+// MediaAssetPickerSessionStatus Lifecycle of a Picker session. `pending` until the person confirms or cancels the pick; `picked` once they confirmed and `pickedFiles` holds their files; `canceled` when they closed the Picker; `expired` once `expiresAt` passed. Evaluated when the session is read.
+type MediaAssetPickerSessionStatus string
 
 // MediaAssetQuota The media asset limits of the session organization and its current storage use.
 type MediaAssetQuota struct {
@@ -255,14 +336,17 @@ type MediaAssetUpdatePayload struct {
 // MediaAssetUpload Answer to `createMediaAsset`: the new `pending` asset and the grant to upload its bytes.
 type MediaAssetUpload struct {
 	// MediaAsset Server-returned media asset: one image or video file an organization
-	// uploaded so that a content item can post it without a link. A content
+	// uploaded, or picked from their Google Drive, so that a content item can
+	// post it without a link. A content
 	// item refers to an asset by its `id`, never by a URL; a short-lived
 	// download URL is minted only when the file is about to be used
 	// (`getMediaAssetDownload`) and is never stored.
 	// An asset is created `pending` with a short-lived upload URL, becomes
 	// `ready` once `completeMediaAsset` has checked the stored bytes against
 	// the declared size, type and SHA-256, or `rejected` when they do not
-	// match. A `pending` asset that is never completed, and a `ready` asset
+	// match. An asset made by `importMediaAsset` from a picked Google Drive
+	// file has no upload: it is created `ready`, with its type, size and
+	// SHA-256 read from the file. A `pending` asset that is never completed, and a `ready` asset
 	// whose retention ended, read as `expired` from `expiresAt` on: expiry is
 	// evaluated when the asset is read, so an asset never reads `pending` or
 	// `ready` past its `expiresAt`.
@@ -289,6 +373,9 @@ type Page = int
 
 // PageSize defines model for pageSize.
 type PageSize = int
+
+// PickerSessionId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
+type PickerSessionId = core.Uuid
 
 // Search defines model for search.
 type Search = string

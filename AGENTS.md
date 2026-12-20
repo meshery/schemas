@@ -223,7 +223,7 @@ Long-form reference material lives in `docs/` to keep this file concise. Consult
 - **[`docs/claim-contract.md`](docs/claim-contract.md)** - the claim construct: connection holders, expiry at read time, kept history, release outcomes, and its permission keys.
 - **[`docs/oauth-consent-request-contract.md`](docs/oauth-consent-request-contract.md)** - the pending OAuth consent request: reading it by challenge, allow and deny, ownership, single-use challenges, and the verified mark that marks trust and never blocks.
 - **[`docs/media-asset-contract.md`](docs/media-asset-contract.md)** - the media asset construct: create-upload-complete flow, per-use download URLs, `r2`/`gdrive` backends with no credential on the wire, limits, expiry and `locationStripped`.
-- **[`docs/account-signup-contract.md`](docs/account-signup-contract.md)** - the unauthenticated programmatic account sign-up construct: proof-of-work challenge, PKCE-bound verification code, the 18 stable `AccountSignupError` codes, replay rules and why it has no `x-mcp`.
+- **[`docs/account-signup-contract.md`](docs/account-signup-contract.md)** - the unauthenticated programmatic account signup construct: proof-of-work challenge, PKCE-bound verification code, the 18 stable `AccountSignupError` codes, replay rules and why it has no `x-mcp`.
 - **[`docs/platform-session-contract.md`](docs/platform-session-contract.md)** - the platform session construct: a desktop install reports browser sign-ins and `getPlatformSessions` answers where an account is signed in.
 - **[`docs/chrome-profile-mapping-contract.md`](docs/chrome-profile-mapping-contract.md)** - the Chrome profile mappings a user registered and enabled: the report, the read, the report states and how sessions link to a mapping.
 - **[`docs/mcp-operation-contract.md`](docs/mcp-operation-contract.md)** - the `x-mcp` operation extension for the hosted MCP server, the OAuth scopes (each one a keychain), the Rule 48 lint, `X-Current-Orgid` and `Idempotency-Key`.
@@ -241,6 +241,7 @@ Long-form reference material lives in `docs/` to keep this file concise. Consult
 - **[`docs/relationship-definition-taxonomy.md`](docs/relationship-definition-taxonomy.md)** - canonical kind/type/subType combinations and mutator vs mutated patch paths for relationship definitions.
 - **[`docs/tenant-email-contract.md`](docs/tenant-email-contract.md)** - tenant transactional email: the `tenant_email_template` and `tenant_email_message` constructs, the org-bound keychain-scoped worker token, the Mustache subset with standalone-tag rule, the HTML checks, URL variables, limits, idempotency, send statuses and the stored `serverReply`.
 - **[`docs/schedule-visibility-and-public-feed-contract.md`](docs/schedule-visibility-and-public-feed-contract.md)** - the schedule visibility enum and the unauthenticated public activity feed wire contract.
+- **[`docs/credential-contract.md`](docs/credential-contract.md)** - the conditional credential write: `Credential.fingerprint`, `expectedFingerprint` on `updateUserCredential`, the 409 and the refresh-token flow.
 - **[`docs/blowhorn-desktop-contract.md`](docs/blowhorn-desktop-contract.md)** - the Blowhorn desktop shell, activity and revision reads: the embedded constructs, the secret-free account and member shapes, the key per part and `withheld`, cursor paging and the revision token.
 
 ## Questions?
