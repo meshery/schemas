@@ -26,8 +26,7 @@
  *   - typescript/rtk/meshery-rtk-config.ts - Configuration for meshery API
  *
  * OUTPUT:
- *   - typescript/rtk/cloudApi.ts - RTK Query client for cloud API
- *   - typescript/rtk/mesheryApi.ts - RTK Query client for meshery API
+ *   See outputFile in each RTK configuration above.
  */
 
 const fs = require("fs");

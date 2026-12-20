@@ -53,24 +53,13 @@ The exception is a `2xx` that the server answers [with no body](http-api-design.
 
 ## RTK endpoint authentication
 
-Import `endpointAuthRequirements` from `@meshery/schemas/cloudApi` or
-`@meshery/schemas/mesheryApi` alongside the client. For anonymous visitors,
-skip a query when `endpointAuthRequirements[endpointName]` is `true`.
-The [README example](../README.md#checking-authentication-before-an-rtk-request)
-shows how to pass this check to an RTK Query hook.
+See [how to skip protected queries for anonymous visitors](../README.md#checking-authentication-before-an-rtk-request).
+`build/generate-rtk.js` uses RTK codegen's naming helper to key each client's `endpointAuthRequirements` map.
+Operation `security` takes precedence, even an explicit `[]`. Merging can drop defaults, so the generator checks the
+owning construct's bundle by path, method and `x-supersedes` before falling back to the filtered document's default.
 
-`build/generate-rtk.js` emits `endpointAuthRequirements` for each filtered
-client using the same endpoint naming helper as RTK codegen. Operation
-security wins, including an explicit empty list. Since merging can discard
-a construct's document-level default, the generator consults the bundled
-construct for the same route, method and `x-supersedes` owner before falling
-back to the filtered document default. This does not change published specs.
-
-For example, both `getAcademyCurricula` and `getMyAcademyCurricula` inherit
-the Academy contract's JWT requirement. To allow anonymous access to just
-one operation, declare `security: []` on that operation.
-
-Run `make test-rtk` to exercise the generated export and ownership handling.
+Both `getAcademyCurricula` and `getMyAcademyCurricula` inherit the Academy contract's JWT requirement.
+Run `make test-rtk` to check the generated export and route ownership.
 
 ## Environment connection response types
 

@@ -252,8 +252,7 @@ make generate-rtk  # Auto-runs bundle-openapi first
 - `typescript/rtk/meshery-rtk-config.ts`
 
 **Output:**
-- `typescript/rtk/cloudApi.ts`
-- `typescript/rtk/mesheryApi.ts`
+- Each `outputFile` includes hooks and the [authentication map](../docs/schema-tooling.md#rtk-endpoint-authentication).
 
 **Prerequisites:**
 - Requires `_openapi_build/` directory (run `bundle-openapi.js` first)

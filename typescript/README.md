@@ -144,32 +144,7 @@ import PatternSchema from "@meshery/schemas/dist/constructs/v1beta1/pattern/Patt
 
 ### Using with RTK Query
 
-The library also exports RTK Query clients for API integration:
-
-```typescript
-import {
-  useGetPlansQuery,
-  useCreateDesignMutation,
-} from "@meshery/schemas/dist/cloudApi";
-
-import {
-  useGetMeshModelsQuery,
-} from "@meshery/schemas/dist/mesheryApi";
-
-function MyComponent() {
-  const { data: plans, isLoading } = useGetPlansQuery();
-  
-  if (isLoading) return <div>Loading...</div>;
-  
-  return (
-    <ul>
-      {plans?.map(plan => (
-        <li key={plan.id}>{plan.name}</li>
-      ))}
-    </ul>
-  );
-}
-```
+See the [Cloud and Meshery hook examples](../README.md#using-api-hooks) for imports and authentication checks.
 
 ## Build Process
 

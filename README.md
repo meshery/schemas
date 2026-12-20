@@ -744,22 +744,10 @@ Before using the generated RTK clients, ensure you have:
 
 ## Checking authentication before an RTK request
 
-Both `@meshery/schemas/cloudApi` and `@meshery/schemas/mesheryApi` export
-`endpointAuthRequirements`, keyed by the endpoint names on that client.
-For example, a public page can skip a protected query for an anonymous visitor:
-
-```ts
-import { cloudApi, endpointAuthRequirements } from "@meshery/schemas/cloudApi";
-
-const result = cloudApi.useGetMyAcademyCurriculaQuery({}, {
-  skip: !signedIn && endpointAuthRequirements.getMyAcademyCurricula,
-});
-```
-
-`true` means every OpenAPI security alternative requires credentials.
-An explicit `security: []`, an anonymous alternative (`{}`), or no declared
-security yields `false`. The map describes the contract. It does not check
-the visitor's permissions or enforce access on the server.
+Both `@meshery/schemas/cloudApi` and `@meshery/schemas/mesheryApi` export a typed `endpointAuthRequirements` map.
+For anonymous visitors, [skip a query](#using-api-hooks) when `endpointAuthRequirements[endpointName]` is `true`.
+The value is `false` for `security: []`, an anonymous alternative (`{}`), or no declared or inherited security.
+Otherwise every alternative requires credentials. The map does not check permissions or enforce access.
 
 ## Store Configuration
 
@@ -885,7 +873,7 @@ function MesheryComponent({ signedIn }) {
    - Ensure proper authentication headers are included
 
 2. **Cyclical Imports**:
-   - Always import from specific API files (`cloudApi.ts`, `mesheryApi.ts`)
+   - Import from the [client entry points](#import-api-slices-correctly)
    - Avoid importing from generic `api.ts` files
 
 3. **Multiple RTK Instances**:
