@@ -49,7 +49,8 @@ The routes, operation IDs and connection fields come from
 [issue #1131](https://github.com/meshery/schemas/issues/1131). The handlers are
 not public, so these still need to be checked against the server:
 
-- whether `{providerId}` is the connection ID or the provider name
+- whether `{providerId}` is the connection ID or the provider name (the schema
+  types it as a plain string, not a UUID, until this is known)
 - whether update needs `clientSecret` again, and whether leaving out `scopes`
   or `issuer` on update clears them
 - whether the environment routes answer the full `Environment` shape
