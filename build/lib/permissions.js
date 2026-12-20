@@ -42,6 +42,7 @@ function parsePermissions(csvContent, options = {}) {
   const rows = parseCSV(csvContent, { skipRows });
   const permissions = [];
   const seenNames = new Set();
+  const nameToRows = new Map(); // constant name -> [{ rowNum, uuid }]
 
   for (let i = 0; i < rows.length; i++) {
     const fields = rows[i];
@@ -64,6 +65,8 @@ function parsePermissions(csvContent, options = {}) {
     }
 
     const constantName = generateConstantName(category, func);
+    if (!nameToRows.has(constantName)) nameToRows.set(constantName, []);
+    nameToRows.get(constantName).push({ rowNum, uuid: keyId.toLowerCase() });
 
     // Handle duplicate names
     if (seenNames.has(constantName)) {
@@ -83,6 +86,62 @@ function parsePermissions(csvContent, options = {}) {
       function: func,
       description: feature,
     });
+  }
+
+  // Duplicate-constant-name guard (shrink-only). The constant name comes from
+  // category + function only, so two rows can produce the same name. Only the
+  // first row is exported; when the rows carry different key UUIDs the others
+  // are silently dropped and the constant may point at the wrong key. Fail
+  // generation when a name maps to more than one UUID, unless the name is in
+  // the frozen allowlist below. Identical repeats (same UUID) are still
+  // skipped. The allowlist is SHRINK-ONLY: remove an entry once the source
+  // sheet gives the rows distinct names or drops the wrong row; never add a
+  // new one (fix new collisions in the sheet). Tracked in meshery/schemas#1546.
+  const KNOWN_DUPLICATE_NAMES = new Set([
+    "CatalogManagementDeployDesign",
+    "GitopsSnapshots",
+    "IdentityAccessManagementCreateTeam",
+    "IdentityAccessManagementDeleteTeam",
+    "IdentityAccessManagementInviteUserToTeam",
+    "IdentityAccessManagementRemoveUserFromTeam",
+    "IncidentManagementPolicyBased",
+    "KanvasModels",
+    "KanvasViewInteractiveTerminal",
+    "MesherySystemMesheryServer",
+    "OfferManagementHelmBased",
+    "PerformanceManagementAnalysis",
+    "PerformanceManagementComparativeTesting",
+    "PerformanceManagementPerformanceProfiles",
+  ]);
+  const unexpectedNameDupes = [];
+  const staleNameAllowlist = [];
+  for (const [name, nameRows] of nameToRows) {
+    const collides = new Set(nameRows.map((r) => r.uuid)).size > 1;
+    if (collides && !KNOWN_DUPLICATE_NAMES.has(name)) {
+      unexpectedNameDupes.push(
+        `  ${name} -> ${nameRows.map((r) => `row ${r.rowNum}: ${r.uuid}`).join(", ")}`,
+      );
+    }
+    // Only names present in the input are checked, so small test CSVs pass.
+    if (!collides && KNOWN_DUPLICATE_NAMES.has(name)) {
+      staleNameAllowlist.push(name);
+    }
+  }
+  if (unexpectedNameDupes.length > 0) {
+    throw new Error(
+      "Duplicate permission constant name(s): rows with different key UUIDs " +
+        "produce the same constant name, so all but the first would be " +
+        "silently dropped. Give the rows distinct functions or remove the " +
+        "wrong row in the source sheet (meshery/schemas#1546):\n" +
+        unexpectedNameDupes.join("\n"),
+    );
+  }
+  if (staleNameAllowlist.length > 0) {
+    throw new Error(
+      "KNOWN_DUPLICATE_NAMES is shrink-only: these entries no longer collide " +
+        "and must be removed from the allowlist:\n  " +
+        staleNameAllowlist.join("\n  "),
+    );
   }
 
   // Duplicate-UUID guard (shrink-only). A key UUID is a permission's

@@ -168,7 +168,7 @@ generate-permissions: generate-permissions-go generate-permissions-ts
 
 ## Run OAuth scope map regression tests (scope -> keychain -> permission keys)
 test-oauth-scopes:
-	node --test tests/oauth-scopes.test.js
+	node --test tests/oauth-scopes.test.js tests/permissions-duplicate-names.test.js
 
 ## Run verified-client list regression tests (entry rules, generated Go/TS equal the JSON)
 test-oauth-verified-clients:
