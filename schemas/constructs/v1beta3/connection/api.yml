@@ -1526,8 +1526,9 @@ components:
         present. `expiresAt` is when the account's sign-in ends, as the
         client last read it (with several browser sessions, the latest
         expiry among the `signed_in` ones the client can see); it is absent
-        when unknown, and a time in the past means signed out. The secret stays in the credential named by
-        `credentialId` and never appears here.
+        when unknown, and a time in the past means signed out. The secret
+        stays in the credential named by `credentialId` and never appears
+        here.
       properties:
         url:
           type: string
