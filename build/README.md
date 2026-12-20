@@ -86,6 +86,10 @@ The Makefile runs these prerequisites as separate targets, then calls
 npm run build  # Refresh the RTK clients and package the checked-in construct types
 ```
 
+The publish workflow restores the two tracked RTK sources after building
+the distribution. Only the package manifests belong in the version commit.
+The artifact-generation workflow updates the tracked clients.
+
 On Windows, set `npm_config_script_shell` to the path of Git Bash’s `bash.exe` in the current shell
 before running either build. The `build:dist` script uses a POSIX-style `NODE_OPTIONS` assignment.
 
