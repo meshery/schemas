@@ -96,3 +96,22 @@ func TestIdentityProviderConnectionSchemas(t *testing.T) {
 		})
 	}
 }
+
+func TestIdentityProviderIDParameterAcceptsProviderName(t *testing.T) {
+	spec := mustLoadAPISpec(t, identityProviderAPI)
+	param := spec.Components.Parameters["providerId"]
+	if param == nil || param.Value == nil {
+		t.Fatal("parameter providerId is not declared")
+	}
+	schema := param.Value.Schema.Value
+	for _, v := range []string{"github", "google", "oidc", "00000000-0000-0000-0000-000000000000"} {
+		if err := schema.VisitJSON(v); err != nil {
+			t.Errorf("%q should be accepted: %v", v, err)
+		}
+	}
+	for _, v := range []string{""} {
+		if err := schema.VisitJSON(v); err == nil {
+			t.Errorf("%q should be rejected", v)
+		}
+	}
+}
