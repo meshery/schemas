@@ -229,6 +229,89 @@ func TestNullTime(t *testing.T) {
 				}
 			})
 		}
+
+		t.Run("Nil node does not panic and clears receiver", func(t *testing.T) {
+			nt := NewTime(time.Date(2023, 1, 1, 10, 0, 0, 0, time.UTC))
+			err := nt.UnmarshalYAML(nil)
+			assert.NoError(t, err)
+			assert.False(t, nt.Valid)
+			assert.True(t, nt.Time.IsZero())
+		})
+
+		t.Run("Null and empty YAML clear stale Time on reused receiver", func(t *testing.T) {
+			t.Run("!!null scalar node", func(t *testing.T) {
+				nt := NewTime(time.Date(2023, 1, 1, 10, 0, 0, 0, time.UTC))
+				err := nt.UnmarshalYAML(&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!null", Value: "null"})
+				assert.NoError(t, err)
+				assert.False(t, nt.Valid)
+				assert.True(t, nt.Time.IsZero())
+			})
+
+			t.Run("empty string", func(t *testing.T) {
+				nt := NewTime(time.Date(2023, 1, 1, 10, 0, 0, 0, time.UTC))
+				err := yaml.Unmarshal([]byte(`""`), &nt)
+				assert.NoError(t, err)
+				assert.False(t, nt.Valid)
+				assert.True(t, nt.Time.IsZero())
+			})
+
+			t.Run("pointer field cleared on YAML null and tilde", func(t *testing.T) {
+				type doc struct {
+					DeletedAt *NullTime `yaml:"deletedAt"`
+				}
+				for _, input := range []string{"deletedAt: null\n", "deletedAt: ~\n"} {
+					nt := NewTime(time.Date(2023, 1, 1, 10, 0, 0, 0, time.UTC))
+					d := doc{DeletedAt: &nt}
+					err := yaml.Unmarshal([]byte(input), &d)
+					assert.NoError(t, err)
+					assert.Nil(t, d.DeletedAt)
+				}
+			})
+
+			t.Run("invalid and non-scalar YAML clear stale Time on reused receiver", func(t *testing.T) {
+				for _, tc := range []struct {
+					name  string
+					input string
+				}{
+					{name: "invalid time string", input: "not-a-time"},
+					{name: "non-scalar mapping", input: "{a: 1}"},
+				} {
+					t.Run(tc.name, func(t *testing.T) {
+						nt := NewTime(time.Date(2023, 1, 1, 10, 0, 0, 0, time.UTC))
+						err := yaml.Unmarshal([]byte(tc.input), &nt)
+						assert.Error(t, err)
+						assert.False(t, nt.Valid)
+						assert.True(t, nt.Time.IsZero())
+					})
+				}
+			})
+		})
+	})
+
+	t.Run("Null and empty JSON clear stale Time on reused receiver", func(t *testing.T) {
+		t.Run("json.Unmarshal null", func(t *testing.T) {
+			nt := NewTime(time.Date(2023, 1, 1, 10, 0, 0, 0, time.UTC))
+			err := json.Unmarshal([]byte("null"), &nt)
+			assert.NoError(t, err)
+			assert.False(t, nt.Valid)
+			assert.True(t, nt.Time.IsZero())
+		})
+
+		t.Run("empty bytes", func(t *testing.T) {
+			nt := NewTime(time.Date(2023, 1, 1, 10, 0, 0, 0, time.UTC))
+			err := nt.UnmarshalJSON([]byte{})
+			assert.NoError(t, err)
+			assert.False(t, nt.Valid)
+			assert.True(t, nt.Time.IsZero())
+		})
+
+		t.Run("invalid JSON clears stale Time on reused receiver", func(t *testing.T) {
+			nt := NewTime(time.Date(2023, 1, 1, 10, 0, 0, 0, time.UTC))
+			err := nt.UnmarshalJSON([]byte(`"bad-time"`))
+			assert.Error(t, err)
+			assert.False(t, nt.Valid)
+			assert.True(t, nt.Time.IsZero())
+		})
 	})
 
 	t.Run("Special case unmarshal zero timestamp", func(t *testing.T) {
