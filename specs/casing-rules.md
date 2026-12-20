@@ -96,7 +96,7 @@ schemaVersion: string;
 
 ### Go (oapi-codegen + build/generate-golang.js)
 
-The Go generation pipeline has 8 stages:
+The Go generation pipeline has 9 stages:
 
 1. **oapi-codegen** reads the OpenAPI spec and generates structs. It converts property names to PascalCase for Go field names (e.g., `credential_id` → `CredentialID`) and uses the schema property name verbatim as the `json:"..."` tag.
 
