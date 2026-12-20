@@ -2,6 +2,8 @@ package validation
 
 import (
 	"testing"
+
+	"github.com/getkin/kin-openapi/openapi3"
 )
 
 const (
@@ -37,6 +39,49 @@ func TestDestinationConnectionMetadataContract(t *testing.T) {
 	uid := mustLookup(t, meta, "properties", "userId")
 	if mustValue(uid, "type") != "string" || mustValue(uid, "minLength") != 1 || mustValue(uid, "maxLength") != 512 {
 		t.Errorf("userId must be a string of 1..512 characters, got %v", uid)
+	}
+}
+
+// A destination connection records when the sign-in it holds ends, so a
+// client that discovers a signed-in session keeps that session's expiry.
+// Every metadata shape that carries an expiresAt shares one definition,
+// SignInExpiresAt, so the meaning is stated once. docs/platform-session-contract.md
+// and docs/blowhorn-desktop-contract.md carry the prose.
+func TestDestinationConnectionMetadataExpiresAt(t *testing.T) {
+	doc := loadOpenAPIDocument(t, repoRootDir(t)+"/"+connectionV1beta3Spec)
+	if ref := mustLookup(t, doc, "components", "schemas", "DestinationConnectionMetadata", "properties", "expiresAt", "$ref"); ref != "#/components/schemas/SignInExpiresAt" {
+		t.Errorf("DestinationConnectionMetadata.expiresAt.$ref = %v, want the shared SignInExpiresAt", ref)
+	}
+	desktop := loadOpenAPIDocument(t, repoRootDir(t)+"/schemas/constructs/v1beta3/blowhorn_desktop/api.yml")
+	if ref := mustLookup(t, desktop, "components", "schemas", "BlowhornDesktopAccountMetadata", "properties", "expiresAt", "$ref"); ref != "../connection/api.yml#/components/schemas/SignInExpiresAt" {
+		t.Errorf("BlowhornDesktopAccountMetadata.expiresAt.$ref = %v, want the shared SignInExpiresAt", ref)
+	}
+
+	// A Chrome profile's LinkedIn session whose earliest login cookie ends
+	// 2027-01-18; the same account with no known expiry; one already signed out.
+	meta := schemaOf(t, loadSpec(t, connectionV1beta3Spec), "DestinationConnectionMetadata")
+	account := schemaOf(t, loadSpec(t, "schemas/constructs/v1beta3/blowhorn_desktop/api.yml"), "BlowhornDesktopAccountMetadata")
+	base := map[string]any{"url": "https://www.linkedin.com/in/example", "userId": "urn:li:person:8675309"}
+	with := func(v any) map[string]any {
+		out := map[string]any{"url": base["url"], "userId": base["userId"]}
+		if v != nil {
+			out["expiresAt"] = v
+		}
+		return out
+	}
+	for name, schema := range map[string]*openapi3.Schema{"DestinationConnectionMetadata": meta, "BlowhornDesktopAccountMetadata": account} {
+		t.Run(name, func(t *testing.T) {
+			for _, ok := range []map[string]any{with("2027-01-18T09:30:00Z"), with(nil), with("2025-06-01T00:00:00-05:00")} {
+				if err := schema.VisitJSON(ok); err != nil {
+					t.Errorf("VisitJSON(%v) refused: %v", ok, err)
+				}
+			}
+			for _, bad := range []any{"next week", "2027-01-18", float64(1800000000), ""} {
+				if err := schema.VisitJSON(with(bad)); err == nil {
+					t.Errorf("expiresAt %#v accepted, want an RFC 3339 date-time only", bad)
+				}
+			}
+		})
 	}
 }
 
