@@ -979,7 +979,7 @@ schemas/constructs/          (OpenAPI YAML source files)
         v
 [6] generate-permissions     Go + TypeScript permission key generation
         v
-[7] build-ts                 npm run build (tsup)
+[7] build-ts                 npm run build:dist (tsup)
         |                    Bundles TypeScript distribution → dist/
         v
 [8] test-golang              go build ./... && go test ./...

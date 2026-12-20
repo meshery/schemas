@@ -76,10 +76,10 @@ test-enums-ts:
 test-generated-outputs:
 	node --test tests/generated-outputs.test.js
 
-## Bundle Typescript library, json templates, yaml templates
-build-ts: generate-ts
+## Reuse the generated clients when build-ts runs as part of the full build.
+build-ts: generate-rtk generate-ts
 	rm -rf dist/
-	npm run build
+	npm run build:dist
 
 ## Publish schemas package to @meshery/schemas on npmjs.com
 publish-ts: build-ts

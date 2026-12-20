@@ -77,7 +77,10 @@ The full pipeline runs the Go schema validator first, then the code-generation s
 
 ## TypeScript Build with tsup
 
-After generating TypeScript files, the project uses `tsup` to build the final distribution:
+The npm build bundles the OpenAPI specs and regenerates both RTK clients before
+running `tsup`. This also applies to manual npm releases from a fresh checkout.
+The Makefile runs these prerequisites as separate targets, then calls
+`npm run build:dist` to avoid generating the clients twice.
 
 ```bash
 npm run build  # Runs tsup to build dist/

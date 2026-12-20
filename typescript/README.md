@@ -154,10 +154,15 @@ The TypeScript types and schemas are generated from OpenAPI specifications:
 # Generate all code (from repository root)
 make build
 
-# Or just TypeScript generation
+# Or build the TypeScript distribution without generating Go models
 node build/generate-typescript.js
 npm run build
 ```
+
+`npm run build` bundles the OpenAPI specs and regenerates both RTK clients before
+packaging them. `npm pack` and `npm publish` check that the CommonJS and ESM
+entry points expose the same authentication map for every endpoint. They also
+check that consumers can index each map with the client’s typed endpoint keys.
 
 ### What Gets Generated
 
