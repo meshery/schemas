@@ -83,7 +83,7 @@ The Makefile runs these prerequisites as separate targets, then calls
 `npm run build:dist` to avoid generating the clients twice.
 
 ```bash
-npm run build  # Runs tsup to build dist/
+npm run build  # Refresh the RTK clients and package the checked-in construct types
 ```
 
 The `tsup.config.ts` automatically discovers all `*Schema.ts` files under `typescript/generated/`
@@ -402,8 +402,9 @@ go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@latest
 | `make generate-golang` | Generate Go code (auto-runs bundle, then `test-gofmt` and `test-generate-golang`) |
 | `make test-gofmt` | Run the `lib/gofmt.js` regression tests |
 | `make test-generate-golang` | Run the Go generator regression tests |
-| `make generate-rtk` | Generate RTK Query clients (auto-runs bundle) |
+| `make generate-rtk` | Generate RTK clients after bundling and generating construct types |
 | `make generate-ts` | Generate TypeScript types and schema exports |
+| `make build-ts` | Build the TypeScript distribution from a clean checkout after `npm ci` |
 | `make setup` | Install all dependencies |
 
 ## NPM Scripts
@@ -415,7 +416,7 @@ go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@latest
 | `npm run build:golang` | Generate Go code |
 | `npm run build:rtk` | Generate RTK Query clients |
 | `npm run generate:types` | Generate TypeScript types |
-| `npm run build` | Build TypeScript with tsup (generates dist/) |
+| `npm run build` | Bundle the specs, regenerate both RTK clients and build `dist/` |
 
 ---
 
@@ -475,7 +476,6 @@ Schemas are discovered automatically! Just:
 4. Run the build - it will be automatically discovered:
    ```bash
    make build
-   npm run build  # Build TypeScript distribution
    ```
 
 **Optional configurations in `build/lib/config.js`:**

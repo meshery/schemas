@@ -550,7 +550,6 @@ Use the following command to perform the **entire schema-driven generation workf
 
 ```bash
 make build
-npm run build  # Build TypeScript distribution with tsup
 ```
 
 ### 🔧 What `make build` does:
@@ -568,7 +567,7 @@ npm run build  # Build TypeScript distribution with tsup
    * TypeScript schema exports (`*Schema.ts`) → `typescript/generated/`
    * RTK Query clients → `typescript/rtk/`
 
-3. **After `npm run build`:**
+3. **Packages the TypeScript distribution:**
 
    * Builds distribution files → `dist/`
    * Creates CJS and ESM bundles
@@ -971,11 +970,11 @@ schemas/constructs/          (OpenAPI YAML source files)
         |                    Per-package: oapi-codegen → models/<ver>/<pkg>/<pkg>.go
         |                    Post-processing pipeline (see below)
         v
-[4] generate-rtk             node build/generate-rtk.js
-        |                    RTK Query clients from bundled OpenAPI specs
-        v
-[5] generate-ts              npm run generate:types
+[4] generate-ts              npm run generate:types
         |                    openapi-typescript → typescript/generated/<ver>/<pkg>/
+        v
+[5] generate-rtk             node build/generate-rtk.js
+        |                    RTK Query clients from bundled OpenAPI specs
         v
 [6] generate-permissions     Go + TypeScript permission key generation
         v

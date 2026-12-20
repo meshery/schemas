@@ -151,16 +151,17 @@ See the [Cloud and Meshery hook examples](../README.md#using-api-hooks) for impo
 The TypeScript types and schemas are generated from OpenAPI specifications:
 
 ```bash
-# Generate all code (from repository root)
-make build
-
-# Or build the TypeScript distribution without generating Go models
-node build/generate-typescript.js
-npm run build
+# From the repository root
+npm ci
+make build-ts
 ```
 
-`npm run build` bundles the OpenAPI specs and regenerates both RTK clients before
-packaging them. `npm pack` and `npm publish` check that the CommonJS and ESM
+`make build-ts` bundles the OpenAPI specifications, generates construct types
+and both RTK clients, then builds `dist/`. It does not require Go. Use `make build`
+for the full build, including Go models.
+
+Manual releases run `npm run build`, which regenerates the bundles and clients
+and uses the checked-in construct types. `npm pack` and `npm publish` check that the CommonJS and ESM
 entry points expose the same authentication map for every endpoint. They also
 check that consumers can index each map with the client’s typed endpoint keys.
 

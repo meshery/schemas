@@ -47,7 +47,7 @@ generate-site-index: site-data-generate
 #-----------------------------------------------------------------------------
 # OpenAPI spec
 #-----------------------------------------------------------------------------
-.PHONY: setup generate-ts test-generate-ts generate-enums-ts test-enums-ts test-generated-outputs publish-ts bundle-openapi generate-golang test-gofmt test-generate-golang generate-rtk test-rtk generate-python test-python generate-rust test-rust test-ts golangci validate-schemas validate-schemas-strict audit-schemas audit-schemas-full audit-schemas-style-full audit-schemas-debt-full audit-schemas-gate
+.PHONY: setup generate-ts test-generate-ts generate-enums-ts test-enums-ts test-generated-outputs build-ts publish-ts bundle-openapi generate-golang test-gofmt test-generate-golang generate-rtk test-rtk generate-python test-python generate-rust test-rust test-ts golangci validate-schemas validate-schemas-strict audit-schemas audit-schemas-full audit-schemas-style-full audit-schemas-debt-full audit-schemas-gate
 
 ## (Re)Initialize Golang (go.mod) and Node (package.json) manifests
 setup:
@@ -55,7 +55,7 @@ setup:
 	npm install --legacy-peer-deps
 
 ## Generate typescript library, json templates, yaml templates
-generate-ts:
+generate-ts: bundle-openapi
 	npm run generate:types
 	$(MAKE) --no-print-directory test-generate-ts
 
@@ -64,7 +64,7 @@ test-generate-ts:
 	node --test tests/generate-typescript.test.js
 
 ## Generate TypeScript runtime constants for `x-ts-const` OpenAPI enums (requires bundle-openapi)
-generate-enums-ts:
+generate-enums-ts: bundle-openapi
 	npm run generate:enums:ts
 	$(MAKE) --no-print-directory test-enums-ts
 
@@ -76,8 +76,8 @@ test-enums-ts:
 test-generated-outputs:
 	node --test tests/generated-outputs.test.js
 
-## Reuse the generated clients when build-ts runs as part of the full build.
-build-ts: generate-rtk generate-ts
+## Build the TypeScript distribution with freshly generated types and RTK clients
+build-ts: generate-rtk
 	rm -rf dist/
 	npm run build:dist
 
@@ -86,11 +86,11 @@ publish-ts: build-ts
 	npm run publish-ts-lib
 
 ## Bundle and merge OpenAPI specifications into _openapi_build/
-bundle-openapi: dep-check
+bundle-openapi:
 	node build/bundle-openapi.js
 
 ## Generate Golang Models (requires bundle-openapi)
-generate-golang: bundle-openapi
+generate-golang: dep-check bundle-openapi
 	node build/generate-golang.js
 	$(MAKE) --no-print-directory test-gofmt
 	$(MAKE) --no-print-directory test-generate-golang
@@ -103,20 +103,24 @@ test-gofmt:
 test-generate-golang:
 	node --test tests/generate-golang-parameter-aliases.test.js tests/generate-golang-yaml-tags.test.js tests/validate-schemas-generate-golang.test.js
 
-## Generate RTK Query clients (requires bundle-openapi)
-generate-rtk: bundle-openapi
-	node build/generate-rtk.js
-	$(MAKE) --no-print-directory test-rtk
-
-## Run RTK Query generation regression tests (requires bundle-openapi)
-test-rtk: bundle-openapi
-	# RTK error handling imports types from this generated core package.
-	SCHEMA_PACKAGE=v1beta2/core npm run generate:types
+# Share the assertions without recursively running the bundle target.
+define run-rtk-tests
 	node --test tests/generate-rtk.test.js
 	node --test tests/readonly-request-body.test.js
 	node --test tests/environment-connections-response.test.js
 	node --test tests/view-filters-types.test.js
 	node --test tests/validate-schemas-bundle-openapi.test.js
+endef
+
+## Generate RTK Query clients and test them against the generated types
+generate-rtk: generate-ts
+	node build/generate-rtk.js
+	$(run-rtk-tests)
+
+## Run the RTK tests with just the core types needed for error handling
+test-rtk: bundle-openapi
+	SCHEMA_PACKAGE=v1beta2/core npm run generate:types
+	$(run-rtk-tests)
 
 ## Generate Python client, pilot constructs only (requires bundle-openapi and the pinned pip toolchain)
 generate-python: bundle-openapi
@@ -321,39 +325,28 @@ schemas-versions-latest:
 			END { for (c in constructs) printf "%-20s %s\n", c, constructs[c] }' \
 		| sort
 
+# Package the generated sources only after all generators have finished.
+.NOTPARALLEL: build
 ## Generate and bundle schema package (bundles OpenAPI, generates Go, RTK, TypeScript, and permissions)
-build: validate-schemas bundle-openapi generate-golang  generate-rtk generate-ts generate-enums-ts generate-permissions build-ts test-golang
+build: validate-schemas generate-golang generate-rtk generate-enums-ts generate-permissions build-ts test-golang
 
 #-----------------------------------------------------------------------------
 # Dependencies
 #-----------------------------------------------------------------------------
 .PHONY: dep-check
-#.SILENT: dep-check
 
-INSTALLED_GO_VERSION = $(shell go version)
-
-## Check local system for required dependencies
+## Check Go dependencies only when generating Go models
 dep-check:
-
-# golang
-ifeq (,$(findstring $(GOVERSION), $(INSTALLED_GO_VERSION)))
-# Only send a warning.
-	@echo "Dependency missing: go$(GOVERSION). Ensure 'go$(GOVERSION).x' is installed and available in your 'PATH'"
-	@echo "GOVERSION: " $(GOVERSION)
-	@echo "INSTALLED_GO_VERSION: " $(INSTALLED_GO_VERSION)
-# Force error and stop.
-#	$(error Found $(INSTALLED_GO_VERSION). \
-#	 Required golang version is: 'go$(GOVERSION).x'. \
-#	 Ensure go '$(GOVERSION).x' is installed and available in your 'PATH'.)
-endif
+	@version="$$(go version)"; \
+	if [[ "$$version" != *"$(GOVERSION)"* ]]; then \
+		echo "Expected Go $(GOVERSION).x, found $$version"; \
+	fi
 
 # oapi-codegen
 # Pinned to the same version installed by CI (see .github/workflows/generate-artifacts-from-schemas.yml
 # and publish-openapi-docs.yml). Using @latest here would let a newer codegen version regenerate
 # every committed model with an unrelated diff on any contributor's machine that lacks a local install.
-ifeq (,$(shell command -v oapi-codegen))
-	@echo "Dependency missing: oapi-codegen. Install oapi-codegen"
-	@echo "installing oapi-codegen"
-	# for the binary install
-	go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.5.1
-endif
+	@if ! command -v oapi-codegen >/dev/null; then \
+		echo "installing oapi-codegen"; \
+		go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.5.1; \
+	fi
