@@ -60,7 +60,7 @@ The full pipeline runs the Go schema validator first, then the code-generation s
 │  dist/  (after npm run build / tsup)
 │  ├── index.js, index.d.ts
 │  ├── cloudApi.js, mesheryApi.js
-│  └── generated/<version>/<package>/<Package>Schema.js
+│  └── constructs/<version>/<package>/<Package>Schema.js
 └──────────────────────────────────────────────────────────────────
 ```
 
@@ -85,6 +85,9 @@ The Makefile runs these prerequisites as separate targets, then calls
 ```bash
 npm run build  # Refresh the RTK clients and package the checked-in construct types
 ```
+
+On Windows, set `npm_config_script_shell` to the path of Git Bash’s `bash.exe` in the current shell
+before running either build. The `build:dist` script uses a POSIX-style `NODE_OPTIONS` assignment.
 
 The `tsup.config.ts` automatically discovers all `*Schema.ts` files under `typescript/generated/`
 and creates individual entry points for each, allowing consumers to import schemas directly:
@@ -247,7 +250,7 @@ node build/generate-rtk.js
 # or
 npm run build:rtk
 # or
-make generate-rtk  # Auto-runs bundle-openapi first
+make generate-rtk
 ```
 
 **Configuration:**

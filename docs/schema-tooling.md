@@ -58,7 +58,6 @@ See [how to skip protected queries for anonymous visitors](../README.md#checking
 Operation `security` takes precedence, even an explicit `[]`. Merging can drop defaults, so the generator checks the
 owning construct's bundle by path, method and `x-supersedes` before falling back to the filtered document's default.
 
-Both `getAcademyCurricula` and `getMyAcademyCurricula` inherit the Academy contract's JWT requirement.
 Run `make test-rtk` to check the generated export and route ownership.
 
 ## Environment connection response types

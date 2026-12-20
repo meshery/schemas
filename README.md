@@ -952,7 +952,7 @@ go test ./validation/...
 
 ### Build Pipeline
 
-`make build` runs 8 steps in sequence. Each step depends on the previous.
+`make build` runs these stages in order. Make runs shared prerequisites once per invocation.
 
 ```
 schemas/constructs/          (OpenAPI YAML source files)
@@ -976,12 +976,14 @@ schemas/constructs/          (OpenAPI YAML source files)
 [5] generate-rtk             node build/generate-rtk.js
         |                    RTK Query clients from bundled OpenAPI specs
         v
-[6] generate-permissions     Go + TypeScript permission key generation
+[6] generate-enums-ts        npm run generate:enums:ts
         v
-[7] build-ts                 npm run build:dist (tsup)
+[7] generate-permissions     Go + TypeScript permission key generation
+        v
+[8] build-ts                 npm run build:dist (tsup)
         |                    Bundles TypeScript distribution → dist/
         v
-[8] test-golang              go build ./... && go test ./...
+[9] test-golang              go build ./... && go test ./...
 ```
 
 ### Go Generation Pipeline

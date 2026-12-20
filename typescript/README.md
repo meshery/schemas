@@ -160,8 +160,9 @@ make build-ts
 and both RTK clients, then builds `dist/`. It does not require Go. Use `make build`
 for the full build, including Go models.
 
-Manual releases run `npm run build`, which regenerates the bundles and clients
-and uses the checked-in construct types. `npm pack` and `npm publish` check that the CommonJS and ESM
+For Windows shell setup and manual releases, see the [npm build](../build/README.md#typescript-build-with-tsup).
+
+Before packing, `npm pack` and `npm publish` check that the CommonJS and ESM
 entry points expose the same authentication map for every endpoint. They also
 check that consumers can index each map with the client’s typed endpoint keys.
 
