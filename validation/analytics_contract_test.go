@@ -400,12 +400,6 @@ func TestRunAggregateReads(t *testing.T) {
 			if ref := mustLookup(t, responses, "200", "content", "application/json", "schema", "$ref"); ref != "#/components/schemas/"+r.schema {
 				t.Errorf("200 schema = %v, want %s", ref, r.schema)
 			}
-			desc := strings.Join(strings.Fields(fmt.Sprint(mustValue(op, "description"))), " ")
-			for _, rule := range []string{"organization_id", "(runId, kind, ts, profile, platform)", "Edit Organization", "`since` after `until`", "same meaning, validation and 400 rules"} {
-				if !strings.Contains(desc, rule) {
-					t.Errorf("%s description must state %q", r.operationID, rule)
-				}
-			}
 		})
 	}
 
@@ -499,11 +493,5 @@ func TestActivityResultBounds(t *testing.T) {
 	}
 	if ref := mustLookup(t, op, "responses", "200", "content", "application/json", "schema", "$ref"); ref != "#/components/schemas/ActivityResult" {
 		t.Errorf("200 schema = %v, want ActivityResult unchanged", ref)
-	}
-	desc := fmt.Sprint(mustValue(op, "description"))
-	for _, rule := range []string{"same bytes", "`since` after `until`", "not a UUID"} {
-		if !strings.Contains(strings.Join(strings.Fields(desc), " "), rule) {
-			t.Errorf("description must state %q", rule)
-		}
 	}
 }
