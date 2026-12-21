@@ -42,11 +42,33 @@ export interface paths {
          *     already see as its delivery. The run join is organization-wide, not
          *     limited to the caller's own runs, because one desktop often posts the
          *     organization's queue.
+         *     Bounds: `limit`, `since` and `until` are optional and bound the
+         *     work and the answer. When none is sent the result is the one this
+         *     operation answered before they existed, the same join and the same
+         *     bytes for the same data and time, so a client that never sends them
+         *     sees no change.
+         *     - `limit` (1 to 500, no default) answers at most that many entries:
+         *       the first `limit` in the order entries are always answered
+         *       (profile order, then platform). It never changes an answered
+         *       entry. The response carries no truncation field: the client knows
+         *       the profiles the item addresses, and a result with exactly
+         *       `limit` entries may have been cut; `profile` reads any one entry.
+         *     - `since` and `until` (RFC 3339, each inclusive) narrow what the
+         *       join considers, on top of the windows above: a run record joins
+         *       only when its `ts` is within them, and an `activity-metrics` or
+         *       `analytics-history` reading is used only when its `readingDate`
+         *       is on or after the UTC day of `since` and on or before the UTC
+         *       day of `until`, for reception, its median comparison and the
+         *       follower change alike. A fact outside the range reads as not
+         *       found (for example `notmatched` or `noreadings`), never as zero.
+         *       The item's recorded outcome (`date_promoted`, `promotion_link`)
+         *       is on the item, not in a range, and always counts.
          *     `activityId` is the item's row number as a string and
          *     `contentItemId` its ID. An `X-Current-Orgid` or `contentItemId` that
-         *     is not a UUID answers 400; an ID that names no live content item of
-         *     the organization answers 404, the same answer as another
-         *     organization's item.
+         *     is not a UUID, a `limit` that is not an integer from 1 to 500, a
+         *     malformed time, or `since` after `until` answers 400; an ID that
+         *     names no live content item of the organization answers 404, the
+         *     same answer as another organization's item.
          */
         get: operations["getActivityResult"];
         put?: never;
@@ -1181,6 +1203,12 @@ export interface components {
         profile: string;
         /** @description Only the entry on this platform (for example `linkedin`). */
         platform: string;
+        /** @description Most entries to answer, 1 to 500: the first that many in the order entries are always answered. Omitted, every entry is answered, as before this parameter existed. A result with exactly `limit` entries may have been cut. */
+        limit: number;
+        /** @description Only run records whose `ts` is at or after this time (RFC 3339), and readings on or after its UTC day, join. Omitted, the join's own windows alone apply, as before this parameter existed. */
+        since: string;
+        /** @description Only run records whose `ts` is at or before this time (RFC 3339), and readings on or before its UTC day, join. Omitted, the join's own windows alone apply, as before this parameter existed. A `since` after it answers 400. */
+        until: string;
     };
     requestBodies: never;
     headers: never;
@@ -1195,6 +1223,12 @@ export interface operations {
                 profile?: string;
                 /** @description Only the entry on this platform (for example `linkedin`). */
                 platform?: string;
+                /** @description Most entries to answer, 1 to 500: the first that many in the order entries are always answered. Omitted, every entry is answered, as before this parameter existed. A result with exactly `limit` entries may have been cut. */
+                limit?: number;
+                /** @description Only run records whose `ts` is at or after this time (RFC 3339), and readings on or after its UTC day, join. Omitted, the join's own windows alone apply, as before this parameter existed. */
+                since?: string;
+                /** @description Only run records whose `ts` is at or before this time (RFC 3339), and readings on or before its UTC day, join. Omitted, the join's own windows alone apply, as before this parameter existed. A `since` after it answers 400. */
+                until?: string;
             };
             header?: {
                 /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */

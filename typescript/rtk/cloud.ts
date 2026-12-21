@@ -1040,6 +1040,9 @@ const injectedRtkApi = api
           params: {
             profile: queryArg?.profile,
             platform: queryArg?.platform,
+            limit: queryArg?.limit,
+            since: queryArg?.since,
+            until: queryArg?.until,
           },
         }),
         providesTags: ["ActivityResult_analytics"],
@@ -2725,6 +2728,41 @@ const injectedRtkApi = api
             scope: queryArg?.scope,
             cursor: queryArg?.cursor,
             limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Run_Record_runs"],
+      }),
+      getRunSummary: build.query<GetRunSummaryApiResponse, GetRunSummaryApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/runs/summary`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            profile: queryArg?.profile,
+            platform: queryArg?.platform,
+            status: queryArg?.status,
+            kind: queryArg?.kind,
+            command: queryArg?.command,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            scope: queryArg?.scope,
+            groupBy: queryArg?.groupBy,
+          },
+        }),
+        providesTags: ["Run_Record_runs"],
+      }),
+      listRunKinds: build.query<ListRunKindsApiResponse, ListRunKindsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/run-kinds`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            kind: queryArg?.kind,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            scope: queryArg?.scope,
           },
         }),
         providesTags: ["Run_Record_runs"],
@@ -12155,6 +12193,12 @@ export type GetActivityResultApiArg = {
   profile?: string;
   /** Only the entry on this platform (for example `linkedin`). */
   platform?: string;
+  /** Most entries to answer, 1 to 500: the first that many in the order entries are always answered. Omitted, every entry is answered, as before this parameter existed. A result with exactly `limit` entries may have been cut. */
+  limit?: number;
+  /** Only run records whose `ts` is at or after this time (RFC 3339), and readings on or after its UTC day, join. Omitted, the join's own windows alone apply, as before this parameter existed. */
+  since?: string;
+  /** Only run records whose `ts` is at or before this time (RFC 3339), and readings on or before its UTC day, join. Omitted, the join's own windows alone apply, as before this parameter existed. A `since` after it answers 400. */
+  until?: string;
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
 };
@@ -27091,6 +27135,170 @@ export type ListRunsApiArg = {
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
 };
+export type GetRunSummaryApiResponse = /** status 200 The summary of the matching run records */ {
+  /** Figures over a set of run records. `records` and `dryRuns` count
+    every record in the set and the dry runs among them; every other
+    figure describes only the records that are not dry runs, because a
+    dry run publishes nothing.
+     */
+  totals: {
+    /** Every record in the set, dry runs included. */
+    records: number;
+    /** The records in the set that are dry runs. */
+    dryRuns: number;
+    /** The records that are not dry runs, by outcome; the keys sum to `records` minus `dryRuns`. */
+    outcomes: {
+      /** Records with status ok. */
+      ok: number;
+      /** Records with status failed (the action did not go through). */
+      failed: number;
+      /** Records with status error (the run itself broke). */
+      error: number;
+      /** Records with status cancelled. */
+      cancelled: number;
+      /** Records with status noop (nothing to do). */
+      noop: number;
+      /** Records that carry no status. */
+      none: number;
+    };
+    /** Each count summed over the records that are not dry runs and carry it; a count none of them carries is absent, not zero. */
+    counts: {
+      /** Actions the run attempted. */
+      attempted?: number;
+      /** Actions whose outcome the run confirmed on the platform. */
+      confirmed?: number;
+      /** Actions the run skipped (for example already done). */
+      skipped?: number;
+      /** Actions that failed. */
+      failed?: number;
+      /** Actions taken whose outcome the run could not read. */
+      unconfirmed?: number;
+    };
+    /** The oldest `ts` among the records that are not dry runs; null when there are none. */
+    earliestTs: string | null;
+    /** The newest `ts` among the records that are not dry runs; null when there are none. */
+    latestTs: string | null;
+  };
+  /** The dimensions the groups are keyed by, as applied (`command` when the request named none). */
+  groupBy: ("command" | "profile" | "platform" | "host" | "source" | "kind")[];
+  /** One entry per distinct key among the matching records, most records first, then by key values in `groupBy` order; at most 500. */
+  groups: {
+    /** The value of each `groupBy` dimension that one group shares. Only
+        the dimensions named in `groupBy` are present. A text value the
+        records leave out is the empty string.
+         */
+    key: {
+      /** The records' `command`. */
+      command?: string;
+      /** The records' `profile`. */
+      profile?: string;
+      /** The records' `platform`. */
+      platform?: string;
+      /** The records' `host`. */
+      host?: string;
+      /** The records' `source`. */
+      source?: string;
+      /** The records' `kind`. */
+      kind?: "run" | "tick";
+    };
+    /** Figures over a set of run records. `records` and `dryRuns` count
+        every record in the set and the dry runs among them; every other
+        figure describes only the records that are not dry runs, because a
+        dry run publishes nothing.
+         */
+    totals: {
+      /** Every record in the set, dry runs included. */
+      records: number;
+      /** The records in the set that are dry runs. */
+      dryRuns: number;
+      /** The records that are not dry runs, by outcome; the keys sum to `records` minus `dryRuns`. */
+      outcomes: {
+        /** Records with status ok. */
+        ok: number;
+        /** Records with status failed (the action did not go through). */
+        failed: number;
+        /** Records with status error (the run itself broke). */
+        error: number;
+        /** Records with status cancelled. */
+        cancelled: number;
+        /** Records with status noop (nothing to do). */
+        noop: number;
+        /** Records that carry no status. */
+        none: number;
+      };
+      /** Each count summed over the records that are not dry runs and carry it; a count none of them carries is absent, not zero. */
+      counts: {
+        /** Actions the run attempted. */
+        attempted?: number;
+        /** Actions whose outcome the run confirmed on the platform. */
+        confirmed?: number;
+        /** Actions the run skipped (for example already done). */
+        skipped?: number;
+        /** Actions that failed. */
+        failed?: number;
+        /** Actions taken whose outcome the run could not read. */
+        unconfirmed?: number;
+      };
+      /** The oldest `ts` among the records that are not dry runs; null when there are none. */
+      earliestTs: string | null;
+      /** The newest `ts` among the records that are not dry runs; null when there are none. */
+      latestTs: string | null;
+    };
+  }[];
+  /** True when more groups existed than were answered. `totals` always covers every matching record. */
+  groupsTruncated: boolean;
+};
+export type GetRunSummaryApiArg = {
+  /** Only records of this profile, by its name as the record carries it. */
+  profile?: string;
+  /** Only records on this platform (for example `linkedin`). */
+  platform?: string;
+  /** Only records with this outcome. */
+  status?: "ok" | "failed" | "error" | "cancelled" | "noop";
+  /** Only action runs (`run`) or only scheduler ticks (`tick`). */
+  kind?: "run" | "tick";
+  /** Only records of this action (for example `post`). */
+  command?: string;
+  /** Only records whose `ts` is at or after this time (RFC 3339). */
+  since?: string;
+  /** Only records whose `ts` is at or before this time (RFC 3339). */
+  until?: string;
+  /** Whose records to list. `user` (the default) lists the records of the caller's own runs; `organization` lists every member's and requires organization administration permission (Edit Organization) in the organization, else 403. */
+  scope?: "user" | "organization";
+  /** The dimensions `getRunSummary` breaks its figures down by: one or two of `command`, `profile`, `platform`, `host`, `source` and `kind`, separated by a comma (`groupBy=profile,command`, the form the generated clients send); `command` when omitted. An unknown dimension, a repeated one or more than two answers 400. */
+  groupBy?: ("command" | "profile" | "platform" | "host" | "source" | "kind")[];
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type ListRunKindsApiResponse = /** status 200 The run kinds present */ {
+  /** The kinds present; at most 500. */
+  runKinds: {
+    /** An action run (`run`) or a scheduler tick (`tick`). */
+    kind: "run" | "tick";
+    /** The action the records performed (for example `post`); never blank. */
+    command: string;
+    /** The platform the records are for; empty for records that cover no single platform. */
+    platform: string;
+    /** How many records carry this kind, dry runs included. */
+    records: number;
+    /** The newest `ts` among them. */
+    latestTs: string;
+  }[];
+  /** True when more kinds existed than were answered. */
+  truncated: boolean;
+};
+export type ListRunKindsApiArg = {
+  /** Only action runs (`run`) or only scheduler ticks (`tick`). */
+  kind?: "run" | "tick";
+  /** Only records whose `ts` is at or after this time (RFC 3339). */
+  since?: string;
+  /** Only records whose `ts` is at or before this time (RFC 3339). */
+  until?: string;
+  /** Whose records to list. `user` (the default) lists the records of the caller's own runs; `organization` lists every member's and requires organization administration permission (Edit Organization) in the organization, else 403. */
+  scope?: "user" | "organization";
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
 export type ListSchedulesApiResponse = /** status 200 Schedules page */ {
   /** Current page number of the result set. */
   page: number;
@@ -32384,6 +32592,10 @@ export const {
   useDenyRequestMutation,
   useListRunsQuery,
   useLazyListRunsQuery,
+  useGetRunSummaryQuery,
+  useLazyGetRunSummaryQuery,
+  useListRunKindsQuery,
+  useLazyListRunKindsQuery,
   useListSchedulesQuery,
   useLazyListSchedulesQuery,
   useCreateScheduleMutation,

@@ -45,9 +45,9 @@ const ActivityResultSchema: Record<string, unknown> = {
           "expose": true,
           "title": "Read what happened to a post",
           "scope": "analytics:read",
-          "description": "Read-only. Returns what happened to one content item after it was queued, with one entry per profile and platform it addresses. `delivery` says whether it went out: `status` is delivered, unconfirmed (the action ran but its outcome could not be read), failed, scheduled, pending (due, not yet run) or draft (not ready, so it will not run), with `deliveredAt`, the live `link`, the matched run's `runId` and `attemptedAt` and, for a failure, the `error` and a `fix`. `reception` is the post's latest figures from the page's analytics export (LinkedIn only today) with `asOf` and a `comparison` to the median of the page's other posts. `followerChange` is the subject's followers at the reading before the post and the first reading at least `windowDays` after it: correlation, not cause. Anything not collected has `collected` false and a `reason` (`platform`, `notdelivered`, `nolink`, `notmatched`, `noreadings` or `unavailable`) and a `message`, never zeros. Narrow the entries with `profile` and `platform`. The ledger key (View Ledger Entries) covers the whole join: it is about one item of the organization's own queue and shows only the facts of the run that delivered or attempted that item, so it needs neither View Events nor View Content Items. An `X-Current-Orgid` or `contentItemId` that is not a UUID answers 400; an ID that names no live content item of the organization answers 404."
+          "description": "Read-only. Returns what happened to one content item after it was queued, with one entry per profile and platform it addresses. `delivery` says whether it went out: `status` is delivered, unconfirmed (the action ran but its outcome could not be read), failed, scheduled, pending (due, not yet run) or draft (not ready, so it will not run), with `deliveredAt`, the live `link`, the matched run's `runId` and `attemptedAt` and, for a failure, the `error` and a `fix`. `reception` is the post's latest figures from the page's analytics export (LinkedIn only today) with `asOf` and a `comparison` to the median of the page's other posts. `followerChange` is the subject's followers at the reading before the post and the first reading at least `windowDays` after it: correlation, not cause. Anything not collected has `collected` false and a `reason` (`platform`, `notdelivered`, `nolink`, `notmatched`, `noreadings` or `unavailable`) and a `message`, never zeros. Narrow the entries with `profile` and `platform`. `limit` (1 to 500) answers at most that many entries, the first in profile, then platform order; a result with exactly `limit` entries may have been cut, so narrow by `profile` or ask again with a larger `limit`. `since` and `until` (RFC 3339, inclusive) bound what the join considers: run records whose `ts` is outside them, and readings whose day is outside them, are not used, so a fact from outside the range reads as not collected. Without these three the result is the same as before they existed. The ledger key (View Ledger Entries) covers the whole join: it is about one item of the organization's own queue and shows only the facts of the run that delivered or attempted that item, so it needs neither View Events nor View Content Items. An `X-Current-Orgid` or `contentItemId` that is not a UUID, a `limit` outside 1 to 500, a malformed time or `since` after `until` answers 400; an ID that names no live content item of the organization answers 404."
         },
-        "description": "Assembles the result of one live content item of the session\norganization, the same result the posting client's `analytics\nactivity` assembles. One entry per profile and platform the item\naddresses, narrowed by `profile` and `platform` when sent. The join\nrules:\n- Delivery: the item's recorded outcome (`date_promoted` and\n  `promotion_link`) is `recorded` evidence. The delivering run is the\n  organization's `post` or `comment` run record of that profile and\n  platform that ended closest after the recorded `date_promoted`\n  stamp, within 6 hours (60 seconds of slack before it). An item that\n  has not gone out shows the latest failed run since it was due (the\n  last 30 days when it has no due time), with its error and a fix.\n  Only run records that match the item contribute, so the result\n  never lists another item's runs.\n- Reception: the latest `activity-metrics` reading whose\n  `activityRef` is the URN in the item's `promotion_link`, LinkedIn\n  only, compared with the median of the same subject's other\n  activities when at least 3 exist (otherwise `comparison` is null).\n- Follower change: the subject's `analytics-history` reading on or\n  before the delivery day against the first reading at least 7 days\n  after it.\nAuthorization: View Ledger Entries (`analytics:read`) covers the whole\njoin, the content item and run records included. The result is about\none item of the organization's own queue, and the run facts it shows\n(`runId`, `attemptedAt`, `durationSeconds`, `error`, `fix`) are only\nthose of the run that delivered or attempted that item, which members\nalready see as its delivery. The run join is organization-wide, not\nlimited to the caller's own runs, because one desktop often posts the\norganization's queue.\n`activityId` is the item's row number as a string and\n`contentItemId` its ID. An `X-Current-Orgid` or `contentItemId` that\nis not a UUID answers 400; an ID that names no live content item of\nthe organization answers 404, the same answer as another\norganization's item.\n",
+        "description": "Assembles the result of one live content item of the session\norganization, the same result the posting client's `analytics\nactivity` assembles. One entry per profile and platform the item\naddresses, narrowed by `profile` and `platform` when sent. The join\nrules:\n- Delivery: the item's recorded outcome (`date_promoted` and\n  `promotion_link`) is `recorded` evidence. The delivering run is the\n  organization's `post` or `comment` run record of that profile and\n  platform that ended closest after the recorded `date_promoted`\n  stamp, within 6 hours (60 seconds of slack before it). An item that\n  has not gone out shows the latest failed run since it was due (the\n  last 30 days when it has no due time), with its error and a fix.\n  Only run records that match the item contribute, so the result\n  never lists another item's runs.\n- Reception: the latest `activity-metrics` reading whose\n  `activityRef` is the URN in the item's `promotion_link`, LinkedIn\n  only, compared with the median of the same subject's other\n  activities when at least 3 exist (otherwise `comparison` is null).\n- Follower change: the subject's `analytics-history` reading on or\n  before the delivery day against the first reading at least 7 days\n  after it.\nAuthorization: View Ledger Entries (`analytics:read`) covers the whole\njoin, the content item and run records included. The result is about\none item of the organization's own queue, and the run facts it shows\n(`runId`, `attemptedAt`, `durationSeconds`, `error`, `fix`) are only\nthose of the run that delivered or attempted that item, which members\nalready see as its delivery. The run join is organization-wide, not\nlimited to the caller's own runs, because one desktop often posts the\norganization's queue.\nBounds: `limit`, `since` and `until` are optional and bound the\nwork and the answer. When none is sent the result is the one this\noperation answered before they existed, the same join and the same\nbytes for the same data and time, so a client that never sends them\nsees no change.\n- `limit` (1 to 500, no default) answers at most that many entries:\n  the first `limit` in the order entries are always answered\n  (profile order, then platform). It never changes an answered\n  entry. The response carries no truncation field: the client knows\n  the profiles the item addresses, and a result with exactly\n  `limit` entries may have been cut; `profile` reads any one entry.\n- `since` and `until` (RFC 3339, each inclusive) narrow what the\n  join considers, on top of the windows above: a run record joins\n  only when its `ts` is within them, and an `activity-metrics` or\n  `analytics-history` reading is used only when its `readingDate`\n  is on or after the UTC day of `since` and on or before the UTC\n  day of `until`, for reception, its median comparison and the\n  follower change alike. A fact outside the range reads as not\n  found (for example `notmatched` or `noreadings`), never as zero.\n  The item's recorded outcome (`date_promoted`, `promotion_link`)\n  is on the item, not in a range, and always counts.\n`activityId` is the item's row number as a string and\n`contentItemId` its ID. An `X-Current-Orgid` or `contentItemId` that\nis not a UUID, a `limit` that is not an integer from 1 to 500, a\nmalformed time, or `since` after `until` answers 400; an ID that\nnames no live content item of the organization answers 404, the\nsame answer as another organization's item.\n",
         "parameters": [
           {
             "name": "contentItemId",
@@ -84,6 +84,37 @@ const ActivityResultSchema: Record<string, unknown> = {
               "type": "string",
               "minLength": 1,
               "maxLength": 64
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Most entries to answer, 1 to 500: the first that many in the order entries are always answered. Omitted, every entry is answered, as before this parameter existed. A result with exactly `limit` entries may have been cut.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "description": "Only run records whose `ts` is at or after this time (RFC 3339), and readings on or after its UTC day, join. Omitted, the join's own windows alone apply, as before this parameter existed.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "required": false,
+            "description": "Only run records whose `ts` is at or before this time (RFC 3339), and readings on or before its UTC day, join. Omitted, the join's own windows alone apply, as before this parameter existed. A `since` after it answers 400.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
             }
           },
           {
@@ -1431,6 +1462,37 @@ const ActivityResultSchema: Record<string, unknown> = {
           "type": "string",
           "minLength": 1,
           "maxLength": 64
+        }
+      },
+      "limit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "description": "Most entries to answer, 1 to 500: the first that many in the order entries are always answered. Omitted, every entry is answered, as before this parameter existed. A result with exactly `limit` entries may have been cut.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        }
+      },
+      "since": {
+        "name": "since",
+        "in": "query",
+        "required": false,
+        "description": "Only run records whose `ts` is at or after this time (RFC 3339), and readings on or after its UTC day, join. Omitted, the join's own windows alone apply, as before this parameter existed.",
+        "schema": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "until": {
+        "name": "until",
+        "in": "query",
+        "required": false,
+        "description": "Only run records whose `ts` is at or before this time (RFC 3339), and readings on or before its UTC day, join. Omitted, the join's own windows alone apply, as before this parameter existed. A `since` after it answers 400.",
+        "schema": {
+          "type": "string",
+          "format": "date-time"
         }
       }
     },
