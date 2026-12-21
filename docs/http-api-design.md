@@ -679,7 +679,10 @@ all or nothing (`POST`, `200`, an upsert by the natural key, so its payload has 
 Most lists page by number (`page`, `pageSize`, `totalCount`). A list over an
 append-only series that grows while a client reads it pages by cursor
 instead, so a row recorded meanwhile is never skipped or read twice: the
-analytics reads and `listRuns` ([analytics-contract.md](analytics-contract.md)).
+analytics reads and `listRuns` ([analytics-contract.md](analytics-contract.md))
+and the analytics history reads
+([analytics-history-contract.md](analytics-history-contract.md)), except a
+`listActivities` read ordered by `rankBy`, which is not a snapshot.
 
 - Parameters: `cursor` and `limit`, defined once in `v1beta2/core` and
   aliased by `$ref`. `limit` is 1 to 500, 100 by default. A cursor-only list

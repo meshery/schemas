@@ -6,6 +6,9 @@ the typed reads that answer those ledgers, the run records and the activity
 result of one content item, and for the compact entitlement summary. Every
 operation here is a hosted MCP read (`x-mcp`, `expose: true`).
 
+The typed history tables that keep these figures as a time series have their own
+contract: [analytics-history-contract.md](analytics-history-contract.md).
+
 ## Where each dataset lives and which operation reads it
 
 | Dataset | Store | Construct | Operation | Route | Scope | Route key |
