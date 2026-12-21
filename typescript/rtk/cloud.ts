@@ -37,6 +37,7 @@ export const addTagTypes = [
   "Follower_Demographics_analytics",
   "Follower_Metrics_analytics",
   "GitHub_github",
+  "IdentityProvider_IdentityProviders",
   "Invitation_Invitation",
   "Ledger_ledgers",
   "MediaAsset_mediaAssets",
@@ -1994,6 +1995,75 @@ const injectedRtkApi = api
           },
         }),
         providesTags: ["GitHub_github"],
+      }),
+      getIdentityProvidersEnvironment: build.query<
+        GetIdentityProvidersEnvironmentApiResponse,
+        GetIdentityProvidersEnvironmentApiArg
+      >({
+        query: (queryArg) => ({ url: `/api/orgs/${queryArg.orgId}/environments/identity-providers` }),
+        providesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      createIdentityProvidersEnvironment: build.mutation<
+        CreateIdentityProvidersEnvironmentApiResponse,
+        CreateIdentityProvidersEnvironmentApiArg
+      >({
+        query: (queryArg) => ({ url: `/api/orgs/${queryArg.orgId}/environments/identity-providers`, method: "POST" }),
+        invalidatesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      deleteIdentityProvidersEnvironment: build.mutation<
+        DeleteIdentityProvidersEnvironmentApiResponse,
+        DeleteIdentityProvidersEnvironmentApiArg
+      >({
+        query: (queryArg) => ({ url: `/api/orgs/${queryArg.orgId}/environments/identity-providers`, method: "DELETE" }),
+        invalidatesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      listIdentityProviderConnections: build.query<
+        ListIdentityProviderConnectionsApiResponse,
+        ListIdentityProviderConnectionsApiArg
+      >({
+        query: (queryArg) => ({ url: `/api/orgs/${queryArg.orgId}/environments/identity-providers/connections` }),
+        providesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      createIdentityProviderConnection: build.mutation<
+        CreateIdentityProviderConnectionApiResponse,
+        CreateIdentityProviderConnectionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/environments/identity-providers/connections`,
+          method: "POST",
+          body: queryArg.body,
+        }),
+        invalidatesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      getIdentityProviderConnection: build.query<
+        GetIdentityProviderConnectionApiResponse,
+        GetIdentityProviderConnectionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/environments/identity-providers/connections/${queryArg.providerId}`,
+        }),
+        providesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      updateIdentityProviderConnection: build.mutation<
+        UpdateIdentityProviderConnectionApiResponse,
+        UpdateIdentityProviderConnectionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/environments/identity-providers/connections/${queryArg.providerId}`,
+          method: "PUT",
+          body: queryArg.body,
+        }),
+        invalidatesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      deleteIdentityProviderConnection: build.mutation<
+        DeleteIdentityProviderConnectionApiResponse,
+        DeleteIdentityProviderConnectionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/environments/identity-providers/connections/${queryArg.providerId}`,
+          method: "DELETE",
+        }),
+        invalidatesTags: ["IdentityProvider_IdentityProviders"],
       }),
       getInvitation: build.query<GetInvitationApiResponse, GetInvitationApiArg>({
         query: (queryArg) => ({ url: `/api/organizations/invitations/${queryArg.invitationId}` }),
@@ -23547,6 +23617,221 @@ export type GithubAppCallbackApiArg = {
   /** GitHub's setup action (GitHub's parameter name). */
   setupAction?: "install" | "update" | "request";
 };
+export type GetIdentityProvidersEnvironmentApiResponse =
+  /** status 200 The organization's identity-providers environment. */ {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** Name of the environment. */
+    name: string;
+    /** Description of the environment. */
+    description?: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    orgId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    createdByUserId?: string;
+    /** Time the environment was created. */
+    createdAt?: string;
+    /** Time the environment was last updated. */
+    updatedAt?: string;
+  };
+export type GetIdentityProvidersEnvironmentApiArg = {
+  /** Organization ID */
+  orgId: string;
+};
+export type CreateIdentityProvidersEnvironmentApiResponse =
+  /** status 200 The existing environment, when one has already been created. */
+    | {
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        id: string;
+        /** Name of the environment. */
+        name: string;
+        /** Description of the environment. */
+        description?: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        orgId: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        createdByUserId?: string;
+        /** Time the environment was created. */
+        createdAt?: string;
+        /** Time the environment was last updated. */
+        updatedAt?: string;
+      }
+    | /** status 201 The created environment. */ {
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        id: string;
+        /** Name of the environment. */
+        name: string;
+        /** Description of the environment. */
+        description?: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        orgId: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        createdByUserId?: string;
+        /** Time the environment was created. */
+        createdAt?: string;
+        /** Time the environment was last updated. */
+        updatedAt?: string;
+      };
+export type CreateIdentityProvidersEnvironmentApiArg = {
+  /** Organization ID */
+  orgId: string;
+};
+export type DeleteIdentityProvidersEnvironmentApiResponse = unknown;
+export type DeleteIdentityProvidersEnvironmentApiArg = {
+  /** Organization ID */
+  orgId: string;
+};
+export type ListIdentityProviderConnectionsApiResponse =
+  /** status 200 The organization's identity provider connections. */ {
+    /** The connections. */
+    connections: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      connectionId: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      orgId: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      environmentId: string;
+      /** Which identity provider the connection signs in with. */
+      provider: "github" | "google" | "oidc";
+      /** OAuth scopes requested at sign-in. */
+      scopes?: string[];
+      /** OAuth client ID issued by the identity provider. */
+      clientId: string;
+      /** Always the redaction sentinel `***`, never the stored secret. */
+      clientSecret: string;
+      /** OpenID Connect issuer URL. Present when `provider` is `oidc`. */
+      issuer?: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      createdByUserId?: string;
+      /** Time the connection was created. */
+      createdAt?: string;
+      /** Time the connection was last updated. */
+      updatedAt?: string;
+    }[];
+  };
+export type ListIdentityProviderConnectionsApiArg = {
+  /** Organization ID */
+  orgId: string;
+};
+export type CreateIdentityProviderConnectionApiResponse = /** status 201 The created connection. */ {
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  connectionId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  orgId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  environmentId: string;
+  /** Which identity provider the connection signs in with. */
+  provider: "github" | "google" | "oidc";
+  /** OAuth scopes requested at sign-in. */
+  scopes?: string[];
+  /** OAuth client ID issued by the identity provider. */
+  clientId: string;
+  /** Always the redaction sentinel `***`, never the stored secret. */
+  clientSecret: string;
+  /** OpenID Connect issuer URL. Present when `provider` is `oidc`. */
+  issuer?: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  createdByUserId?: string;
+  /** Time the connection was created. */
+  createdAt?: string;
+  /** Time the connection was last updated. */
+  updatedAt?: string;
+};
+export type CreateIdentityProviderConnectionApiArg = {
+  /** Organization ID */
+  orgId: string;
+  body: {
+    /** Kind of identity provider. */
+    provider: "github" | "google" | "oidc";
+    /** OAuth client ID issued by the identity provider. */
+    clientId: string;
+    /** OAuth client secret. Write-only: responses carry `***` instead. */
+    clientSecret: string;
+    /** OAuth scopes to request at sign-in. */
+    scopes?: string[];
+    /** OpenID Connect issuer URL. Required when `provider` is `oidc`; the schema does not enforce this. */
+    issuer?: string;
+  };
+};
+export type GetIdentityProviderConnectionApiResponse = /** status 200 The connection. */ {
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  connectionId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  orgId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  environmentId: string;
+  /** Which identity provider the connection signs in with. */
+  provider: "github" | "google" | "oidc";
+  /** OAuth scopes requested at sign-in. */
+  scopes?: string[];
+  /** OAuth client ID issued by the identity provider. */
+  clientId: string;
+  /** Always the redaction sentinel `***`, never the stored secret. */
+  clientSecret: string;
+  /** OpenID Connect issuer URL. Present when `provider` is `oidc`. */
+  issuer?: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  createdByUserId?: string;
+  /** Time the connection was created. */
+  createdAt?: string;
+  /** Time the connection was last updated. */
+  updatedAt?: string;
+};
+export type GetIdentityProviderConnectionApiArg = {
+  /** Organization ID */
+  orgId: string;
+  /** The identity provider the connection signs in with. An organization addresses a connection by its provider, not by `connectionId`. */
+  providerId: "github" | "google" | "oidc";
+};
+export type UpdateIdentityProviderConnectionApiResponse = /** status 200 The updated connection. */ {
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  connectionId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  orgId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  environmentId: string;
+  /** Which identity provider the connection signs in with. */
+  provider: "github" | "google" | "oidc";
+  /** OAuth scopes requested at sign-in. */
+  scopes?: string[];
+  /** OAuth client ID issued by the identity provider. */
+  clientId: string;
+  /** Always the redaction sentinel `***`, never the stored secret. */
+  clientSecret: string;
+  /** OpenID Connect issuer URL. Present when `provider` is `oidc`. */
+  issuer?: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  createdByUserId?: string;
+  /** Time the connection was created. */
+  createdAt?: string;
+  /** Time the connection was last updated. */
+  updatedAt?: string;
+};
+export type UpdateIdentityProviderConnectionApiArg = {
+  /** Organization ID */
+  orgId: string;
+  /** The identity provider the connection signs in with. An organization addresses a connection by its provider, not by `connectionId`. */
+  providerId: "github" | "google" | "oidc";
+  body: {
+    /** Kind of identity provider. */
+    provider: "github" | "google" | "oidc";
+    /** OAuth client ID issued by the identity provider. */
+    clientId: string;
+    /** OAuth client secret. Write-only: responses carry `***` instead. */
+    clientSecret: string;
+    /** OAuth scopes to request at sign-in. */
+    scopes?: string[];
+    /** OpenID Connect issuer URL. Required when `provider` is `oidc`; the schema does not enforce this. */
+    issuer?: string;
+  };
+};
+export type DeleteIdentityProviderConnectionApiResponse = unknown;
+export type DeleteIdentityProviderConnectionApiArg = {
+  /** Organization ID */
+  orgId: string;
+  /** The identity provider the connection signs in with. An organization addresses a connection by its provider, not by `connectionId`. */
+  providerId: "github" | "google" | "oidc";
+};
 export type GetInvitationApiResponse = /** status 200 Invitation fetched */ {
   /** Unique identifier for the invitation, also used as the invitation code. */
   id: string;
@@ -31987,6 +32272,17 @@ export const {
   useLazyStartGithubAuthorizationQuery,
   useGithubAppCallbackQuery,
   useLazyGithubAppCallbackQuery,
+  useGetIdentityProvidersEnvironmentQuery,
+  useLazyGetIdentityProvidersEnvironmentQuery,
+  useCreateIdentityProvidersEnvironmentMutation,
+  useDeleteIdentityProvidersEnvironmentMutation,
+  useListIdentityProviderConnectionsQuery,
+  useLazyListIdentityProviderConnectionsQuery,
+  useCreateIdentityProviderConnectionMutation,
+  useGetIdentityProviderConnectionQuery,
+  useLazyGetIdentityProviderConnectionQuery,
+  useUpdateIdentityProviderConnectionMutation,
+  useDeleteIdentityProviderConnectionMutation,
   useGetInvitationQuery,
   useLazyGetInvitationQuery,
   useDeleteInvitationMutation,

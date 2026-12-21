@@ -223,6 +223,13 @@
     "extension": true
   },
   {
+    "construct": "identity_provider",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/identity_provider/identity_provider.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
     "construct": "invitation",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/invitation/invitation.yaml",
