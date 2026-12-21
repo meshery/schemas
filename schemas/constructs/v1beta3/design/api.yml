@@ -1186,21 +1186,29 @@ components:
       properties:
         error:
           type: string
+          description: Short, user-facing error message.
+          minLength: 1
         code:
           type: string
+          description: MeshKit error identifier, when available.
+          minLength: 1
         severity:
           type: string
           description: Uppercase MeshKit severity label.
+          pattern: '^(EMERGENCY|ALERT|CRITICAL|FATAL|ERROR)$'
         probableCause:
           type: array
+          description: Possible reasons the download failed.
           items:
             type: string
         suggestedRemediation:
           type: array
+          description: Suggested steps to resolve the failure.
           items:
             type: string
         longDescription:
           type: array
+          description: Additional details about the failure.
           items:
             type: string
 
