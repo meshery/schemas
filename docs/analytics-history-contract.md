@@ -119,12 +119,12 @@ because those routes check no key
 
 | Operation | Route | Range | Order |
 | --- | --- | --- | --- |
-| `listMetricSubjects` | `GET /api/analytics/metric-subjects` | | |
-| `listMetricDefinitions` | `GET /api/analytics/metric-definitions` | | |
+| `listMetricSubjects` | `GET /api/analytics/metric-subjects` | | `platform`, `kind`, `externalRef` |
+| `listMetricDefinitions` | `GET /api/analytics/metric-definitions` | | `platform`, `subjectKind`, `scope`, `key` |
 | `listMetricDaily` | `GET /api/analytics/metric-daily` | `since`, `until` on `day` | `subjectId`, `day` |
 | `listActivities` | `GET /api/analytics/activities` | `since`, `until` on `publishedAt`, as UTC days | newest first, or by `rankBy` |
-| `listActivityReadings` | `GET /api/analytics/activity-readings` | `since`, `until` on `readingDate` | one `activityId`, which is required |
-| `listMetricRollups` | `GET /api/analytics/metric-rollups` | `since`, `until` on `periodStart` | the key; `grain` is required |
+| `listActivityReadings` | `GET /api/analytics/activity-readings` | `since`, `until` on `readingDate` | `readingDate`, oldest first; `activityId` is required |
+| `listMetricRollups` | `GET /api/analytics/metric-rollups` | `since`, `until` on `periodStart` | the key, without `revision` unless `allRevisions` is true; `grain` is required |
 
 `rankBy` orders activities by one figure of `latestValues` and requires `since`,
 which bounds the rows ranked. It is an order, never a filter. A ranked read is

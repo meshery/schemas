@@ -31,9 +31,12 @@ paths:
       operationId: listMetricRollups
       description: |
         Returns one grain's periods that start in a range, ordered by (`subjectId`,
-        `periodStart`, `origin`, `windowDays`, `revision`), the order of the key.
-        Only the latest revision of each period unless `allRevisions` is true.
-        Paging is by cursor (docs/http-api-design.md, cursor paging). Authorization:
+        `periodStart`, `origin`, `windowDays`), with `revision` added only when
+        `allRevisions` is true. Only the latest revision of each period unless
+        `allRevisions` is true. Paging is by cursor (docs/http-api-design.md,
+        cursor paging), and the cursor runs over the key without `revision`
+        unless `allRevisions` is true, so a correction written between pages never
+        returns a period twice. Authorization:
         View Ledger Entries (Workflow Management / Ledgers) in the session
         organization.
       parameters:
