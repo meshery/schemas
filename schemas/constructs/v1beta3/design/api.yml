@@ -431,8 +431,7 @@ paths:
         the same-named header, or the `provider` query parameter, in that order.
         Once selected or enforced, the Local provider requires no session.
         A remote provider also requires a valid Meshery session in the `token`
-        cookie. A request that conflicts with the server's enforced provider
-        can receive an empty 401 response.
+        cookie.
       security:
         - mesherySessionCookie: []
         - {}
@@ -486,25 +485,43 @@ paths:
               schema:
                 type: string
         "400":
-          $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError400"
+          description: Invalid or zero design UUID.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesignSourceDownloadError"
         "401":
-          $ref: "#/components/responses/MeshkitError401"
+          description: |
+            Unauthorized. Meshery returns a JSON error, or an empty body if
+            the resolved provider fails the enforced-provider check.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesignSourceDownloadError"
         "404":
-          $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError404"
+          description: Design source not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesignSourceDownloadError"
         "500":
-          $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError500"
+          description: Internal error while retrieving the design source.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesignSourceDownloadError"
         "503":
           description: Provider temporarily unavailable.
           content:
             application/json:
               schema:
-                $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+                $ref: "#/components/schemas/DesignSourceDownloadError"
         default:
           description: Other error status returned by the source provider.
           content:
             application/json:
               schema:
-                $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+                $ref: "#/components/schemas/DesignSourceDownloadError"
 
   /api/pattern/import:
     post:
@@ -1160,6 +1177,33 @@ components:
         format: uuid
 
   schemas:
+    DesignSourceDownloadError:
+      type: object
+      description: JSON error returned by Meshery Server for an original design source download.
+      additionalProperties: false
+      required:
+        - error
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+        severity:
+          type: string
+          description: Uppercase MeshKit severity label.
+        probableCause:
+          type: array
+          items:
+            type: string
+        suggestedRemediation:
+          type: array
+          items:
+            type: string
+        longDescription:
+          type: array
+          items:
+            type: string
+
     DeletePatternModel:
       type: object
       description: Reference to a design for bulk deletion by ID.
