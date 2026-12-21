@@ -40,9 +40,10 @@ function toPrefix(title) {
 }
 
 function prefixComponentRef(ref, prefix) {
+  // Match only the component root so any remaining JSON Pointer tokens stay intact.
   return typeof ref === "string"
     ? ref.replace(
-        /^#\/components\/([^/]+)\/([^/]+)$/,
+        /^#\/components\/([^/]+)\/([^/]+)/,
         (_, section, name) => `#/components/${section}/${prefix}_${name}`,
       )
     : ref;
