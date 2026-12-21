@@ -420,7 +420,18 @@ paths:
       operationId: getDesignSourceContent
       description: |
         Returns the stored source bytes without conversion. The source type and
-        stored format determine the response media type.
+        stored format determine the response media type. Meshery Server builds
+        with the [OCI download fix](https://github.com/meshery/meshery/issues/25966)
+        return OCI archives with `application/tar` and an attachment filename
+        for either Meshery design source type. Earlier builds return the same
+        archive bytes as `application/x-yaml` without an attachment filename.
+
+        The local provider requires no credentials. Remote providers require
+        a valid Meshery session in the `token` cookie. A request that conflicts
+        with the server's enforced provider can receive an empty 401 response.
+      security:
+        - mesherySessionCookie: []
+        - {}
       parameters:
         - $ref: "#/components/parameters/designId"
         - name: sourceType
@@ -439,9 +450,9 @@ paths:
           headers:
             Content-Disposition:
               description: |
-                Present only for an OCI image archive returned for
-                `meshery-design` or `Design`. The attachment filename is
-                `<designId>.tar`.
+                Present only for an OCI image archive returned as
+                `application/tar` by a server with the OCI download fix.
+                The attachment filename is `<designId>.tar`.
               schema:
                 type: string
               example: 'attachment; filename=00000000-0000-4000-8000-000000000001.tar'
@@ -450,7 +461,7 @@ paths:
               schema:
                 type: string
                 format: binary
-                description: Original OCI image archive for either Meshery design source type.
+                description: Original OCI image archive for either Meshery design source type on a server with the OCI download fix.
             application/x-tar:
               schema:
                 type: string
@@ -460,15 +471,33 @@ paths:
               schema:
                 type: string
                 format: binary
-                description: Default media type for other sources, including text Meshery designs.
+                description: Default media type for other sources, including text Meshery designs and OCI archives on earlier server builds.
+        "302":
+          description: Redirect to provider selection or sign-in.
+          headers:
+            Location:
+              schema:
+                type: string
         "400":
-          $ref: "#/components/responses/400"
+          $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError400"
         "401":
           $ref: "#/components/responses/MeshkitError401"
         "404":
-          $ref: "#/components/responses/404"
+          $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError404"
         "500":
-          $ref: "#/components/responses/500"
+          $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError500"
+        "503":
+          description: Provider temporarily unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+        default:
+          description: Other error status returned by the source provider.
+          content:
+            application/json:
+              schema:
+                $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
 
   /api/pattern/import:
     post:
@@ -1063,6 +1092,11 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+    mesherySessionCookie:
+      type: apiKey
+      in: cookie
+      name: token
+      description: Session token issued by the Meshery remote provider sign-in flow.
 
   responses:
     400:
