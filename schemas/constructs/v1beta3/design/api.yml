@@ -499,13 +499,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/DesignSourceDownloadError"
         "404":
-          description: Design source not found.
+          description: Design source not found, as reported by a remote provider.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/DesignSourceDownloadError"
         "500":
-          description: Internal error while retrieving the design source.
+          description: Internal error while retrieving the design source, including a missing design with the local provider.
           content:
             application/json:
               schema:
