@@ -3247,7 +3247,7 @@ export type SubmitFailureDiagnosticApiArg = {
       /** Version of the client-server contract this report was built against. Kept a string so dotted versions and plain numbers both fit. */
       contractVersion: string;
     };
-    /** Optional per-install id, present only when the person has not opted out of failure reports. A random uuid4 minted once per install (the client's installationId, written beside cloud.yaml and reused), never a hardware id. Omitted entirely when opted out. */
+    /** Optional id for failure reports only: a random uuid4 the client mints for failure reports alone and keeps on its own. It is never the client's installationId, an account id or a hardware id. Omitted entirely when the person has opted out of failure reports. */
     installId?: string;
   };
 };
