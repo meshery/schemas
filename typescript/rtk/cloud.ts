@@ -37,6 +37,7 @@ export const addTagTypes = [
   "Follower_Demographics_analytics",
   "Follower_Metrics_analytics",
   "GitHub_github",
+  "IdentityProvider_IdentityProviders",
   "Invitation_Invitation",
   "Ledger_ledgers",
   "MediaAsset_mediaAssets",
@@ -711,6 +712,8 @@ const injectedRtkApi = api
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
             filter: queryArg?.filter,
@@ -1039,6 +1042,9 @@ const injectedRtkApi = api
           params: {
             profile: queryArg?.profile,
             platform: queryArg?.platform,
+            limit: queryArg?.limit,
+            since: queryArg?.since,
+            until: queryArg?.until,
           },
         }),
         providesTags: ["ActivityResult_analytics"],
@@ -1140,6 +1146,8 @@ const injectedRtkApi = api
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
             orgId: queryArg?.orgId,
@@ -1385,6 +1393,8 @@ const injectedRtkApi = api
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
             pagesize: queryArg?.pagesize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
             profile: queryArg?.profile,
@@ -1786,6 +1796,8 @@ const injectedRtkApi = api
           params: {
             page: queryArg?.page,
             pagesize: queryArg?.pagesize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
             filter: queryArg?.filter,
@@ -1995,6 +2007,75 @@ const injectedRtkApi = api
         }),
         providesTags: ["GitHub_github"],
       }),
+      getIdentityProvidersEnvironment: build.query<
+        GetIdentityProvidersEnvironmentApiResponse,
+        GetIdentityProvidersEnvironmentApiArg
+      >({
+        query: (queryArg) => ({ url: `/api/orgs/${queryArg.orgId}/environments/identity-providers` }),
+        providesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      createIdentityProvidersEnvironment: build.mutation<
+        CreateIdentityProvidersEnvironmentApiResponse,
+        CreateIdentityProvidersEnvironmentApiArg
+      >({
+        query: (queryArg) => ({ url: `/api/orgs/${queryArg.orgId}/environments/identity-providers`, method: "POST" }),
+        invalidatesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      deleteIdentityProvidersEnvironment: build.mutation<
+        DeleteIdentityProvidersEnvironmentApiResponse,
+        DeleteIdentityProvidersEnvironmentApiArg
+      >({
+        query: (queryArg) => ({ url: `/api/orgs/${queryArg.orgId}/environments/identity-providers`, method: "DELETE" }),
+        invalidatesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      listIdentityProviderConnections: build.query<
+        ListIdentityProviderConnectionsApiResponse,
+        ListIdentityProviderConnectionsApiArg
+      >({
+        query: (queryArg) => ({ url: `/api/orgs/${queryArg.orgId}/environments/identity-providers/connections` }),
+        providesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      createIdentityProviderConnection: build.mutation<
+        CreateIdentityProviderConnectionApiResponse,
+        CreateIdentityProviderConnectionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/environments/identity-providers/connections`,
+          method: "POST",
+          body: queryArg.body,
+        }),
+        invalidatesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      getIdentityProviderConnection: build.query<
+        GetIdentityProviderConnectionApiResponse,
+        GetIdentityProviderConnectionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/environments/identity-providers/connections/${queryArg.providerId}`,
+        }),
+        providesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      updateIdentityProviderConnection: build.mutation<
+        UpdateIdentityProviderConnectionApiResponse,
+        UpdateIdentityProviderConnectionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/environments/identity-providers/connections/${queryArg.providerId}`,
+          method: "PUT",
+          body: queryArg.body,
+        }),
+        invalidatesTags: ["IdentityProvider_IdentityProviders"],
+      }),
+      deleteIdentityProviderConnection: build.mutation<
+        DeleteIdentityProviderConnectionApiResponse,
+        DeleteIdentityProviderConnectionApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/orgs/${queryArg.orgId}/environments/identity-providers/connections/${queryArg.providerId}`,
+          method: "DELETE",
+        }),
+        invalidatesTags: ["IdentityProvider_IdentityProviders"],
+      }),
       getInvitation: build.query<GetInvitationApiResponse, GetInvitationApiArg>({
         query: (queryArg) => ({ url: `/api/organizations/invitations/${queryArg.invitationId}` }),
         providesTags: ["Invitation_Invitation"],
@@ -2113,6 +2194,8 @@ const injectedRtkApi = api
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
           },
@@ -2485,6 +2568,8 @@ const injectedRtkApi = api
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
             pagesize: queryArg?.pagesize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             orgId: queryArg?.orgId,
             userId: queryArg?.userId,
           },
@@ -2659,6 +2744,41 @@ const injectedRtkApi = api
         }),
         providesTags: ["Run_Record_runs"],
       }),
+      getRunSummary: build.query<GetRunSummaryApiResponse, GetRunSummaryApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/runs/summary`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            profile: queryArg?.profile,
+            platform: queryArg?.platform,
+            status: queryArg?.status,
+            kind: queryArg?.kind,
+            command: queryArg?.command,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            scope: queryArg?.scope,
+            groupBy: queryArg?.groupBy,
+          },
+        }),
+        providesTags: ["Run_Record_runs"],
+      }),
+      listRunKinds: build.query<ListRunKindsApiResponse, ListRunKindsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/run-kinds`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            kind: queryArg?.kind,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            scope: queryArg?.scope,
+          },
+        }),
+        providesTags: ["Run_Record_runs"],
+      }),
       listSchedules: build.query<ListSchedulesApiResponse, ListSchedulesApiArg>({
         query: (queryArg) => ({
           url: `/api/schedules`,
@@ -2668,6 +2788,8 @@ const injectedRtkApi = api
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
             workspaceId: queryArg?.workspaceId,
@@ -3247,7 +3369,7 @@ export type SubmitFailureDiagnosticApiArg = {
       /** Version of the client-server contract this report was built against. Kept a string so dotted versions and plain numbers both fit. */
       contractVersion: string;
     };
-    /** Optional per-install id, present only when the person has not opted out of failure reports. A random uuid4 minted once per install (the client's installationId, written beside cloud.yaml and reused), never a hardware id. Omitted entirely when opted out. */
+    /** Optional id for failure reports only: a random uuid4 the client mints for failure reports alone and keeps on its own. It is never the client's installationId, an account id or a hardware id. Omitted entirely when the person has opted out of failure reports. */
     installId?: string;
   };
 };
@@ -8505,6 +8627,8 @@ export type GetUsersForOrgApiResponse = /** status 200 Paginated list of organiz
       totalCount?: number | null;
     };
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetUsersForOrgApiArg = {
   /** Organization ID */
@@ -8513,6 +8637,10 @@ export type GetUsersForOrgApiArg = {
   page?: number;
   /** Get responses by page size */
   pageSize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Get responses that match search param value */
   search?: string;
   /** Get ordered responses */
@@ -12085,6 +12213,12 @@ export type GetActivityResultApiArg = {
   profile?: string;
   /** Only the entry on this platform (for example `linkedin`). */
   platform?: string;
+  /** Most entries to answer, 1 to 500: the first that many in the order entries are always answered. Omitted, every entry is answered, as before this parameter existed. A result with exactly `limit` entries may have been cut. */
+  limit?: number;
+  /** Only run records whose `ts` is at or after this time (RFC 3339), and readings on or after its UTC day, join. Omitted, the join's own windows alone apply, as before this parameter existed. */
+  since?: string;
+  /** Only run records whose `ts` is at or before this time (RFC 3339), and readings on or before its UTC day, join. Omitted, the join's own windows alone apply, as before this parameter existed. A `since` after it answers 400. */
+  until?: string;
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
 };
@@ -13574,6 +13708,8 @@ export type GetConnectionsApiResponse = /** status 200 Paginated list of connect
   page: number;
   /** Number of elements per page */
   pageSize: number;
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
   /** Aggregate count of connections grouped by status */
   statusSummary?: {
     [key: string]: number;
@@ -13584,6 +13720,10 @@ export type GetConnectionsApiArg = {
   page?: number;
   /** Number of items per page */
   pageSize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Search term */
   search?: string;
   /** Sort order */
@@ -16550,6 +16690,8 @@ export type ListContentItemsApiResponse = /** status 200 Content item page */ {
      */
     retractionReason?: string;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type ListContentItemsApiArg = {
   /** Get responses by page */
@@ -16560,6 +16702,10 @@ export type ListContentItemsApiArg = {
     canonical `pageSize` wins when both are present.
      */
   pagesize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Get responses that match search param value */
   search?: string;
   /** Get ordered responses */
@@ -22454,6 +22600,8 @@ export type GetEventsOfWorkspaceApiResponse = /** status 200 Workspace events */
     /** Timestamp when the event was soft-deleted; omitted when it was not (see Event.deletedAt). */
     deletedAt?: string | null;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetEventsOfWorkspaceApiArg = {
   /** Workspace ID */
@@ -22756,12 +22904,18 @@ export type GetEventsApiResponse = /** status 200 Events page */ {
     /** Timestamp when the event was soft-deleted; omitted when it was not (see Event.deletedAt). */
     deletedAt?: string | null;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetEventsApiArg = {
   /** Get responses by page */
   page?: number;
   /** Get responses by pagesize */
   pagesize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Get responses that match search param value */
   search?: string;
   /** Get ordered responses */
@@ -23547,6 +23701,221 @@ export type GithubAppCallbackApiArg = {
   /** GitHub's setup action (GitHub's parameter name). */
   setupAction?: "install" | "update" | "request";
 };
+export type GetIdentityProvidersEnvironmentApiResponse =
+  /** status 200 The organization's identity-providers environment. */ {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** Name of the environment. */
+    name: string;
+    /** Description of the environment. */
+    description?: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    orgId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    createdByUserId?: string;
+    /** Time the environment was created. */
+    createdAt?: string;
+    /** Time the environment was last updated. */
+    updatedAt?: string;
+  };
+export type GetIdentityProvidersEnvironmentApiArg = {
+  /** Organization ID */
+  orgId: string;
+};
+export type CreateIdentityProvidersEnvironmentApiResponse =
+  /** status 200 The existing environment, when one has already been created. */
+    | {
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        id: string;
+        /** Name of the environment. */
+        name: string;
+        /** Description of the environment. */
+        description?: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        orgId: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        createdByUserId?: string;
+        /** Time the environment was created. */
+        createdAt?: string;
+        /** Time the environment was last updated. */
+        updatedAt?: string;
+      }
+    | /** status 201 The created environment. */ {
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        id: string;
+        /** Name of the environment. */
+        name: string;
+        /** Description of the environment. */
+        description?: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        orgId: string;
+        /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+        createdByUserId?: string;
+        /** Time the environment was created. */
+        createdAt?: string;
+        /** Time the environment was last updated. */
+        updatedAt?: string;
+      };
+export type CreateIdentityProvidersEnvironmentApiArg = {
+  /** Organization ID */
+  orgId: string;
+};
+export type DeleteIdentityProvidersEnvironmentApiResponse = unknown;
+export type DeleteIdentityProvidersEnvironmentApiArg = {
+  /** Organization ID */
+  orgId: string;
+};
+export type ListIdentityProviderConnectionsApiResponse =
+  /** status 200 The organization's identity provider connections. */ {
+    /** The connections. */
+    connections: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      connectionId: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      orgId: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      environmentId: string;
+      /** Which identity provider the connection signs in with. */
+      provider: "github" | "google" | "oidc";
+      /** OAuth scopes requested at sign-in. */
+      scopes?: string[];
+      /** OAuth client ID issued by the identity provider. */
+      clientId: string;
+      /** Always the redaction sentinel `***`, never the stored secret. */
+      clientSecret: string;
+      /** OpenID Connect issuer URL. Present when `provider` is `oidc`. */
+      issuer?: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      createdByUserId?: string;
+      /** Time the connection was created. */
+      createdAt?: string;
+      /** Time the connection was last updated. */
+      updatedAt?: string;
+    }[];
+  };
+export type ListIdentityProviderConnectionsApiArg = {
+  /** Organization ID */
+  orgId: string;
+};
+export type CreateIdentityProviderConnectionApiResponse = /** status 201 The created connection. */ {
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  connectionId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  orgId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  environmentId: string;
+  /** Which identity provider the connection signs in with. */
+  provider: "github" | "google" | "oidc";
+  /** OAuth scopes requested at sign-in. */
+  scopes?: string[];
+  /** OAuth client ID issued by the identity provider. */
+  clientId: string;
+  /** Always the redaction sentinel `***`, never the stored secret. */
+  clientSecret: string;
+  /** OpenID Connect issuer URL. Present when `provider` is `oidc`. */
+  issuer?: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  createdByUserId?: string;
+  /** Time the connection was created. */
+  createdAt?: string;
+  /** Time the connection was last updated. */
+  updatedAt?: string;
+};
+export type CreateIdentityProviderConnectionApiArg = {
+  /** Organization ID */
+  orgId: string;
+  body: {
+    /** Kind of identity provider. */
+    provider: "github" | "google" | "oidc";
+    /** OAuth client ID issued by the identity provider. */
+    clientId: string;
+    /** OAuth client secret. Write-only: responses carry `***` instead. */
+    clientSecret: string;
+    /** OAuth scopes to request at sign-in. */
+    scopes?: string[];
+    /** OpenID Connect issuer URL. Required when `provider` is `oidc`; the schema does not enforce this. */
+    issuer?: string;
+  };
+};
+export type GetIdentityProviderConnectionApiResponse = /** status 200 The connection. */ {
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  connectionId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  orgId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  environmentId: string;
+  /** Which identity provider the connection signs in with. */
+  provider: "github" | "google" | "oidc";
+  /** OAuth scopes requested at sign-in. */
+  scopes?: string[];
+  /** OAuth client ID issued by the identity provider. */
+  clientId: string;
+  /** Always the redaction sentinel `***`, never the stored secret. */
+  clientSecret: string;
+  /** OpenID Connect issuer URL. Present when `provider` is `oidc`. */
+  issuer?: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  createdByUserId?: string;
+  /** Time the connection was created. */
+  createdAt?: string;
+  /** Time the connection was last updated. */
+  updatedAt?: string;
+};
+export type GetIdentityProviderConnectionApiArg = {
+  /** Organization ID */
+  orgId: string;
+  /** The identity provider the connection signs in with. An organization addresses a connection by its provider, not by `connectionId`. */
+  providerId: "github" | "google" | "oidc";
+};
+export type UpdateIdentityProviderConnectionApiResponse = /** status 200 The updated connection. */ {
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  connectionId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  orgId: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  environmentId: string;
+  /** Which identity provider the connection signs in with. */
+  provider: "github" | "google" | "oidc";
+  /** OAuth scopes requested at sign-in. */
+  scopes?: string[];
+  /** OAuth client ID issued by the identity provider. */
+  clientId: string;
+  /** Always the redaction sentinel `***`, never the stored secret. */
+  clientSecret: string;
+  /** OpenID Connect issuer URL. Present when `provider` is `oidc`. */
+  issuer?: string;
+  /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+  createdByUserId?: string;
+  /** Time the connection was created. */
+  createdAt?: string;
+  /** Time the connection was last updated. */
+  updatedAt?: string;
+};
+export type UpdateIdentityProviderConnectionApiArg = {
+  /** Organization ID */
+  orgId: string;
+  /** The identity provider the connection signs in with. An organization addresses a connection by its provider, not by `connectionId`. */
+  providerId: "github" | "google" | "oidc";
+  body: {
+    /** Kind of identity provider. */
+    provider: "github" | "google" | "oidc";
+    /** OAuth client ID issued by the identity provider. */
+    clientId: string;
+    /** OAuth client secret. Write-only: responses carry `***` instead. */
+    clientSecret: string;
+    /** OAuth scopes to request at sign-in. */
+    scopes?: string[];
+    /** OpenID Connect issuer URL. Required when `provider` is `oidc`; the schema does not enforce this. */
+    issuer?: string;
+  };
+};
+export type DeleteIdentityProviderConnectionApiResponse = unknown;
+export type DeleteIdentityProviderConnectionApiArg = {
+  /** Organization ID */
+  orgId: string;
+  /** The identity provider the connection signs in with. An organization addresses a connection by its provider, not by `connectionId`. */
+  providerId: "github" | "google" | "oidc";
+};
 export type GetInvitationApiResponse = /** status 200 Invitation fetched */ {
   /** Unique identifier for the invitation, also used as the invitation code. */
   id: string;
@@ -24010,6 +24379,8 @@ export type ListLedgerEntriesApiResponse = /** status 200 Ledger entries page */
     /** Timestamp of last ledger entry modification; advances on every update. */
     updatedAt: string;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type ListLedgerEntriesApiArg = {
   /** Name of the ledger, for example `processed-profiles`. */
@@ -24018,6 +24389,10 @@ export type ListLedgerEntriesApiArg = {
   page?: number;
   /** Number of responses to return per page. Canonical camelCase pagination parameter; prefer this over the deprecated all-lowercase `pagesize`. */
   pageSize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Get responses that match search param value */
   search?: string;
   /** Get ordered responses */
@@ -25875,6 +26250,8 @@ export type GetProfilesApiResponse = /** status 200 Profiles */ {
     /** Timestamp when the profile was soft-deleted. Null while the profile remains active. */
     deletedAt?: string | null;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetProfilesApiArg = {
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
@@ -25891,6 +26268,10 @@ export type GetProfilesApiArg = {
   pageSize?: number;
   /** Get responses by pagesize. Deprecated alias of pageSize. */
   pagesize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Organization ID used to scope the listing. Defaults to the organization the session resolved to. */
   orgId?: string;
   /** Return only the profile that represents this user. */
@@ -26296,6 +26677,8 @@ export type GetProfileConnectionsApiResponse = /** status 200 Profile connection
   page: number;
   /** Number of elements per page */
   pageSize: number;
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
   /** Aggregate count of connections grouped by status */
   statusSummary?: {
     [key: string]: number;
@@ -26806,6 +27189,170 @@ export type ListRunsApiArg = {
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
 };
+export type GetRunSummaryApiResponse = /** status 200 The summary of the matching run records */ {
+  /** Figures over a set of run records. `records` and `dryRuns` count
+    every record in the set and the dry runs among them; every other
+    figure describes only the records that are not dry runs, because a
+    dry run publishes nothing.
+     */
+  totals: {
+    /** Every record in the set, dry runs included. */
+    records: number;
+    /** The records in the set that are dry runs. */
+    dryRuns: number;
+    /** The records that are not dry runs, by outcome; the keys sum to `records` minus `dryRuns`. */
+    outcomes: {
+      /** Records with status ok. */
+      ok: number;
+      /** Records with status failed (the action did not go through). */
+      failed: number;
+      /** Records with status error (the run itself broke). */
+      error: number;
+      /** Records with status cancelled. */
+      cancelled: number;
+      /** Records with status noop (nothing to do). */
+      noop: number;
+      /** Records that carry no status. */
+      none: number;
+    };
+    /** Each count summed over the records that are not dry runs and carry it; a count none of them carries is absent, not zero. */
+    counts: {
+      /** Actions the run attempted. */
+      attempted?: number;
+      /** Actions whose outcome the run confirmed on the platform. */
+      confirmed?: number;
+      /** Actions the run skipped (for example already done). */
+      skipped?: number;
+      /** Actions that failed. */
+      failed?: number;
+      /** Actions taken whose outcome the run could not read. */
+      unconfirmed?: number;
+    };
+    /** The oldest `ts` among the records that are not dry runs; null when there are none. */
+    earliestTs: string | null;
+    /** The newest `ts` among the records that are not dry runs; null when there are none. */
+    latestTs: string | null;
+  };
+  /** The dimensions the groups are keyed by, as applied (`command` when the request named none). */
+  groupBy: ("command" | "profile" | "platform" | "host" | "source" | "kind")[];
+  /** One entry per distinct key among the matching records, most records first, then by key values in `groupBy` order; at most 500. */
+  groups: {
+    /** The value of each `groupBy` dimension that one group shares. Only
+        the dimensions named in `groupBy` are present. A text value the
+        records leave out is the empty string.
+         */
+    key: {
+      /** The records' `command`. */
+      command?: string;
+      /** The records' `profile`. */
+      profile?: string;
+      /** The records' `platform`. */
+      platform?: string;
+      /** The records' `host`. */
+      host?: string;
+      /** The records' `source`. */
+      source?: string;
+      /** The records' `kind`. */
+      kind?: "run" | "tick";
+    };
+    /** Figures over a set of run records. `records` and `dryRuns` count
+        every record in the set and the dry runs among them; every other
+        figure describes only the records that are not dry runs, because a
+        dry run publishes nothing.
+         */
+    totals: {
+      /** Every record in the set, dry runs included. */
+      records: number;
+      /** The records in the set that are dry runs. */
+      dryRuns: number;
+      /** The records that are not dry runs, by outcome; the keys sum to `records` minus `dryRuns`. */
+      outcomes: {
+        /** Records with status ok. */
+        ok: number;
+        /** Records with status failed (the action did not go through). */
+        failed: number;
+        /** Records with status error (the run itself broke). */
+        error: number;
+        /** Records with status cancelled. */
+        cancelled: number;
+        /** Records with status noop (nothing to do). */
+        noop: number;
+        /** Records that carry no status. */
+        none: number;
+      };
+      /** Each count summed over the records that are not dry runs and carry it; a count none of them carries is absent, not zero. */
+      counts: {
+        /** Actions the run attempted. */
+        attempted?: number;
+        /** Actions whose outcome the run confirmed on the platform. */
+        confirmed?: number;
+        /** Actions the run skipped (for example already done). */
+        skipped?: number;
+        /** Actions that failed. */
+        failed?: number;
+        /** Actions taken whose outcome the run could not read. */
+        unconfirmed?: number;
+      };
+      /** The oldest `ts` among the records that are not dry runs; null when there are none. */
+      earliestTs: string | null;
+      /** The newest `ts` among the records that are not dry runs; null when there are none. */
+      latestTs: string | null;
+    };
+  }[];
+  /** True when more groups existed than were answered. `totals` always covers every matching record. */
+  groupsTruncated: boolean;
+};
+export type GetRunSummaryApiArg = {
+  /** Only records of this profile, by its name as the record carries it. */
+  profile?: string;
+  /** Only records on this platform (for example `linkedin`). */
+  platform?: string;
+  /** Only records with this outcome. */
+  status?: "ok" | "failed" | "error" | "cancelled" | "noop";
+  /** Only action runs (`run`) or only scheduler ticks (`tick`). */
+  kind?: "run" | "tick";
+  /** Only records of this action (for example `post`). */
+  command?: string;
+  /** Only records whose `ts` is at or after this time (RFC 3339). */
+  since?: string;
+  /** Only records whose `ts` is at or before this time (RFC 3339). */
+  until?: string;
+  /** Whose records to list. `user` (the default) lists the records of the caller's own runs; `organization` lists every member's and requires organization administration permission (Edit Organization) in the organization, else 403. */
+  scope?: "user" | "organization";
+  /** The dimensions `getRunSummary` breaks its figures down by: one or two of `command`, `profile`, `platform`, `host`, `source` and `kind`, separated by a comma (`groupBy=profile,command`, the form the generated clients send); `command` when omitted. An unknown dimension, a repeated one or more than two answers 400. */
+  groupBy?: ("command" | "profile" | "platform" | "host" | "source" | "kind")[];
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type ListRunKindsApiResponse = /** status 200 The run kinds present */ {
+  /** The kinds present; at most 500. */
+  runKinds: {
+    /** An action run (`run`) or a scheduler tick (`tick`). */
+    kind: "run" | "tick";
+    /** The action the records performed (for example `post`); never blank. */
+    command: string;
+    /** The platform the records are for; empty for records that cover no single platform. */
+    platform: string;
+    /** How many records carry this kind, dry runs included. */
+    records: number;
+    /** The newest `ts` among them. */
+    latestTs: string;
+  }[];
+  /** True when more kinds existed than were answered. */
+  truncated: boolean;
+};
+export type ListRunKindsApiArg = {
+  /** Only action runs (`run`) or only scheduler ticks (`tick`). */
+  kind?: "run" | "tick";
+  /** Only records whose `ts` is at or after this time (RFC 3339). */
+  since?: string;
+  /** Only records whose `ts` is at or before this time (RFC 3339). */
+  until?: string;
+  /** Whose records to list. `user` (the default) lists the records of the caller's own runs; `organization` lists every member's and requires organization administration permission (Edit Organization) in the organization, else 403. */
+  scope?: "user" | "organization";
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
 export type ListSchedulesApiResponse = /** status 200 Schedules page */ {
   /** Current page number of the result set. */
   page: number;
@@ -27074,6 +27621,8 @@ export type ListSchedulesApiResponse = /** status 200 Schedules page */ {
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
     lastOutcomeEventId?: string;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type ListSchedulesApiArg = {
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
@@ -27082,6 +27631,10 @@ export type ListSchedulesApiArg = {
   page?: number;
   /** Number of items per page. */
   pageSize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Get responses that match search param value */
   search?: string;
   /** Get ordered responses */
@@ -28629,6 +29182,8 @@ export type GetSchedulesOfWorkspaceApiResponse = /** status 200 Schedules page *
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
     lastOutcomeEventId?: string;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetSchedulesOfWorkspaceApiArg = {
   /** Workspace ID */
@@ -31521,6 +32076,8 @@ export type GetProfilesOfWorkspaceApiResponse = /** status 200 Profiles */ {
     /** Timestamp when the profile was soft-deleted. Null while the profile remains active. */
     deletedAt?: string | null;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetProfilesOfWorkspaceApiArg = {
   /** Workspace ID */
@@ -31987,6 +32544,17 @@ export const {
   useLazyStartGithubAuthorizationQuery,
   useGithubAppCallbackQuery,
   useLazyGithubAppCallbackQuery,
+  useGetIdentityProvidersEnvironmentQuery,
+  useLazyGetIdentityProvidersEnvironmentQuery,
+  useCreateIdentityProvidersEnvironmentMutation,
+  useDeleteIdentityProvidersEnvironmentMutation,
+  useListIdentityProviderConnectionsQuery,
+  useLazyListIdentityProviderConnectionsQuery,
+  useCreateIdentityProviderConnectionMutation,
+  useGetIdentityProviderConnectionQuery,
+  useLazyGetIdentityProviderConnectionQuery,
+  useUpdateIdentityProviderConnectionMutation,
+  useDeleteIdentityProviderConnectionMutation,
   useGetInvitationQuery,
   useLazyGetInvitationQuery,
   useDeleteInvitationMutation,
@@ -32088,6 +32656,10 @@ export const {
   useDenyRequestMutation,
   useListRunsQuery,
   useLazyListRunsQuery,
+  useGetRunSummaryQuery,
+  useLazyGetRunSummaryQuery,
+  useListRunKindsQuery,
+  useLazyListRunKindsQuery,
   useListSchedulesQuery,
   useLazyListSchedulesQuery,
   useCreateScheduleMutation,

@@ -1945,6 +1945,12 @@ const EventSchema: Record<string, unknown> = {
                         ]
                       },
                       "description": "The events returned on the current page."
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true,
+                      "maxLength": 512,
+                      "description": "Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode."
                     }
                   }
                 }
@@ -4007,7 +4013,7 @@ const EventSchema: Record<string, unknown> = {
           "description": "Read-only. Returns a page of events. An `X-Current-Orgid` that is not a UUID answers 400."
         },
         "summary": "Get events list",
-        "description": "Returns a page of events. An `X-Current-Orgid` that is not a UUID answers 400.\n",
+        "description": "Returns a page of events. An `X-Current-Orgid` that is not a UUID answers 400. Optional keyset paging (`cursor` and `limit`, docs/http-api-design.md) orders rows by `createdAt DESC, id DESC` and returns `nextCursor`; omitting both keeps offset paging unchanged. Combining `cursor` or `limit` with `page`, `pagesize`, or `order` answers 400.\n",
         "parameters": [
           {
             "name": "page",
@@ -4024,6 +4030,29 @@ const EventSchema: Record<string, unknown> = {
             "description": "Get responses by pagesize",
             "schema": {
               "type": "integer"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging).",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
             }
           },
           {
@@ -4416,6 +4445,12 @@ const EventSchema: Record<string, unknown> = {
                         ]
                       },
                       "description": "The events returned on the current page."
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true,
+                      "maxLength": 512,
+                      "description": "Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode."
                     }
                   }
                 }
@@ -6895,6 +6930,29 @@ const EventSchema: Record<string, unknown> = {
         },
         "required": true
       },
+      "cursor": {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging).",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "limit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500,
+          "default": 100
+        }
+      },
       "page": {
         "name": "page",
         "in": "query",
@@ -8285,6 +8343,12 @@ const EventSchema: Record<string, unknown> = {
               ]
             },
             "description": "The events returned on the current page."
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 512,
+            "description": "Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode."
           }
         }
       },

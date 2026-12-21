@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Get all connections
-         * @description Returns a paginated list of connections for the authenticated user with filtering, sorting and pagination support. When `X-Current-Orgid` is also sent, it must name the same organization as the `orgId` query; a mismatch is refused with a 400 (the organization selector in docs/mcp-operation-contract.md). When `X-Current-Orgid` is omitted, a sent `orgId` query names the acting organization (subject to the live-membership rule) and does not have to equal a selected organization.
+         * @description Returns a paginated list of connections for the authenticated user with filtering, sorting and pagination support. When `X-Current-Orgid` is also sent, it must name the same organization as the `orgId` query; a mismatch is refused with a 400 (the organization selector in docs/mcp-operation-contract.md). When `X-Current-Orgid` is omitted, a sent `orgId` query names the acting organization (subject to the live-membership rule) and does not have to equal a selected organization. Optional keyset paging (`cursor` and `limit`, docs/http-api-design.md) orders rows by `updatedAt DESC, id ASC` and returns `nextCursor`; omitting both keeps offset paging unchanged. Combining `cursor` or `limit` with `page`, `pageSize`, or `order` answers 400.
          */
         get: operations["getConnections"];
         put?: never;
@@ -1544,6 +1544,8 @@ export interface components {
             page: number;
             /** @description Number of elements per page */
             pageSize: number;
+            /** @description Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+            nextCursor?: string | null;
             /** @description Aggregate count of connections grouped by status */
             statusSummary?: {
                 [key: string]: number;
@@ -3256,6 +3258,10 @@ export interface components {
     parameters: {
         /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
         currentOrgId: string;
+        /** @description Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+        cursor: string;
+        /** @description Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+        limit: number;
         /** @description Space-separated extra OAuth scopes to request, each of which must be allowlisted. The server always requests `drive.file`, `openid` and `email`. An unknown scope redirects to the return path with `gdriveError=authorization-failed` and does not call Google. */
         gdriveScope: string;
         /** @description Same-site path, with any query of its own, that the browser returns to with the outcome. When it is absent, or the server refuses it as unsafe (for example another site, a sign-in page or a static image), the browser returns to `/spaces/integrations`. */
@@ -3302,6 +3308,10 @@ export interface operations {
                 page?: number;
                 /** @description Number of items per page */
                 pageSize?: number;
+                /** @description Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+                cursor?: string;
+                /** @description Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+                limit?: number;
                 /** @description Search term */
                 search?: string;
                 /** @description Sort order */
@@ -3698,6 +3708,8 @@ export interface operations {
                         page: number;
                         /** @description Number of elements per page */
                         pageSize: number;
+                        /** @description Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+                        nextCursor?: string | null;
                         /** @description Aggregate count of connections grouped by status */
                         statusSummary?: {
                             [key: string]: number;

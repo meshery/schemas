@@ -405,6 +405,9 @@ type ConnectionPage struct {
 
 	// StatusSummary Aggregate count of connections grouped by status
 	StatusSummary *map[ConnectionStatusValue]int `json:"statusSummary,omitempty" yaml:"statusSummary,omitempty"`
+
+	// NextCursor Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode.
+	NextCursor *string `json:"nextCursor" yaml:"nextCursor"`
 }
 
 // ConnectionPayload Payload for creating or updating a connection. `organizationId` is not a client field. The server assigns it from the session organization.
@@ -944,6 +947,9 @@ type ConnectionKind = string
 // CurrentOrgId defines model for currentOrgId.
 type CurrentOrgId = string
 
+// Cursor defines model for cursor.
+type Cursor = string
+
 // EnvironmentId defines model for environmentId.
 type EnvironmentId = uuid.UUID
 
@@ -964,6 +970,9 @@ type GdriveState = string
 
 // InstallationId Stable identifier of a desktop app install, generated once per install. It is the install part of the deduplication key and the `installationId` path parameter.
 type InstallationId = DesktopInstallationId
+
+// Limit defines model for limit.
+type Limit = int
 
 // MesheryServerId defines model for mesheryServerId.
 type MesheryServerId = uuid.UUID

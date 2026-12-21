@@ -47,7 +47,7 @@ const ScheduleSchema: Record<string, unknown> = {
           "scope": "schedule:read",
           "description": "Read-only. Returns a paginated list of the schedules in the organization of the authenticated session, optionally filtered by workspace or status. If a worker currently holds a schedule, that entry includes the live claim, which names the connection (typically a desktop app install) that is running it."
         },
-        "description": "Returns a paginated list of the schedules in the organization of the\nauthenticated session, optionally filtered by workspace or status. Each\nschedule carries its live claim, when one is held. The live claim names\nthe connection (typically a desktop app install) that is currently\nrunning the schedule.\n",
+        "description": "Returns a paginated list of the schedules in the organization of the\nauthenticated session, optionally filtered by workspace or status. Each\nschedule carries its live claim, when one is held. The live claim names\nthe connection (typically a desktop app install) that is currently\nrunning the schedule.\nOptional keyset paging (`cursor` and `limit`, docs/http-api-design.md)\norders rows by `updatedAt DESC, id DESC` and returns `nextCursor`;\nomitting both keeps offset paging unchanged. Combining `cursor` or\n`limit` with `page`, `pageSize`, or `order` answers 400.\n",
         "parameters": [
           {
             "name": "X-Current-Orgid",
@@ -77,6 +77,29 @@ const ScheduleSchema: Record<string, unknown> = {
             "schema": {
               "type": "integer",
               "minimum": 1
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging).",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
             }
           },
           {
@@ -1095,6 +1118,12 @@ const ScheduleSchema: Record<string, unknown> = {
                         }
                       },
                       "description": "Schedules included on this page of results."
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true,
+                      "maxLength": 512,
+                      "description": "Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode."
                     }
                   }
                 }
@@ -8064,6 +8093,12 @@ const ScheduleSchema: Record<string, unknown> = {
                         }
                       },
                       "description": "Schedules included on this page of results."
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true,
+                      "maxLength": 512,
+                      "description": "Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode."
                     }
                   }
                 }
@@ -10828,6 +10863,29 @@ const ScheduleSchema: Record<string, unknown> = {
             "Failed",
             "Cancelled"
           ]
+        }
+      },
+      "cursor": {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging).",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "limit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500,
+          "default": 100
         }
       },
       "page": {
@@ -14612,6 +14670,12 @@ const ScheduleSchema: Record<string, unknown> = {
               }
             },
             "description": "Schedules included on this page of results."
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 512,
+            "description": "Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode."
           }
         }
       },

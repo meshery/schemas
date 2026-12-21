@@ -31,9 +31,12 @@ paths:
         Returns a paginated list of connections for the authenticated user with filtering, sorting and pagination support.
         When `X-Current-Orgid` is also sent, it must name the same organization as the `orgId` query; a mismatch is refused with a 400 (the organization selector in docs/mcp-operation-contract.md).
         When `X-Current-Orgid` is omitted, a sent `orgId` query names the acting organization (subject to the live-membership rule) and does not have to equal a selected organization.
+        Optional keyset paging (`cursor` and `limit`, docs/http-api-design.md) orders rows by `updatedAt DESC, id ASC` and returns `nextCursor`; omitting both keeps offset paging unchanged. Combining `cursor` or `limit` with `page`, `pageSize`, or `order` answers 400.
       parameters:
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSize"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
         - $ref: "#/components/parameters/search"
         - $ref: "#/components/parameters/order"
         - $ref: "#/components/parameters/orgIdQuery"
@@ -1311,6 +1314,10 @@ components:
   parameters:
     currentOrgId:
       $ref: "../../v1beta2/core/api.yml#/components/parameters/currentOrgId"
+    cursor:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/cursor"
+    limit:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/limit"
 
     gdriveScope:
       name: scope
@@ -1875,6 +1882,15 @@ components:
             json: pageSize
           x-order: 4
           minimum: 1
+        nextCursor:
+          type: string
+          nullable: true
+          maxLength: 512
+          description: >-
+            Opaque keyset cursor for the next page when paged with `cursor` or
+            `limit`. Send it back unchanged as `cursor` with the same filters;
+            null or omitted on the last cursor page, and omitted in offset mode.
+          x-order: 6
         statusSummary:
           type: object
           description: Aggregate count of connections grouped by status

@@ -436,6 +436,9 @@ type ContentItemPage struct {
 	// ContentItems Content items included on this page of results.
 	ContentItems *[]ContentItem `json:"contentItems,omitempty" yaml:"contentItems,omitempty"`
 
+	// NextCursor Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode.
+	NextCursor *string `json:"nextCursor" yaml:"nextCursor"`
+
 	// Page Current page number of the result set.
 	Page *int `json:"page,omitempty" yaml:"page,omitempty"`
 
@@ -567,11 +570,17 @@ type ContentItemId = core.Uuid
 // CurrentOrgId defines model for currentOrgId.
 type CurrentOrgId = string
 
+// Cursor defines model for cursor.
+type Cursor = string
+
 // ExpectedFingerprint defines model for expectedFingerprint.
 type ExpectedFingerprint = string
 
 // IdempotencyKey defines model for idempotencyKey.
 type IdempotencyKey = string
+
+// Limit defines model for limit.
+type Limit = int
 
 // Order defines model for order.
 type Order = string

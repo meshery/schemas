@@ -671,6 +671,9 @@ type ScheduleDriverMode string
 
 // SchedulePage Paginated collection of schedules.
 type SchedulePage struct {
+	// NextCursor Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode.
+	NextCursor *string `json:"nextCursor" yaml:"nextCursor"`
+
 	// Page Current page number of the result set.
 	Page int `json:"page" yaml:"page"`
 
@@ -983,11 +986,17 @@ type ScheduleWritableStatus string
 // CurrentOrgId defines model for currentOrgId.
 type CurrentOrgId = string
 
+// Cursor defines model for cursor.
+type Cursor = string
+
 // IdempotencyKey defines model for idempotencyKey.
 type IdempotencyKey = string
 
 // IfMatch defines model for ifMatch.
 type IfMatch = string
+
+// Limit defines model for limit.
+type Limit = int
 
 // Order defines model for order.
 type Order = string
