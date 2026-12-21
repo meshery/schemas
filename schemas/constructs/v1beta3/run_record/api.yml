@@ -134,7 +134,9 @@ paths:
         bound their `ts`.
         `groupBy` names one or two dimensions (default `command`); each
         group is one distinct value, or pair of values, of them among the
-        matching records, with the same figures. Groups come most records
+        matching records, with the same figures. `command` values are
+        trimmed of surrounding whitespace before filtering, grouping and
+        sorting. Groups come most records
         first, then by their key values in `groupBy` order; at most 500 are
         answered and `groupsTruncated` says whether more existed.
         `scope` `user` (the default) summarizes the records of events the
@@ -196,9 +198,10 @@ paths:
       description: |
         Returns the distinct (`kind`, `command`, `platform`) triples present
         among the run records of the session organization, each with how
-        many records carry it and the newest `ts` among them. A record
-        whose `command` is blank once trimmed (a tick that ran nothing) is
-        no kind and is left out; a record with no platform contributes an
+        many records carry it and the newest `ts` among them. `command` values
+        are trimmed of surrounding whitespace before blank-checking,
+        distinct grouping and sorting; a record whose `command` is blank
+        once trimmed (a tick that ran nothing) is no kind and is left out; a record with no platform contributes an
         empty `platform`. Dry runs count. The records considered are those
         `listRuns` answers for the same `kind`, `since`, `until` and
         `scope`, with the same meaning, validation and 400 rules: a record
