@@ -67,14 +67,13 @@ Declare an error response only when the server sends it, too. An operation on a 
 
 Response descriptions and response message text must not include the word `successfully`. Use neutral wording such as `Connection deleted`, `Webhook processed`, or `Plans response`.
 
-Error responses are shared: `schemas/constructs/v1beta2/core/api.yml#/components/responses` defines
+The shared error responses in `schemas/constructs/v1beta2/core/api.yml#/components/responses` cover
 `400`, `401`, `403`, `404`, `409`, `500` and `502` (bad gateway - an upstream service such as
-GitHub could not be reached or rejected the request). Reference them - directly, or through an
-alias under the construct's own `components/responses` as the v1beta3 design construct does -
-rather than redefining an error response inline. The one exception is a shared response whose
-description is wrong for the operation: the shared `409` reads "Publish request already exists",
-so a construct whose conflict means something else (`claim`, `schedule`) declares its own `409` with the
-same `text/plain` body and a description that names its conflict.
+GitHub could not be reached or rejected the request). When a shared response matches the server's
+response, reference it directly or through the construct's `components/responses` alias. The shared
+`409` reads "Publish request already exists", so a construct whose conflict means something else
+(`claim`, `schedule`) declares its own `409` with the same `text/plain` body and a description that
+names its conflict.
 
 Those shared responses declare a `text/plain` body. An operation whose server answers its refusals
 as a MeshKit JSON error body - `{error, code, severity, probableCause, suggestedRemediation}`, as
@@ -93,9 +92,11 @@ the `400`, `404` and `500` bodies of `deleteInvitation`, the `400`, `404` and `5
 Cloud's RTK clients JSON-parse error bodies, so a `text/plain` refusal surfaced as a
 `PARSING_ERROR`. The rest were new responses: the connection `409`, the `getEventsAggregate` `403`,
 the `deleteInvitation` `403`, the `assignBadges` `403` and `409`, and the MeshKit refusals of the new `v1beta3/github` operations.
-Every other error response keeps its plain-text body. Descriptions
-name a MeshKit refusal by its meaning, never by its numeric `code`: codes
-are the emitting service's internal allocation and are renumbered.
+Describe MeshKit refusals by their meaning because the emitting service can renumber its internal
+error codes.
+
+For the original design download's specific error responses, see the OpenAPI operation
+[`getDesignSourceContent`](../schemas/constructs/v1beta3/design/api.yml).
 
 The `401` of a Meshery Cloud operation follows the server, not the construct. Cloud's
 authentication middleware answers a missing or refused sign-in with the MeshKit body, so an
