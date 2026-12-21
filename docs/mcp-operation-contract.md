@@ -486,7 +486,8 @@ Plans (for `getFeaturesByOrganization`), View Profile (for `getUser` and
 `getOrgs`), View Workspace, View Profiles and View
 Ledger Entries (for the ledger reads and the analytics reads). The analytics
 reads, `listRuns`, `getRunSummary`, `listRunKinds` and `getEntitlementSummary`
-are new routes, declared with their key (View Ledger Entries, View Events and View Plans) from the start. Until Cloud keys them (decision 12, U9 step S4), a token
+are new routes, declared with their key (View Ledger Entries, View Events and
+View Plans) from the start. Until Cloud keys them (decision 12, U9 step S4), a token
 scoped to the matching scope is refused outright with 403 on those routes:
 layer5io/meshery-cloud#6369 installs a default-deny gate, so a scoped token on
 a route that makes no permission-key decision is refused there. The mention

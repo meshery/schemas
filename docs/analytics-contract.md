@@ -89,9 +89,10 @@ neither pages.
   `status`, `kind`, `command`, `since`, `until`, `scope`) and `groupBy`: one
   or two of `command` (the default), `profile`, `platform`, `host`, `source`
   and `kind`, comma-separated (`groupBy=profile,command`). `totals` and each
-  group carry `records` and `dryRuns`, and over the records that are not dry runs `outcomes` (fixed keys `ok`, `failed`,
-  `error`, `cancelled`, `noop` and `none` for no status), `counts` (the
-  `RunRecordCounts` shape, summed) and `earliestTs` and `latestTs`. Dry runs
+  group carry `records` and `dryRuns`, and over the records that are not dry
+  runs `outcomes` (fixed keys `ok`, `failed`, `error`, `cancelled`, `noop` and
+  `none` for no status), `counts` (the `RunRecordCounts` shape, summed) and
+  `earliestTs` and `latestTs`. Dry runs
   are counted apart because they publish nothing; the posting client's
   `analytics operations` leaves them out the same way. Groups come most
   records first, at most 500, with `groupsTruncated`. Two dimensions cover
