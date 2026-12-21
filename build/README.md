@@ -101,7 +101,7 @@ and creates individual entry points for each, allowing consumers to import schem
 import { v1beta1, ModelDefinitionV1Beta1OpenApiSchema } from "@meshery/schemas";
 
 // Or import individual schemas directly
-import ModelSchema from "@meshery/schemas/dist/constructs/v1beta1/model/ModelSchema";
+import ModelSchema from "@meshery/schemas/constructs/v1beta1/model/ModelSchema";
 ```
 
 ### Supporting Scripts
