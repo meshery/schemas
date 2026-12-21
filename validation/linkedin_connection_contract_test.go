@@ -293,6 +293,7 @@ func TestLinkedInUpdateRefusalSentences(t *testing.T) {
 	for _, sentence := range []string{
 		"An edit that would give a connection kind `linkedin` with sub-type `oauth`",
 		"is refused with a `409` MeshKit error",
+		"`status` is carried forward too, so only",
 	} {
 		if !strings.Contains(desc, sentence) {
 			t.Errorf("updateConnection description lacks the refusal sentence %q", sentence)
