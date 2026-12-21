@@ -88,8 +88,8 @@ neither pages.
 - `getRunSummary` takes every `listRuns` filter (`profile`, `platform`,
   `status`, `kind`, `command`, `since`, `until`, `scope`) and `groupBy`: one
   or two of `command` (the default), `profile`, `platform`, `host`, `source`
-  and `kind`, comma-separated (`groupBy=profile,command`). `totals` and each group carry `records` and `dryRuns`, and over
-  the records that are not dry runs `outcomes` (fixed keys `ok`, `failed`,
+  and `kind`, comma-separated (`groupBy=profile,command`). `totals` and each
+  group carry `records` and `dryRuns`, and over the records that are not dry runs `outcomes` (fixed keys `ok`, `failed`,
   `error`, `cancelled`, `noop` and `none` for no status), `counts` (the
   `RunRecordCounts` shape, summed) and `earliestTs` and `latestTs`. Dry runs
   are counted apart because they publish nothing; the posting client's
