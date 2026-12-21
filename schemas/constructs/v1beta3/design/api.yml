@@ -411,6 +411,65 @@ paths:
         "502":
           $ref: "#/components/responses/MeshkitError502"
 
+  /api/pattern/download/{designId}/{sourceType}:
+    get:
+      x-internal: ["meshery"]
+      tags:
+        - designs
+      summary: Download original design source
+      operationId: getDesignSourceContent
+      description: |
+        Returns the stored source bytes without conversion. The source type and
+        stored format determine the response media type.
+      parameters:
+        - $ref: "#/components/parameters/designId"
+        - name: sourceType
+          in: path
+          required: true
+          description: |
+            Source type associated with the design. `meshery-design` and the
+            legacy `Design` value both identify Meshery designs. Helm accepts
+            `Helm Chart`, `helmchart`, and `helm-chart`. Other source types use
+            the default response media type.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Original design source bytes
+          headers:
+            Content-Disposition:
+              description: |
+                Present only for an OCI image archive returned for
+                `meshery-design` or `Design`. The attachment filename is
+                `<designId>.tar`.
+              schema:
+                type: string
+              example: 'attachment; filename=00000000-0000-4000-8000-000000000001.tar'
+          content:
+            application/tar:
+              schema:
+                type: string
+                format: binary
+                description: Original OCI image archive for either Meshery design source type.
+            application/x-tar:
+              schema:
+                type: string
+                format: binary
+                description: Original Helm chart archive.
+            application/x-yaml:
+              schema:
+                type: string
+                format: binary
+                description: Default media type for other sources, including text Meshery designs.
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "404":
+          $ref: "#/components/responses/404"
+        "500":
+          $ref: "#/components/responses/500"
+
   /api/pattern/import:
     post:
       x-internal: ["cloud", "meshery"]
