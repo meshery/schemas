@@ -97,6 +97,43 @@ test("mergeOpenapiSpec prefixes tags, components, refs, and security requirement
   });
 });
 
+test("nested component refs keep their target through merge and filtering", () => {
+  const ref = "#/components/schemas/Connection/properties/labels/items";
+  const spec = {
+    info: { title: "Connection API", version: "v1beta2" },
+    paths: {
+      "/api/label": {
+        get: {
+          "x-internal": ["meshery"],
+          responses: {
+            "200": {
+              description: "A label",
+              content: { "application/json": { schema: { $ref: ref } } },
+            },
+          },
+        },
+      },
+    },
+    components: {
+      schemas: {
+        Connection: {
+          type: "object",
+          properties: { labels: { type: "array", items: { type: "string" } } },
+        },
+      },
+    },
+  };
+
+  const merged = mergeOpenapiSpec({}, spec);
+  const filtered = filterOpenapiByTag(merged, "meshery");
+  const response = filtered.paths["/api/label"].get.responses["200"];
+  assert.equal(
+    response.content["application/json"].schema.$ref,
+    "#/components/schemas/Connection_API_Connection/properties/labels/items",
+  );
+  assert.equal(filtered.components.schemas.Connection_API_Connection.properties.labels.items.type, "string");
+});
+
 test("mergeOpenapiSpec rejects duplicate path operations", () => {
   const baseSpec = {
     openapi: "3.0.0",
