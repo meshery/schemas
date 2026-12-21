@@ -232,6 +232,25 @@ headers other than `X-Current-Orgid` and `Idempotency-Key`, so it sends
 value answers `412`. A create past the plan's `SchedulesPerDay` quantity
 answers `429`.
 
+### Retrying `createSchedule`
+
+Send an [`Idempotency-Key`](mcp-operation-contract.md#idempotency-key) on the
+first request and reuse it for retries. Without a key, retrying after a lost
+response can create a second schedule.
+
+If the server returns `409`, check the response body's `code` before retrying.
+Neither conflict creates a schedule.
+
+| `code` | What to do |
+| --- | --- |
+| `idempotency_key_in_flight` | The original request is still running. Wait, then retry the same request with the original key. |
+| `organization_selection_required` | Choose an organization from `choices` and pass its `id` as `organizationId` (`X-Current-Orgid` over HTTP). |
+
+The server stores the final response for 24 hours unless it returns a `5xx`.
+During that window, the same key and request replay the stored response.
+Reusing the key with a changed request returns `422`. A server `5xx` releases
+the key, so the next retry runs as a new request.
+
 ## Fields Cloud stores
 
 `posture` and `visibility` are part of the contract and stored by the server
