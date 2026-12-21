@@ -1,0 +1,149 @@
+$schema: http://json-schema.org/draft-07/schema#
+title: Activity Schema
+description: |
+  A post, video, submission or comment of a subject, with its latest figures. Stored in
+  `activities`, keyed by (`organizationId`, `id`) and unique on (`organizationId`, `subjectId`,
+  `platformRef`). `latestValues` and `latestReadingDate` are maintained by the server from the
+  activity's readings, so ranking posts never reads `activity_readings`.
+type: object
+additionalProperties: false
+required:
+  - id
+  - organizationId
+  - subjectId
+  - platformRef
+  - kind
+  - latestValues
+  - createdAt
+  - updatedAt
+properties:
+  id:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: >-
+      Server-generated activity ID.
+    x-go-name: ID
+    x-oapi-codegen-extra-tags:
+      db: id
+    x-order: 1
+  organizationId:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: >-
+      Owning organization, the first column of every key. Derived from the
+      session, never client-settable.
+    x-go-name: OrganizationID
+    x-oapi-codegen-extra-tags:
+      db: organization_id
+    x-order: 2
+  subjectId:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: >-
+      The measured subject (`metric_subjects.id`).
+    x-go-name: SubjectID
+    x-oapi-codegen-extra-tags:
+      db: subject_id
+    x-order: 3
+  platformRef:
+    type: string
+    minLength: 1
+    maxLength: 512
+    description: >-
+      The post's identifier on its platform: a LinkedIn URN
+      (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`),
+      `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`,
+      `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`.
+    x-oapi-codegen-extra-tags:
+      db: platform_ref
+    x-order: 4
+  kind:
+    type: string
+    enum: [post, video, submission, comment]
+    description: >-
+      What the activity is. A message is a `post`.
+    x-oapi-codegen-extra-tags:
+      db: kind
+    x-order: 5
+  publishedAt:
+    type: string
+    format: date-time
+    nullable: true
+    x-go-type: core.NullTime
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/core
+      name: core
+    description: >-
+      When the activity was published; null when the source does not say.
+    x-oapi-codegen-extra-tags:
+      db: published_at
+    x-order: 6
+  contentItemId:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+    description: >-
+      The organization's content item that posted it (`content_items.id`); omitted
+      for an activity made outside the queue.
+    x-go-name: ContentItemID
+    x-oapi-codegen-extra-tags:
+      db: content_item_id
+      json: "contentItemId,omitempty"
+    x-order: 7
+  title:
+    type: string
+    maxLength: 3000
+    description: >-
+      The post's title or opening text, for display; omitted when unknown.
+    x-oapi-codegen-extra-tags:
+      db: title
+      json: "title,omitempty"
+    x-order: 8
+  link:
+    type: string
+    maxLength: 2048
+    description: >-
+      Address of the post, for display; omitted when unknown.
+    x-oapi-codegen-extra-tags:
+      db: link
+      json: "link,omitempty"
+    x-order: 9
+  latestValues:
+    type: object
+    x-go-type-skip-optional-pointer: true
+    maxProperties: 100
+    additionalProperties:
+      type: number
+      format: double
+    x-go-type: core.Map
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/core
+      name: core
+    description: >-
+      Each figure's value in the newest reading that carries it; empty before the
+      first reading.
+    x-oapi-codegen-extra-tags:
+      db: latest_values
+    x-order: 10
+  latestReadingDate:
+    type: string
+    format: date
+    x-go-type: core.Date
+    x-go-type-import:
+      path: github.com/meshery/schemas/models/core
+      name: core
+    nullable: true
+    description: >-
+      Day of the newest reading; null before the first reading.
+    x-oapi-codegen-extra-tags:
+      db: latest_reading_date
+    x-order: 11
+  createdAt:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
+    description: >-
+      Timestamp of row creation.
+    x-oapi-codegen-extra-tags:
+      db: created_at
+    x-order: 12
+  updatedAt:
+    $ref: ../../v1beta2/core/api.yml#/components/schemas/Time
+    description: >-
+      Timestamp of the last write to the row.
+    x-oapi-codegen-extra-tags:
+      db: updated_at
+    x-order: 13

@@ -165,6 +165,16 @@ shadow one in importers (`error`), set its Go package name in
 models are `models/v1beta3/errorcode`. The override names the generated
 TypeScript output too (`typescript/generated/v1beta3/errorcode/Errorcode.ts`).
 
+### Time series rows are keyed by what they measure
+
+A row of a measured series, one per subject or post per day or period
+(`metric_daily`, `activity_reading`, `metric_rollup`, and the catalogue
+`metric_definition`), has no `id`: its natural key is its identity, and a second
+write of that key updates the row. Such an entity declares no `id` and no
+`deleted_at`. Its description states the key. A row the server writes still
+declares `createdAt` and `updatedAt`
+([contract](analytics-history-contract.md)).
+
 ### Rule 2 example: `{Construct}Payload` schema in `api.yml`
 
 ```yaml

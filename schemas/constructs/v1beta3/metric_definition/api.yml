@@ -1,0 +1,155 @@
+openapi: 3.0.0
+info:
+  title: Metric Definition
+  description: |
+    The catalogue of figures a platform can report, the same for every
+    organization and seeded from catalogue.json in this construct. It also
+    defines the value types the analytics history constructs share. See
+    docs/analytics-history-contract.md.
+  version: v1beta3
+  contact:
+    name: Meshery Maintainers
+    email: maintainers@meshery.io
+    url: https://meshery.io
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+
+security:
+  - jwt: []
+tags:
+  - name: analytics
+    description: The organization's analytics history.
+
+paths:
+  /api/analytics/metric-definitions:
+    get:
+      x-internal: ["cloud"]
+      tags:
+        - analytics
+      summary: List the figure catalogue
+      operationId: listMetricDefinitions
+      description: |
+        Returns catalogue rows ordered by (`platform`, `subjectKind`, `scope`,
+        `key`). The catalogue is not organization data: any signed-in caller reads
+        it. Paging is by cursor (docs/http-api-design.md, cursor paging).
+      parameters:
+        - $ref: "#/components/parameters/platform"
+        - $ref: "#/components/parameters/subjectKind"
+        - $ref: "#/components/parameters/scope"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
+      responses:
+        "200":
+          description: A page of catalogue rows
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MetricDefinitionPage"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "429":
+          $ref: "#/components/responses/MeshkitError429"
+        "500":
+          $ref: "#/components/responses/500"
+
+components:
+  securitySchemes:
+    jwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    400:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/400"
+    MeshkitError401:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError401"
+    MeshkitError429:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
+    500:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/500"
+
+  parameters:
+    platform:
+      name: platform
+      in: query
+      required: false
+      description: >-
+        Only rows of subjects on this platform.
+      schema:
+        $ref: "../platform/api.yml#/components/schemas/Platform"
+        x-go-type: "platformv1beta3.Platform"
+        x-go-type-import:
+          path: github.com/meshery/schemas/models/v1beta3/platform
+          name: platformv1beta3
+    cursor:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/cursor"
+    limit:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/limit"
+    subjectKind:
+      name: subjectKind
+      in: query
+      required: false
+      description: >-
+        Only figures of this kind of subject.
+      schema:
+        $ref: "#/components/schemas/MetricSubjectKind"
+    scope:
+      name: scope
+      in: query
+      required: false
+      description: >-
+        Only account or only activity figures.
+      schema:
+        type: string
+        enum: [account, activity]
+
+  schemas:
+    MetricDefinition:
+      $ref: "./metric_definition.yaml"
+
+    MetricDefinitionPage:
+      type: object
+      description: One cursor page of catalogue rows.
+      additionalProperties: false
+      required:
+        - metricDefinitions
+        - nextCursor
+      properties:
+        metricDefinitions:
+          type: array
+          description: The rows on this page, in the order the operation states.
+          items:
+            $ref: "#/components/schemas/MetricDefinition"
+            x-go-type: MetricDefinition
+        nextCursor:
+          type: string
+          nullable: true
+          maxLength: 512
+          description: Send it back as `cursor`, with the same filters, for the next page; null on the last page.
+
+    MetricSubjectKind:
+      type: string
+      description: >-
+        Whether a subject is a page (a page, channel, workspace or repository) or a
+        person's profile.
+      enum: [page, profile]
+      x-enum-varnames: [MetricSubjectKindPage, MetricSubjectKindProfile]
+
+    MetricSource:
+      type: string
+      description: >-
+        How figures were obtained: an export file, the platform's API, or the
+        platform's page in a browser.
+      enum: [export, api, page]
+      x-enum-varnames: [MetricSourceExport, MetricSourceApi, MetricSourcePage]
+
+    MetricCollector:
+      type: string
+      description: >-
+        Where a collector ran.
+      enum: [service, desktop]
+      x-enum-varnames: [MetricCollectorService, MetricCollectorDesktop]
