@@ -122,7 +122,7 @@ because those routes check no key
 | `listMetricSubjects` | `GET /api/analytics/metric-subjects` | | |
 | `listMetricDefinitions` | `GET /api/analytics/metric-definitions` | | |
 | `listMetricDaily` | `GET /api/analytics/metric-daily` | `since`, `until` on `day` | `subjectId`, `day` |
-| `listActivities` | `GET /api/analytics/activities` | `since`, `until` on `publishedAt` | newest first, or by `rankBy` |
+| `listActivities` | `GET /api/analytics/activities` | `since`, `until` on `publishedAt`, as UTC days | newest first, or by `rankBy` |
 | `listActivityReadings` | `GET /api/analytics/activity-readings` | `since`, `until` on `readingDate` | one `activityId`, which is required |
 | `listMetricRollups` | `GET /api/analytics/metric-rollups` | `since`, `until` on `periodStart` | the key; `grain` is required |
 

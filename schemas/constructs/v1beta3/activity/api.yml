@@ -165,7 +165,7 @@ components:
       in: query
       required: false
       description: >-
-        Only rows on or after this day (inclusive).
+        Only rows published on or after this day (inclusive); a day is a UTC calendar day.
       schema:
         type: string
         format: date
@@ -174,7 +174,7 @@ components:
       in: query
       required: false
       description: >-
-        Only rows on or before this day (inclusive).
+        Only rows published on or before this day (inclusive); a day is a UTC calendar day.
       schema:
         type: string
         format: date

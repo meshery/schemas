@@ -117,7 +117,7 @@ Exception: a **read-through construct** (has endpoints but no stored row; every 
 
 Exception: a **definition construct** (no endpoints and no stored row; a document components publish as files, e.g. `error`) declares no `id`, `created_at`, `updated_at` or `deleted_at`. See [the authoring reference](docs/schema-authoring-reference.md#definition-constructs-have-neither-endpoints-nor-a-stored-row).
 
-Exception: a **time series construct** (one row per subject or post per day or period, e.g. `metric_daily`) is keyed by what it measures and declares no `id` or `deleted_at`. See [the authoring reference](docs/schema-authoring-reference.md#time-series-rows-are-keyed-by-what-they-measure).
+Exception: a **time series construct** (one row per subject or post per day or period, e.g. `metric_daily`) is keyed by what it measures and declares no `id` or `deleted_at`; the seeded `metric_definition` catalog, which no API writes, also declares no `createdAt` or `updatedAt`. See [the authoring reference](docs/schema-authoring-reference.md#time-series-rows-are-keyed-by-what-they-measure).
 
 ### Rule 2: Every writable entity needs a `*Payload` schema in `api.yml`
 
