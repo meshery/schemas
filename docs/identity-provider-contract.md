@@ -14,14 +14,18 @@ All paths start with `/api/orgs/{orgId}/environments/identity-providers`.
 
 | Route | Operation | Answers |
 | --- | --- | --- |
-| `GET` | `getIdentityProvidersEnvironment` | `200` `Environment` |
-| `POST` | `createIdentityProvidersEnvironment` | `201` `Environment` |
+| `GET` | `getIdentityProvidersEnvironment` | `200` `IdentityProvidersEnvironment` |
+| `POST` | `createIdentityProvidersEnvironment` | `201` when created, `200` when already present; both return `IdentityProvidersEnvironment` |
 | `DELETE` | `deleteIdentityProvidersEnvironment` | `204` |
 | `GET /connections` | `listIdentityProviderConnections` | `200` `IdentityProviderConnectionList` |
-| `POST /connections` | `createIdentityProviderConnection` | `201` `IdentityProviderConnection` |
+| `POST /connections` | `createIdentityProviderConnection` | `201` `IdentityProviderConnection`, `409` if the provider already has a connection |
 | `GET /connections/{providerId}` | `getIdentityProviderConnection` | `200` `IdentityProviderConnection` |
 | `PUT /connections/{providerId}` | `updateIdentityProviderConnection` | `200` `IdentityProviderConnection` |
 | `DELETE /connections/{providerId}` | `deleteIdentityProviderConnection` | `204` |
+
+All eight operations return `400` for invalid route parameters. A duplicate
+connection must be rotated via PUT. The confirmed status codes are based on
+the Cloud handler review in #1550.
 
 ## Client secret
 
@@ -43,6 +47,10 @@ generated types.
 The connection is identified by `connectionId` and declares no `id` or
 `deletedAt`, following the fields listed in the issue.
 
+The environment response has `id`, `name`, `orgId` and the optional fields
+`description`, `createdByUserId`, `createdAt` and `updatedAt`. The generic
+`Environment` schema uses different wire fields and cannot describe this route.
+
 ## Checked against the web app
 
 The calls Meshery Cloud's web app makes use these routes. It passes the
@@ -54,9 +62,7 @@ sends the whole payload again, with a new `clientSecret`.
 The handlers are not public, so these still need to be checked against the
 server:
 
-- whether the environment routes answer the full `Environment` shape
-  (the issue's local type has `orgId` and `createdByUserId`)
 - whether create and update responses mask the secret the way reads do
 - the per-provider stored secret shapes named in the issue comments, which are
   not modelled here
-- the success and error status codes
+- the duplicate-connection error body format

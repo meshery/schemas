@@ -10,15 +10,18 @@ func TestIdentityProviderOperations(t *testing.T) {
 	const env = "/api/orgs/{orgId}/environments/identity-providers"
 	const list = env + "/connections"
 	const one = list + "/{providerId}"
-	cases := []struct{ path, method, operationID, success string }{
-		{env, "GET", "getIdentityProvidersEnvironment", "200"},
-		{env, "POST", "createIdentityProvidersEnvironment", "201"},
-		{env, "DELETE", "deleteIdentityProvidersEnvironment", "204"},
-		{list, "GET", "listIdentityProviderConnections", "200"},
-		{list, "POST", "createIdentityProviderConnection", "201"},
-		{one, "GET", "getIdentityProviderConnection", "200"},
-		{one, "PUT", "updateIdentityProviderConnection", "200"},
-		{one, "DELETE", "deleteIdentityProviderConnection", "204"},
+	cases := []struct {
+		path, method, operationID string
+		responses                 []string
+	}{
+		{env, "GET", "getIdentityProvidersEnvironment", []string{"200", "400"}},
+		{env, "POST", "createIdentityProvidersEnvironment", []string{"200", "201", "400"}},
+		{env, "DELETE", "deleteIdentityProvidersEnvironment", []string{"204", "400"}},
+		{list, "GET", "listIdentityProviderConnections", []string{"200", "400"}},
+		{list, "POST", "createIdentityProviderConnection", []string{"201", "400", "409"}},
+		{one, "GET", "getIdentityProviderConnection", []string{"200", "400"}},
+		{one, "PUT", "updateIdentityProviderConnection", []string{"200", "400"}},
+		{one, "DELETE", "deleteIdentityProviderConnection", []string{"204", "400"}},
 	}
 
 	declared := 0
@@ -39,8 +42,68 @@ func TestIdentityProviderOperations(t *testing.T) {
 		if op.OperationID != c.operationID {
 			t.Errorf("%s %s operationId = %q, want %q", c.method, c.path, op.OperationID, c.operationID)
 		}
-		if op.Responses.Value(c.success) == nil {
-			t.Errorf("%s has no %s response", c.operationID, c.success)
+		for _, status := range c.responses {
+			if op.Responses.Value(status) == nil {
+				t.Errorf("%s has no %s response", c.operationID, status)
+			}
+		}
+	}
+}
+
+func TestIdentityProvidersEnvironmentResponse(t *testing.T) {
+	spec := mustLoadAPISpec(t, identityProviderAPI)
+	const route = "/api/orgs/{orgId}/environments/identity-providers"
+	const id = "00000000-0000-0000-0000-000000000000"
+	const schemaName = "IdentityProvidersEnvironment"
+
+	item := spec.Paths.Value(route)
+	if item == nil {
+		t.Fatalf("route %s is not declared", route)
+	}
+	for _, c := range []struct{ method, status string }{{"GET", "200"}, {"POST", "200"}, {"POST", "201"}} {
+		op := item.GetOperation(c.method)
+		if op == nil {
+			t.Fatalf("%s %s is not declared", c.method, route)
+		}
+		response := op.Responses.Value(c.status)
+		if response == nil || response.Value == nil {
+			t.Fatalf("%s %s response missing", c.method, c.status)
+		}
+		body := response.Value.Content.Get("application/json")
+		if body == nil || body.Schema == nil || body.Schema.Ref != "#/components/schemas/"+schemaName {
+			t.Errorf("%s %s must return %s", c.method, c.status, schemaName)
+		}
+	}
+
+	ref := spec.Components.Schemas[schemaName]
+	if ref == nil || ref.Value == nil {
+		t.Fatalf("schema %s is not declared", schemaName)
+	}
+	minimal := func() map[string]any {
+		return map[string]any{"id": id, "name": "Identity providers", "orgId": id}
+	}
+	full := minimal()
+	full["description"] = "Organization identity providers"
+	full["createdByUserId"] = id
+	full["createdAt"] = "2026-12-20T20:00:00Z"
+	full["updatedAt"] = "2026-12-20T21:00:00Z"
+	for _, response := range []map[string]any{minimal(), full} {
+		if err := ref.Value.VisitJSON(response); err != nil {
+			t.Errorf("valid wire environment rejected: %v", err)
+		}
+	}
+	for _, required := range []string{"id", "name", "orgId"} {
+		response := minimal()
+		delete(response, required)
+		if err := ref.Value.VisitJSON(response); err == nil {
+			t.Errorf("environment without %s was accepted", required)
+		}
+	}
+	for _, genericField := range []string{"schemaVersion", "organizationId"} {
+		response := minimal()
+		response[genericField] = id
+		if err := ref.Value.VisitJSON(response); err == nil {
+			t.Errorf("generic environment field %s was accepted", genericField)
 		}
 	}
 }

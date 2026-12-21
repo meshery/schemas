@@ -38,7 +38,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: ../environment/api.yml#/components/schemas/Environment
+                $ref: "#/components/schemas/IdentityProvidersEnvironment"
+        "400":
+          $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/MeshkitError401"
         "403":
@@ -56,12 +58,18 @@ paths:
       parameters:
         - $ref: "#/components/parameters/orgId"
       responses:
+        "200":
+          description: The existing environment, when one has already been created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProvidersEnvironment"
         "201":
           description: The created environment.
           content:
             application/json:
               schema:
-                $ref: ../environment/api.yml#/components/schemas/Environment
+                $ref: "#/components/schemas/IdentityProvidersEnvironment"
         "400":
           $ref: "#/components/responses/400"
         "401":
@@ -83,6 +91,8 @@ paths:
       responses:
         "204":
           description: The environment was deleted.
+        "400":
+          $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/MeshkitError401"
         "403":
@@ -107,6 +117,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/IdentityProviderConnectionList"
+        "400":
+          $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/MeshkitError401"
         "403":
@@ -140,6 +152,8 @@ paths:
           $ref: "#/components/responses/403"
         "404":
           $ref: "#/components/responses/404"
+        "409":
+          description: A connection already exists for this provider. Use PUT to rotate it.
         "500":
           $ref: "#/components/responses/500"
   /api/orgs/{orgId}/environments/identity-providers/connections/{providerId}:
@@ -159,6 +173,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/IdentityProviderConnection"
+        "400":
+          $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/MeshkitError401"
         "403":
@@ -207,6 +223,8 @@ paths:
       responses:
         "204":
           description: The connection was deleted.
+        "400":
+          $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/MeshkitError401"
         "403":
@@ -262,6 +280,51 @@ components:
   schemas:
     IdentityProviderConnection:
       $ref: "./identity_provider.yaml"
+
+    IdentityProvidersEnvironment:
+      type: object
+      additionalProperties: false
+      description: The organization's identity-providers environment as returned by the BYOC SSO routes.
+      required:
+        - id
+        - name
+        - orgId
+      properties:
+        id:
+          description: ID of the identity-providers environment.
+          $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+          x-go-name: ID
+          x-order: 1
+        name:
+          description: Name of the environment.
+          type: string
+          maxLength: 100
+          x-order: 2
+        description:
+          description: Description of the environment.
+          type: string
+          maxLength: 1000
+          x-order: 3
+        orgId:
+          description: ID of the organization that owns the environment.
+          $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+          x-go-name: OrgID
+          x-order: 4
+        createdByUserId:
+          description: ID of the user who created the environment.
+          $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
+          x-go-name: CreatedByUserID
+          x-order: 5
+        createdAt:
+          description: Time the environment was created.
+          type: string
+          format: date-time
+          x-order: 6
+        updatedAt:
+          description: Time the environment was last updated.
+          type: string
+          format: date-time
+          x-order: 7
 
     IdentityProviderType:
       type: string
