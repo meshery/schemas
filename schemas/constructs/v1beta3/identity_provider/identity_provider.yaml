@@ -15,14 +15,17 @@ required:
   - clientSecret
 properties:
   connectionId:
+    x-go-name: ConnectionID
     description: ID of the connection.
     $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
     x-order: 1
   orgId:
+    x-go-name: OrgID
     description: ID of the organization that owns the connection.
     $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
     x-order: 2
   environmentId:
+    x-go-name: EnvironmentID
     description: ID of the organization's identity-providers environment.
     $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
     x-order: 3
@@ -57,6 +60,7 @@ properties:
     maxLength: 2048
     x-order: 8
   createdByUserId:
+    x-go-name: CreatedByUserID
     description: ID of the user who created the connection.
     $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
     x-order: 9
