@@ -19,7 +19,9 @@ export const addTagTypes = [
   "View_views",
   "Academy_API_Academy",
   "AccountSignup_accountSignups",
+  "Activity_analytics",
   "Activity_Metrics_analytics",
+  "Activity_Reading_analytics",
   "ActivityResult_analytics",
   "Analytics_History_analytics",
   "BlowhornDesktop_blowhornDesktop",
@@ -42,6 +44,10 @@ export const addTagTypes = [
   "Ledger_ledgers",
   "MediaAsset_mediaAssets",
   "MentionAlias_mentionAliases",
+  "Metric_Daily_analytics",
+  "Metric_Definition_analytics",
+  "Metric_Rollup_analytics",
+  "Metric_Subject_analytics",
   "OauthConsent_oauthConsents",
   "OauthConsentRequest_oauthConsentRequests",
   "OauthConsentRequest_oauthConsentDecisions",
@@ -1014,6 +1020,38 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["AccountSignup_accountSignups"],
       }),
+      listActivities: build.query<ListActivitiesApiResponse, ListActivitiesApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/activities`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            subjectId: queryArg?.subjectId,
+            platform: queryArg?.platform,
+            kind: queryArg?.kind,
+            contentItemId: queryArg?.contentItemId,
+            platformRef: queryArg?.platformRef,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            rankBy: queryArg?.rankBy,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Activity_analytics"],
+      }),
+      upsertActivities: build.mutation<UpsertActivitiesApiResponse, UpsertActivitiesApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/activities`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Activity_analytics"],
+      }),
       listActivityMetrics: build.query<ListActivityMetricsApiResponse, ListActivityMetricsApiArg>({
         query: (queryArg) => ({
           url: `/api/analytics/activity-metrics`,
@@ -1032,6 +1070,33 @@ const injectedRtkApi = api
           },
         }),
         providesTags: ["Activity_Metrics_analytics"],
+      }),
+      listActivityReadings: build.query<ListActivityReadingsApiResponse, ListActivityReadingsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/activity-readings`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            activityId: queryArg?.activityId,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Activity_Reading_analytics"],
+      }),
+      upsertActivityReadings: build.mutation<UpsertActivityReadingsApiResponse, UpsertActivityReadingsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/activity-readings`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Activity_Reading_analytics"],
       }),
       getActivityResult: build.query<GetActivityResultApiResponse, GetActivityResultApiArg>({
         query: (queryArg) => ({
@@ -2382,6 +2447,115 @@ const injectedRtkApi = api
       deleteMentionAlias: build.mutation<DeleteMentionAliasApiResponse, DeleteMentionAliasApiArg>({
         query: (queryArg) => ({ url: `/api/mention-aliases/${queryArg.mentionAliasId}`, method: "DELETE" }),
         invalidatesTags: ["MentionAlias_mentionAliases"],
+      }),
+      listMetricDaily: build.query<ListMetricDailyApiResponse, ListMetricDailyApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-daily`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            subjectId: queryArg?.subjectId,
+            platform: queryArg?.platform,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Metric_Daily_analytics"],
+      }),
+      upsertMetricDaily: build.mutation<UpsertMetricDailyApiResponse, UpsertMetricDailyApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-daily`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Metric_Daily_analytics"],
+      }),
+      listMetricDefinitions: build.query<ListMetricDefinitionsApiResponse, ListMetricDefinitionsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-definitions`,
+          params: {
+            platform: queryArg?.platform,
+            subjectKind: queryArg?.subjectKind,
+            scope: queryArg?.scope,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Metric_Definition_analytics"],
+      }),
+      listMetricRollups: build.query<ListMetricRollupsApiResponse, ListMetricRollupsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-rollups`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            grain: queryArg?.grain,
+            subjectId: queryArg?.subjectId,
+            platform: queryArg?.platform,
+            origin: queryArg?.origin,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            allRevisions: queryArg?.allRevisions,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Metric_Rollup_analytics"],
+      }),
+      upsertMetricRollups: build.mutation<UpsertMetricRollupsApiResponse, UpsertMetricRollupsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-rollups`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Metric_Rollup_analytics"],
+      }),
+      listMetricSubjects: build.query<ListMetricSubjectsApiResponse, ListMetricSubjectsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-subjects`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            platform: queryArg?.platform,
+            kind: queryArg?.kind,
+            profileId: queryArg?.profileId,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Metric_Subject_analytics"],
+      }),
+      upsertMetricSubjects: build.mutation<UpsertMetricSubjectsApiResponse, UpsertMetricSubjectsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-subjects`,
+          method: "POST",
+          body: queryArg.body,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Metric_Subject_analytics"],
+      }),
+      deleteMetricSubject: build.mutation<DeleteMetricSubjectApiResponse, DeleteMetricSubjectApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-subjects/${queryArg.metricSubjectId}`,
+          method: "DELETE",
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+        }),
+        invalidatesTags: ["Metric_Subject_analytics"],
       }),
       getOauthConsents: build.query<GetOauthConsentsApiResponse, GetOauthConsentsApiArg>({
         query: (queryArg) => ({
@@ -11886,6 +12060,136 @@ export type ResendAccountSignupCodeApiArg = {
     codeVerifier: string;
   };
 };
+export type ListActivitiesApiResponse = /** status 200 A page of activities */ {
+  /** The rows on this page, in the order the operation states. */
+  activities: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    subjectId: string;
+    /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+    platformRef: string;
+    /** What the activity is. A message is a `post`. */
+    kind: "post" | "video" | "submission" | "comment";
+    /** When the activity was published; null when the source does not say. */
+    publishedAt?: string | null;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    contentItemId?: string;
+    /** The post's title or opening text, for display; omitted when unknown. */
+    title?: string;
+    /** Address of the post, for display; omitted when unknown. */
+    link?: string;
+    /** Each figure's value in the newest reading that carries it; empty before the first reading. */
+    latestValues: {
+      [key: string]: number;
+    };
+    /** Day of the newest reading; null before the first reading. */
+    latestReadingDate?: string | null;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListActivitiesApiArg = {
+  /** Only rows of these subjects (repeatable). */
+  subjectId?: string[];
+  /** Only rows of subjects on this platform. */
+  platform?:
+    | "linkedin"
+    | "x"
+    | "reddit"
+    | "hn"
+    | "slack"
+    | "bluesky"
+    | "github"
+    | "blog"
+    | "youtube"
+    | "tiktok"
+    | "instagram"
+    | "facebook"
+    | "whatsapp"
+    | "layer5"
+    | "meshery";
+  /** Only activities of this kind. */
+  kind?: "post" | "video" | "submission" | "comment";
+  /** Only activities this content item posted. */
+  contentItemId?: string;
+  /** Only the activity with this identifier on its platform. */
+  platformRef?: string;
+  /** Only rows published on or after this day (inclusive); a day is a UTC calendar day. */
+  since?: string;
+  /** Only rows published on or before this day (inclusive); a day is a UTC calendar day. */
+  until?: string;
+  /** Order by this figure of `latestValues` (a catalog key) instead of by `publishedAt`. Requires `since`. A ranked read is not a snapshot: a row whose figure changes between two pages can be skipped or read twice. */
+  rankBy?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type UpsertActivitiesApiResponse = /** status 200 The stored activities */ {
+  /** The rows. */
+  activities: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    subjectId: string;
+    /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+    platformRef: string;
+    /** What the activity is. A message is a `post`. */
+    kind: "post" | "video" | "submission" | "comment";
+    /** When the activity was published; null when the source does not say. */
+    publishedAt?: string | null;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    contentItemId?: string;
+    /** The post's title or opening text, for display; omitted when unknown. */
+    title?: string;
+    /** Address of the post, for display; omitted when unknown. */
+    link?: string;
+    /** Each figure's value in the newest reading that carries it; empty before the first reading. */
+    latestValues: {
+      [key: string]: number;
+    };
+    /** Day of the newest reading; null before the first reading. */
+    latestReadingDate?: string | null;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+};
+export type UpsertActivitiesApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** The rows. */
+    activities: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      subjectId: string;
+      /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+      platformRef: string;
+      /** What the activity is. A message is a `post`. */
+      kind: "post" | "video" | "submission" | "comment";
+      /** When the activity was published; null when the source does not say. */
+      publishedAt?: string | null;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      contentItemId?: string;
+      /** The post's title or opening text, for display; omitted when unknown. */
+      title?: string;
+      /** Address of the post, for display; omitted when unknown. */
+      link?: string;
+    }[];
+  };
+};
 export type ListActivityMetricsApiResponse = /** status 200 A page of per-post reception readings */ {
   /** The rows on this page, in the order the operation states. */
   activityMetrics: {
@@ -11966,6 +12270,101 @@ export type ListActivityMetricsApiArg = {
   limit?: number;
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
+};
+export type ListActivityReadingsApiResponse = /** status 200 A page of readings */ {
+  /** The rows on this page, in the order the operation states. */
+  activityReadings: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    activityId: string;
+    /** The day the figures were true as of. */
+    readingDate: string;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** How the figures were obtained. */
+    source: "export" | "api" | "page";
+    /** Where the collector ran. */
+    collector?: "service" | "desktop";
+    /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+    readAt: string;
+    /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+    runId?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListActivityReadingsApiArg = {
+  /** The activity whose readings to return. */
+  activityId: string;
+  /** Only rows on or after this day (inclusive). */
+  since?: string;
+  /** Only rows on or before this day (inclusive). */
+  until?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type UpsertActivityReadingsApiResponse = /** status 200 The stored readings */ {
+  /** The rows. */
+  activityReadings: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    activityId: string;
+    /** The day the figures were true as of. */
+    readingDate: string;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** How the figures were obtained. */
+    source: "export" | "api" | "page";
+    /** Where the collector ran. */
+    collector?: "service" | "desktop";
+    /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+    readAt: string;
+    /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+    runId?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+};
+export type UpsertActivityReadingsApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** The rows. */
+    activityReadings: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      activityId: string;
+      /** The day the figures were true as of. */
+      readingDate: string;
+      /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+      values: {
+        [key: string]: number;
+      };
+      /** How the figures were obtained. */
+      source: "export" | "api" | "page";
+      /** Where the collector ran. */
+      collector?: "service" | "desktop";
+      /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+      readAt: string;
+      /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+      runId?: string;
+    }[];
+  };
 };
 export type GetActivityResultApiResponse = /** status 200 The result of the content item */ {
   /** Identifier of the activity the result describes (for a content item, its row number as a string). */
@@ -25388,6 +25787,473 @@ export type DeleteMentionAliasApiArg = {
   /** Mention alias ID */
   mentionAliasId: string;
 };
+export type ListMetricDailyApiResponse = /** status 200 A page of daily rows */ {
+  /** The rows on this page, in the order the operation states. */
+  metricDaily: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    subjectId: string;
+    /** The platform's reporting day the figures are of. */
+    day: string;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** How the figures were obtained. */
+    source: "export" | "api" | "page";
+    /** Where the collector ran. */
+    collector?: "service" | "desktop";
+    /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+    readAt: string;
+    /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+    runId?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListMetricDailyApiArg = {
+  /** Only rows of these subjects (repeatable). */
+  subjectId?: string[];
+  /** Only rows of subjects on this platform. */
+  platform?:
+    | "linkedin"
+    | "x"
+    | "reddit"
+    | "hn"
+    | "slack"
+    | "bluesky"
+    | "github"
+    | "blog"
+    | "youtube"
+    | "tiktok"
+    | "instagram"
+    | "facebook"
+    | "whatsapp"
+    | "layer5"
+    | "meshery";
+  /** Only rows on or after this day (inclusive). */
+  since?: string;
+  /** Only rows on or before this day (inclusive). */
+  until?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type UpsertMetricDailyApiResponse = /** status 200 The stored rows */ {
+  /** The rows. */
+  metricDaily: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    subjectId: string;
+    /** The platform's reporting day the figures are of. */
+    day: string;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** How the figures were obtained. */
+    source: "export" | "api" | "page";
+    /** Where the collector ran. */
+    collector?: "service" | "desktop";
+    /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+    readAt: string;
+    /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+    runId?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+};
+export type UpsertMetricDailyApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** The rows. */
+    metricDaily: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      subjectId: string;
+      /** The platform's reporting day the figures are of. */
+      day: string;
+      /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+      values: {
+        [key: string]: number;
+      };
+      /** How the figures were obtained. */
+      source: "export" | "api" | "page";
+      /** Where the collector ran. */
+      collector?: "service" | "desktop";
+      /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+      readAt: string;
+      /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+      runId?: string;
+    }[];
+  };
+};
+export type ListMetricDefinitionsApiResponse = /** status 200 A page of catalog rows */ {
+  /** The rows on this page, in the order the operation states. */
+  metricDefinitions: {
+    /** The platform that reports the figure. */
+    platform:
+      | "linkedin"
+      | "x"
+      | "reddit"
+      | "hn"
+      | "slack"
+      | "bluesky"
+      | "github"
+      | "blog"
+      | "youtube"
+      | "tiktok"
+      | "instagram"
+      | "facebook"
+      | "whatsapp"
+      | "layer5"
+      | "meshery";
+    /** Whether a subject is a page (a page, channel, workspace or repository) or a person's profile. */
+    subjectKind: "page" | "profile";
+    /** `account` for a figure of the subject itself (`metric_daily`, `metric_rollups`), `activity` for a figure of one post (`activity_readings`). */
+    scope: "account" | "activity";
+    /** The figure's name in a `values` document. */
+    key: string;
+    /** How the figure combines. `flow` is a day's amount and adds across days; `stock` is a level at a moment and never adds across days; `cumulative` is a running total, where the latest reading wins; `window` covers a period as the platform measured it (a distinct count, a rate, a 30 day total) and never adds. */
+    kind: "flow" | "stock" | "cumulative" | "window";
+    /** Unit of the value. A `ratio` is a fraction (0.05 is 5%). */
+    unit: "count" | "ratio" | "minutes" | "seconds";
+    /** The platform's own name for the figure, for display. */
+    platformName: string;
+    /** What the figure counts. */
+    description: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListMetricDefinitionsApiArg = {
+  /** Only rows of subjects on this platform. */
+  platform?:
+    | "linkedin"
+    | "x"
+    | "reddit"
+    | "hn"
+    | "slack"
+    | "bluesky"
+    | "github"
+    | "blog"
+    | "youtube"
+    | "tiktok"
+    | "instagram"
+    | "facebook"
+    | "whatsapp"
+    | "layer5"
+    | "meshery";
+  /** Only figures of this kind of subject. */
+  subjectKind?: "page" | "profile";
+  /** Only account or only activity figures. */
+  scope?: "account" | "activity";
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+};
+export type ListMetricRollupsApiResponse = /** status 200 A page of rollups */ {
+  /** The rows on this page, in the order the operation states. */
+  metricRollups: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    subjectId: string;
+    /** Length of the period. A week starts on Monday; quarters and years are calendar. `window` is a span of `windowDays` days that the platform reported. */
+    grain: "week" | "month" | "quarter" | "year" | "window";
+    /** First day of the period. */
+    periodStart: string;
+    /** Whether the figures were computed from the daily rows or reported by the platform. */
+    origin: "computed" | "reported";
+    /** Days in the reported window; 0 unless `grain` is `window`. */
+    windowDays: number;
+    /** Revision of the row for its period, from 1. */
+    revision: number;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** Days of the period with collected figures. */
+    daysCovered: number;
+    /** Days the period has. */
+    daysExpected: number;
+    /** When the period was closed; null while it can still change. */
+    closedAt?: string | null;
+    /** Version of the arithmetic that computed the row; omitted on a reported row. */
+    kernelVersion?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListMetricRollupsApiArg = {
+  /** The length of period to return. */
+  grain: "week" | "month" | "quarter" | "year" | "window";
+  /** Only rows of these subjects (repeatable). */
+  subjectId?: string[];
+  /** Only rows of subjects on this platform. */
+  platform?:
+    | "linkedin"
+    | "x"
+    | "reddit"
+    | "hn"
+    | "slack"
+    | "bluesky"
+    | "github"
+    | "blog"
+    | "youtube"
+    | "tiktok"
+    | "instagram"
+    | "facebook"
+    | "whatsapp"
+    | "layer5"
+    | "meshery";
+  /** Only computed or only reported rows. */
+  origin?: "computed" | "reported";
+  /** Only rows on or after this day (inclusive). */
+  since?: string;
+  /** Only rows on or before this day (inclusive). */
+  until?: string;
+  /** Return every revision of each period, not only the latest. */
+  allRevisions?: boolean;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type UpsertMetricRollupsApiResponse = /** status 200 The stored rows */ {
+  /** The rows. */
+  metricRollups: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    subjectId: string;
+    /** Length of the period. A week starts on Monday; quarters and years are calendar. `window` is a span of `windowDays` days that the platform reported. */
+    grain: "week" | "month" | "quarter" | "year" | "window";
+    /** First day of the period. */
+    periodStart: string;
+    /** Whether the figures were computed from the daily rows or reported by the platform. */
+    origin: "computed" | "reported";
+    /** Days in the reported window; 0 unless `grain` is `window`. */
+    windowDays: number;
+    /** Revision of the row for its period, from 1. */
+    revision: number;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** Days of the period with collected figures. */
+    daysCovered: number;
+    /** Days the period has. */
+    daysExpected: number;
+    /** When the period was closed; null while it can still change. */
+    closedAt?: string | null;
+    /** Version of the arithmetic that computed the row; omitted on a reported row. */
+    kernelVersion?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+};
+export type UpsertMetricRollupsApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** The rows. */
+    metricRollups: {
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      subjectId: string;
+      /** Length of the period. A week starts on Monday; quarters and years are calendar. `window` is a span of `windowDays` days that the platform reported. */
+      grain: "week" | "month" | "quarter" | "year" | "window";
+      /** First day of the period. */
+      periodStart: string;
+      /** Whether the figures were computed from the daily rows or reported by the platform. */
+      origin: "computed" | "reported";
+      /** Days in the reported window; 0 unless `grain` is `window`. */
+      windowDays: number;
+      /** Revision of the row for its period, from 1. */
+      revision: number;
+      /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+      values: {
+        [key: string]: number;
+      };
+      /** Days of the period with collected figures. */
+      daysCovered: number;
+      /** Days the period has. */
+      daysExpected: number;
+      /** When the period was closed; null while it can still change. */
+      closedAt?: string | null;
+      /** Version of the arithmetic that computed the row; omitted on a reported row. */
+      kernelVersion?: string;
+    }[];
+  };
+};
+export type ListMetricSubjectsApiResponse = /** status 200 A page of subjects */ {
+  /** The rows on this page, in the order the operation states. */
+  metricSubjects: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** The platform the subject is on. */
+    platform:
+      | "linkedin"
+      | "x"
+      | "reddit"
+      | "hn"
+      | "slack"
+      | "bluesky"
+      | "github"
+      | "blog"
+      | "youtube"
+      | "tiktok"
+      | "instagram"
+      | "facebook"
+      | "whatsapp"
+      | "layer5"
+      | "meshery";
+    /** Whether the subject is a page or a person's profile. */
+    kind: "page" | "profile";
+    /** The platform's stable identifier of the subject (a page URN, a channel ID, a DID, a handle). Where only a name is known, as for readings taken from an export, that name. */
+    externalRef: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    profileId?: string;
+    /** Name shown for the subject. */
+    displayName: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListMetricSubjectsApiArg = {
+  /** Only rows of subjects on this platform. */
+  platform?:
+    | "linkedin"
+    | "x"
+    | "reddit"
+    | "hn"
+    | "slack"
+    | "bluesky"
+    | "github"
+    | "blog"
+    | "youtube"
+    | "tiktok"
+    | "instagram"
+    | "facebook"
+    | "whatsapp"
+    | "layer5"
+    | "meshery";
+  /** Only pages or only profiles. */
+  kind?: "page" | "profile";
+  /** Only subjects measured for this posting profile. */
+  profileId?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type UpsertMetricSubjectsApiResponse = /** status 200 The stored subjects */ {
+  /** The rows. */
+  metricSubjects: {
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    id: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    organizationId: string;
+    /** The platform the subject is on. */
+    platform:
+      | "linkedin"
+      | "x"
+      | "reddit"
+      | "hn"
+      | "slack"
+      | "bluesky"
+      | "github"
+      | "blog"
+      | "youtube"
+      | "tiktok"
+      | "instagram"
+      | "facebook"
+      | "whatsapp"
+      | "layer5"
+      | "meshery";
+    /** Whether the subject is a page or a person's profile. */
+    kind: "page" | "profile";
+    /** The platform's stable identifier of the subject (a page URN, a channel ID, a DID, a handle). Where only a name is known, as for readings taken from an export, that name. */
+    externalRef: string;
+    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    profileId?: string;
+    /** Name shown for the subject. */
+    displayName: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+};
+export type UpsertMetricSubjectsApiArg = {
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+  body: {
+    /** The rows. */
+    metricSubjects: {
+      /** The platform the subject is on. */
+      platform:
+        | "linkedin"
+        | "x"
+        | "reddit"
+        | "hn"
+        | "slack"
+        | "bluesky"
+        | "github"
+        | "blog"
+        | "youtube"
+        | "tiktok"
+        | "instagram"
+        | "facebook"
+        | "whatsapp"
+        | "layer5"
+        | "meshery";
+      /** Whether the subject is a page or a person's profile. */
+      kind: "page" | "profile";
+      /** The platform's stable identifier of the subject (a page URN, a channel ID, a DID, a handle). Where only a name is known, as for readings taken from an export, that name. */
+      externalRef: string;
+      /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+      profileId?: string;
+      /** Name shown for the subject. */
+      displayName: string;
+    }[];
+  };
+};
+export type DeleteMetricSubjectApiResponse = unknown;
+export type DeleteMetricSubjectApiArg = {
+  /** Metric subject ID */
+  metricSubjectId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
 export type GetOauthConsentsApiResponse = /** status 200 OAuth consents of the signed-in user */ {
   /** Current page number of the result set. */
   page: number;
@@ -32392,8 +33258,14 @@ export const {
   useCreateAccountSignupMutation,
   useVerifyAccountSignupMutation,
   useResendAccountSignupCodeMutation,
+  useListActivitiesQuery,
+  useLazyListActivitiesQuery,
+  useUpsertActivitiesMutation,
   useListActivityMetricsQuery,
   useLazyListActivityMetricsQuery,
+  useListActivityReadingsQuery,
+  useLazyListActivityReadingsQuery,
+  useUpsertActivityReadingsMutation,
   useGetActivityResultQuery,
   useLazyGetActivityResultQuery,
   useListFollowerHistoryQuery,
@@ -32601,6 +33473,18 @@ export const {
   useLazyGetMentionAliasesQuery,
   useUpsertMentionAliasesMutation,
   useDeleteMentionAliasMutation,
+  useListMetricDailyQuery,
+  useLazyListMetricDailyQuery,
+  useUpsertMetricDailyMutation,
+  useListMetricDefinitionsQuery,
+  useLazyListMetricDefinitionsQuery,
+  useListMetricRollupsQuery,
+  useLazyListMetricRollupsQuery,
+  useUpsertMetricRollupsMutation,
+  useListMetricSubjectsQuery,
+  useLazyListMetricSubjectsQuery,
+  useUpsertMetricSubjectsMutation,
+  useDeleteMetricSubjectMutation,
   useGetOauthConsentsQuery,
   useLazyGetOauthConsentsQuery,
   useDeleteOauthConsentMutation,
