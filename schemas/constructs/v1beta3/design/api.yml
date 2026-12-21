@@ -426,9 +426,13 @@ paths:
         for either Meshery design source type. Earlier builds return the same
         archive bytes as `application/x-yaml` without an attachment filename.
 
-        The local provider requires no credentials. Remote providers require
-        a valid Meshery session in the `token` cookie. A request that conflicts
-        with the server's enforced provider can receive an empty 401 response.
+        Meshery uses the server's enforced `PROVIDER` when set. Otherwise,
+        select a configured provider using the `meshery-provider` cookie,
+        the same-named header, or the `provider` query parameter, in that order.
+        Once selected or enforced, the Local provider requires no session.
+        A remote provider also requires a valid Meshery session in the `token`
+        cookie. A request that conflicts with the server's enforced provider
+        can receive an empty 401 response.
       security:
         - mesherySessionCookie: []
         - {}
@@ -473,7 +477,10 @@ paths:
                 format: binary
                 description: Default media type for other sources, including text Meshery designs and OCI archives on earlier server builds.
         "302":
-          description: Redirect to provider selection or sign-in.
+          description: |
+            Meshery redirects to `/provider` when no configured provider
+            resolves. If the selected remote provider requires a new session,
+            Meshery can redirect to sign-in or back to provider selection.
           headers:
             Location:
               schema:
