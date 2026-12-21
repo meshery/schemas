@@ -224,9 +224,13 @@ parent has posted, so it needs them.
   posting run that does not read threads would post a reply as a standalone
   post, and the claim service grants exclusion, not readiness, so nothing else
   keeps it away. Before rolling the posting run back to a version that does
-  not read threads, retract or delete the queued items that carry a
-  `threadId`, or stop Cloud from serving them. The two services' operators
-  make that call together; the schema cannot enforce it.
+  not read threads, stop Cloud from serving items that carry a `threadId`,
+  and keep it stopped until a posting run that reads threads is back.
+  Retracting or deleting the queued threaded items once is not enough on its
+  own: a writer can insert a ready reply after the cleanup, and a person can
+  undo a retraction, and the old run would post either one standalone. The
+  two services' operators make that call together; the schema cannot enforce
+  it.
 - **No list filter.** `listContentItems` takes no `threadId` parameter. A
   client reads a thread by listing and grouping on the three fields. A filter
   can be added later without breaking a client; it needs the server's index
