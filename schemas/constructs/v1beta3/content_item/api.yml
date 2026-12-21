@@ -82,15 +82,17 @@ paths:
         title: List content items
         scope: content:read
         description: >-
-          Read-only. Returns a paginated list of the live content items in the organization of the authenticated session, ordered by `rowNumber` unless `order` names another column (`rowNumber`, `createdAt`, `updatedAt`). `search` matches the profile or the content values, case-insensitively. Each item's `data` holds what it posts (`platform`, `message_text` and the other typed keys), whether it is marked ready (`data.approved`) and, once posted, `date_promoted` and `promotion_link`; its `approved` is false while a person's approval is pending. An `X-Current-Orgid` that is not a UUID answers 400.
+          Read-only. Returns a paginated list of the live content items in the organization of the authenticated session, ordered by `rowNumber` unless `order` names another column (`rowNumber`, `createdAt`, `updatedAt`). `search` matches the profile or the content values, case-insensitively. Each item's `data` holds what it posts (`platform`, `message_text` and the other typed keys), whether it is marked ready (`data.approved`) and, once posted, `date_promoted` and `promotion_link`; its `approved` is false while a person's approval is pending. While Meshery Cloud's thread switch is on, items that carry a `threadId` are withheld. An `X-Current-Orgid` that is not a UUID answers 400.
       description: |
         Returns a paginated list of the live content items in the
         organization of the authenticated session, ordered by `rowNumber`
         unless `order` names another column (`rowNumber`, `createdAt`,
         `updatedAt`). `search` matches the profile or the content values,
-        case-insensitively. An `X-Current-Orgid` that is not a UUID answers
-        400. A `threadId` query parameter is not part of this operation; a
-        server ignores it like any unknown query parameter.
+        case-insensitively. While Meshery Cloud's thread switch is on, items
+        that carry a `threadId` are left out of the list and `totalCount`. An
+        `X-Current-Orgid` that is not a UUID answers 400. A `threadId` query
+        parameter is not part of this operation; a server ignores it like any
+        unknown query parameter.
         Optional keyset paging (`cursor` and `limit`, docs/http-api-design.md)
         orders rows by `rowNumber ASC, id ASC` and returns `nextCursor`;
         omitting both keeps offset paging unchanged. Combining `cursor` or
@@ -295,7 +297,7 @@ paths:
         title: Get a content item
         scope: content:read
         description: >-
-          Read-only. Returns the content item with the given ID in the organization of the authenticated session. An `X-Current-Orgid` that is not a UUID answers 400.
+          Read-only. Returns the content item with the given ID in the organization of the authenticated session. While Meshery Cloud's thread switch is on, an item that carries a `threadId` answers 404. An `X-Current-Orgid` that is not a UUID answers 400.
       parameters:
         - $ref: "#/components/parameters/contentItemId"
         - $ref: "#/components/parameters/currentOrgId"
