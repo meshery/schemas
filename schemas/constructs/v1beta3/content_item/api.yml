@@ -90,10 +90,16 @@ paths:
         case-insensitively. An `X-Current-Orgid` that is not a UUID answers
         400. A `threadId` query parameter is not part of this operation; a
         server ignores it like any unknown query parameter.
+        Optional keyset paging (`cursor` and `limit`, docs/http-api-design.md)
+        orders rows by `rowNumber ASC, id ASC` and returns `nextCursor`;
+        omitting both keeps offset paging unchanged. Combining `cursor` or
+        `limit` with `page`, `pageSize`, `pagesize`, or `order` answers 400.
       parameters:
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSize"
         - $ref: "#/components/parameters/pagesize"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
         - $ref: "#/components/parameters/search"
         - $ref: "#/components/parameters/order"
         - name: profile
@@ -701,6 +707,10 @@ components:
       required: true
       schema:
         $ref: "../../v1beta2/core/api.yml#/components/schemas/Uuid"
+    cursor:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/cursor"
+    limit:
+      $ref: "../../v1beta2/core/api.yml#/components/parameters/limit"
     page:
       $ref: "../../v1beta2/core/api.yml#/components/parameters/page"
     pageSize:
@@ -1247,3 +1257,11 @@ components:
             $ref: "#/components/schemas/ContentItem"
             x-go-type: ContentItem
           description: Content items included on this page of results.
+        nextCursor:
+          type: string
+          nullable: true
+          maxLength: 512
+          description: >-
+            Opaque keyset cursor for the next page when paged with `cursor` or
+            `limit`. Send it back unchanged as `cursor` with the same filters;
+            null or omitted on the last cursor page, and omitted in offset mode.
