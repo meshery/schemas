@@ -2,8 +2,8 @@ openapi: 3.0.0
 info:
   title: Metric Definition
   description: |
-    The catalogue of figures a platform can report, the same for every
-    organization and seeded from catalogue.json in this construct. It also
+    The catalog of figures a platform can report, the same for every
+    organization and seeded from catalog.json in this construct. It also
     defines the value types the analytics history constructs share. See
     docs/analytics-history-contract.md.
   version: v1beta3
@@ -27,11 +27,11 @@ paths:
       x-internal: ["cloud"]
       tags:
         - analytics
-      summary: List the figure catalogue
+      summary: List the figure catalog
       operationId: listMetricDefinitions
       description: |
-        Returns catalogue rows ordered by (`platform`, `subjectKind`, `scope`,
-        `key`). The catalogue is not organization data: any signed-in caller reads
+        Returns catalog rows ordered by (`platform`, `subjectKind`, `scope`,
+        `key`). The catalog is not organization data: any signed-in caller reads
         it. Paging is by cursor (docs/http-api-design.md, cursor paging).
       parameters:
         - $ref: "#/components/parameters/platform"
@@ -41,7 +41,7 @@ paths:
         - $ref: "#/components/parameters/limit"
       responses:
         "200":
-          description: A page of catalogue rows
+          description: A page of catalog rows
           content:
             application/json:
               schema:
@@ -113,7 +113,7 @@ components:
 
     MetricDefinitionPage:
       type: object
-      description: One cursor page of catalogue rows.
+      description: One cursor page of catalog rows.
       additionalProperties: false
       required:
         - metricDefinitions

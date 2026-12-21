@@ -216,7 +216,7 @@ components:
       in: query
       required: false
       description: >-
-        Order by this figure of `latestValues` (a catalogue key) instead of by
+        Order by this figure of `latestValues` (a catalog key) instead of by
         `publishedAt`. Requires `since`.
       schema:
         type: string

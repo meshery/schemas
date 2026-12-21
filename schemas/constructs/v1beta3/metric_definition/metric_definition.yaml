@@ -1,10 +1,10 @@
 $schema: http://json-schema.org/draft-07/schema#
 title: Metric Definition Schema
 description: |
-  One row of the figure catalogue: a figure a platform can report. Stored in `metric_definitions`,
-  keyed by (`platform`, `subjectKind`, `scope`, `key`). The catalogue is the same for every organization,
+  One row of the figure catalog: a figure a platform can report. Stored in `metric_definitions`,
+  keyed by (`platform`, `subjectKind`, `scope`, `key`). The catalog is the same for every organization,
   so it is the one analytics history table with no `organizationId`; it is seeded from
-  `catalogue.json` in this construct, and no API writes it. A new platform or figure adds rows here,
+  `catalog.json` in this construct, and no API writes it. A new platform or figure adds rows here,
   never a table or a field.
 type: object
 additionalProperties: false

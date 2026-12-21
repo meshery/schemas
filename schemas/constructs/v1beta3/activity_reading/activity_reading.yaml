@@ -58,7 +58,7 @@ properties:
       path: github.com/meshery/schemas/models/core
       name: core
     description: >-
-      The figures, keyed by the catalogue's `key` for the subject's platform and
+      The figures, keyed by the catalog's `key` for the subject's platform and
       kind. A figure that was not reported is absent, never zero. `values` is a
       reserved word in SQL: quote the column.
     x-oapi-codegen-extra-tags:

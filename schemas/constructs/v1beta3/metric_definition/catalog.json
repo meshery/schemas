@@ -72,7 +72,7 @@
   {"platform": "linkedin", "subjectKind": "profile", "scope": "activity", "key": "comments", "kind": "cumulative", "unit": "count", "platformName": "Comments", "description": "Comments the post has gathered."},
   {"platform": "linkedin", "subjectKind": "profile", "scope": "activity", "key": "reposts", "kind": "cumulative", "unit": "count", "platformName": "Reshares", "description": "Reshares the post has gathered."},
   {"platform": "linkedin", "subjectKind": "profile", "scope": "activity", "key": "bookmarks", "kind": "cumulative", "unit": "count", "platformName": "Saves", "description": "Saves of the post."},
-  {"platform": "slack", "subjectKind": "page", "scope": "activity", "key": "reactions", "kind": "cumulative", "unit": "count", "platformName": "Reactions", "description": "Reactions on the message."},
+  {"platform": "slack", "subjectKind": "page", "scope": "activity", "key": "likes", "kind": "cumulative", "unit": "count", "platformName": "Reactions", "description": "Reactions on the message."},
   {"platform": "slack", "subjectKind": "page", "scope": "activity", "key": "replies", "kind": "cumulative", "unit": "count", "platformName": "Replies", "description": "Replies in the message's thread."},
   {"platform": "x", "subjectKind": "page", "scope": "account", "key": "followers", "kind": "stock", "unit": "count", "platformName": "Followers", "description": "Followers at the reading; a running total, not a change."},
   {"platform": "x", "subjectKind": "page", "scope": "account", "key": "following", "kind": "stock", "unit": "count", "platformName": "Following", "description": "Accounts the subject follows at the reading."},

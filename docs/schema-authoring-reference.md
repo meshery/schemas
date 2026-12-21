@@ -168,11 +168,12 @@ TypeScript output too (`typescript/generated/v1beta3/errorcode/Errorcode.ts`).
 ### Time series rows are keyed by what they measure
 
 A row of a measured series, one per subject or post per day or period
-(`metric_daily`, `activity_reading`, `metric_rollup`, and the catalogue
+(`metric_daily`, `activity_reading`, `metric_rollup`, and the catalog
 `metric_definition`), has no `id`: its natural key is its identity, and a second
 write of that key updates the row. Such an entity declares no `id` and no
 `deleted_at`. Its description states the key. A row the server writes still
-declares `createdAt` and `updatedAt`
+declares `createdAt` and `updatedAt`; `metric_definition`, which is seeded and
+never written by the server's API, declares neither
 ([contract](analytics-history-contract.md)).
 
 ### Rule 2 example: `{Construct}Payload` schema in `api.yml`

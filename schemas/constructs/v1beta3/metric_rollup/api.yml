@@ -78,7 +78,7 @@ paths:
       description: |
         Upserts each row by (`subjectId`, `grain`, `periodStart`, `origin`,
         `windowDays`, `revision`), replacing its figures. A write that changes a
-        closed revision answers 409; write the next revision. A key the catalogue
+        closed revision answers 409; write the next revision. A key the catalog
         does not list for the subject answers 400. All rows are written or none; a
         row named twice in one batch answers 400. Authorization: a live member of
         the session organization, the rule of the ledger writes these replace.
@@ -135,11 +135,20 @@ components:
     500:
       $ref: "../../v1beta2/core/api.yml#/components/responses/500"
     PeriodClosed:
-      description: Conflict - the write changes a revision that is already closed, or the organization must be selected
+      description: >
+        Conflict. A text body means the write changes a revision that is already
+        closed; write the next revision. A JSON body whose `code` is
+        `organization_selection_required` means the call needs an organization,
+        none was named, and more than one of the caller's organizations
+        qualifies: repeat the call with one of `choices[].id` as
+        `X-Current-Orgid`. Nothing changes in either case.
       content:
         text/plain:
           schema:
             type: string
+        application/json:
+          schema:
+            $ref: "../../v1beta2/core/api.yml#/components/schemas/OrganizationSelectionRequiredError"
 
   parameters:
     subjectId:
@@ -299,7 +308,7 @@ components:
             path: github.com/meshery/schemas/models/core
             name: core
           description: >-
-            The figures, keyed by the catalogue's `key` for the subject's platform and
+            The figures, keyed by the catalog's `key` for the subject's platform and
             kind. A figure that was not reported is absent, never zero. `values` is a
             reserved word in SQL: quote the column.
           x-oapi-codegen-extra-tags:

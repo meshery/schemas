@@ -25,22 +25,22 @@ A server that creates the tables must hold to these:
 
 - Every key leads with `organizationId`, so that organizations can later be
   spread across database servers. `metric_definitions` is the one exception:
-  the catalogue is the same for every organization and has no organization.
+  the catalog is the same for every organization and has no organization.
 - `metric_daily` is partitioned by month on `day`, and `activity_readings` by
   month on `readingDate`. OpenAPI cannot express partitioning, so nothing
   generates it.
-- `values` (and `latestValues`) is one JSON document per row, keyed by catalogue
+- `values` (and `latestValues`) is one JSON document per row, keyed by catalog
   key. `values` is a reserved word in SQL, so quote the column.
 
-## The figure catalogue
+## The figure catalog
 
-`values` documents are open: a new figure or platform adds catalogue rows, never
-a column. The catalogue is
-`schemas/constructs/v1beta3/metric_definition/catalogue.json`, embedded in the Go
-module. Seed `metric_definitions` from `metric_definition.Catalogue()` and read
+`values` documents are open: a new figure or platform adds catalog rows, never
+a column. The catalog is
+`schemas/constructs/v1beta3/metric_definition/catalog.json`, embedded in the Go
+module. Seed `metric_definitions` from `metric_definition.Catalog()` and read
 it back with `listMetricDefinitions`. No route writes it.
 
-A write is validated against the catalogue for the subject's platform and kind:
+A write is validated against the catalog for the subject's platform and kind:
 `metric_daily` and `metric_rollups` take `account` keys, `activity_readings`
 takes `activity` keys, and an unlisted key answers 400. A figure that was not
 reported is absent from `values`, never zero.
@@ -57,10 +57,10 @@ reported is absent from `values`, never zero.
 `newTotal` stays the net change. `gainedTotal` and `lostTotal` are the gross
 gains and losses where the platform reports them.
 
-The ledger's follower history holds three 30 day window figures. Their catalogue
+The ledger's follower history holds three 30 day window figures. Their catalog
 keys name the window:
 
-| `analytics_history` field | Catalogue key |
+| `analytics_history` field | Catalog key |
 | --- | --- |
 | `new30d` | `new30d` |
 | `impressions` | `impressions30d` |
@@ -69,6 +69,10 @@ keys name the window:
 `followers` and `following` keep their names. The figures of `follower_metrics`,
 `content_metrics` and `activity_metrics` keep their field names. Follower
 demographics are not numeric figures of a day and have no rows.
+
+The tables do not hold every `activity_metrics` field: `postType`, `postedBy`,
+`audience`, `contentType`, `matched`, `contentRow`, `contentProfile` and
+`sourceFile` have no place in them, so a move of those rows leaves them behind.
 
 ## Writes
 
@@ -103,9 +107,15 @@ The organization always comes from the session.
 
 ## Reads
 
-Every read needs View Ledger Entries, pages by `cursor` and `limit`
+Every read pages by `cursor` and `limit`
 ([http-api-design.md](http-api-design.md#cursor-paging)) and filters only on
 columns. No parameter reads inside `values` or `latestValues`.
+
+Every read needs View Ledger Entries except `listMetricDefinitions`: the catalog
+is not organization data, so any signed-in caller reads it and no key is
+checked. A keychain-scoped token is refused on that read and on every write,
+because those routes check no key
+([token-scoping-contract.md](token-scoping-contract.md), rule 3).
 
 | Operation | Route | Range | Order |
 | --- | --- | --- | --- |
