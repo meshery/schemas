@@ -127,4 +127,8 @@ because those routes check no key
 | `listMetricRollups` | `GET /api/analytics/metric-rollups` | `since`, `until` on `periodStart` | the key; `grain` is required |
 
 `rankBy` orders activities by one figure of `latestValues` and requires `since`,
-which bounds the rows ranked. It is an order, never a filter.
+which bounds the rows ranked. It is an order, never a filter. A ranked read is
+not a snapshot: its order follows figures that readings change, so a row whose
+figure changes between two pages can be skipped or read twice. A client that
+needs a stable list reads the unranked order or takes the top rows from one
+page.

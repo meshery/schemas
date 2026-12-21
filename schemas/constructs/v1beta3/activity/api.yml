@@ -34,8 +34,12 @@ paths:
         that figure of `latestValues`, highest first, activities without it last,
         then by `id`; `rankBy` requires `since`, which bounds the rows ranked.
         Ranking is an order, never a filter. Paging is by cursor
-        (docs/http-api-design.md, cursor paging). Authorization: View Ledger Entries
-        (Workflow Management / Ledgers) in the session organization.
+        (docs/http-api-design.md, cursor paging). A ranked read is not a snapshot:
+        its order follows figures that readings change, so a row whose figure
+        changes between two pages can be skipped or read twice. A client that
+        needs a stable list reads the unranked order or takes the top rows from one
+        page. Authorization: View Ledger Entries (Workflow Management / Ledgers) in
+        the session organization.
       parameters:
         - $ref: "#/components/parameters/subjectId"
         - $ref: "#/components/parameters/platform"
@@ -217,7 +221,8 @@ components:
       required: false
       description: >-
         Order by this figure of `latestValues` (a catalog key) instead of by
-        `publishedAt`. Requires `since`.
+        `publishedAt`. Requires `since`. A ranked read is not a snapshot: a row
+        whose figure changes between two pages can be skipped or read twice.
       schema:
         type: string
         minLength: 1
