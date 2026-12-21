@@ -32,7 +32,8 @@ paths:
       description: |
         Returns catalog rows ordered by (`platform`, `subjectKind`, `scope`,
         `key`). The catalog is not organization data: any signed-in caller reads
-        it. Paging is by cursor (docs/http-api-design.md, cursor paging).
+        it, except a keychain-scoped token, which is refused with 403. Paging is by
+        cursor (docs/http-api-design.md, cursor paging).
       parameters:
         - $ref: "#/components/parameters/platform"
         - $ref: "#/components/parameters/subjectKind"
@@ -50,6 +51,8 @@ paths:
           $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
         "429":
           $ref: "#/components/responses/MeshkitError429"
         "500":
@@ -67,6 +70,8 @@ components:
       $ref: "../../v1beta2/core/api.yml#/components/responses/400"
     MeshkitError401:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError401"
+    403:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/403"
     MeshkitError429:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
     500:
