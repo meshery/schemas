@@ -223,9 +223,13 @@ parent has posted, so it needs them.
   only once the posting run that waits for a parent's link is deployed. A
   posting run that does not read threads would post a reply as a standalone
   post, and the claim service grants exclusion, not readiness, so nothing else
-  keeps it away. Before rolling the posting run back to a version that does
-  not read threads, stop Cloud from serving items that carry a `threadId`,
-  and keep it stopped until a posting run that reads threads is back.
+  keeps it away. Meshery Cloud therefore has an operator switch that
+  withholds threaded items: while it is on, `listContentItems` leaves out
+  every item that carries a `threadId` and `getContentItem` answers `404` for
+  one, for every caller, because Cloud cannot tell the posting run's reads
+  from anyone else's. Inserts and other writes are unchanged. Before rolling
+  the posting run back to a version that does not read threads, turn the
+  switch on, and keep it on until a posting run that reads threads is back.
   Retracting or deleting the queued threaded items once is not enough on its
   own: a writer can insert a ready reply after the cleanup, and a person can
   undo a retraction, and the old run would post either one standalone. The
@@ -639,7 +643,9 @@ backfill is the only time `Approved?` sets `approved`.
   above:
   - Decode every write body strictly (an undeclared field, `rulesOfEngagement`
     included, answers `400`), validate the [thread fields](#threads) on insert
-    and refuse a changed one on update, validate each changed
+    and refuse a changed one on update, provide the operator switch that
+    withholds threaded items from `listContentItems` and `getContentItem`
+    (see [Turning threads on and off](#threads)), validate each changed
     `data` key against `ContentItemData` and a changed `profile` against the
     organization's live profiles.
   - Normalize stored `data` once, as in
