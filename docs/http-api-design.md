@@ -692,6 +692,8 @@ analytics reads and `listRuns` ([analytics-contract.md](analytics-contract.md)).
   not issue or one sent with other filters. Clients never build or parse one.
 - There is no `totalCount`: counting a growing series is a second full scan
   and is stale by the time it is read.
+  A client that needs figures over run records asks `getRunSummary`, which
+  counts them in one server-side aggregate.
 
 ## Ledgers
 
