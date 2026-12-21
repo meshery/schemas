@@ -768,6 +768,8 @@ const injectedRtkApi = api
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
             filter: queryArg?.filter,
@@ -802,6 +804,8 @@ const injectedRtkApi = api
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
             orgId: queryArg?.orgId,
@@ -16693,6 +16697,8 @@ export type GetUsersForOrgApiResponse = /** status 200 Paginated list of organiz
       totalCount?: number | null;
     };
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetUsersForOrgApiArg = {
   /** Organization ID */
@@ -16701,6 +16707,10 @@ export type GetUsersForOrgApiArg = {
   page?: number;
   /** Get responses by page size */
   pageSize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Get responses that match search param value */
   search?: string;
   /** Get ordered responses */
@@ -17378,6 +17388,8 @@ export type GetConnectionsApiResponse = /** status 200 Paginated list of connect
   page: number;
   /** Number of elements per page */
   pageSize: number;
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
   /** Aggregate count of connections grouped by status */
   statusSummary?: {
     [key: string]: number;
@@ -17388,6 +17400,10 @@ export type GetConnectionsApiArg = {
   page?: number;
   /** Number of items per page */
   pageSize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Search term */
   search?: string;
   /** Sort order */

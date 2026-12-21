@@ -621,7 +621,7 @@ const ProfileSchema: Record<string, unknown> = {
           "description": "Read-only. Returns a page of the live publishing profiles the caller can see in the organization the call acts in: the profiles the caller owns, the one that represents the caller, those assigned to a workspace the caller is a member of and, for an organization admin, every profile of the organization. To resolve a profile a person names, pass `name` (an exact match, ignoring case) and use the profile's `id` as the `profile` of a content item. Names are not unique: when more than one profile matches, ask the person which one they mean instead of picking one. `search` matches the name or description, ignoring case; `userId` returns the profile that represents that user (the caller's own id from `getUser` finds the caller's own profile). `metadata` holds the profile's run settings. A profile carries no credential, so this read does not say which platforms a profile may post on. The organization is `X-Current-Orgid` (the `organizationId` argument) or the `orgId` query; when both are sent they must name the same organization, and a mismatch answers 400 (the organization selector in docs/mcp-operation-contract.md). When the caller named no organization and several qualify, the call answers 409 with `choices`: repeat it with one `choices[].id` as the `organizationId` argument. An `X-Current-Orgid`, `orgId` or `userId` that is not a UUID answers 400."
         },
         "summary": "Get all profiles",
-        "description": "Gets the live profiles the caller can see: those the caller owns (including profiles assigned to no workspace), those that represent the caller (`userId`), those assigned to a workspace the caller is a member of, and, for organization admins, every profile of the organization. Provider admins are not granted visibility automatically. `search` matches the name or description case-insensitively; `name` matches the name exactly, ignoring case. When `X-Current-Orgid` is also sent, it must name the same organization as the `orgId` query; a mismatch is refused with a 400 (the organization selector in docs/mcp-operation-contract.md).",
+        "description": "Gets the live profiles the caller can see: those the caller owns (including profiles assigned to no workspace), those that represent the caller (`userId`), those assigned to a workspace the caller is a member of, and, for organization admins, every profile of the organization. Provider admins are not granted visibility automatically. `search` matches the name or description case-insensitively; `name` matches the name exactly, ignoring case. When `X-Current-Orgid` is also sent, it must name the same organization as the `orgId` query; a mismatch is refused with a 400 (the organization selector in docs/mcp-operation-contract.md). Optional keyset paging (`cursor` and `limit`, docs/http-api-design.md) orders rows by `updatedAt DESC, id ASC` and returns `nextCursor`; omitting both keeps offset paging unchanged. Combining `cursor` or `limit` with `page`, `pageSize`, `pagesize`, or `order` answers 400.",
         "parameters": [
           {
             "name": "X-Current-Orgid",
@@ -688,6 +688,29 @@ const ProfileSchema: Record<string, unknown> = {
             "schema": {
               "type": "integer",
               "minimum": 1
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging).",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
             }
           },
           {
@@ -937,6 +960,12 @@ const ProfileSchema: Record<string, unknown> = {
                         },
                         "x-go-type": "Profile"
                       }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true,
+                      "maxLength": 512,
+                      "description": "Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode."
                     }
                   }
                 }
@@ -4542,6 +4571,13 @@ const ProfileSchema: Record<string, unknown> = {
                       "x-order": 4,
                       "minimum": 1
                     },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true,
+                      "maxLength": 512,
+                      "description": "Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode.",
+                      "x-order": 6
+                    },
                     "statusSummary": {
                       "type": "object",
                       "description": "Aggregate count of connections grouped by status",
@@ -6106,6 +6142,29 @@ const ProfileSchema: Record<string, unknown> = {
           "type": "string"
         }
       },
+      "cursor": {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging).",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "limit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "description": "Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500,
+          "default": 100
+        }
+      },
       "page": {
         "name": "page",
         "in": "query",
@@ -6648,6 +6707,12 @@ const ProfileSchema: Record<string, unknown> = {
               },
               "x-go-type": "Profile"
             }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 512,
+            "description": "Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode."
           }
         }
       },

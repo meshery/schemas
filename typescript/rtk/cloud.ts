@@ -712,6 +712,8 @@ const injectedRtkApi = api
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
             filter: queryArg?.filter,
@@ -1144,6 +1146,8 @@ const injectedRtkApi = api
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
             orgId: queryArg?.orgId,
@@ -1389,6 +1393,8 @@ const injectedRtkApi = api
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
             pagesize: queryArg?.pagesize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
             profile: queryArg?.profile,
@@ -1790,6 +1796,8 @@ const injectedRtkApi = api
           params: {
             page: queryArg?.page,
             pagesize: queryArg?.pagesize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
             filter: queryArg?.filter,
@@ -2186,6 +2194,8 @@ const injectedRtkApi = api
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
           },
@@ -2558,6 +2568,8 @@ const injectedRtkApi = api
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
             pagesize: queryArg?.pagesize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             orgId: queryArg?.orgId,
             userId: queryArg?.userId,
           },
@@ -2776,6 +2788,8 @@ const injectedRtkApi = api
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
             search: queryArg?.search,
             order: queryArg?.order,
             workspaceId: queryArg?.workspaceId,
@@ -8613,6 +8627,8 @@ export type GetUsersForOrgApiResponse = /** status 200 Paginated list of organiz
       totalCount?: number | null;
     };
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetUsersForOrgApiArg = {
   /** Organization ID */
@@ -8621,6 +8637,10 @@ export type GetUsersForOrgApiArg = {
   page?: number;
   /** Get responses by page size */
   pageSize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Get responses that match search param value */
   search?: string;
   /** Get ordered responses */
@@ -13688,6 +13708,8 @@ export type GetConnectionsApiResponse = /** status 200 Paginated list of connect
   page: number;
   /** Number of elements per page */
   pageSize: number;
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
   /** Aggregate count of connections grouped by status */
   statusSummary?: {
     [key: string]: number;
@@ -13698,6 +13720,10 @@ export type GetConnectionsApiArg = {
   page?: number;
   /** Number of items per page */
   pageSize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Search term */
   search?: string;
   /** Sort order */
@@ -16664,6 +16690,8 @@ export type ListContentItemsApiResponse = /** status 200 Content item page */ {
      */
     retractionReason?: string;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type ListContentItemsApiArg = {
   /** Get responses by page */
@@ -16674,6 +16702,10 @@ export type ListContentItemsApiArg = {
     canonical `pageSize` wins when both are present.
      */
   pagesize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Get responses that match search param value */
   search?: string;
   /** Get ordered responses */
@@ -22568,6 +22600,8 @@ export type GetEventsOfWorkspaceApiResponse = /** status 200 Workspace events */
     /** Timestamp when the event was soft-deleted; omitted when it was not (see Event.deletedAt). */
     deletedAt?: string | null;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetEventsOfWorkspaceApiArg = {
   /** Workspace ID */
@@ -22870,12 +22904,18 @@ export type GetEventsApiResponse = /** status 200 Events page */ {
     /** Timestamp when the event was soft-deleted; omitted when it was not (see Event.deletedAt). */
     deletedAt?: string | null;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetEventsApiArg = {
   /** Get responses by page */
   page?: number;
   /** Get responses by pagesize */
   pagesize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Get responses that match search param value */
   search?: string;
   /** Get ordered responses */
@@ -24339,6 +24379,8 @@ export type ListLedgerEntriesApiResponse = /** status 200 Ledger entries page */
     /** Timestamp of last ledger entry modification; advances on every update. */
     updatedAt: string;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type ListLedgerEntriesApiArg = {
   /** Name of the ledger, for example `processed-profiles`. */
@@ -24347,6 +24389,10 @@ export type ListLedgerEntriesApiArg = {
   page?: number;
   /** Number of responses to return per page. Canonical camelCase pagination parameter; prefer this over the deprecated all-lowercase `pagesize`. */
   pageSize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Get responses that match search param value */
   search?: string;
   /** Get ordered responses */
@@ -26204,6 +26250,8 @@ export type GetProfilesApiResponse = /** status 200 Profiles */ {
     /** Timestamp when the profile was soft-deleted. Null while the profile remains active. */
     deletedAt?: string | null;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetProfilesApiArg = {
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
@@ -26220,6 +26268,10 @@ export type GetProfilesApiArg = {
   pageSize?: number;
   /** Get responses by pagesize. Deprecated alias of pageSize. */
   pagesize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Organization ID used to scope the listing. Defaults to the organization the session resolved to. */
   orgId?: string;
   /** Return only the profile that represents this user. */
@@ -26625,6 +26677,8 @@ export type GetProfileConnectionsApiResponse = /** status 200 Profile connection
   page: number;
   /** Number of elements per page */
   pageSize: number;
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
   /** Aggregate count of connections grouped by status */
   statusSummary?: {
     [key: string]: number;
@@ -27567,6 +27621,8 @@ export type ListSchedulesApiResponse = /** status 200 Schedules page */ {
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
     lastOutcomeEventId?: string;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type ListSchedulesApiArg = {
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
@@ -27575,6 +27631,10 @@ export type ListSchedulesApiArg = {
   page?: number;
   /** Number of items per page. */
   pageSize?: number;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Get responses that match search param value */
   search?: string;
   /** Get ordered responses */
@@ -29122,6 +29182,8 @@ export type GetSchedulesOfWorkspaceApiResponse = /** status 200 Schedules page *
     /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
     lastOutcomeEventId?: string;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetSchedulesOfWorkspaceApiArg = {
   /** Workspace ID */
@@ -32014,6 +32076,8 @@ export type GetProfilesOfWorkspaceApiResponse = /** status 200 Profiles */ {
     /** Timestamp when the profile was soft-deleted. Null while the profile remains active. */
     deletedAt?: string | null;
   }[];
+  /** Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+  nextCursor?: string | null;
 };
 export type GetProfilesOfWorkspaceApiArg = {
   /** Workspace ID */

@@ -9694,6 +9694,12 @@ const WorkspaceSchema: Record<string, unknown> = {
                           }
                         }
                       }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true,
+                      "maxLength": 512,
+                      "description": "Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode."
                     }
                   }
                 }

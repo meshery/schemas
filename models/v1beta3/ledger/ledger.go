@@ -50,6 +50,9 @@ type LedgerEntryPage struct {
 	// LedgerEntries Ledger entries included on this page of results.
 	LedgerEntries []LedgerEntry `json:"ledgerEntries" yaml:"ledgerEntries"`
 
+	// NextCursor Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode.
+	NextCursor *string `json:"nextCursor" yaml:"nextCursor"`
+
 	// Page Current page number of the result set.
 	Page int `json:"page" yaml:"page"`
 
@@ -81,11 +84,17 @@ type LedgerEntryUpdatePayload struct {
 	Value core.Map `json:"value" yaml:"value"`
 }
 
+// Cursor defines model for cursor.
+type Cursor = string
+
 // EntryKey defines model for entryKey.
 type EntryKey = string
 
 // Ledger defines model for ledger.
 type Ledger = string
+
+// Limit defines model for limit.
+type Limit = int
 
 // Order defines model for order.
 type Order = string

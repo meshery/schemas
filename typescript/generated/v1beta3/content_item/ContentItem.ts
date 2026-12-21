@@ -20,6 +20,10 @@ export interface paths {
          *     case-insensitively. An `X-Current-Orgid` that is not a UUID answers
          *     400. A `threadId` query parameter is not part of this operation; a
          *     server ignores it like any unknown query parameter.
+         *     Optional keyset paging (`cursor` and `limit`, docs/http-api-design.md)
+         *     orders rows by `rowNumber ASC, id ASC` and returns `nextCursor`;
+         *     omitting both keeps offset paging unchanged. Combining `cursor` or
+         *     `limit` with `page`, `pageSize`, `pagesize`, or `order` answers 400.
          */
         get: operations["listContentItems"];
         put?: never;
@@ -1428,6 +1432,8 @@ export interface components {
                 /** @description The `reason` sent with the last retraction, shown to the person who decides the item's request. Server-set from that call, never in a content payload. Omitted when none was sent. */
                 retractionReason?: string;
             }[];
+            /** @description Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+            nextCursor?: string | null;
         };
     };
     responses: {
@@ -1696,6 +1702,10 @@ export interface components {
         idempotencyKey: string;
         /** @description Content item ID */
         contentItemId: string;
+        /** @description Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+        cursor: string;
+        /** @description Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+        limit: number;
         /** @description Get responses by page */
         page: number;
         /** @description Number of items per page (canonical camelCase form). */
@@ -1730,6 +1740,10 @@ export interface operations {
                  *     canonical `pageSize` wins when both are present.
                  */
                 pagesize?: number;
+                /** @description Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+                cursor?: string;
+                /** @description Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+                limit?: number;
                 /** @description Get responses that match search param value */
                 search?: string;
                 /** @description Get ordered responses */
@@ -1972,6 +1986,8 @@ export interface operations {
                             /** @description The `reason` sent with the last retraction, shown to the person who decides the item's request. Server-set from that call, never in a content payload. Omitted when none was sent. */
                             retractionReason?: string;
                         }[];
+                        /** @description Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
+                        nextCursor?: string | null;
                     };
                 };
             };
