@@ -8,23 +8,23 @@ import (
 	"github.com/meshery/schemas"
 )
 
-const cataloguePath = "schemas/constructs/v1beta3/metric_definition/catalogue.json"
+const catalogPath = "schemas/constructs/v1beta3/metric_definition/catalog.json"
 
 // TableName is the table the store keeps this construct in.
 func (MetricDefinition) TableName() string {
 	return "metric_definitions"
 }
 
-// Catalogue returns the figure catalogue of this schemas release, the rows a
+// Catalog returns the figure catalog of this schemas release, the rows a
 // store seeds metric_definitions from.
-func Catalogue() ([]MetricDefinition, error) {
-	raw, err := schemas.Schemas.ReadFile(cataloguePath)
+func Catalog() ([]MetricDefinition, error) {
+	raw, err := schemas.Schemas.ReadFile(catalogPath)
 	if err != nil {
-		return nil, fmt.Errorf("read metric catalogue: %w", err)
+		return nil, fmt.Errorf("read metric catalog: %w", err)
 	}
 	var rows []MetricDefinition
 	if err := json.Unmarshal(raw, &rows); err != nil {
-		return nil, fmt.Errorf("decode metric catalogue: %w", err)
+		return nil, fmt.Errorf("decode metric catalog: %w", err)
 	}
 	return rows, nil
 }
