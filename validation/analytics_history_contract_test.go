@@ -211,8 +211,8 @@ func TestAnalyticsHistoryReads(t *testing.T) {
 			if !slices.Equal(got, want) {
 				t.Errorf("parameters = %v, want %v", got, want)
 			}
-			// A keychain-scoped token is refused on every route that checks no key,
-			// so each read declares the 403 its client has to decode.
+			// Every read can be refused: a missing View Ledger Entries key, or on the
+			// catalog a keychain-scoped token. The client has to decode the 403.
 			if _, ok := mappingValue(mustLookup(t, op, "responses"), "403"); !ok {
 				t.Errorf("%s must declare 403", r.operationID)
 			}
