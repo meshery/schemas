@@ -682,18 +682,51 @@ instead, so a row recorded meanwhile is never skipped or read twice: the
 analytics reads and `listRuns` ([analytics-contract.md](analytics-contract.md)).
 
 - Parameters: `cursor` and `limit`, defined once in `v1beta2/core` and
-  aliased by `$ref`. `limit` is 1 to 500, 100 by default. A cursor list
-  never takes `page` or `pageSize` too.
+  aliased by `$ref`. `limit` is 1 to 500, 100 by default. A cursor-only list
+  never takes `page` or `pageSize`.
 - Response: the rows and `nextCursor`, a nullable string. The client sends
-  `nextCursor` back as `cursor` with the same filters; null ends the list. A
-  page may hold fewer rows than `limit` and still have a `nextCursor`.
+  `nextCursor` back as `cursor` with the same filters; null (or omitted on
+  dual-mode routes) ends the list. A page may hold fewer rows than `limit`
+  and still have a `nextCursor`.
 - A cursor is opaque. A server encodes in it what it needs (the last row's
   sort key and a hash of the filters) and answers `400` for a cursor it did
   not issue or one sent with other filters. Clients never build or parse one.
-- There is no `totalCount`: counting a growing series is a second full scan
-  and is stale by the time it is read.
+- There is no `totalCount` scan in cursor mode: counting a growing series is
+  a second full scan and is stale by the time it is read.
   A client that needs figures over run records asks `getRunSummary`, which
   counts them in one server-side aggregate.
+
+### Optional keyset paging on existing list routes
+
+Seven existing offset-paged list routes also accept optional `cursor` and
+`limit` query parameters so clients such as the Blowhorn desktop can page
+through them by keyset without breaking offset-paged callers:
+
+| Route | Operation | Keyset order |
+| --- | --- | --- |
+| `GET /api/content-items` | `listContentItems` | `rowNumber ASC, id ASC` (`row_number, id`) |
+| `GET /api/schedules` | `listSchedules` | `updatedAt DESC, id DESC` (`updated_at DESC, id DESC`) |
+| `GET /api/profiles` | `getProfiles` | `updatedAt DESC, id ASC` (`updated_at DESC, id`) |
+| `GET /api/integrations/connections` | `getConnections` | `updatedAt DESC, id ASC` (`updated_at DESC, id`) |
+| `GET /api/ledgers/{ledger}/entries` | `listLedgerEntries` | `entryKey ASC` (`entry_key`) |
+| `GET /api/events/list` | `getEvents` | `createdAt DESC, id DESC` (`created_at DESC, id DESC`) |
+| `GET /api/identity/orgs/{orgId}/users` | `getUsersForOrg` | `lastLoginTime DESC NULLS LAST, id ASC` (`last_login_time DESC NULLS LAST, id`) |
+
+- **Offset mode** (neither `cursor` nor `limit` sent): each route behaves
+  identically to before, including offset paging (`page`, `pageSize` or
+  `pagesize`, `totalCount`, `order`), and omits `nextCursor` from the
+  response so older clients remain byte-compatible.
+- **Cursor mode** (`cursor` or `limit`, or both, sent): rows are ordered by
+  the route's fixed keyset order above, and the page envelope carries
+  optional nullable `nextCursor` (null or omitted on the last page). The
+  server skips the separate `totalCount` scan (`totalCount` is `0` when
+  present, or omitted where optional; `page` is `0` and `pageSize` is the
+  effective `limit` when present). Clients in cursor mode read only the
+  items array and `nextCursor`.
+- **Validation**: combining `cursor` or `limit` with `page`, `pageSize`,
+  `pagesize`, or `order` answers `400`. An out-of-range `limit`, a cursor
+  the server did not issue (or issued for another route), or a cursor sent
+  with different filter parameters answers `400`.
 
 ## Ledgers
 
