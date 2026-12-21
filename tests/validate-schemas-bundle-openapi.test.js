@@ -275,6 +275,87 @@ test("filterOpenapiByTag applies consumer-specific base metadata", () => {
   assert.deepEqual(Object.keys(filteredDoc.paths), ["/api/meshery"]);
 });
 
+test("filterOpenapiByTag preserves path-level parameters for retained routes and prunes unused components", () => {
+  const doc = {
+    openapi: "3.0.3",
+    info: { title: "t", version: "v1" },
+    paths: {
+      "/things/{id}": {
+        parameters: [{ $ref: "#/components/parameters/ThingId" }],
+        get: {
+          "x-internal": ["cloud"],
+          responses: {
+            "200": {
+              description: "ok",
+              content: {
+                "application/json": {
+                  schema: { $ref: "#/components/schemas/Thing" },
+                },
+              },
+            },
+          },
+        },
+        delete: {
+          "x-internal": ["meshery"],
+          responses: { "204": { description: "deleted" } },
+        },
+      },
+      "/internal": {
+        get: {
+          "x-internal": ["meshery"],
+          responses: { "200": { description: "meshery only" } },
+        },
+      },
+    },
+    components: {
+      parameters: {
+        ThingId: { name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } },
+        Unused: { name: "unused", in: "query", schema: { type: "string" } },
+      },
+      schemas: {
+        Thing: { type: "object", properties: { id: { type: "string" } } },
+        UnusedSchema: { type: "object" },
+      },
+    },
+  };
+
+  const cloud = filterOpenapiByTag(doc, "cloud");
+  assert.deepEqual(cloud.paths["/things/{id}"].parameters, [
+    { $ref: "#/components/parameters/ThingId" },
+  ]);
+  assert.deepEqual(Object.keys(cloud.paths["/things/{id}"]).sort(), ["get", "parameters"]);
+  assert.equal(cloud.paths["/internal"], undefined);
+  assert.ok(cloud.components.parameters.ThingId);
+  assert.ok(cloud.components.schemas.Thing);
+  assert.equal(cloud.components.parameters.Unused, undefined);
+  assert.equal(cloud.components.schemas.UnusedSchema, undefined);
+
+  const meshery = filterOpenapiByTag(doc, "meshery");
+  assert.deepEqual(meshery.paths["/things/{id}"].parameters, [
+    { $ref: "#/components/parameters/ThingId" },
+  ]);
+  assert.deepEqual(Object.keys(meshery.paths["/things/{id}"]).sort(), ["delete", "parameters"]);
+  assert.deepEqual(Object.keys(meshery.paths).sort(), ["/internal", "/things/{id}"]);
+  assert.ok(meshery.components.parameters.ThingId);
+  assert.equal(meshery.components.schemas?.Thing, undefined);
+  assert.equal(meshery.components.parameters.Unused, undefined);
+  assert.equal(meshery.components.schemas?.UnusedSchema, undefined);
+
+  // Preserve empty path-level parameter arrays (do not invent/remove shape).
+  const emptyParamsDoc = {
+    openapi: "3.0.3",
+    info: { title: "t", version: "v1" },
+    paths: {
+      "/p": {
+        parameters: [],
+        get: { "x-internal": ["cloud"], responses: { "200": { description: "ok" } } },
+      },
+    },
+  };
+  const emptyParamsFiltered = filterOpenapiByTag(emptyParamsDoc, "cloud");
+  assert.deepEqual(emptyParamsFiltered.paths["/p"].parameters, []);
+});
+
 // Route ownership: a v1beta3 user operation moves the v1beta2 route with
 // x-supersedes. The helpers below build one construct version's spec.
 const PREFERENCES_PATH = "/api/identity/users/preferences";
