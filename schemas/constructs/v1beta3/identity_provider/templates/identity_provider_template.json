@@ -1,0 +1,10 @@
+{
+  "connectionId": "00000000-0000-0000-0000-000000000000",
+  "orgId": "00000000-0000-0000-0000-000000000000",
+  "environmentId": "00000000-0000-0000-0000-000000000000",
+  "provider": "oidc",
+  "scopes": [],
+  "clientId": "",
+  "clientSecret": "***",
+  "issuer": "https://issuer.example.com"
+}
