@@ -9,7 +9,7 @@ import (
 )
 
 // oapi-codegen's version must come from exactly one place: the `tool` directive
-// in go.mod. It previously came from four that disagreed - go.mod pinned
+// in build/tools/go.mod. It previously came from four that disagreed - go.mod pinned
 // v2.5.0, the Makefile and both publishing workflows installed v2.5.1, and
 // build/generate-golang.js prepended $GOPATH/bin to PATH so the binary that
 // actually ran was whichever one the contributor happened to have installed.
@@ -57,7 +57,7 @@ func TestNoHardcodedOapiCodegenVersionOutsideGoMod(t *testing.T) {
 			scanned++
 			if install.Match(body) {
 				short, _ := filepath.Rel(repoRoot(t), path)
-				t.Errorf("%s installs oapi-codegen standalone; the `tool` directive in go.mod is the only pin", short)
+				t.Errorf("%s installs oapi-codegen standalone; the `tool` directive in build/tools/go.mod is the only pin", short)
 			}
 			return nil
 		})
@@ -69,17 +69,23 @@ func TestNoHardcodedOapiCodegenVersionOutsideGoMod(t *testing.T) {
 	walk("build")
 
 	if install.MatchString(readRepoFile(t, "Makefile")) {
-		t.Error("Makefile installs oapi-codegen standalone; the `tool` directive in go.mod is the only pin")
+		t.Error("Makefile installs oapi-codegen standalone; the `tool` directive in build/tools/go.mod is the only pin")
 	}
 	if scanned == 0 {
 		t.Fatal("scanned no files; the guard would pass vacuously")
 	}
 }
 
-func TestGoModDeclaresTheOapiCodegenTool(t *testing.T) {
-	gomod := readRepoFile(t, "go.mod")
-	if !strings.Contains(gomod, "tool github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen") {
-		t.Error("go.mod is missing the oapi-codegen `tool` directive that pins the generator")
+// The pin lives in its own module because v2.5.1, which generates the committed
+// models, does not compile against the kin-openapi version the root module needs.
+func TestToolsModuleDeclaresTheOapiCodegenTool(t *testing.T) {
+	const tool = "tool github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen"
+
+	if !strings.Contains(readRepoFile(t, "build/tools/go.mod"), tool) {
+		t.Error("build/tools/go.mod is missing the oapi-codegen `tool` directive that pins the generator")
+	}
+	if strings.Contains(readRepoFile(t, "go.mod"), tool) {
+		t.Error("go.mod must not declare a second oapi-codegen pin")
 	}
 }
 
@@ -89,8 +95,8 @@ func TestGoModDeclaresTheOapiCodegenTool(t *testing.T) {
 func TestGeneratorUsesThePinnedTool(t *testing.T) {
 	script := readRepoFile(t, "build/generate-golang.js")
 
-	if !strings.Contains(script, "go tool oapi-codegen --config") {
-		t.Error("build/generate-golang.js must invoke `go tool oapi-codegen` so go.mod decides the version")
+	if !strings.Contains(script, "go tool -modfile=build/tools/go.mod oapi-codegen --config") {
+		t.Error("build/generate-golang.js must invoke oapi-codegen through build/tools/go.mod so that file decides the version")
 	}
 	if regexp.MustCompile(`process\.env\.PATH\s*=`).MatchString(script) {
 		t.Error("build/generate-golang.js must not rewrite PATH; that is how an unpinned binary won before")

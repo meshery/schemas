@@ -1516,7 +1516,7 @@ async function generateGoModels(pkg) {
     const generatedConfig = createGeneratorConfig(pkg, inputPath, tempDir);
 
     execSync(
-      `go tool oapi-codegen --config "${generatedConfig.tempConfigPath}" ` +
+      `go tool -modfile=build/tools/go.mod oapi-codegen --config "${generatedConfig.tempConfigPath}" ` +
         `--package "${pkg.name}" ` +
         `-generate types ` +
         `--include-tags all ` +
@@ -1565,15 +1565,15 @@ async function generateGoModels(pkg) {
  * Check prerequisites
  */
 function checkPrerequisites() {
-  // oapi-codegen is resolved through the `tool` directive in go.mod, so the
+  // oapi-codegen is resolved through the `tool` directive in build/tools/go.mod, so the
   // version is pinned by the module and not by whatever the contributor
   // happens to have installed. Nothing to install; just prove it resolves.
   try {
-    execSync("go tool oapi-codegen --version", { stdio: "pipe" });
+    execSync("go tool -modfile=build/tools/go.mod oapi-codegen --version", { stdio: "pipe" });
   } catch (err) {
-    logger.error("`go tool oapi-codegen` failed.");
+    logger.error("`go tool -modfile=build/tools/go.mod oapi-codegen` failed.");
     logger.info(
-      "oapi-codegen is pinned by the `tool` directive in go.mod - run `go mod download` and retry.",
+      "oapi-codegen is pinned in build/tools/go.mod - run `go mod download -modfile=build/tools/go.mod` and retry.",
     );
     logger.info(String(err.stderr || err.message).trim());
     process.exit(1);

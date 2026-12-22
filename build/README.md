@@ -384,12 +384,13 @@ Install via `npm install`:
 
 ### Go Tools
 
-`oapi-codegen` needs no install. It is declared by the `tool` directive in
-`go.mod`, and the generator invokes it as `go tool oapi-codegen`, so the module
-pins the version. `go mod download` is enough:
+`oapi-codegen` needs no install. It is pinned by the `tool` directive in
+`build/tools/go.mod`, and the generator invokes it through that module. It has
+its own module because v2.5.1 does not compile against the `kin-openapi` version
+the root module requires.
 
 ```bash
-go mod download
+go mod download -modfile=build/tools/go.mod
 ```
 
 ---
@@ -425,12 +426,12 @@ go mod download
 
 ### `go tool oapi-codegen` fails
 ```bash
-go mod download
-go tool oapi-codegen --version
+go mod download -modfile=build/tools/go.mod
+go tool -modfile=build/tools/go.mod oapi-codegen --version
 ```
 
 Do not `go install` a separate copy and put it on `PATH`. The version comes from
-the `tool` directive in `go.mod`; a second binary on `PATH` is how generated
+the `tool` directive in `build/tools/go.mod`; a second binary on `PATH` is how generated
 output used to drift between contributors.
 
 ### Node dependencies missing
