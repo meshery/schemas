@@ -5,6 +5,7 @@ package activity
 
 import (
 	core "github.com/meshery/schemas/models/core"
+	metric_definitionv1beta3 "github.com/meshery/schemas/models/v1beta3/metric_definition"
 	platformv1beta3 "github.com/meshery/schemas/models/v1beta3/platform"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
@@ -93,6 +94,9 @@ type ActivityKind string
 type ActivityPage struct {
 	// Activities The rows on this page, in the order the operation states.
 	Activities []Activity `json:"activities" yaml:"activities"`
+
+	// HistoryWindow What the organization's plan let a history read show, so that no client has to guess. The window is enforced by the store on read, whatever `since` asked for; writes are never windowed. See docs/analytics-history-contract.md.
+	HistoryWindow metric_definitionv1beta3.HistoryWindow `json:"historyWindow" yaml:"historyWindow"`
 
 	// NextCursor Send it back as `cursor`, with the same filters, for the next page; null on the last page.
 	NextCursor *string `json:"nextCursor" yaml:"nextCursor"`

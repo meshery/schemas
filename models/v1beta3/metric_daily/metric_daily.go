@@ -42,6 +42,9 @@ type MetricDaily struct {
 
 // MetricDailyPage One cursor page of daily rows.
 type MetricDailyPage struct {
+	// HistoryWindow What the organization's plan let a history read show, so that no client has to guess. The window is enforced by the store on read, whatever `since` asked for; writes are never windowed. See docs/analytics-history-contract.md.
+	HistoryWindow metric_definitionv1beta3.HistoryWindow `json:"historyWindow" yaml:"historyWindow"`
+
 	// MetricDaily The rows on this page, in the order the operation states.
 	MetricDaily []MetricDaily `json:"metricDaily" yaml:"metricDaily"`
 

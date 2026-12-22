@@ -41,6 +41,12 @@ const MetricSubjectSchema: Record<string, unknown> = {
         ],
         "summary": "List metric subjects",
         "operationId": "listMetricSubjects",
+        "x-mcp": {
+          "expose": true,
+          "title": "List analytics subjects",
+          "scope": "analytics:read",
+          "description": "Read-only. Returns the profiles and pages whose figures the organization keeps, ordered by `platform`, `kind` and `externalRef`. Filter by `platform`, `kind` and `profileId`. Each row's `id` is the `subjectId` the other analytics reads take. Send `nextCursor` back as `cursor`, with the same filters, until it is null."
+        },
         "description": "Returns the organization's subjects ordered by (`platform`, `kind`,\n`externalRef`). Paging is by cursor (docs/http-api-design.md, cursor\npaging). Authorization: View Ledger Entries (Workflow Management / Ledgers)\nin the session organization.\n",
         "parameters": [
           {

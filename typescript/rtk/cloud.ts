@@ -24,6 +24,7 @@ export const addTagTypes = [
   "Activity_Reading_analytics",
   "ActivityResult_analytics",
   "Analytics_History_analytics",
+  "Analytics_Take-out_analytics",
   "BlowhornDesktop_blowhornDesktop",
   "Claim_claims",
   "Connection_API_Connections",
@@ -48,6 +49,7 @@ export const addTagTypes = [
   "Metric_Definition_analytics",
   "Metric_Rollup_analytics",
   "Metric_Subject_analytics",
+  "Metric_Total_analytics",
   "OauthConsent_oauthConsents",
   "OauthConsentRequest_oauthConsentRequests",
   "OauthConsentRequest_oauthConsentDecisions",
@@ -1131,6 +1133,22 @@ const injectedRtkApi = api
           },
         }),
         providesTags: ["Analytics_History_analytics"],
+      }),
+      listAnalyticsTakeOut: build.query<ListAnalyticsTakeOutApiResponse, ListAnalyticsTakeOutApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/take-out`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            table: queryArg?.table,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Analytics_Take-out_analytics"],
       }),
       getBlowhornDesktopShell: build.query<GetBlowhornDesktopShellApiResponse, GetBlowhornDesktopShellApiArg>({
         query: (queryArg) => ({
@@ -2479,6 +2497,9 @@ const injectedRtkApi = api
       listMetricDefinitions: build.query<ListMetricDefinitionsApiResponse, ListMetricDefinitionsApiArg>({
         query: (queryArg) => ({
           url: `/api/analytics/metric-definitions`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
           params: {
             platform: queryArg?.platform,
             subjectKind: queryArg?.subjectKind,
@@ -2556,6 +2577,24 @@ const injectedRtkApi = api
           },
         }),
         invalidatesTags: ["Metric_Subject_analytics"],
+      }),
+      listMetricTotals: build.query<ListMetricTotalsApiResponse, ListMetricTotalsApiArg>({
+        query: (queryArg) => ({
+          url: `/api/analytics/metric-totals`,
+          headers: {
+            "X-Current-Orgid": queryArg["X-Current-Orgid"],
+          },
+          params: {
+            grain: queryArg?.grain,
+            subjectId: queryArg?.subjectId,
+            platform: queryArg?.platform,
+            since: queryArg?.since,
+            until: queryArg?.until,
+            cursor: queryArg?.cursor,
+            limit: queryArg?.limit,
+          },
+        }),
+        providesTags: ["Metric_Total_analytics"],
       }),
       getOauthConsents: build.query<GetOauthConsentsApiResponse, GetOauthConsentsApiArg>({
         query: (queryArg) => ({
@@ -3591,7 +3630,10 @@ export type GetFeaturesApiResponse = /** status 200 Features response */ {
     | "BlowhornPlatformBlog"
     | "SchedulesPerDay"
     | "ContentItemsPerDay"
-    | "PendingMediaUploadsPerMember";
+    | "PendingMediaUploadsPerMember"
+    | "BlowhornAnalyticsHistoryDays"
+    | "BlowhornAnalyticsReports"
+    | "BlowhornAnalyticsRollup";
   /** Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability. */
   quantity: number;
   /** Timestamp when the resource was created. */
@@ -3649,7 +3691,10 @@ export type GetFeaturesByOrganizationApiResponse = /** status 200 Features respo
     | "BlowhornPlatformBlog"
     | "SchedulesPerDay"
     | "ContentItemsPerDay"
-    | "PendingMediaUploadsPerMember";
+    | "PendingMediaUploadsPerMember"
+    | "BlowhornAnalyticsHistoryDays"
+    | "BlowhornAnalyticsReports"
+    | "BlowhornAnalyticsRollup";
   /** Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability. */
   quantity: number;
   /** Timestamp when the resource was created. */
@@ -12092,6 +12137,19 @@ export type ListActivitiesApiResponse = /** status 200 A page of activities */ {
     /** Timestamp of the last write to the row. */
     updatedAt: string;
   }[];
+  /** What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`. */
+  historyWindow: {
+    /** The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited. */
+    days: number;
+    /** The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned. */
+    earliestShown: string;
+    /** The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window. */
+    earliestKept: string | null;
+    /** True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`. */
+    narrowed: boolean;
+    /** The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one. */
+    followersAtStart: number | null;
+  };
   /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
   nextCursor: string | null;
 };
@@ -12297,6 +12355,19 @@ export type ListActivityReadingsApiResponse = /** status 200 A page of readings 
     /** Timestamp of the last write to the row. */
     updatedAt: string;
   }[];
+  /** What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`. */
+  historyWindow: {
+    /** The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited. */
+    days: number;
+    /** The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned. */
+    earliestShown: string;
+    /** The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window. */
+    earliestKept: string | null;
+    /** True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`. */
+    narrowed: boolean;
+    /** The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one. */
+    followersAtStart: number | null;
+  };
   /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
   nextCursor: string | null;
 };
@@ -12662,6 +12733,176 @@ export type ListFollowerHistoryApiArg = {
   /** Only readings taken on or after this day (an ISO calendar date). */
   since?: string;
   /** Only readings taken on or before this day (an ISO calendar date). */
+  until?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type ListAnalyticsTakeOutApiResponse = /** status 200 A page of one table's rows */ {
+  /** The table the rows are from, as asked. */
+  table: "metricSubjects" | "metricDaily" | "activities" | "activityReadings" | "metricRollups";
+  /** The rows when `table` is `metricSubjects`. */
+  metricSubjects?: {
+    /** Server-generated subject ID. */
+    id: string;
+    /** Owning organization, the first column of every key. Derived from the session, never client-settable. */
+    organizationId: string;
+    /** The platform the subject is on. */
+    platform:
+      | "linkedin"
+      | "x"
+      | "reddit"
+      | "hn"
+      | "slack"
+      | "bluesky"
+      | "github"
+      | "blog"
+      | "youtube"
+      | "tiktok"
+      | "instagram"
+      | "facebook"
+      | "whatsapp"
+      | "layer5"
+      | "meshery";
+    /** Whether the subject is a page or a person's profile. */
+    kind: "page" | "profile";
+    /** The platform's stable identifier of the subject (a page URN, a channel ID, a DID, a handle). Where only a name is known, as for readings taken from an export, that name. */
+    externalRef: string;
+    /** The organization's posting profile this subject is measured for (`profiles.id`); omitted when none. */
+    profileId?: string;
+    /** Name shown for the subject. */
+    displayName: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** The rows when `table` is `metricDaily`. */
+  metricDaily?: {
+    /** Owning organization, the first column of every key. Derived from the session, never client-settable. */
+    organizationId: string;
+    /** The measured subject (`metric_subjects.id`). */
+    subjectId: string;
+    /** The platform's reporting day the figures are of. */
+    day: string;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** How the figures were obtained. */
+    source: "export" | "api" | "page";
+    /** Where the collector ran. */
+    collector?: "service" | "desktop";
+    /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+    readAt: string;
+    /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+    runId?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** The rows when `table` is `activities`. */
+  activities?: {
+    /** Server-generated activity ID. */
+    id: string;
+    /** Owning organization, the first column of every key. Derived from the session, never client-settable. */
+    organizationId: string;
+    /** The measured subject (`metric_subjects.id`). */
+    subjectId: string;
+    /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>` or `slack:message:<team>:<channel>:<ts>`. */
+    platformRef: string;
+    /** What the activity is. A message is a `post`. */
+    kind: "post" | "video" | "submission" | "comment";
+    /** When the activity was published; null when the source does not say. */
+    publishedAt?: string | null;
+    /** The organization's content item that posted it (`content_items.id`); omitted for an activity made outside the queue. */
+    contentItemId?: string;
+    /** The post's title or opening text, for display; omitted when unknown. */
+    title?: string;
+    /** Address of the post, for display; omitted when unknown. */
+    link?: string;
+    /** Each figure's value in the newest reading that carries it; empty before the first reading. */
+    latestValues: {
+      [key: string]: number;
+    };
+    /** Day of the newest reading; null before the first reading. */
+    latestReadingDate?: string | null;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** The rows when `table` is `activityReadings`. */
+  activityReadings?: {
+    /** Owning organization, the first column of every key. Derived from the session, never client-settable. */
+    organizationId: string;
+    /** The activity read (`activities.id`). */
+    activityId: string;
+    /** The day the figures were true as of. */
+    readingDate: string;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** How the figures were obtained. */
+    source: "export" | "api" | "page";
+    /** Where the collector ran. */
+    collector?: "service" | "desktop";
+    /** When the figures were read from the platform or the export. Of two writes to one row, the later `readAt` wins a key both carry. */
+    readAt: string;
+    /** The collection run that wrote the row (the run record's `runId`); omitted when none. */
+    runId?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** The rows when `table` is `metricRollups`, every revision. */
+  metricRollups?: {
+    /** Owning organization, the first column of every key. Derived from the session, never client-settable. */
+    organizationId: string;
+    /** The measured subject (`metric_subjects.id`). */
+    subjectId: string;
+    /** Length of the period. A week starts on Monday; quarters and years are calendar. `window` is a span of `windowDays` days that the platform reported. */
+    grain: "week" | "month" | "quarter" | "year" | "window";
+    /** First day of the period. */
+    periodStart: string;
+    /** Whether the figures were computed from the daily rows or reported by the platform. */
+    origin: "computed" | "reported";
+    /** Days in the reported window; 0 unless `grain` is `window`. */
+    windowDays: number;
+    /** Revision of the row for its period, from 1. */
+    revision: number;
+    /** The figures, keyed by the catalog's `key` for the subject's platform and kind. A figure that was not reported is absent, never zero. `values` is a reserved word in SQL: quote the column. */
+    values: {
+      [key: string]: number;
+    };
+    /** Days of the period with collected figures. */
+    daysCovered: number;
+    /** Days the period has. */
+    daysExpected: number;
+    /** When the period was closed; null while it can still change. */
+    closedAt?: string | null;
+    /** Version of the arithmetic that computed the row; omitted on a reported row. */
+    kernelVersion?: string;
+    /** Timestamp of row creation. */
+    createdAt: string;
+    /** Timestamp of the last write to the row. */
+    updatedAt: string;
+  }[];
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListAnalyticsTakeOutApiArg = {
+  /** The history table to take out. */
+  table: "metricSubjects" | "metricDaily" | "activities" | "activityReadings" | "metricRollups";
+  /** Only rows on or after this day (inclusive), by the table's dated column. */
+  since?: string;
+  /** Only rows on or before this day (inclusive), by the table's dated column. */
   until?: string;
   /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
   cursor?: string;
@@ -25813,6 +26054,19 @@ export type ListMetricDailyApiResponse = /** status 200 A page of daily rows */ 
     /** Timestamp of the last write to the row. */
     updatedAt: string;
   }[];
+  /** What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`. */
+  historyWindow: {
+    /** The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited. */
+    days: number;
+    /** The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned. */
+    earliestShown: string;
+    /** The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window. */
+    earliestKept: string | null;
+    /** True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`. */
+    narrowed: boolean;
+    /** The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one. */
+    followersAtStart: number | null;
+  };
   /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
   nextCursor: string | null;
 };
@@ -25963,6 +26217,8 @@ export type ListMetricDefinitionsApiArg = {
   cursor?: string;
   /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
   limit?: number;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
 };
 export type ListMetricRollupsApiResponse = /** status 200 A page of rollups */ {
   /** The rows on this page, in the order the operation states. */
@@ -25998,6 +26254,19 @@ export type ListMetricRollupsApiResponse = /** status 200 A page of rollups */ {
     /** Timestamp of the last write to the row. */
     updatedAt: string;
   }[];
+  /** What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`. */
+  historyWindow: {
+    /** The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited. */
+    days: number;
+    /** The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned. */
+    earliestShown: string;
+    /** The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window. */
+    earliestKept: string | null;
+    /** True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`. */
+    narrowed: boolean;
+    /** The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one. */
+    followersAtStart: number | null;
+  };
   /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
   nextCursor: string | null;
 };
@@ -26251,6 +26520,77 @@ export type DeleteMetricSubjectApiResponse = unknown;
 export type DeleteMetricSubjectApiArg = {
   /** Metric subject ID */
   metricSubjectId: string;
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  "X-Current-Orgid"?: string;
+};
+export type ListMetricTotalsApiResponse = /** status 200 A page of period totals */ {
+  /** The rows on this page, oldest period first. */
+  metricTotals: {
+    /** Length of the period. A week starts on Monday; quarters and years are calendar. */
+    grain: "week" | "month" | "quarter" | "year";
+    /** First day of the period. */
+    periodStart: string;
+    /** Subjects that have a `computed` rollup for the period and so contributed to the row. */
+    subjects: number;
+    /** The figures that add, keyed by the catalog's `key`, each summed over the subjects that reported it. A figure no subject reported is absent, never zero. */
+    values: {
+      [key: string]: number;
+    };
+    /** Catalog keys of kind `window` that contributing rollups carry and the sum leaves out, because a distinct count, a rate or a platform-measured total is not the sum of its parts. Empty when none was left out. */
+    unaddable: string[];
+    /** Days with collected figures, summed over the contributing subjects. */
+    daysCovered: number;
+    /** Days the period has, summed over the contributing subjects; 0 when no subject contributed. */
+    daysExpected: number;
+    /** True when every contributing rollup revision is closed; false while any is open. A closed rollup can still receive a new revision, so a closed total can change. */
+    closed: boolean;
+  }[];
+  /** What the organization's plan let this read show; the answer carries no period starting before `historyWindow.earliestShown`. */
+  historyWindow: {
+    /** The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited. */
+    days: number;
+    /** The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned. */
+    earliestShown: string;
+    /** The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window. */
+    earliestKept: string | null;
+    /** True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`. */
+    narrowed: boolean;
+    /** The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one. */
+    followersAtStart: number | null;
+  };
+  /** Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
+  nextCursor: string | null;
+};
+export type ListMetricTotalsApiArg = {
+  /** The length of the periods to total. `window` is not a period that adds and is not offered. */
+  grain: "week" | "month" | "quarter" | "year";
+  /** Only these subjects are summed (repeatable); all of the organization's subjects when absent. */
+  subjectId?: string[];
+  /** Only subjects on this platform are summed. */
+  platform?:
+    | "linkedin"
+    | "x"
+    | "reddit"
+    | "hn"
+    | "slack"
+    | "bluesky"
+    | "github"
+    | "blog"
+    | "youtube"
+    | "tiktok"
+    | "instagram"
+    | "facebook"
+    | "whatsapp"
+    | "layer5"
+    | "meshery";
+  /** Only periods starting on or after this day (inclusive). */
+  since?: string;
+  /** Only periods starting on or before this day (inclusive). */
+  until?: string;
+  /** Opaque position in a cursor-paged list: the `nextCursor` of the previous page, sent back unchanged with the same filters. Omit it for the first page. A cursor is not a page number or an offset, so a row recorded while a client pages is never skipped or read twice. A cursor that the server did not issue, or one sent with different filters, answers 400 (docs/http-api-design.md, cursor paging). */
+  cursor?: string;
+  /** Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor` ends the list. */
+  limit?: number;
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
 };
@@ -27714,7 +28054,10 @@ export type GetProviderCapabilitiesApiResponse = /** status 200 The capabilities
         | "BlowhornPlatformBlog"
         | "SchedulesPerDay"
         | "ContentItemsPerDay"
-        | "PendingMediaUploadsPerMember";
+        | "PendingMediaUploadsPerMember"
+        | "BlowhornAnalyticsHistoryDays"
+        | "BlowhornAnalyticsReports"
+        | "BlowhornAnalyticsRollup";
       /** Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability. */
       quantity: number;
       /** Timestamp when the resource was created. */
@@ -33270,6 +33613,8 @@ export const {
   useLazyGetActivityResultQuery,
   useListFollowerHistoryQuery,
   useLazyListFollowerHistoryQuery,
+  useListAnalyticsTakeOutQuery,
+  useLazyListAnalyticsTakeOutQuery,
   useGetBlowhornDesktopShellQuery,
   useLazyGetBlowhornDesktopShellQuery,
   useListBlowhornDesktopActivityQuery,
@@ -33485,6 +33830,8 @@ export const {
   useLazyListMetricSubjectsQuery,
   useUpsertMetricSubjectsMutation,
   useDeleteMetricSubjectMutation,
+  useListMetricTotalsQuery,
+  useLazyListMetricTotalsQuery,
   useGetOauthConsentsQuery,
   useLazyGetOauthConsentsQuery,
   useDeleteOauthConsentMutation,

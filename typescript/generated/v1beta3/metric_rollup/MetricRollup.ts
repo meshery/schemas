@@ -22,6 +22,9 @@ export interface paths {
          *     returns a period twice. Authorization:
          *     View Ledger Entries (Workflow Management / Ledgers) in the session
          *     organization.
+         *     The plan windows this read (docs/analytics-history-contract.md, "The plan
+         *     window"): it answers no row dated before `historyWindow.earliestShown`,
+         *     whatever `since` asked for, and `historyWindow` says what happened.
          */
         get: operations["listMetricRollups"];
         put?: never;
@@ -316,6 +319,31 @@ export interface components {
                  */
                 updatedAt: string;
             }[];
+            /** @description What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`. */
+            historyWindow: {
+                /**
+                 * Format: int64
+                 * @description The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited.
+                 */
+                days: number;
+                /**
+                 * Format: date
+                 * @description The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned.
+                 */
+                earliestShown: string;
+                /**
+                 * Format: date
+                 * @description The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window.
+                 */
+                earliestKept: string | null;
+                /** @description True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`. */
+                narrowed: boolean;
+                /**
+                 * Format: double
+                 * @description The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one.
+                 */
+                followersAtStart: number | null;
+            };
             /** @description Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
             nextCursor: string | null;
         };
@@ -634,6 +662,31 @@ export interface operations {
                              */
                             updatedAt: string;
                         }[];
+                        /** @description What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`. */
+                        historyWindow: {
+                            /**
+                             * Format: int64
+                             * @description The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited.
+                             */
+                            days: number;
+                            /**
+                             * Format: date
+                             * @description The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned.
+                             */
+                            earliestShown: string;
+                            /**
+                             * Format: date
+                             * @description The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window.
+                             */
+                            earliestKept: string | null;
+                            /** @description True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`. */
+                            narrowed: boolean;
+                            /**
+                             * Format: double
+                             * @description The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one.
+                             */
+                            followersAtStart: number | null;
+                        };
                         /** @description Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
                         nextCursor: string | null;
                     };

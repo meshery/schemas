@@ -50,6 +50,13 @@
     "extension": true
   },
   {
+    "construct": "analytics_takeout",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/analytics_takeout/analytics_takeout.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
     "construct": "badge",
     "version": "v1beta2",
     "href": "/schemas/constructs/v1beta2/badge/api.yml",
@@ -310,6 +317,13 @@
     "construct": "metric_subject",
     "version": "v1beta3",
     "href": "/schemas/constructs/v1beta3/metric_subject/metric_subject.yaml",
+    "core": false,
+    "extension": true
+  },
+  {
+    "construct": "metric_total",
+    "version": "v1beta3",
+    "href": "/schemas/constructs/v1beta3/metric_total/metric_total.yaml",
     "core": false,
     "extension": true
   },

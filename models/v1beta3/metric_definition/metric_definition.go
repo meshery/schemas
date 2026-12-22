@@ -55,6 +55,24 @@ const (
 	ScopeActivity Scope = "activity"
 )
 
+// HistoryWindow What the organization's plan let a history read show, so that no client has to guess. The window is enforced by the store on read, whatever `since` asked for; writes are never windowed. See docs/analytics-history-contract.md.
+type HistoryWindow struct {
+	// Days The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited.
+	Days int64 `json:"days" yaml:"days"`
+
+	// EarliestKept The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window.
+	EarliestKept *core.Date `json:"earliestKept" yaml:"earliestKept"`
+
+	// EarliestShown The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned.
+	EarliestShown core.Date `json:"earliestShown" yaml:"earliestShown"`
+
+	// FollowersAtStart The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one.
+	FollowersAtStart *float64 `json:"followersAtStart" yaml:"followersAtStart"`
+
+	// Narrowed True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`.
+	Narrowed bool `json:"narrowed" yaml:"narrowed"`
+}
+
 // MetricCollector Where a collector ran.
 type MetricCollector string
 
@@ -123,6 +141,9 @@ type MetricSource string
 // MetricSubjectKind Whether a subject is a page (a page, channel, workspace or repository) or a person's profile.
 type MetricSubjectKind string
 
+// CurrentOrgId defines model for currentOrgId.
+type CurrentOrgId = string
+
 // Cursor defines model for cursor.
 type Cursor = string
 
@@ -153,3 +174,6 @@ type CoreMeshkitError401 = core.MeshkitError
 
 // CoreMeshkitError429 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError429 = core.MeshkitError
+
+// CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
+type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError

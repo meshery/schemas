@@ -41,7 +41,7 @@ const MetricDailySchema: Record<string, unknown> = {
         ],
         "summary": "List daily figures",
         "operationId": "listMetricDaily",
-        "description": "Returns days in a range, ordered by (`subjectId`, `day`), the order of the\nkey. `platform` selects through the subject; no parameter reads inside\n`values`. Paging is by cursor (docs/http-api-design.md, cursor paging).\nAuthorization: View Ledger Entries (Workflow Management / Ledgers) in the\nsession organization.\n",
+        "description": "Returns days in a range, ordered by (`subjectId`, `day`), the order of the\nkey. `platform` selects through the subject; no parameter reads inside\n`values`. Paging is by cursor (docs/http-api-design.md, cursor paging).\nAuthorization: View Ledger Entries (Workflow Management / Ledgers) in the\nsession organization.\nThe plan windows this read (docs/analytics-history-contract.md, \"The plan\nwindow\"): it answers no row dated before `historyWindow.earliestShown`,\nwhatever `since` asked for, and `historyWindow` says what happened.\n",
         "parameters": [
           {
             "name": "subjectId",
@@ -181,7 +181,8 @@ const MetricDailySchema: Record<string, unknown> = {
                   "additionalProperties": false,
                   "required": [
                     "metricDaily",
-                    "nextCursor"
+                    "nextCursor",
+                    "historyWindow"
                   ],
                   "properties": {
                     "metricDaily": {
@@ -353,6 +354,63 @@ const MetricDailySchema: Record<string, unknown> = {
                             "format": "date-time",
                             "x-go-type-skip-optional-pointer": true
                           }
+                        }
+                      }
+                    },
+                    "historyWindow": {
+                      "x-go-type": "metric_definitionv1beta3.HistoryWindow",
+                      "x-go-type-import": {
+                        "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+                        "name": "metric_definitionv1beta3"
+                      },
+                      "description": "What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`.",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "days",
+                        "earliestShown",
+                        "earliestKept",
+                        "narrowed",
+                        "followersAtStart"
+                      ],
+                      "properties": {
+                        "days": {
+                          "type": "integer",
+                          "format": "int64",
+                          "minimum": 0,
+                          "description": "The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited."
+                        },
+                        "earliestShown": {
+                          "type": "string",
+                          "format": "date",
+                          "x-go-type": "core.Date",
+                          "x-go-type-import": {
+                            "path": "github.com/meshery/schemas/models/core",
+                            "name": "core"
+                          },
+                          "description": "The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned."
+                        },
+                        "earliestKept": {
+                          "type": "string",
+                          "format": "date",
+                          "nullable": true,
+                          "x-go-type": "core.Date",
+                          "x-go-type-import": {
+                            "path": "github.com/meshery/schemas/models/core",
+                            "name": "core"
+                          },
+                          "description": "The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window."
+                        },
+                        "narrowed": {
+                          "type": "boolean",
+                          "description": "True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`."
+                        },
+                        "followersAtStart": {
+                          "type": "number",
+                          "format": "double",
+                          "minimum": 0,
+                          "nullable": true,
+                          "description": "The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one."
                         }
                       }
                     },
@@ -2521,7 +2579,8 @@ const MetricDailySchema: Record<string, unknown> = {
         "additionalProperties": false,
         "required": [
           "metricDaily",
-          "nextCursor"
+          "nextCursor",
+          "historyWindow"
         ],
         "properties": {
           "metricDaily": {
@@ -2693,6 +2752,63 @@ const MetricDailySchema: Record<string, unknown> = {
                   "format": "date-time",
                   "x-go-type-skip-optional-pointer": true
                 }
+              }
+            }
+          },
+          "historyWindow": {
+            "x-go-type": "metric_definitionv1beta3.HistoryWindow",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+              "name": "metric_definitionv1beta3"
+            },
+            "description": "What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "days",
+              "earliestShown",
+              "earliestKept",
+              "narrowed",
+              "followersAtStart"
+            ],
+            "properties": {
+              "days": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0,
+                "description": "The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited."
+              },
+              "earliestShown": {
+                "type": "string",
+                "format": "date",
+                "x-go-type": "core.Date",
+                "x-go-type-import": {
+                  "path": "github.com/meshery/schemas/models/core",
+                  "name": "core"
+                },
+                "description": "The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned."
+              },
+              "earliestKept": {
+                "type": "string",
+                "format": "date",
+                "nullable": true,
+                "x-go-type": "core.Date",
+                "x-go-type-import": {
+                  "path": "github.com/meshery/schemas/models/core",
+                  "name": "core"
+                },
+                "description": "The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window."
+              },
+              "narrowed": {
+                "type": "boolean",
+                "description": "True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`."
+              },
+              "followersAtStart": {
+                "type": "number",
+                "format": "double",
+                "minimum": 0,
+                "nullable": true,
+                "description": "The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one."
               }
             }
           },

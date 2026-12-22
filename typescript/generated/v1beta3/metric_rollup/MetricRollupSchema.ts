@@ -41,7 +41,13 @@ const MetricRollupSchema: Record<string, unknown> = {
         ],
         "summary": "List stored rollups",
         "operationId": "listMetricRollups",
-        "description": "Returns one grain's periods that start in a range, ordered by (`subjectId`,\n`periodStart`, `origin`, `windowDays`), with `revision` added only when\n`allRevisions` is true. Only the latest revision of each period unless\n`allRevisions` is true. Paging is by cursor (docs/http-api-design.md,\ncursor paging), and the cursor runs over the key without `revision`\nunless `allRevisions` is true, so a correction written between pages never\nreturns a period twice. Authorization:\nView Ledger Entries (Workflow Management / Ledgers) in the session\norganization.\n",
+        "x-mcp": {
+          "expose": true,
+          "title": "List stored analytics rollups",
+          "scope": "analytics:read",
+          "description": "Read-only. Returns stored figures per subject for one `grain` (`week`, `month`, `quarter`, `year` or `window`), ordered by `subjectId`, `periodStart`, `origin` and `windowDays`. A `computed` row is the sum or level of the days, with `daysCovered` of `daysExpected` saying how complete it is; a `reported` row is the platform's own figure for a window and is never the sum of its days. Filter by `subjectId`, `platform`, `origin`, `since` and `until`. The plan's window applies: no period starting before `historyWindow.earliestShown` is returned, and `historyWindow` says how much more is kept. Send `nextCursor` back as `cursor`, with the same filters, until it is null."
+        },
+        "description": "Returns one grain's periods that start in a range, ordered by (`subjectId`,\n`periodStart`, `origin`, `windowDays`), with `revision` added only when\n`allRevisions` is true. Only the latest revision of each period unless\n`allRevisions` is true. Paging is by cursor (docs/http-api-design.md,\ncursor paging), and the cursor runs over the key without `revision`\nunless `allRevisions` is true, so a correction written between pages never\nreturns a period twice. Authorization:\nView Ledger Entries (Workflow Management / Ledgers) in the session\norganization.\nThe plan windows this read (docs/analytics-history-contract.md, \"The plan\nwindow\"): it answers no row dated before `historyWindow.earliestShown`,\nwhatever `since` asked for, and `historyWindow` says what happened.\n",
         "parameters": [
           {
             "name": "grain",
@@ -220,7 +226,8 @@ const MetricRollupSchema: Record<string, unknown> = {
                   "additionalProperties": false,
                   "required": [
                     "metricRollups",
-                    "nextCursor"
+                    "nextCursor",
+                    "historyWindow"
                   ],
                   "properties": {
                     "metricRollups": {
@@ -417,6 +424,63 @@ const MetricRollupSchema: Record<string, unknown> = {
                             "format": "date-time",
                             "x-go-type-skip-optional-pointer": true
                           }
+                        }
+                      }
+                    },
+                    "historyWindow": {
+                      "x-go-type": "metric_definitionv1beta3.HistoryWindow",
+                      "x-go-type-import": {
+                        "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+                        "name": "metric_definitionv1beta3"
+                      },
+                      "description": "What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`.",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "days",
+                        "earliestShown",
+                        "earliestKept",
+                        "narrowed",
+                        "followersAtStart"
+                      ],
+                      "properties": {
+                        "days": {
+                          "type": "integer",
+                          "format": "int64",
+                          "minimum": 0,
+                          "description": "The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited."
+                        },
+                        "earliestShown": {
+                          "type": "string",
+                          "format": "date",
+                          "x-go-type": "core.Date",
+                          "x-go-type-import": {
+                            "path": "github.com/meshery/schemas/models/core",
+                            "name": "core"
+                          },
+                          "description": "The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned."
+                        },
+                        "earliestKept": {
+                          "type": "string",
+                          "format": "date",
+                          "nullable": true,
+                          "x-go-type": "core.Date",
+                          "x-go-type-import": {
+                            "path": "github.com/meshery/schemas/models/core",
+                            "name": "core"
+                          },
+                          "description": "The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window."
+                        },
+                        "narrowed": {
+                          "type": "boolean",
+                          "description": "True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`."
+                        },
+                        "followersAtStart": {
+                          "type": "number",
+                          "format": "double",
+                          "minimum": 0,
+                          "nullable": true,
+                          "description": "The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one."
                         }
                       }
                     },
@@ -2841,7 +2905,8 @@ const MetricRollupSchema: Record<string, unknown> = {
         "additionalProperties": false,
         "required": [
           "metricRollups",
-          "nextCursor"
+          "nextCursor",
+          "historyWindow"
         ],
         "properties": {
           "metricRollups": {
@@ -3038,6 +3103,63 @@ const MetricRollupSchema: Record<string, unknown> = {
                   "format": "date-time",
                   "x-go-type-skip-optional-pointer": true
                 }
+              }
+            }
+          },
+          "historyWindow": {
+            "x-go-type": "metric_definitionv1beta3.HistoryWindow",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+              "name": "metric_definitionv1beta3"
+            },
+            "description": "What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "days",
+              "earliestShown",
+              "earliestKept",
+              "narrowed",
+              "followersAtStart"
+            ],
+            "properties": {
+              "days": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0,
+                "description": "The organization's `BlowhornAnalyticsHistoryDays`: how many days back from today (UTC) the read may show. 999999999999 is unlimited."
+              },
+              "earliestShown": {
+                "type": "string",
+                "format": "date",
+                "x-go-type": "core.Date",
+                "x-go-type-import": {
+                  "path": "github.com/meshery/schemas/models/core",
+                  "name": "core"
+                },
+                "description": "The first day the read may show: today (UTC) minus `days`, and never before 1970-01-01, so that an unlimited `days` (999999999999) answers 1970-01-01 and not a date no calendar holds. A row dated before it is never returned."
+              },
+              "earliestKept": {
+                "type": "string",
+                "format": "date",
+                "nullable": true,
+                "x-go-type": "core.Date",
+                "x-go-type-import": {
+                  "path": "github.com/meshery/schemas/models/core",
+                  "name": "core"
+                },
+                "description": "The earliest day kept for what the read selects (its subjects and platform), whatever the window; null when nothing is kept. It is how a client says how much history waits behind the window."
+              },
+              "narrowed": {
+                "type": "boolean",
+                "description": "True when the window hid rows the request's range would otherwise have reached: a kept row for what the read selects falls inside `since` and `until` and before `earliestShown`."
+              },
+              "followersAtStart": {
+                "type": "number",
+                "format": "double",
+                "minimum": 0,
+                "nullable": true,
+                "description": "The follower level as of the window's first day, answered as one figure so that a chart has its starting point though the days before it are hidden. The sum, over the subjects the read selects, of each one's newest `followers` reading on or before `earliestShown` (a level adds at one moment); a subject with no such reading adds nothing, and the figure is null when none has one."
               }
             }
           },

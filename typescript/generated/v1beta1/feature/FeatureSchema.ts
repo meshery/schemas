@@ -262,7 +262,10 @@ const FeatureSchema: Record<string, unknown> = {
                           "BlowhornPlatformBlog",
                           "SchedulesPerDay",
                           "ContentItemsPerDay",
-                          "PendingMediaUploadsPerMember"
+                          "PendingMediaUploadsPerMember",
+                          "BlowhornAnalyticsHistoryDays",
+                          "BlowhornAnalyticsReports",
+                          "BlowhornAnalyticsRollup"
                         ],
                         "x-enumDescriptions": {
                           "ComponentsInDesign": "Maximum number of components in a single design; 999999999999 is unlimited.",
@@ -285,7 +288,10 @@ const FeatureSchema: Record<string, unknown> = {
                           "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0.",
                           "SchedulesPerDay": "Maximum number of schedules an organization may create per UTC day, counting every create since UTC midnight (deleted schedules included) by whoever made it; 999999999999 is unlimited.",
                           "ContentItemsPerDay": "Maximum number of content items an organization may create per UTC day, counting every create since UTC midnight (deleted items included) by whoever made it; 999999999999 is unlimited.",
-                          "PendingMediaUploadsPerMember": "Maximum number of pending media uploads a member may hold in an organization at once, counting those started by any caller acting for the member; 999999999999 is unlimited."
+                          "PendingMediaUploadsPerMember": "Maximum number of pending media uploads a member may hold in an organization at once, counting those started by any caller acting for the member; 999999999999 is unlimited.",
+                          "BlowhornAnalyticsHistoryDays": "Maximum number of days, counted back from today, of analytics history the organization may see on a read; 999999999999 is unlimited. It limits what is shown, never what is kept or written.",
+                          "BlowhornAnalyticsReports": "The client may export analytics reports; granted when quantity is greater than 0, and scheduled delivery where quantity is 2.",
+                          "BlowhornAnalyticsRollup": "The client may read analytics totals across every seat of the workspace; granted when quantity is greater than 0."
                         },
                         "x-enumTitles": {
                           "ComponentsInDesign": "Components per design",
@@ -308,7 +314,10 @@ const FeatureSchema: Record<string, unknown> = {
                           "BlowhornPlatformBlog": "Blowhorn publishing to a blog",
                           "SchedulesPerDay": "Schedules created per day",
                           "ContentItemsPerDay": "Content items created per day",
-                          "PendingMediaUploadsPerMember": "Pending media uploads per member"
+                          "PendingMediaUploadsPerMember": "Pending media uploads per member",
+                          "BlowhornAnalyticsHistoryDays": "Blowhorn analytics history days",
+                          "BlowhornAnalyticsReports": "Blowhorn analytics reports",
+                          "BlowhornAnalyticsRollup": "Blowhorn workspace analytics"
                         }
                       },
                       "quantity": {
@@ -740,7 +749,10 @@ const FeatureSchema: Record<string, unknown> = {
                           "BlowhornPlatformBlog",
                           "SchedulesPerDay",
                           "ContentItemsPerDay",
-                          "PendingMediaUploadsPerMember"
+                          "PendingMediaUploadsPerMember",
+                          "BlowhornAnalyticsHistoryDays",
+                          "BlowhornAnalyticsReports",
+                          "BlowhornAnalyticsRollup"
                         ],
                         "x-enumDescriptions": {
                           "ComponentsInDesign": "Maximum number of components in a single design; 999999999999 is unlimited.",
@@ -763,7 +775,10 @@ const FeatureSchema: Record<string, unknown> = {
                           "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0.",
                           "SchedulesPerDay": "Maximum number of schedules an organization may create per UTC day, counting every create since UTC midnight (deleted schedules included) by whoever made it; 999999999999 is unlimited.",
                           "ContentItemsPerDay": "Maximum number of content items an organization may create per UTC day, counting every create since UTC midnight (deleted items included) by whoever made it; 999999999999 is unlimited.",
-                          "PendingMediaUploadsPerMember": "Maximum number of pending media uploads a member may hold in an organization at once, counting those started by any caller acting for the member; 999999999999 is unlimited."
+                          "PendingMediaUploadsPerMember": "Maximum number of pending media uploads a member may hold in an organization at once, counting those started by any caller acting for the member; 999999999999 is unlimited.",
+                          "BlowhornAnalyticsHistoryDays": "Maximum number of days, counted back from today, of analytics history the organization may see on a read; 999999999999 is unlimited. It limits what is shown, never what is kept or written.",
+                          "BlowhornAnalyticsReports": "The client may export analytics reports; granted when quantity is greater than 0, and scheduled delivery where quantity is 2.",
+                          "BlowhornAnalyticsRollup": "The client may read analytics totals across every seat of the workspace; granted when quantity is greater than 0."
                         },
                         "x-enumTitles": {
                           "ComponentsInDesign": "Components per design",
@@ -786,7 +801,10 @@ const FeatureSchema: Record<string, unknown> = {
                           "BlowhornPlatformBlog": "Blowhorn publishing to a blog",
                           "SchedulesPerDay": "Schedules created per day",
                           "ContentItemsPerDay": "Content items created per day",
-                          "PendingMediaUploadsPerMember": "Pending media uploads per member"
+                          "PendingMediaUploadsPerMember": "Pending media uploads per member",
+                          "BlowhornAnalyticsHistoryDays": "Blowhorn analytics history days",
+                          "BlowhornAnalyticsReports": "Blowhorn analytics reports",
+                          "BlowhornAnalyticsRollup": "Blowhorn workspace analytics"
                         }
                       },
                       "quantity": {
@@ -1280,7 +1298,10 @@ const FeatureSchema: Record<string, unknown> = {
               "BlowhornPlatformBlog",
               "SchedulesPerDay",
               "ContentItemsPerDay",
-              "PendingMediaUploadsPerMember"
+              "PendingMediaUploadsPerMember",
+              "BlowhornAnalyticsHistoryDays",
+              "BlowhornAnalyticsReports",
+              "BlowhornAnalyticsRollup"
             ],
             "x-enumDescriptions": {
               "ComponentsInDesign": "Maximum number of components in a single design; 999999999999 is unlimited.",
@@ -1303,7 +1324,10 @@ const FeatureSchema: Record<string, unknown> = {
               "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0.",
               "SchedulesPerDay": "Maximum number of schedules an organization may create per UTC day, counting every create since UTC midnight (deleted schedules included) by whoever made it; 999999999999 is unlimited.",
               "ContentItemsPerDay": "Maximum number of content items an organization may create per UTC day, counting every create since UTC midnight (deleted items included) by whoever made it; 999999999999 is unlimited.",
-              "PendingMediaUploadsPerMember": "Maximum number of pending media uploads a member may hold in an organization at once, counting those started by any caller acting for the member; 999999999999 is unlimited."
+              "PendingMediaUploadsPerMember": "Maximum number of pending media uploads a member may hold in an organization at once, counting those started by any caller acting for the member; 999999999999 is unlimited.",
+              "BlowhornAnalyticsHistoryDays": "Maximum number of days, counted back from today, of analytics history the organization may see on a read; 999999999999 is unlimited. It limits what is shown, never what is kept or written.",
+              "BlowhornAnalyticsReports": "The client may export analytics reports; granted when quantity is greater than 0, and scheduled delivery where quantity is 2.",
+              "BlowhornAnalyticsRollup": "The client may read analytics totals across every seat of the workspace; granted when quantity is greater than 0."
             },
             "x-enumTitles": {
               "ComponentsInDesign": "Components per design",
@@ -1326,7 +1350,10 @@ const FeatureSchema: Record<string, unknown> = {
               "BlowhornPlatformBlog": "Blowhorn publishing to a blog",
               "SchedulesPerDay": "Schedules created per day",
               "ContentItemsPerDay": "Content items created per day",
-              "PendingMediaUploadsPerMember": "Pending media uploads per member"
+              "PendingMediaUploadsPerMember": "Pending media uploads per member",
+              "BlowhornAnalyticsHistoryDays": "Blowhorn analytics history days",
+              "BlowhornAnalyticsReports": "Blowhorn analytics reports",
+              "BlowhornAnalyticsRollup": "Blowhorn workspace analytics"
             }
           },
           "quantity": {
@@ -1392,7 +1419,10 @@ const FeatureSchema: Record<string, unknown> = {
           "BlowhornPlatformBlog",
           "SchedulesPerDay",
           "ContentItemsPerDay",
-          "PendingMediaUploadsPerMember"
+          "PendingMediaUploadsPerMember",
+          "BlowhornAnalyticsHistoryDays",
+          "BlowhornAnalyticsReports",
+          "BlowhornAnalyticsRollup"
         ],
         "x-enumDescriptions": {
           "ComponentsInDesign": "Maximum number of components in a single design; 999999999999 is unlimited.",
@@ -1415,7 +1445,10 @@ const FeatureSchema: Record<string, unknown> = {
           "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0.",
           "SchedulesPerDay": "Maximum number of schedules an organization may create per UTC day, counting every create since UTC midnight (deleted schedules included) by whoever made it; 999999999999 is unlimited.",
           "ContentItemsPerDay": "Maximum number of content items an organization may create per UTC day, counting every create since UTC midnight (deleted items included) by whoever made it; 999999999999 is unlimited.",
-          "PendingMediaUploadsPerMember": "Maximum number of pending media uploads a member may hold in an organization at once, counting those started by any caller acting for the member; 999999999999 is unlimited."
+          "PendingMediaUploadsPerMember": "Maximum number of pending media uploads a member may hold in an organization at once, counting those started by any caller acting for the member; 999999999999 is unlimited.",
+          "BlowhornAnalyticsHistoryDays": "Maximum number of days, counted back from today, of analytics history the organization may see on a read; 999999999999 is unlimited. It limits what is shown, never what is kept or written.",
+          "BlowhornAnalyticsReports": "The client may export analytics reports; granted when quantity is greater than 0, and scheduled delivery where quantity is 2.",
+          "BlowhornAnalyticsRollup": "The client may read analytics totals across every seat of the workspace; granted when quantity is greater than 0."
         },
         "x-enumTitles": {
           "ComponentsInDesign": "Components per design",
@@ -1438,7 +1471,10 @@ const FeatureSchema: Record<string, unknown> = {
           "BlowhornPlatformBlog": "Blowhorn publishing to a blog",
           "SchedulesPerDay": "Schedules created per day",
           "ContentItemsPerDay": "Content items created per day",
-          "PendingMediaUploadsPerMember": "Pending media uploads per member"
+          "PendingMediaUploadsPerMember": "Pending media uploads per member",
+          "BlowhornAnalyticsHistoryDays": "Blowhorn analytics history days",
+          "BlowhornAnalyticsReports": "Blowhorn analytics reports",
+          "BlowhornAnalyticsRollup": "Blowhorn workspace analytics"
         },
         "description": "Enumeration of feature names that can be granted by a plan. A feature is either a cap, where `quantity` is the maximum and 999999999999 denotes unlimited, or a capability, where any `quantity` greater than 0 grants it. A feature a plan does not list is not granted."
       },
@@ -1640,7 +1676,10 @@ const FeatureSchema: Record<string, unknown> = {
                 "BlowhornPlatformBlog",
                 "SchedulesPerDay",
                 "ContentItemsPerDay",
-                "PendingMediaUploadsPerMember"
+                "PendingMediaUploadsPerMember",
+                "BlowhornAnalyticsHistoryDays",
+                "BlowhornAnalyticsReports",
+                "BlowhornAnalyticsRollup"
               ],
               "x-enumDescriptions": {
                 "ComponentsInDesign": "Maximum number of components in a single design; 999999999999 is unlimited.",
@@ -1663,7 +1702,10 @@ const FeatureSchema: Record<string, unknown> = {
                 "BlowhornPlatformBlog": "The client may publish to a blog; granted when quantity is greater than 0.",
                 "SchedulesPerDay": "Maximum number of schedules an organization may create per UTC day, counting every create since UTC midnight (deleted schedules included) by whoever made it; 999999999999 is unlimited.",
                 "ContentItemsPerDay": "Maximum number of content items an organization may create per UTC day, counting every create since UTC midnight (deleted items included) by whoever made it; 999999999999 is unlimited.",
-                "PendingMediaUploadsPerMember": "Maximum number of pending media uploads a member may hold in an organization at once, counting those started by any caller acting for the member; 999999999999 is unlimited."
+                "PendingMediaUploadsPerMember": "Maximum number of pending media uploads a member may hold in an organization at once, counting those started by any caller acting for the member; 999999999999 is unlimited.",
+                "BlowhornAnalyticsHistoryDays": "Maximum number of days, counted back from today, of analytics history the organization may see on a read; 999999999999 is unlimited. It limits what is shown, never what is kept or written.",
+                "BlowhornAnalyticsReports": "The client may export analytics reports; granted when quantity is greater than 0, and scheduled delivery where quantity is 2.",
+                "BlowhornAnalyticsRollup": "The client may read analytics totals across every seat of the workspace; granted when quantity is greater than 0."
               },
               "x-enumTitles": {
                 "ComponentsInDesign": "Components per design",
@@ -1686,7 +1728,10 @@ const FeatureSchema: Record<string, unknown> = {
                 "BlowhornPlatformBlog": "Blowhorn publishing to a blog",
                 "SchedulesPerDay": "Schedules created per day",
                 "ContentItemsPerDay": "Content items created per day",
-                "PendingMediaUploadsPerMember": "Pending media uploads per member"
+                "PendingMediaUploadsPerMember": "Pending media uploads per member",
+                "BlowhornAnalyticsHistoryDays": "Blowhorn analytics history days",
+                "BlowhornAnalyticsReports": "Blowhorn analytics reports",
+                "BlowhornAnalyticsRollup": "Blowhorn workspace analytics"
               }
             },
             "quantity": {
